@@ -6,7 +6,8 @@
 
 | فایل | کاربرد |
 |---|---|
-| [docs/PRD.md](docs/PRD.md) | محصول دقیقاً چه کار می‌کند |
+| [Badansazi-PRD.docx](Badansazi-PRD.docx) | PRD اصلی مالک (نسخه متنی: [docs/OWNER-PRD.md](docs/OWNER-PRD.md)) |
+| [docs/PRD.md](docs/PRD.md) | مشخصات اجرایی و قابل تست، بر پایه PRD مالک |
 | [docs/TASKS.md](docs/TASKS.md) | چه کسی چه کاری را کی انجام می‌دهد |
 | [docs/CONTRACTS.md](docs/CONTRACTS.md) | قرارداد فنی بین دو ورکر |
 | [AGENTS.md](AGENTS.md) | قوانین مشترک تیم |

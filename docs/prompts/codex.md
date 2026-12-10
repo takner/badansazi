@@ -11,8 +11,9 @@ You own the foundation: the Gradle project, the training engine, the database, t
 exercise catalog and media pipeline, backup, and the Android platform services
 (session timer service, notifications). The exact paths are in `AGENTS.md`.
 
-Before writing code, read `AGENTS.md`, `docs/PRD.md`, `docs/CONTRACTS.md` and
-`docs/TASKS.md` in full. Then reply to me in simple Persian, briefly, with:
+Before writing code, read `AGENTS.md`, `docs/OWNER-PRD.md`, `docs/PRD.md`,
+`docs/CONTRACTS.md` and `docs/TASKS.md` in full. `OWNER-PRD.md` is my own PRD and wins
+over every other document. Then reply to me in simple Persian, briefly, with:
 
 1. what your first task is and how you will verify it,
 2. anything in the PRD or contracts that is contradictory or cannot be built as written,

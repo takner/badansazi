@@ -1,9 +1,12 @@
 # Team rules
 
 Personal, offline-first Android gym app (Kotlin, Jetpack Compose, Persian RTL).
-Read in this order: this file, `docs/PRD.md`, `docs/CONTRACTS.md`, `docs/TASKS.md`.
+Read in this order: this file, `docs/OWNER-PRD.md`, `docs/PRD.md`, `docs/CONTRACTS.md`,
+`docs/TASKS.md`.
 
-If they disagree: PRD decides *what* the product does, CONTRACTS decides the
+`docs/OWNER-PRD.md` is the owner's own PRD (text of `Badansazi-PRD.docx`) and always wins.
+`docs/PRD.md` is the detailed, testable spec derived from it. Report any conflict you find.
+For the rest: PRD decides *what* the product does, CONTRACTS decides the
 *interfaces between workers*, TASKS decides *who does what and when*.
 
 ## Roles
@@ -47,6 +50,9 @@ is a fine answer; a guess presented as a result is not.
 - No exercise, warm-up or substitute may need contact with the gym floor. Benches are fine.
 - Health filters are hard filters and apply to substitutes too. Never weaken or bypass
   one to make a plan fit. If nothing is left, show an honest empty state.
+- A disease name never selects a "suitable" exercise. The owner's explicit movement limits do.
+  Unanswered or unknown health questions stay on the cautious side (PRD HLT-07 to HLT-09).
+- The app never derives a personal protein or calorie target from body weight.
 - Pain is never recorded as "heavy".
 - Core training works in airplane mode and survives process death.
 - No AI API, analytics, ads, account or cloud storage in v1. Photos and health data
@@ -73,7 +79,8 @@ is a fine answer; a guess presented as a result is not.
 ## Security and privacy
 
 - Never commit keystores, passwords, tokens, server credentials or `local.properties`.
-- Never commit the owner's weight, height, health data or photos. Fixtures are synthetic.
+- Never commit the owner's measurements, health data or photos. The weight and height already
+  in the owner's PRD are the only exception; do not copy them anywhere. Fixtures are synthetic.
 - Do not connect to the server. Deployment is done by the lead with the owner.
 - Ask the owner before installing system tools or downloading large SDKs.
 

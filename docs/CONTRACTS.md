@@ -42,7 +42,9 @@ enum class TimerKind { REST, CLUSTER_INTRA, CLUSTER_INTER }
 enum class Muscle { CHEST, BACK, SHOULDERS, BICEPS, TRICEPS, QUADS, HAMSTRINGS, GLUTES, CALVES, CORE }
 enum class BodyArea { NECK, SHOULDER, ELBOW, WRIST, CHEST, UPPER_BACK, LOWER_BACK, HIP, KNEE, ANKLE, OTHER }
 enum class BioTag { AXIAL, OVERHEAD, DEEP_KNEE, HIP_HINGE, GRIP, SHOULDER_EXTENSION, HIGH_BRACING, SPINAL_FLEXION, FLOOR_CONTACT }
-// HealthTag and RedFlag: exactly the rows of PRD 9.7 and HLT-06
+enum class HealthAnswer { YES, NO, UNKNOWN }      // UNKNOWN is stored and shown as such
+// HealthTag and RedFlag: exactly the rows of PRD 9.7 and HLT-06.
+// Movement limits chosen by the owner (HLT-07) are a Set<BioTag>.
 
 data class Reason(val code: ReasonCode, val args: List<ReasonArg> = emptyList())
 
@@ -77,7 +79,9 @@ interface OnboardingRepository {
 
 interface HealthRepository {
     val gate: Flow<TrainingGate>                    // Open | NeedsScreening | Blocked(redFlags)
+    val needsAssessment: Flow<Set<HealthTag>>       // HLT-09: no clusters, no load increase
     suspend fun update(answers: HealthAnswers)
+    suspend fun setMovementLimits(limits: Set<BioTag>, fromSpecialist: Boolean, noteFa: String?)
     suspend fun confirmClearance(date: LocalDate)
 }
 
@@ -102,7 +106,7 @@ interface SessionController {
     suspend fun undoLast(): LogResult
     suspend fun editSet(setId: Long, loadGrams: Int, reps: List<Int>, rating: SetRating): LogResult
     suspend fun deleteSet(setId: Long): LogResult
-    suspend fun reportPain(area: BodyArea): List<Exercise>             // allowed substitutes
+    suspend fun reportPain(area: BodyArea, noteFa: String?): List<Exercise> // allowed substitutes
     suspend fun swapCurrent(exerciseId: String): LogResult
     suspend fun skipSlot(): LogResult
     suspend fun finish(): SessionSummary
@@ -121,13 +125,13 @@ interface HistoryRepository {
 
 interface CatalogRepository {
     fun exercise(id: String): Exercise?
-    fun media(id: String): ExerciseMedia            // Animated(path, sourceNote) | Placeholder
+    fun media(id: String): ExerciseMedia            // Animated(path, sourceNote, releaseReady) | Placeholder
 }
 
 interface BackupService {
     suspend fun export(target: String, password: CharArray, includePhotos: Boolean): BackupResult
-    suspend fun inspect(source: String, password: CharArray): InspectResult
-    suspend fun restore(source: String, password: CharArray): RestoreResult
+    suspend fun inspect(source: String, password: CharArray): InspectResult // counts and dates
+    suspend fun restore(source: String, password: CharArray): RestoreResult // after the preview
 }
 
 interface UpdateService {

@@ -7,6 +7,10 @@ A = Codex, B = Antigravity, L = Lead with the owner.
 
 ## Phase 1: one real gym session
 
+**First installable APK** (stage 1 in the owner's PRD) is delivered before the rest of P1:
+Upper A only, with health screening, one-tap logging, timer, resume and backup. Build
+Upper A end to end first; the other three sessions are data plus tests on top of it.
+
 | ID | Task | PRD | Needs | Status |
 |---|---|---|---|---|
 | A1 | Gradle project, module graph, contract types, fakes, CI | section 3, CONTRACTS | - | todo |
@@ -37,11 +41,15 @@ debug APK builds from a clean clone and Worker B can pick a fake state in a debu
 State the chosen `compileSdk` and `targetSdk` and why. The signing config reads an external
 `keystore.properties`, and a missing file must not break debug builds.
 
-**A2.** Filters run before anything else. Test every health condition, every pair of
-conditions and every missing-equipment item against all sessions and substitute lists.
-PRD example J is a test. `health_rules.json` keeps `reviewStatus: UNREVIEWED`.
+**A2.** Filters run before anything else. Test every movement limit, every health
+condition in all three answer states (yes, no, unknown), every pair of conditions and every missing-equipment item against all sessions and substitute lists.
+PRD example J and the owner's case
+(no cable machine + overhead limit) are tests. `health_rules.json` keeps `reviewStatus: UNREVIEWED`.
 
-**A3.** Source is `yuhonas/free-exercise-db` only. Look at each image pair and confirm it
+**A3.** The owner's PRD requires media that shows the full movement path, with a license to
+bundle it. Two-frame animations do not meet that, so mark them `releaseReady=false` and build
+the pipeline so licensed files can replace them without code changes. Start with the Upper A
+exercises. Temporary source: `yuhonas/free-exercise-db` only. Look at each image pair and confirm it
 shows the right movement; matching by name is not enough. Deliver a contact sheet so the
 owner can check all 40. No exact name match was found for `machine_lateral_raise` and
 `hanging_knee_raise`: use the placeholder unless an image truly fits, and report it.
@@ -68,10 +76,11 @@ Do not add server or Traefik configuration.
 
 ## Waiting for the owner
 
-1. PRD section 16, mainly Q1 (animation style) and Q2 (which machines the gym has).
+1. PRD section 16, mainly Q1 (licensed animations) and Q2 (which machines the gym has).
    The defaults apply until answered.
 2. A specialist to review the health table (Q5). The app says it is unreviewed until then.
-3. How apps are deployed on the server, needed for L1 only.
+3. The Dana font files and a license that allows bundling them in the app.
+4. How apps are deployed on the server, needed for L1 only.
 
 ## Later phases
 

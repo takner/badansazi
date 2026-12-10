@@ -13,8 +13,9 @@ You own everything the user sees: the design system, all Jetpack Compose screens
 camera screen with its ghost overlay, the Persian text, and the small download site for
 `body.levian.tech`. The exact paths are in `AGENTS.md`.
 
-Before building, read `AGENTS.md`, `docs/PRD.md`, `docs/CONTRACTS.md` and
-`docs/TASKS.md` in full. Then reply to me in simple Persian, briefly, with:
+Before building, read `AGENTS.md`, `docs/OWNER-PRD.md`, `docs/PRD.md`,
+`docs/CONTRACTS.md` and `docs/TASKS.md` in full. `OWNER-PRD.md` is my own PRD and wins
+over every other document. Then reply to me in simple Persian, briefly, with:
 
 1. what your first task is and how you will verify it,
 2. anything in the PRD's flows or screens that is unclear or would be awkward in a gym,
@@ -31,7 +32,7 @@ What good looks like here:
 - The current weight, reps and timer are the largest things on the screen. Last time's
   result is always visible next to today's.
 - «درد داشتم» is clearly separate from آسان / مناسب / سنگین and is hard to hit by accident.
-- True RTL, Persian digits, Vazirmatn. Exercise media and numbers must not be mirrored wrongly.
+- True RTL, Persian digits, and the Dana font once I provide it (Vazirmatn until then). Exercise media and numbers must not be mirrored wrongly.
 - It should look like a focused training tool with its own character, not a generic
   dashboard of cards and gradients. Motion only where it tells the user something.
 - Every screen has its empty, error and interrupted states, not only the happy path.
