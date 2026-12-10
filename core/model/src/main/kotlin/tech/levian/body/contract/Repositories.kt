@@ -25,6 +25,9 @@ interface EquipmentRepository {
 }
 
 interface PlanRepository {
+    /** Follow-up for a prior pain event. Repeated pain requires explicit manual reactivation. */
+    suspend fun answerStillInPain(exerciseId: String, yes: Boolean) {}
+    suspend fun reactivateManually(exerciseId: String) {}
     val next: Flow<SessionPreview?>                 // null while the gate is not Open
     suspend fun preview(variant: SessionVariant): SessionPreview?
     /** Alternatives for the active session or most recently previewed variant. Orders stay

@@ -5,6 +5,9 @@ import tech.levian.body.model.SetRating
 
 /** Initial P1 prescription values. Rep ranges specific to an exercise live with its catalog row. */
 object EngineConfig {
+    const val barGrams = 20000
+    const val freeWeightStepGrams = 2500
+    const val machineStepGrams = 5000
     val fullMinutes = 55..70
     val shortMinutes = 25..25
     const val shortSlots = 3
@@ -23,6 +26,7 @@ object EngineConfig {
     const val warmupRestSeconds = 60
     const val firstLogRepsInReserve = 3
     val estimatedRir = mapOf(SetRating.EASY to 4, SetRating.OK to 2, SetRating.HARD to 1)
+    val resumeConfirmationAfter: Duration = Duration.ofHours(12)
     val painRepeatWindow: Duration = Duration.ofDays(14)
     const val painReturnDropPercent = 10
     const val bodyweightDropPercentPerStep = 5

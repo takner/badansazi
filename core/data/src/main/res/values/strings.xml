@@ -1,0 +1,29 @@
+<resources>
+    <string-array name="equipment_names">
+        <item>back_extension_bench|نیمکت فیله</item>
+        <item>barbell|هالتر</item>
+        <item>bench|نیمکت</item>
+        <item>cable|سیم‌کش</item>
+        <item>captains_chair|دستگاه زیرشکم</item>
+        <item>chest_machine|دستگاه پرس سینه</item>
+        <item>dumbbell|دمبل</item>
+        <item>hack_squat_machine|دستگاه هاک اسکوات</item>
+        <item>lat_pulldown_station|دستگاه لت</item>
+        <item>lateral_raise_machine|دستگاه نشر جانب</item>
+        <item>leg_extension_machine|دستگاه جلو پا</item>
+        <item>leg_press_machine|دستگاه پرس پا</item>
+        <item>lying_leg_curl_machine|دستگاه پشت پا خوابیده</item>
+        <item>parallel_bars|پارالل</item>
+        <item>pec_deck|دستگاه پروانه</item>
+        <item>pullup_bar|میلهٔ بارفیکس</item>
+        <item>rack|رک هالتر</item>
+        <item>seated_cable_row_station|دستگاه قایقی</item>
+        <item>seated_calf_machine|دستگاه ساق نشسته</item>
+        <item>seated_leg_curl_machine|دستگاه پشت پا نشسته</item>
+        <item>shoulder_machine|دستگاه پرس سرشانه</item>
+        <item>smith|دستگاه اسمیت</item>
+        <item>standing_calf_machine|دستگاه ساق ایستاده</item>
+        <item>treadmill|تردمیل</item>
+        <item>bike|دوچرخهٔ ثابت</item>
+    </string-array>
+</resources>

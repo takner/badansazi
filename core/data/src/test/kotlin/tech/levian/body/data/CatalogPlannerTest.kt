@@ -128,7 +128,9 @@ class CatalogPlannerTest {
             rules.assess(assessed.copy(answers = answers.copy(redFlags = answers.redFlags - flag))).gate)
         for (answer in listOf(null, HealthAnswer.YES, HealthAnswer.UNKNOWN)) {
             for (partial in listOf(answers.copy(relatedSurgery = answer), answers.copy(currentPain = answer))) {
-                assertEquals(TrainingGate.NeedsScreening, rules.assess(HealthScreening(partial)).gate)
+                val expected = if (answer == null) TrainingGate.NeedsScreening else TrainingGate.NeedsSpecialistLimits(
+                    emptySet(), partial.currentPain != HealthAnswer.NO, partial.relatedSurgery != HealthAnswer.NO)
+                assertEquals(expected, rules.assess(HealthScreening(partial)).gate)
             }
         }
         val changed = assessed.copy(clearanceDate = java.time.LocalDate.EPOCH)

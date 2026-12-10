@@ -2,7 +2,7 @@ package tech.levian.body.model
 
 import java.time.Instant
 
-enum class BackupFailure { WRONG_PASSWORD, CORRUPT, NEWER_SCHEMA, NO_SPACE, FILE_UNAVAILABLE, EMPTY_PASSWORD }
+enum class BackupFailure { WRONG_PASSWORD, CORRUPT, NEWER_SCHEMA, NO_SPACE, FILE_UNAVAILABLE, EMPTY_PASSWORD, UNAVAILABLE }
 data class BackupInfo(
     val createdAt: Instant, val sessionCount: Int, val setCount: Int, val photoCount: Int,
     val schemaVersion: Int, val appVersionCode: Int,
@@ -23,7 +23,7 @@ data class UpdateInfo(
     val versionCode: Int, val versionName: String, val apkUrl: String, val sha256: String,
     val sizeBytes: Long, val minSdk: Int, val notesFa: String, val releasedAt: Instant,
 )
-enum class UpdateFailure { NETWORK, INVALID_MANIFEST, UNTRUSTED_URL, INSUFFICIENT_SPACE, INCOMPLETE_DOWNLOAD }
+enum class UpdateFailure { NETWORK, INVALID_MANIFEST, UNTRUSTED_URL, INSUFFICIENT_SPACE, INCOMPLETE_DOWNLOAD, UNAVAILABLE }
 sealed interface UpdateCheck {
     data object UpToDate : UpdateCheck
     data class Available(val info: UpdateInfo) : UpdateCheck
