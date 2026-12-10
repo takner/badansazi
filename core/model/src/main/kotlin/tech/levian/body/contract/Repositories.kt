@@ -25,6 +25,8 @@ interface EquipmentRepository {
 }
 
 interface PlanRepository {
+    /** Answer the offer from the current preview before starting. False means unavailable or stale. */
+    suspend fun answerDeload(offer: DeloadOffer, accept: Boolean): Boolean = false
     /** Follow-up for a prior pain event. Repeated pain requires explicit manual reactivation. */
     suspend fun answerStillInPain(exerciseId: String, yes: Boolean) {}
     suspend fun reactivateManually(exerciseId: String) {}
@@ -36,6 +38,8 @@ interface PlanRepository {
 }
 
 interface SessionController {
+    /** Optional at the first work set. Logging a manually entered load always remains available. */
+    suspend fun answerDrop(at: SetPosition, question: DropQuestion, choice: DropChoice): LogResult = LogResult.Failed(LogFailure.WRONG_ACTION)
     val active: Flow<ActiveSession?>                // everything the session screen renders
     suspend fun start(variant: SessionVariant, swaps: Map<Int, String>): StartResult
     /** Copy the token from the last render. A retry of a committed token returns AlreadyLogged.

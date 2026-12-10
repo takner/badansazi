@@ -72,8 +72,11 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
         val version = manifest.getValue("schemaVersion").jsonPrimitive.int
         if (version > GYM_VERSION) throw InvalidBackup(BackupFailure.NEWER_SCHEMA)
         checkBackup(version >= 1)
-        // v1 -> v2 is additive: BackupLog, Photo and PhotoPart start empty, as in the Room migration.
-        val tables = if (version == 1) versionOneTables else backupTables
+        val tables = when (version) {
+            1 -> versionOneTables
+            2 -> versionTwoTables
+            else -> backupTables
+        }
         val counts = storage.decodeFromJsonElement<Map<String, Int>>(manifest.getValue("recordCounts"))
         val hashes = storage.decodeFromJsonElement<Map<String, String>>(manifest.getValue("sha256"))
         checkBackup(names == hashes.keys + "manifest.json" && counts.keys == tables.toSet() && counts.values.all { it >= 0 })

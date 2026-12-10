@@ -36,6 +36,7 @@ data class SetTarget(
     val loadGrams: Int?,                            // null = calibration, the owner enters it
     val reps: Int, val clusterPattern: List<Int>?,  // [2,2,2], or null for a normal set
     val reason: Reason,
+    val dropQuestion: DropQuestion? = null,
 )
 
 @Serializable
@@ -47,6 +48,9 @@ data class SessionPreview(
     val missedTrainingDate: java.time.LocalDate? = null,
     val warmup: WarmupPlan? = null,
     val painFollowUps: List<PainFollowUp> = emptyList(),
+    val dropAnswers: List<DropAnswer> = emptyList(),
+    val deloadOffer: DeloadOffer? = null,
+    val deload: DeloadCause? = null,
 )
 
 enum class PainFollowUpKind { ASK_IF_STILL_IN_PAIN, DISCUSS_REPEATED_PAIN_WITH_CLINICIAN }
@@ -71,12 +75,14 @@ enum class RedFlag {
     ADVISED_AGAINST_EXERCISE, RECENT_SURGERY_WITHOUT_CLEARANCE
 }
 
-/** P1 reasons. SUBSTITUTED takes ExerciseId(original), MOVEMENT_LIMIT takes Limit(tag),
- * MISSING_EQUIPMENT takes EquipmentType(id). Other codes have no arguments. */
+/** LARGE_STEP carries Reps. ABSENCE_RETURN and BODYWEIGHT_MINIMUM carry Days and Percent or Steps.
+ * DELOAD carries Cycle. At the minimum bodyweight load a reduction can also carry FewerRepsAllowed. */
 enum class ReasonCode {
     PLANNED, SHORT_SESSION, SUBSTITUTED, FIRST_LOG, LAST_COMPARABLE_SET,
     WARMUP, LIGHT_WARMUP, MISSING_EQUIPMENT, MOVEMENT_LIMIT, FLOOR_CONTACT,
-    PAIN_SUSPENSION, BODYWEIGHT_DISABLED, NO_ALLOWED_SUBSTITUTE, PAIN_RETURN, PAIN_RETURN_AT_MINIMUM
+    PAIN_SUSPENSION, BODYWEIGHT_DISABLED, NO_ALLOWED_SUBSTITUTE, PAIN_RETURN, PAIN_RETURN_AT_MINIMUM,
+    PROGRESS_STEP, BUILD_REPS, LARGE_STEP, HOLD_LOAD, ASSESSMENT_HOLD, ABSENCE_RETURN, BODYWEIGHT_MINIMUM,
+    REPEATED_MISS, KEEP_CHOSEN, LIGHTER_CHOSEN, DELOAD, RESUME_LOAD, CLUSTER_IN_PROGRESS
 }
 
 @Serializable
@@ -87,6 +93,18 @@ sealed interface ReasonArg {
     data class EquipmentType(val id: String) : ReasonArg
     @Serializable
     data class Limit(val tag: BioTag) : ReasonArg
+    @Serializable
+    data class Reps(val count: Int) : ReasonArg
+    @Serializable
+    data class Days(val count: Long) : ReasonArg
+    @Serializable
+    data class Percent(val value: Int) : ReasonArg
+    @Serializable
+    data class Steps(val count: Int) : ReasonArg
+    @Serializable
+    data class Cycle(val cause: DeloadCause) : ReasonArg
+    @Serializable
+    data object FewerRepsAllowed : ReasonArg
 }
 
 enum class HealthNotice { UNREVIEWED_RULES, DISCUSS_FASTING_WITH_CLINICIAN }

@@ -14,11 +14,14 @@ import tech.levian.body.model.HealthAnswer
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class GymMigrationTest {
-    @Test fun releasedVersionOneOpensWithOriginalRowsAndCurrentRoomIdentity() = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+    @Test fun versionOnePreservesOriginalRows() = migrate(1)
+    @Test fun versionTwoPreservesOriginalRows() = migrate(2)
+
+    private fun migrate(version: Int) = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
         val context = RuntimeEnvironment.getApplication()
         val name = "migration-test.db"
         context.deleteDatabase(name)
-        val schema = javaClass.getResourceAsStream("/tech.levian.body.data.GymDatabase/1.json")!!
+        val schema = javaClass.getResourceAsStream("/tech.levian.body.data.GymDatabase/$version.json")!!
             .bufferedReader().use { JSONObject(it.readText()).getJSONObject("database") }
         val path = context.getDatabasePath(name)
         path.parentFile!!.mkdirs()
@@ -34,7 +37,7 @@ class GymMigrationTest {
             val setup = schema.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) old.execSQL(setup.getString(i))
             old.execSQL("INSERT INTO AnswerRow VALUES('currentPain','UNKNOWN','2025-01-01T00:00:00Z')")
-            old.version = 1
+            old.version = version
         }
         val migrated = GymDatabase.open(context, name)
         try {
@@ -44,6 +47,7 @@ class GymMigrationTest {
             assertEquals(HealthAnswer.UNKNOWN, persisted.answer)
             assertEquals("2025-01-01T00:00:00Z", persisted.updatedAt)
             assertNull(migrated.gym().backupLog())
+            assertNull(migrated.gym().latestDeloadResponse())
             sql.query("SELECT name FROM sqlite_master WHERE type='table'").use { c ->
                 val tables = buildSet { while (c.moveToNext()) add(c.getString(0)) }
                 assertEquals(backupTables.toSet(), tables - setOf("android_metadata", "sqlite_sequence", "room_master_table"))

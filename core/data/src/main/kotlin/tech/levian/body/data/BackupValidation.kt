@@ -14,6 +14,10 @@ internal fun GymStore.validateBackup() {
     none("SELECT 1 FROM LimitRow WHERE specialist NOT IN (0,1)")
     none("SELECT 1 FROM ActiveCursor WHERE awaitingPain NOT IN (0,1)")
     none("SELECT 1 FROM BackupLog WHERE includedPhotos NOT IN (0,1)")
+    none("SELECT 1 FROM DeloadResponse d JOIN Workout w ON w.id=d.afterSessionId WHERE d.accepted NOT IN (0,1) OR w.status <> 'COMPLETED'")
+    sql.query("SELECT DISTINCT cause FROM DeloadResponse").use { rows ->
+        while (rows.moveToNext()) DeloadCause.valueOf(rows.getString(0))
+    }
     onboarding()
     screening()
     painStates()
@@ -51,6 +55,15 @@ internal fun GymStore.validateBackup() {
             val slots = plan.slots.map { it.order }.toSet()
             fun token(at: SetPosition) = checkBackup(at.sessionId == row.id && at.slotOrder in slots &&
                 at.setIndex >= 0 && (at.clusterPart ?: 0) >= 0 && at.revision >= 0)
+            checkBackup(plan.dropAnswers.map { it.at }.distinct().size == plan.dropAnswers.size)
+            for (answer in plan.dropAnswers) {
+                token(answer.at)
+                checkBackup(!answer.at.isWarmup && answer.at.setIndex == 0 && (answer.at.clusterPart ?: 0) == 0 &&
+                    answer.exerciseId.isNotBlank())
+                val options = answer.question
+                checkBackup(options.keep.sets > 0 && options.lighter.sets in 1..options.keep.sets &&
+                    options.keep.reps > 0 && options.lighter.reps > 0)
+            }
             dao.sets(row.id).forEach { log ->
                 val record = log.record()
                 token(record.position)

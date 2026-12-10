@@ -6,11 +6,15 @@ import tech.levian.body.model.*
 enum class BodyweightMode {
     ASSISTED, UNASSISTED, WEIGHTED;
 
-    fun matches(grams: Int) = when (this) {
-        ASSISTED -> grams < 0
-        UNASSISTED -> grams == 0
-        WEIGHTED -> grams > 0
+    companion object {
+        fun of(grams: Int) = when {
+            grams < 0 -> ASSISTED
+            grams > 0 -> WEIGHTED
+            else -> UNASSISTED
+        }
     }
+
+    fun matches(grams: Int) = this == of(grams)
 }
 
 private val sessionOrder = compareBy(SessionSummary::endedAt, SessionSummary::id)
@@ -43,8 +47,18 @@ fun roundDown(gear: Equipment, grams: Long): Int? {
     return listOfNotNull(grid, extra).maxOrNull()
 }
 
+fun nextUp(gear: Equipment, fromGrams: Int): Int? {
+    if (!gear.available) return null
+    val first = maxOf(fromGrams.toLong() + 1, gear.minGrams.toLong())
+    val grid = if (gear.stepGrams > 0 && first <= gear.maxGrams) {
+        val steps = (first - gear.minGrams + gear.stepGrams - 1) / gear.stepGrams
+        (gear.minGrams + steps * gear.stepGrams).takeIf { it <= gear.maxGrams }?.toInt()
+    } else null
+    return listOfNotNull(grid, gear.extraLoadsGrams.filter { it > fromGrams }.minOrNull()).minOrNull()
+}
+
 /** Each reduction in signed BW load moves down available steps, also when starting below zero. */
-private fun reducedLoad(gear: Equipment, load: LoadType, grams: Int, dropPercent: Int): Int? {
+internal fun reducedLoad(gear: Equipment, load: LoadType, grams: Int, dropPercent: Int): Int? {
     if (load != LoadType.BODYWEIGHT) return roundDown(gear, grams.toLong() * (100 - dropPercent) / 100)
     var current = grams
     repeat(dropPercent / EngineConfig.bodyweightDropPercentPerStep) {
