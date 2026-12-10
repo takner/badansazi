@@ -1,0 +1,89 @@
+package tech.levian.body.engine
+
+import tech.levian.body.model.*
+
+/** Signed extra load distinguishes assisted, unassisted and weighted bodyweight records. */
+enum class BodyweightMode {
+    ASSISTED, UNASSISTED, WEIGHTED;
+
+    fun matches(grams: Int) = when (this) {
+        ASSISTED -> grams < 0
+        UNASSISTED -> grams == 0
+        WEIGHTED -> grams > 0
+    }
+}
+
+private val sessionOrder = compareBy(SessionSummary::endedAt, SessionSummary::id)
+
+/** Use the requested set number in the most recent comparable execution, including actual edited reps.
+ * A shorter recent execution cannot fill a missing set number from an older one. */
+private fun lastComparable(slot: PlannedSlot, index: Int, history: List<SessionSummary>, mode: BodyweightMode?): SetRecord? {
+    fun matches(record: SetRecord): Boolean {
+        val grams = record.loadGrams ?: return false
+        return record.exerciseId == slot.exercise.id && record.equipmentId == slot.equipmentId &&
+            record.loadType == slot.exercise.loadType && record.status == SetStatus.DONE && !record.position.isWarmup &&
+            record.reps.size == (slot.clusterPattern?.size ?: 1) &&
+            (record.loadType != LoadType.BODYWEIGHT || mode == null || mode.matches(grams))
+    }
+
+    val latest = history.asSequence().filter { it.status != SessionStatus.ACTIVE && it.records.any(::matches) }
+        .maxWithOrNull(sessionOrder) ?: return null
+    return latest.records.filter { matches(it) && it.position.setIndex == index }
+        .maxWithOrNull(compareBy(SetRecord::loggedAt, SetRecord::id))
+}
+
+/** Downward rounding on the actual load grid, including irregular extras, without expanding that grid. */
+fun roundDown(gear: Equipment, grams: Long): Int? {
+    if (!gear.available) return null
+    val ceiling = minOf(grams, gear.maxGrams.toLong())
+    val grid = if (gear.stepGrams > 0 && ceiling >= gear.minGrams) {
+        (gear.minGrams + (ceiling - gear.minGrams) / gear.stepGrams * gear.stepGrams).toInt()
+    } else null
+    val extra = gear.extraLoadsGrams.filter { it <= grams }.maxOrNull()
+    return listOfNotNull(grid, extra).maxOrNull()
+}
+
+/** Each reduction in signed BW load moves down available steps, also when starting below zero. */
+private fun reducedLoad(gear: Equipment, load: LoadType, grams: Int, dropPercent: Int): Int? {
+    if (load != LoadType.BODYWEIGHT) return roundDown(gear, grams.toLong() * (100 - dropPercent) / 100)
+    var current = grams
+    repeat(dropPercent / EngineConfig.bodyweightDropPercentPerStep) {
+        current = roundDown(gear, current.toLong() - 1) ?: return roundDown(gear, current.toLong())
+    }
+    return current
+}
+
+/** A4 supplies the persisted slot, closed sessions and pain state. pendingLoad is the actual load
+ * already logged in the current cluster, which takes precedence over historical prefill. */
+fun workTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, history: List<SessionSummary>, gear: Equipment,
+    pain: PainState? = null, mode: BodyweightMode? = null, pendingLoad: Int? = null): SetTarget? {
+    if (!gear.available || gear.id != slot.equipmentId || gear.type != slot.exercise.equipmentType) return null
+    if (pain?.status == PainStatus.NEEDS_CHECK || pain?.status == PainStatus.SUSPENDED) return null
+    require(setIndex in 0 until slot.plannedSets)
+    val pattern = slot.clusterPattern
+    require(if (pattern == null) clusterPart == null else clusterPart != null && clusterPart in pattern.indices)
+    require(pendingLoad == null || (clusterPart != null && clusterPart > 0))
+    val firstReps = if (clusterPart == null) slot.exercise.repMin else requireNotNull(pattern)[clusterPart]
+    val previous = lastComparable(slot, setIndex, history, mode)?.takeUnless {
+        // The station may have lost its assistance attachment since the last execution.
+        slot.exercise.loadType == LoadType.BODYWEIGHT && requireNotNull(it.loadGrams) < 0 && roundDown(gear, -1) == null
+    }
+    val lastLoad = previous?.loadGrams
+    if (pain?.status == PainStatus.RETURNING && lastLoad != null) {
+        val reduced = reducedLoad(gear, slot.exercise.loadType, lastLoad, EngineConfig.painReturnDropPercent)
+        val reason = if (reduced == null || reduced == lastLoad) ReasonCode.PAIN_RETURN_AT_MINIMUM else ReasonCode.PAIN_RETURN
+        return SetTarget(pendingLoad ?: reduced, firstReps, pattern, Reason(reason))
+    }
+    return SetTarget(pendingLoad ?: lastLoad, previous?.reps?.get(clusterPart ?: 0) ?: firstReps, pattern,
+        Reason(if (previous == null) ReasonCode.FIRST_LOG else ReasonCode.LAST_COMPARABLE_SET))
+}
+
+internal fun rampTargets(exercise: Exercise, workGrams: Int?, gear: Equipment): List<SetTarget> {
+    val light = SetTarget(null, EngineConfig.ramp.first().reps, null, Reason(ReasonCode.LIGHT_WARMUP))
+    if (workGrams == null) return listOf(light)
+    val ramp = EngineConfig.ramp.mapNotNull { step ->
+        val load = reducedLoad(gear, exercise.loadType, workGrams, 100 - step.percent)
+        if (load == null || load >= workGrams) null else SetTarget(load, step.reps, null, Reason(ReasonCode.WARMUP))
+    }
+    return ramp.ifEmpty { listOf(light) }
+}

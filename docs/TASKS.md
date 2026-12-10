@@ -15,13 +15,13 @@ Upper A end to end first; the other three sessions are data plus tests on top of
 |---|---|---|---|---|
 | A1 | Gradle project, module graph, contract types, fakes, CI | section 3, CONTRACTS | - | done |
 | B1 | ~~HTML prototype~~ dropped: the owner wants the real app only | - | - | dropped |
-| A2 | Catalog, health rules, no-floor filter, planner, substitutes | HLT, CAT-01..04, CAT-07, PLN-01..05, 9.6, 9.7 | A1 | doing |
+| A2 | Catalog, health rules, no-floor filter, planner, substitutes | HLT, CAT-01..04, CAT-07, PLN-01..05, 9.6, 9.7 | A1 | done |
 | B2 | Design system in Compose: theme, RTL, digits, load label, buttons, timer | SES-06, section 12 | A1 | doing |
-| A3 | Media pipeline and source records for 40 exercises | CAT-05, CAT-06, section 13 | A1 | todo |
+| A3 | Media pipeline and source records for 40 exercises | CAT-05, CAT-06, section 13 | A1 | doing |
 | B3 | Onboarding, health, equipment, home, session preview | ONB, HLT, PLN | B2 | todo |
-| A4 | Room schema, session controller, crash-safe state, prefill, pain return | SES, PRG-05, 9.6, section 11 | A2 | todo |
+| A4 | Room schema, session controller, crash-safe state, prefill, pain return | SES, PRG-05, 9.6, section 11 | A2 | doing |
 | B4 | Active session, cluster flow, pain sheet, substitute sheet, summary | SES, TMR | B2 | doing |
-| A5 | Timer service, sound and vibration, permission fallback | TMR | A4 | todo |
+| A5 | Timer service, sound and vibration, permission fallback | TMR | A4 | doing |
 | B5 | Exercise page, history, settings, backup and update screens | CAT-07, SES-10, BAK, UPD | B3 | todo |
 | A6 | Encrypted backup, restore, migration tests | BAK | A4 | todo |
 | B6 | Static download site and `version.json` example | WEB-01, WEB-02, WEB-04 | - | todo |
@@ -48,14 +48,12 @@ condition in all three answer states (yes, no, unknown), every pair of condition
 PRD example J and the owner's case
 (no cable machine + overhead limit) are tests. `health_rules.json` keeps `reviewStatus: UNREVIEWED`.
 
-**A3.** The owner's PRD requires media that shows the full movement path, with a license to
-bundle it. Two-frame animations do not meet that, so mark them `releaseReady=false` and build
-the pipeline so licensed files can replace them without code changes. Start with the Upper A
-exercises. The owner accepted two-frame animations for the first gym test (2026-12-10), so
-missing licensed media does not block L2. Temporary source: `yuhonas/free-exercise-db` only. Look at each image pair and confirm it
-shows the right movement; matching by name is not enough. Deliver a contact sheet so the
-owner can check all 40. No exact name match was found for `machine_lateral_raise` and
-`hanging_knee_raise`: use the placeholder unless an image truly fits, and report it.
+**A3.** The owner decided on 2026-12-10 that GPT makes the animations. Worker A creates original
+looping animations that show the full movement path; nothing is copied from existing images,
+videos or characters. First a pilot of three exercises, then all 40 after the lead approves the
+look. Deliver a frame-by-frame contact sheet per exercise. The lead checks the form against the
+catalog cues before `releaseReady=true`. A wrong form is worse than a placeholder. This runs in
+its own clone beside Worker A's other tasks and only touches `tools/media/**` and the media assets.
 
 **A4.** Write the transaction and recovery tests first. The contract guarantees at the end
 of `CONTRACTS.md` are the acceptance list. Test a double tap, undo across a cluster, and
@@ -81,9 +79,7 @@ Do not add server or Traefik configuration.
 
 ## Waiting for the owner
 
-1. PRD section 16, mainly Q2 (which machines the gym has). Q1 (buying licensed animations)
-   is decided after the first gym test.
-   The defaults apply until answered.
+1. PRD section 16, mainly Q2 (which machines the gym has). The defaults apply until answered.
 2. A specialist to review the health content (Q5, task L0). Building continues without it, but
    the first real gym test does not start until it is done. The sheet to hand over is
    `docs/review/health-review-fa.pdf`. Its last page is personal: never commit a filled copy.

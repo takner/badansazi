@@ -1,0 +1,19 @@
+{
+  "reviewStatus": "UNREVIEWED",
+  "conditions": {
+    "LOWER_BACK": ["AXIAL", "HIP_HINGE", "HIGH_BRACING", "SPINAL_FLEXION"],
+    "NECK": ["AXIAL", "OVERHEAD"],
+    "SHOULDER": ["OVERHEAD", "SHOULDER_EXTENSION"],
+    "KNEE": ["DEEP_KNEE"],
+    "WRIST_ELBOW": ["GRIP"],
+    "HIGH_BP": ["HIGH_BRACING"],
+    "HERNIA": ["HIGH_BRACING", "AXIAL", "SPINAL_FLEXION"],
+    "PREGNANCY": [],
+    "KIDNEY": [],
+    "DIABETES": [],
+    "GLUCOSE_LOWERING_MED": [],
+    "EATING_DISORDER": []
+  },
+  "requiresClearance": ["PREGNANCY"],
+  "fastingNotice": ["DIABETES", "GLUCOSE_LOWERING_MED"]
+}
