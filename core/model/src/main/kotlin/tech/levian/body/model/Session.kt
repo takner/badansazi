@@ -1,9 +1,14 @@
+@file:kotlinx.serialization.UseSerializers(InstantText::class, DateText::class, TimeText::class, RangeText::class)
+
 package tech.levian.body.model
+
+import kotlinx.serialization.Serializable
 
 import java.time.Instant
 
 /** Copy this entire token from active state. All indices are zero-based. Revision
  * distinguishes a replacement from the previous exercise at the same slot and set. */
+@Serializable
 data class SetPosition(
     val sessionId: Long, val slotOrder: Int, val isWarmup: Boolean, val setIndex: Int,
     val clusterPart: Int?, val revision: Int = 0,
@@ -37,11 +42,13 @@ data class ActiveSession(
     val pendingClusterReps: List<Int>, val undoPosition: SetPosition?,
     /** Pain stops logging here until swap or skipSlot resolves this position. */
     val awaitingPainDecision: Boolean,
+    val resumeConfirmationRequired: Boolean = false,
 ) {
     val currentSlot get() = preview.slots.firstOrNull { it.order == position?.slotOrder }
 }
 
 /** Unfinished cluster parts remain visible in the summary and never add a working set. */
+@Serializable
 data class PartialCluster(val position: SetPosition, val exerciseId: String, val loadGrams: Int, val reps: List<Int>)
 
 data class SessionSummary(
@@ -66,7 +73,7 @@ sealed interface StartResult {
 }
 enum class LogFailure {
     SAVE_FAILED, WRONG_ACTION, INVALID_LOAD, INVALID_REPS, REST_RUNNING,
-    UNDO_EXPIRED, UNKNOWN_SET, SUBSTITUTE_UNAVAILABLE, PAIN_DECISION_REQUIRED
+    UNDO_EXPIRED, UNKNOWN_SET, SUBSTITUTE_UNAVAILABLE, PAIN_DECISION_REQUIRED, EXERCISE_UNAVAILABLE
 }
 sealed interface LogResult {
     data class Saved(val position: SetPosition) : LogResult

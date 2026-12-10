@@ -1,4 +1,10 @@
-plugins { alias(libs.plugins.android.library) }
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
+}
+
+room { schemaDirectory("$projectDir/schemas") }
 
 android {
     namespace = "tech.levian.body.data"
@@ -16,6 +22,9 @@ android {
 }
 
 dependencies {
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
+    implementation(libs.serialization.json)
     implementation(project(":core:model"))
     implementation(project(":core:engine"))
     testImplementation(libs.junit)

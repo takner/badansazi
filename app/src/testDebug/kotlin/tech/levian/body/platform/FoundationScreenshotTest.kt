@@ -20,6 +20,9 @@ class FoundationScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun foundationInPersian() {
+        compose.waitUntil { compose.onAllNodes(androidx.compose.ui.test.hasText("راه‌اندازی اولیه")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("انتخاب وضعیت آزمایشی").performClick()
+        compose.onNodeWithText("بالاتنه الف").performClick()
         compose.onNodeWithText("بالاتنه الف").assertExists()
         compose.onRoot().captureRoboImage("src/test/screenshots/foundation.png")
     }
@@ -27,6 +30,7 @@ class FoundationScreenshotTest {
     @Test
     @Config(qualifiers = "+night", fontScale = 1.3f)
     fun interruptedSessionAtLargeFont() {
+        compose.waitUntil { compose.onAllNodes(androidx.compose.ui.test.hasText("راه‌اندازی اولیه")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("انتخاب وضعیت آزمایشی").performClick()
         compose.onNodeWithText("جلسهٔ نیمه‌تمام").performClick()
         compose.onNodeWithText("ادامهٔ جلسه").assertExists()

@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.serialization)
     `java-library`
 }
 
@@ -10,5 +11,6 @@ kotlin {
 java.targetCompatibility = JavaVersion.VERSION_17
 
 dependencies {
+    implementation(libs.serialization.json)
     api(libs.coroutines)
 }

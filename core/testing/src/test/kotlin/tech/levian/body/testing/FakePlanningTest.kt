@@ -46,7 +46,7 @@ class FakePlanningTest {
             assertFalse(app.plan.next.first()!!.slots.any { BioTag.OVERHEAD in it.exercise.tags })
         }
         app.health.update(clear.copy(currentPain = HealthAnswer.UNKNOWN))
-        assertEquals(TrainingGate.NeedsScreening, app.health.gate.first())
+        assertEquals(TrainingGate.NeedsSpecialistLimits(emptySet(), currentPain = true), app.health.gate.first())
         app.health.update(HealthAnswers())
         assertEquals(TrainingGate.NeedsScreening, app.health.gate.first())
         assertNull(app.plan.next.first())

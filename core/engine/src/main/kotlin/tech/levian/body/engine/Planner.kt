@@ -95,6 +95,13 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
             slots.firstOrNull()?.let { warmup(it, filters, history) }, followUps)
     }
 
+    fun canPerform(slot: PlannedSlot, inputs: PlanInputs): Boolean {
+        val filters = openFilters(inputs) ?: return false
+        return filters.exclude(slot.exercise) == null &&
+            inputs.equipment.any { it.id == slot.equipmentId && it.available && it.type == slot.exercise.equipmentType } &&
+            (slot.clusterPattern == null || (inputs.clusters && filters.health.allowClustersAndLoadIncrease))
+    }
+
     fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
         val filters = openFilters(inputs) ?: return emptyList()
         return alternatives(plan, order, filters)

@@ -26,7 +26,8 @@ data class HealthRules(
             screening.clearanceDate == null && (flags.isNotEmpty() || pregnancy) -> TrainingGate.Blocked(flags, pregnancy)
             !answers.complete -> TrainingGate.NeedsScreening
             !specialist && (answers.currentPain != HealthAnswer.NO || answers.relatedSurgery != HealthAnswer.NO) ->
-                TrainingGate.NeedsScreening
+                TrainingGate.NeedsSpecialistLimits(pending, answers.currentPain != HealthAnswer.NO,
+                    answers.relatedSurgery != HealthAnswer.NO)
             reviewStatus == ReviewStatus.UNREVIEWED && pending.isNotEmpty() -> TrainingGate.NeedsSpecialistLimits(pending)
             else -> TrainingGate.Open
         }

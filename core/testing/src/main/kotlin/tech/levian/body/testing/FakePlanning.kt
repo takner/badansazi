@@ -13,8 +13,9 @@ internal fun HealthScreening.gate(): TrainingGate {
     if (clearanceDate == null && (flags.isNotEmpty() || pregnancy)) return TrainingGate.Blocked(flags, pregnancy)
     if (!answers.complete) return TrainingGate.NeedsScreening
     if (!specialistAssessmentCurrent &&
-        (answers.relatedSurgery == HealthAnswer.UNKNOWN || answers.currentPain == HealthAnswer.UNKNOWN)) {
-        return TrainingGate.NeedsScreening
+        (answers.relatedSurgery != HealthAnswer.NO || answers.currentPain != HealthAnswer.NO)) {
+        return TrainingGate.NeedsSpecialistLimits(unassessed(), answers.currentPain != HealthAnswer.NO,
+            answers.relatedSurgery != HealthAnswer.NO)
     }
     val pending = unassessed()
     return if (pending.isEmpty()) TrainingGate.Open else TrainingGate.NeedsSpecialistLimits(pending)

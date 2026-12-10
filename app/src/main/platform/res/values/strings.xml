@@ -1,0 +1,11 @@
+<resources>
+    <string name="real_data">داده‌های خودم</string>
+    <string name="timer_channel">زمان استراحت</string>
+    <string name="timer_in_app">تایمر در برنامه فعال است. برای دیدن شمارش و دریافت هشدار با صفحهٔ خاموش، اعلان را روشن کن.</string>
+    <string name="timer_restricted">اندروید فعلاً هشدار پس‌زمینه را محدود کرده است. تایمر در برنامه فعال است.</string>
+    <string name="timer_enable">فعال کردن اعلان تایمر</string>
+    <string name="timer_settings">تنظیمات استراحت</string>
+    <string name="timer_sound">صدای پایان استراحت</string>
+    <string name="timer_vibration">لرزش پایان استراحت</string>
+    <string name="timer_done">تأیید</string>
+</resources>

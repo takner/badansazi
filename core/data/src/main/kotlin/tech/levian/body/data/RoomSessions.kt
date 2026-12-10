@@ -1,0 +1,250 @@
+package tech.levian.body.data
+
+import android.database.sqlite.SQLiteException
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import tech.levian.body.contract.SessionController
+import tech.levian.body.engine.*
+import tech.levian.body.model.*
+
+internal class RoomSessions(private val store: GymStore) : SessionController {
+    private val dao = store.dao
+    private val clock = store.clock
+
+    private fun render(): ActiveSession? {
+        val cursor = dao.cursor() ?: return null
+        val workout = dao.workout(cursor.sessionId)
+        val plan = workout.plan.unpack<SessionPreview>()
+        val started = Instant.parse(workout.startedAt)
+        val records = dao.sets(workout.id).map(SetLog::record)
+        val events = dao.pain(workout.id).map(PainRow::event)
+        val lastActivity = maxOf(started, records.maxOfOrNull { it.loggedAt } ?: started,
+            events.maxOfOrNull { it.createdAt } ?: started)
+        return ActiveSession(workout.id, started, plan, cursor.position?.unpack(),
+            store.target(cursor, plan), records, events,
+            cursor.pendingReps?.unpack() ?: emptyList(), cursor.undoToken?.unpack(), cursor.awaitingPain,
+            clock.instant() >= lastActivity.plus(EngineConfig.resumeConfirmationAfter))
+    }
+
+    private val snapshot = store.observe("Workout", "ActiveCursor", "SetLog", "PainRow", "ProfileRow",
+        "EquipmentRow", "ScreeningRow", "ExercisePain", read = ::render)
+    override val active: Flow<ActiveSession?> = combine(snapshot, StoredTimer(store).state) { session, timer ->
+        if (session?.undoPosition != null && timer !is TimerState.Running) session.copy(undoPosition = null) else session
+    }
+
+    override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>): StartResult = try {
+        store.transaction {
+            val inputs = store.inputs()
+            val gate = store.data.healthRules.assess(inputs.screening).gate
+            if (gate != TrainingGate.Open) return@transaction StartResult.GateClosed(gate)
+            dao.cursor()?.let { return@transaction StartResult.AlreadyActive(it.sessionId) }
+            val step = store.onboarding().currentStep
+            if (step != OnboardingStep.COMPLETE) return@transaction StartResult.OnboardingIncomplete(step)
+            var plan = requireNotNull(store.preview(variant))
+            if (plan.slots.isEmpty()) return@transaction StartResult.NoAllowedExercises
+            for ((order, id) in swaps.toSortedMap()) {
+                val replacement = store.planner.replacement(plan, order, id, inputs)
+                    ?: return@transaction StartResult.InvalidSwap(order)
+                plan = plan.replace(replacement)
+            }
+            if (swaps.isNotEmpty()) plan = plan.copy(warmup = store.warmup(plan, inputs))
+            val id = dao.insert(Workout(startedAt = clock.instant().toString(), type = plan.type, variant = plan.variant, plan = plan.pack(),
+                plannedWorkSets = plan.slots.sumOf { it.plannedSets }))
+            dao.insert(ActiveCursor(sessionId = id, position = initial(id, plan.slots.first(), plan.warmup != null).pack()))
+            StartResult.Started(id)
+        }
+    } catch (_: SQLiteException) { StartResult.SaveFailed }
+
+    private fun initial(id: Long, slot: PlannedSlot, warmup: Boolean) =
+        SetPosition(id, slot.order, warmup, 0, if (warmup) null else slot.clusterPattern?.let { 0 })
+
+    private fun SessionPreview.replace(slot: PlannedSlot) =
+        copy(slots = slots.map { if (it.order == slot.order) slot else it })
+
+    private fun SessionPreview.nextSlot(at: SetPosition) =
+        slots.firstOrNull { it.order > at.slotOrder }?.let { initial(at.sessionId, it, false) }
+
+    private fun advance(at: SetPosition, slot: PlannedSlot, plan: SessionPreview): SetPosition? {
+        val part = at.clusterPart
+        return when {
+            at.isWarmup && at.setIndex < requireNotNull(plan.warmup).ramp.lastIndex -> at.copy(setIndex = at.setIndex + 1)
+            at.isWarmup -> at.copy(isWarmup = false, setIndex = 0, clusterPart = slot.clusterPattern?.let { 0 })
+            part != null && part < requireNotNull(slot.clusterPattern).lastIndex -> at.copy(clusterPart = part + 1)
+            at.setIndex + 1 < slot.plannedSets -> at.copy(setIndex = at.setIndex + 1, clusterPart = slot.clusterPattern?.let { 0 })
+            else -> plan.nextSlot(at)
+        }
+    }
+
+    private fun reject(cursor: ActiveCursor?, at: SetPosition): LogResult? = when {
+        dao.logged(at.sessionId, at.pack()) -> LogResult.AlreadyLogged(at)
+        cursor?.position != at.pack() -> LogResult.StalePosition(cursor?.position?.unpack())
+        else -> null
+    }
+
+    private suspend fun write(block: () -> LogResult): LogResult = try {
+        store.transaction(block)
+    } catch (_: SQLiteException) { LogResult.Failed(LogFailure.SAVE_FAILED) }
+
+    private suspend fun atPosition(at: SetPosition, action: (ActiveCursor, SessionPreview, PlannedSlot) -> LogResult) =
+        write {
+            val cursor = dao.cursor()
+            reject(cursor, at)?.let { return@write it }
+            val plan = dao.workout(at.sessionId).plan.unpack<SessionPreview>()
+            action(requireNotNull(cursor), plan, plan.slots.single { it.order == at.slotOrder })
+        }
+
+    private enum class Action { NORMAL, WARMUP, PART, LAST }
+    override suspend fun logSet(at: SetPosition, loadGrams: Int, reps: Int, rating: SetRating) =
+        log(at, loadGrams, reps, rating, Action.NORMAL)
+    override suspend fun logWarmup(at: SetPosition, loadGrams: Int, reps: Int) =
+        log(at, loadGrams, reps, null, Action.WARMUP)
+    override suspend fun logClusterPart(at: SetPosition, loadGrams: Int, reps: Int) =
+        log(at, loadGrams, reps, null, Action.PART)
+    override suspend fun finishCluster(at: SetPosition, loadGrams: Int, reps: Int, rating: SetRating) =
+        log(at, loadGrams, reps, rating, Action.LAST)
+
+    private suspend fun log(at: SetPosition, grams: Int, reps: Int, rating: SetRating?, action: Action) =
+        atPosition(at) { cursor, plan, slot ->
+            val expected = when {
+                at.isWarmup -> Action.WARMUP
+                at.clusterPart == null -> Action.NORMAL
+                at.clusterPart == slot.clusterPattern?.lastIndex -> Action.LAST
+                else -> Action.PART
+            }
+            val now = clock.instant()
+            val error = when {
+                cursor.awaitingPain -> LogFailure.PAIN_DECISION_REQUIRED
+                expected != action -> LogFailure.WRONG_ACTION
+                cursor.running(now) -> LogFailure.REST_RUNNING
+                reps < 0 || (reps == 0 && at.clusterPart == null) -> LogFailure.INVALID_REPS
+                grams < 0 && slot.exercise.loadType != LoadType.BODYWEIGHT -> LogFailure.INVALID_LOAD
+                cursor.pendingLoad != null && grams != cursor.pendingLoad -> LogFailure.INVALID_LOAD
+                !store.planner.canPerform(slot, store.inputs()) -> LogFailure.EXERCISE_UNAVAILABLE
+                else -> null
+            }
+            if (error != null) return@atPosition LogResult.Failed(error)
+            val parts = cursor.pendingReps?.unpack<List<Int>>().orEmpty() + reps
+            val token = at.pack()
+            if (action != Action.PART) {
+                val suggested = store.target(cursor, plan)
+                dao.insert(SetLog(sessionId = at.sessionId, token = token, exerciseId = slot.exercise.id,
+                    equipmentId = slot.equipmentId, loadType = slot.exercise.loadType, loadGrams = grams,
+                    reps = parts.pack(), rating = rating, estimatedRir = rating?.let(EngineConfig.estimatedRir::getValue),
+                    status = SetStatus.DONE, loggedAt = now.toString(), suggestedLoadGrams = suggested?.loadGrams,
+                    suggestedReps = suggested?.reps, reasonCode = suggested?.reason?.code))
+            }
+            val (kind, seconds) = when (action) {
+                Action.PART -> TimerKind.CLUSTER_INTRA to requireNotNull(slot.intraClusterSeconds)
+                Action.LAST -> TimerKind.CLUSTER_INTER to slot.restSeconds
+                Action.WARMUP -> TimerKind.REST to EngineConfig.warmupRestSeconds
+                Action.NORMAL -> TimerKind.REST to slot.restSeconds
+            }
+            dao.put(LogReceipt(at.sessionId, token))
+            dao.update(cursor.copy(position = advance(at, slot, plan)?.pack(),
+                pendingReps = parts.pack().takeIf { action == Action.PART }, pendingLoad = grams.takeIf { action == Action.PART },
+                timerKind = kind, endsAt = now.plusSeconds(seconds.toLong()).toString(),
+                undoToken = token, previousTimerKind = cursor.timerKind, previousEndsAt = cursor.endsAt,
+                previousPendingLoad = cursor.pendingLoad, previousPendingReps = cursor.pendingReps))
+            LogResult.Saved(at)
+        }
+
+    override suspend fun undo(at: SetPosition) = write {
+        val cursor = dao.cursor()
+        val token = at.pack()
+        if (cursor == null || cursor.undoToken != token || !cursor.running(clock.instant()))
+            return@write LogResult.Failed(LogFailure.UNDO_EXPIRED)
+        dao.undoSet(at.sessionId, token)
+        dao.forget(at.sessionId, token)
+        dao.update(cursor.withoutUndo().copy(position = token, timerKind = cursor.previousTimerKind,
+            endsAt = cursor.previousEndsAt, pendingReps = cursor.previousPendingReps, pendingLoad = cursor.previousPendingLoad))
+        LogResult.Saved(at)
+    }
+
+    private suspend fun changeSet(id: Long, change: (SetLog) -> LogFailure?): LogResult = write {
+        val cursor = dao.cursor()
+        val record = dao.record(id)
+        if (cursor == null || record == null || record.sessionId != cursor.sessionId) return@write LogResult.Failed(LogFailure.UNKNOWN_SET)
+        change(record)?.let { return@write LogResult.Failed(it) }
+        dao.update(cursor.withoutUndo())
+        LogResult.Saved(record.token.unpack())
+    }
+    override suspend fun editSet(setId: Long, loadGrams: Int, reps: List<Int>, rating: SetRating) = changeSet(setId) { old ->
+        when {
+            old.status != SetStatus.DONE || old.token.unpack<SetPosition>().isWarmup -> LogFailure.WRONG_ACTION
+            loadGrams < 0 && old.loadType != LoadType.BODYWEIGHT -> LogFailure.INVALID_LOAD
+            reps.size != old.reps.unpack<List<Int>>().size || reps.any { it < 0 } || reps.singleOrNull() == 0 -> LogFailure.INVALID_REPS
+            else -> {
+                dao.update(old.copy(loadGrams = loadGrams, reps = reps.pack(), rating = rating, estimatedRir = EngineConfig.estimatedRir[rating]))
+                null
+            }
+        }
+    }
+    override suspend fun deleteSet(setId: Long) = changeSet(setId) { dao.deleteSet(it.id); null }
+
+    private fun skipRemaining(at: SetPosition, slot: PlannedSlot, status: SetStatus, now: Instant) {
+        val start = if (at.isWarmup) 0 else at.setIndex
+        for (index in start until slot.plannedSets) {
+            val point = at.copy(isWarmup = false, setIndex = index, clusterPart = null)
+            dao.insert(SetLog(sessionId = at.sessionId, token = point.pack(), exerciseId = slot.exercise.id,
+                equipmentId = slot.equipmentId, loadType = slot.exercise.loadType, loadGrams = null, reps = "[]",
+                rating = null, estimatedRir = null, status = status, loggedAt = now.toString()))
+        }
+    }
+    override suspend fun reportPain(at: SetPosition, area: BodyArea, noteFa: String?) = store.transaction {
+        val cursor = dao.cursor()
+        if (reject(cursor, at) != null) return@transaction emptyList()
+        requireNotNull(cursor)
+        val plan = dao.workout(at.sessionId).plan.unpack<SessionPreview>()
+        if (!cursor.awaitingPain) {
+            val now = clock.instant()
+            val slot = plan.slots.single { it.order == at.slotOrder }
+            dao.insert(PainRow(sessionId = at.sessionId, token = at.pack(), exerciseId = slot.exercise.id,
+                area = area, noteFa = noteFa, createdAt = now.toString()))
+            store.changePain(slot.exercise.id) { it.report(now) }
+            skipRemaining(at, slot, SetStatus.SKIPPED_PAIN, now)
+            dao.update(ActiveCursor(sessionId = at.sessionId, position = at.copy(revision = at.revision + 1).pack(), awaitingPain = true))
+        }
+        store.planner.substitutes(plan, at.slotOrder, store.inputs())
+    }
+
+    override suspend fun swap(at: SetPosition, exerciseId: String) = atPosition(at) { _, plan, _ ->
+        val inputs = store.inputs()
+        val replacement = store.planner.replacement(plan, at.slotOrder, exerciseId, inputs)
+            ?: return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
+        var changed = plan.replace(replacement)
+        if (at.isWarmup) changed = changed.copy(warmup = store.warmup(changed, inputs))
+        val point = when {
+            at.isWarmup -> initial(at.sessionId, replacement, changed.warmup != null).copy(revision = at.revision + 1)
+            at.setIndex >= replacement.plannedSets -> plan.nextSlot(at)
+            else -> at.copy(revision = at.revision + 1, clusterPart = replacement.clusterPattern?.let { 0 })
+        }
+        dao.update(dao.workout(at.sessionId).copy(plan = changed.pack(), plannedWorkSets = changed.slots.sumOf { it.plannedSets }))
+        dao.update(ActiveCursor(sessionId = at.sessionId, position = point?.pack()))
+        LogResult.Saved(at)
+    }
+    override suspend fun skipSlot(at: SetPosition) = atPosition(at) { cursor, plan, slot ->
+        if (!cursor.awaitingPain) skipRemaining(at, slot, SetStatus.SKIPPED, clock.instant())
+        dao.update(ActiveCursor(sessionId = at.sessionId, position = plan.nextSlot(at)?.pack()))
+        LogResult.Saved(at)
+    }
+
+    override suspend fun finish(): SessionSummary = store.transaction {
+        val cursor = dao.cursor() ?: return@transaction store.summary(dao.closed().first())
+        val workout = dao.workout(cursor.sessionId)
+        val plan = workout.plan.unpack<SessionPreview>()
+        val done = dao.sets(workout.id).map(SetLog::record).filter { !it.position.isWarmup && it.status == SetStatus.DONE }
+        done.map { it.exerciseId }.distinct().forEach { id -> store.changePain(id, PainState::finishReturn) }
+        val partial = cursor.pendingReps?.let {
+            val point = requireNotNull(cursor.position).unpack<SetPosition>()
+            PartialCluster(point, plan.slots.single { slot -> slot.order == point.slotOrder }.exercise.id,
+                requireNotNull(cursor.pendingLoad), it.unpack())
+        }
+        val closed = workout.copy(endedAt = clock.instant().toString(),
+            status = if (done.size * 2 >= workout.plannedWorkSets) SessionStatus.COMPLETED else SessionStatus.INCOMPLETE,
+            unfinishedCluster = partial?.pack())
+        dao.update(closed)
+        dao.clearCursor()
+        store.summary(closed)
+    }
+}

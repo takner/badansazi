@@ -1,0 +1,245 @@
+package tech.levian.body.data
+
+import java.time.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import tech.levian.body.model.*
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SessionRecoveryTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val clock = Clock.fixed(Instant.parse("2026-01-02T10:00:00Z"), ZoneOffset.UTC)
+    private val name = "recovery-test.db"
+    private lateinit var db: GymDatabase
+    private lateinit var gym: GymRepositories
+    private fun open(at: Clock = clock) {
+        db = GymDatabase.open(context, name)
+        gym = GymRepositories(db, TrainingData.load(context.assets), at)
+    }
+    @Before fun setUp() = runBlocking {
+        context.deleteDatabase(name)
+        open()
+        val data = TrainingData.load(context.assets)
+        val gear = data.exercises.flatMap { it.requiredEquipmentTypes }.distinct().map {
+            Equipment(it, it, it, true, 2500, 0, 100000)
+        }
+        gym.save(OnboardingAnswer.Disclaimer(clock.instant()))
+        gym.save(OnboardingAnswer.Profile(GoalType.PERFORMANCE, 30, Experience.INTERMEDIATE, 60))
+        gym.update(HealthAnswers(HealthTag.entries.associateWith { HealthAnswer.NO },
+            RedFlag.entries.associateWith { HealthAnswer.NO }, HealthAnswer.NO, HealthAnswer.NO))
+        gym.save(OnboardingAnswer.Gym(gear, DumbbellEntryMode.PER_HAND))
+        gym.save(OnboardingAnswer.TrainingStyle(true, true))
+        gym.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.FRIDAY), LocalTime.NOON, true))
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap()) is StartResult.Started)
+    }
+    @After fun close() { db.close() }
+    private suspend fun session() = requireNotNull(gym.active.first())
+    private suspend fun position() = requireNotNull(session().position)
+    private suspend fun warmup() {
+        while (position().isWarmup) {
+            val at = position()
+            assertEquals(LogResult.Saved(at), gym.logWarmup(at, 10000, 8))
+            gym.timer.skip()
+        }
+    }
+    private suspend fun part(): SetPosition {
+        val at = position()
+        assertEquals(LogResult.Saved(at), gym.logClusterPart(at, 40000, 2))
+        return at
+    }
+
+    @Test fun racingTapsAndStaleTokenCannotFillNextPart() = runBlocking {
+        warmup()
+        val at = position()
+        val results = List(2) { async(Dispatchers.Default) { gym.logClusterPart(at, 40000, 2) } }.awaitAll()
+        assertEquals(setOf(LogResult.Saved(at), LogResult.AlreadyLogged(at)), results.toSet())
+        val before = session()
+        assertEquals(listOf(2), before.pendingClusterReps)
+        assertEquals(LogResult.StalePosition(before.position), gym.skipSlot(at.copy(revision = 99)))
+        assertEquals(before, session())
+    }
+
+    @Test fun reopenedDatabaseRecoversPartialClusterDeadlineAndUndoAcrossFinalPart() = runBlocking {
+        warmup()
+        part()
+        gym.timer.skip()
+        val middle = part()
+        val before = session()
+        val deadline = TimerState.Running(TimerKind.CLUSTER_INTRA, clock.instant().plusSeconds(20))
+        db.close()
+        open()
+        assertEquals(before, session())
+        assertEquals(deadline, gym.timer.state.first())
+        assertEquals(LogResult.AlreadyLogged(middle), gym.logClusterPart(middle, 40000, 2))
+        gym.timer.skip()
+        val last = position()
+        assertEquals(LogResult.Saved(last), gym.finishCluster(last, 40000, 1, SetRating.OK))
+        assertEquals(listOf(2, 2, 1), session().records.last().reps)
+        assertEquals(TimerState.Running(TimerKind.CLUSTER_INTER, clock.instant().plusSeconds(150)), gym.timer.state.first())
+        db.close()
+        open()
+        assertEquals(LogResult.Saved(last), gym.undo(last))
+        assertEquals(last, position())
+        assertEquals(listOf(2, 2), session().pendingClusterReps)
+        assertTrue(session().records.all { it.position.isWarmup })
+        assertEquals(TimerState.Idle, gym.timer.state.first())
+    }
+
+    @Test fun adjustmentsAndSkipSurviveReopeningWithoutRestartingTheCountdown() = runBlocking {
+        val at = position()
+        gym.logWarmup(at, 10000, 8)
+        gym.timer.adjust(30)
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(70)))
+        assertEquals(TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(90)), gym.timer.state.first())
+        gym.timer.adjust(-30)
+        assertEquals(TimerState.Finished(TimerKind.REST), gym.timer.state.first())
+        assertNull(session().undoPosition)
+        gym.timer.skip()
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(80)))
+        assertEquals(TimerState.Idle, gym.timer.state.first())
+        assertEquals(1, session().records.size)
+    }
+
+    @Test fun expiredDeadlineAndResumePromptUseTheReopenedClock() = runBlocking {
+        val at = position()
+        gym.logWarmup(at, 10000, 8)
+        db.close()
+        open(Clock.offset(clock, Duration.ofHours(12)))
+        assertTrue(session().resumeConfirmationRequired)
+        assertNull(session().undoPosition)
+        assertEquals(TimerState.Finished(TimerKind.REST), gym.timer.state.first())
+        assertEquals(LogResult.Failed(LogFailure.UNDO_EXPIRED), gym.undo(at))
+    }
+
+    @Test fun abortedCursorWriteRollsBackSetReceiptAndTimer() = runBlocking {
+        val at = position()
+        val before = session()
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL("CREATE TRIGGER fail_cursor BEFORE UPDATE ON ActiveCursor BEGIN SELECT RAISE(ABORT,'test failure'); END")
+        assertEquals(LogResult.Failed(LogFailure.SAVE_FAILED), gym.logWarmup(at, 10000, 8))
+        db.close()
+        open()
+        assertEquals(before, session())
+        assertEquals(TimerState.Idle, gym.timer.state.first())
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_cursor")
+        assertEquals(LogResult.Saved(at), gym.logWarmup(at, 10000, 8))
+    }
+
+    private suspend fun cluster() {
+        part()
+        gym.timer.skip()
+        part()
+        gym.timer.skip()
+        val last = position()
+        assertEquals(LogResult.Saved(last), gym.finishCluster(last, 40000, 1, SetRating.OK))
+    }
+
+    @Test fun editedTotalsAndCompletionAtHalfSurviveRestartAndAdvanceCycleOnlyOnce() = runBlocking {
+        gym.finish()
+        val gear = gym.equipment.first().filter { it.type in setOf("barbell", "rack", "bench") }
+        gym.save(OnboardingAnswer.Gym(gear, DumbbellEntryMode.PER_HAND))
+        for (count in 1..2) {
+            assertTrue(gym.start(SessionVariant.FULL, emptyMap()) is StartResult.Started)
+            warmup()
+            repeat(count) {
+                cluster()
+                gym.timer.skip()
+            }
+            val record = session().records.last()
+            val position = position()
+            assertEquals(LogResult.Saved(record.position), gym.editSet(record.id, 40000, listOf(2, 1, 1), SetRating.EASY))
+            assertEquals(position, position())
+            val summary = gym.finish()
+            assertEquals(4, summary.plannedWorkSets)
+            assertEquals(count, summary.doneWorkSets)
+            assertEquals(count * 5 - 1, summary.workReps)
+            assertEquals(if (count == 2) SessionStatus.COMPLETED else SessionStatus.INCOMPLETE, summary.status)
+            db.close()
+            open()
+            assertEquals(summary, gym.finish())
+            assertEquals(summary, gym.sessions.first().first())
+            assertEquals(if (count == 2) SessionType.LOWER_A else SessionType.UPPER_A, gym.next.first()!!.type)
+        }
+    }
+
+    @Test fun gateEquipmentAndLimitsAreReadInsideSessionActions() = runBlocking {
+        warmup()
+        val at = position()
+        val original = session().currentSlot!!.exercise.id
+        val gear = gym.equipment.first().single { it.type == "rack" }
+        gym.update(gear.copy(available = false))
+        assertNull(session().target)
+        assertEquals(LogResult.Failed(LogFailure.EXERCISE_UNAVAILABLE), gym.logClusterPart(at, 40000, 2))
+        assertFalse(gym.substitutes(SessionType.UPPER_A, at.slotOrder).any { "rack" in it.requiredEquipmentTypes })
+        gym.setMovementLimits(setOf(BioTag.OVERHEAD), false, null)
+        assertFalse(gym.reportPain(at, BodyArea.OTHER, null).any { BioTag.OVERHEAD in it.tags || it.id == original })
+        gym.finish()
+        val answers = gym.screening.first().answers.copy(relatedSurgery = HealthAnswer.UNKNOWN)
+        gym.update(answers)
+        db.close()
+        open()
+        val closed = TrainingGate.NeedsSpecialistLimits(emptySet(), relatedSurgery = true)
+        assertEquals(closed, gym.gate.first())
+        assertEquals(StartResult.GateClosed(closed), gym.start(SessionVariant.FULL, emptyMap()))
+        assertNull(gym.preview(SessionVariant.SHORT))
+        assertEquals(answers, gym.state.first().health!!.answers)
+    }
+
+    @Test fun ordinarySetPrefillUsesActualEditedLoadAndRepsForSameStation() = runBlocking {
+        gym.finish()
+        gym.save(OnboardingAnswer.TrainingStyle(true, false))
+        gym.start(SessionVariant.SHORT, emptyMap())
+        warmup()
+        assertNull(session().target!!.loadGrams)
+        val at = position()
+        assertEquals(LogResult.Saved(at), gym.logSet(at, 21000, 8, SetRating.OK))
+        val id = session().records.last().id
+        assertEquals(LogResult.Saved(at), gym.editSet(id, 22000, listOf(9), SetRating.EASY))
+        gym.finish()
+        gym.start(SessionVariant.SHORT, emptyMap())
+        warmup()
+        assertEquals(22000, session().target!!.loadGrams)
+        assertEquals(9, session().target!!.reps)
+        val repeat = position()
+        gym.logSet(repeat, 22000, 9, SetRating.HARD)
+        assertEquals(LogResult.Saved(repeat), gym.deleteSet(session().records.last().id))
+        assertEquals(LogResult.AlreadyLogged(repeat), gym.logSet(repeat, 22000, 9, SetRating.HARD))
+        assertEquals(0, gym.finish().doneWorkSets)
+    }
+
+    @Test fun painRequiresExplicitReturnAndReducesComparableLoadAfterReopening() = runBlocking {
+        warmup()
+        part()
+        gym.timer.skip()
+        part()
+        gym.timer.skip()
+        gym.finishCluster(position(), 40000, 1, SetRating.OK)
+        val exercise = session().currentSlot!!.exercise.id
+        val alternatives = gym.reportPain(position(), BodyArea.SHOULDER, null)
+        assertFalse(alternatives.any { it.id == exercise })
+        assertTrue(session().awaitingPainDecision)
+        assertEquals(2, gym.finish().skippedPainSets)
+        db.close()
+        open()
+        assertFalse(gym.preview(SessionVariant.SHORT)!!.slots.any { it.exercise.id == exercise })
+        gym.answerStillInPain(exercise, true)
+        assertFalse(gym.preview(SessionVariant.SHORT)!!.slots.any { it.exercise.id == exercise })
+        gym.answerStillInPain(exercise, false)
+        gym.start(SessionVariant.SHORT, emptyMap())
+        warmup()
+        assertEquals(exercise, session().currentSlot!!.exercise.id)
+        assertEquals(35000, session().target!!.loadGrams)
+        assertEquals(ReasonCode.PAIN_RETURN, session().target!!.reason.code)
+    }
+}

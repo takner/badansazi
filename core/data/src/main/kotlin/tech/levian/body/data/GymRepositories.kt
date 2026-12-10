@@ -1,0 +1,128 @@
+package tech.levian.body.data
+
+import android.content.Context
+import java.time.*
+import kotlinx.coroutines.flow.*
+import tech.levian.body.contract.*
+import tech.levian.body.engine.*
+import tech.levian.body.model.*
+
+internal class GymRepositories(private val store: GymStore) : OnboardingRepository, HealthRepository,
+    EquipmentRepository, PlanRepository, SessionController by RoomSessions(store), HistoryRepository {
+    constructor(db: GymDatabase, data: TrainingData, clock: Clock) : this(GymStore(db, data, clock))
+    private val dao = store.dao
+    val timer: RestTimer = StoredTimer(store)
+    private val exercises = store.data.exercises.associateBy { it.id }
+    val catalog = object : CatalogRepository {
+        override fun exercise(id: String) = exercises[id]
+        override fun media(id: String) = ExerciseMedia.Placeholder
+    }
+
+    override val state = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", read = store::onboarding)
+    override suspend fun save(step: OnboardingAnswer) {
+        store.transaction {
+            val profile = store.profile()
+            when (step) {
+                is OnboardingAnswer.Disclaimer -> dao.put(profile.copy(disclaimer = step.pack()))
+                is OnboardingAnswer.Profile -> dao.put(profile.copy(profile = step.pack()))
+                is OnboardingAnswer.Health -> store.save(store.screening().withAnswers(step.answers))
+                is OnboardingAnswer.Gym -> {
+                    dao.clearGear()
+                    step.items.forEach { dao.put(EquipmentRow(it.id, it.pack())) }
+                    dao.put(profile.copy(dumbbellMode = step.dumbbellMode))
+                }
+                is OnboardingAnswer.TrainingStyle -> dao.put(profile.copy(trainingStyle = step.pack()))
+                is OnboardingAnswer.Schedule -> dao.put(profile.copy(schedule = step.pack()))
+            }
+        }
+        if (step is OnboardingAnswer.Gym) refreshGear()
+    }
+
+    override val screening = store.observe("ScreeningRow", read = store::screening)
+    private val assessment = screening.map(store.data.healthRules::assess)
+    override val gate = assessment.map { it.gate }.distinctUntilChanged()
+    override val needsAssessment = assessment.map { it.needsAssessment }.distinctUntilChanged()
+    override suspend fun update(answers: HealthAnswers) = save(OnboardingAnswer.Health(answers))
+    override suspend fun setMovementLimits(limits: Set<BioTag>, fromSpecialist: Boolean, noteFa: String?) = store.transaction {
+        val screening = store.screening()
+        val remaining = screening.limits.filter { it.fromSpecialist != fromSpecialist }
+        store.save(screening.copy(limits = remaining + MovementLimits(limits, fromSpecialist, noteFa),
+            specialistAssessmentCurrent = fromSpecialist || screening.specialistAssessmentCurrent))
+    }
+    override suspend fun confirmClearance(date: LocalDate) = store.transaction {
+        store.save(store.screening().copy(clearanceDate = date))
+    }
+
+    override val equipment = store.observe("EquipmentRow", read = store::gear)
+    override suspend fun update(item: Equipment) {
+        store.transaction { dao.put(EquipmentRow(item.id, item.pack())) }
+        refreshGear()
+    }
+
+    override fun loadStep(equipmentId: String, fromGrams: Int, up: Boolean): Int? {
+        val gear = gearSnapshot[equipmentId]?.takeIf { it.available } ?: return null
+        if (!up) return roundDown(gear, fromGrams.toLong() - 1)
+        val first = maxOf(fromGrams.toLong() + 1, gear.minGrams.toLong())
+        val grid = if (gear.stepGrams > 0 && first <= gear.maxGrams) {
+            val steps = (first - gear.minGrams + gear.stepGrams - 1) / gear.stepGrams
+            (gear.minGrams + steps * gear.stepGrams).takeIf { it <= gear.maxGrams }?.toInt()
+        } else null
+        return listOfNotNull(grid, gear.extraLoadsGrams.filter { it > fromGrams }.minOrNull()).minOrNull()
+    }
+    @Volatile private var gearSnapshot = emptyMap<String, Equipment>()
+    suspend fun initializeGear(context: Context) {
+        store.transaction {
+            if (store.profile().dumbbellMode == null && dao.gear().isEmpty()) {
+                defaultGear(context, store.data).forEach { dao.put(EquipmentRow(it.id, it.pack())) }
+            }
+        }
+        refreshGear()
+    }
+    private suspend fun refreshGear() = store.transaction { gearSnapshot = store.gear().associateBy { it.id } }
+
+    @Volatile private var previewVariant: SessionVariant? = null
+    private fun defaultVariant() = defaultVariant(store.profile().profile?.unpack<OnboardingAnswer.Profile>()?.durationMinutes
+        ?: EngineConfig.fullMinutes.first)
+    override val next = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", "Workout", "ExercisePain") {
+        store.preview(defaultVariant())
+    }
+    override suspend fun preview(variant: SessionVariant) = store.transaction {
+        previewVariant = variant
+        store.preview(variant)
+    }
+    override suspend fun substitutes(type: SessionType, slotOrder: Int) = store.transaction {
+        val current = dao.cursor()?.let { dao.workout(it.sessionId).plan.unpack<SessionPreview>() }
+            ?: store.preview(previewVariant ?: defaultVariant())
+        if (current == null || current.type != type) emptyList()
+        else store.planner.substitutes(current, slotOrder, store.inputs())
+    }
+    private fun painInActiveSession(id: String) = dao.cursor()?.let { cursor ->
+        dao.pain(cursor.sessionId).any { it.exerciseId == id }
+    } == true
+    override suspend fun answerStillInPain(exerciseId: String, yes: Boolean) = store.transaction {
+        if (!painInActiveSession(exerciseId)) store.changePain(exerciseId) { it.answerStillInPain(yes) }
+    }
+    override suspend fun reactivateManually(exerciseId: String) = store.transaction {
+        if (!painInActiveSession(exerciseId)) store.changePain(exerciseId) { it.reactivateManually() }
+    }
+    override val sessions = store.observe("Workout", "SetLog", "PainRow", read = store::history)
+    override fun exercise(id: String) = dao.exerciseLogs(id).map { rows -> rows.map(SetLog::record) }
+
+    fun container() = AppContainer(this, this, this, this, this, timer, this, catalog, PendingServices, PendingServices)
+}
+
+suspend fun openGym(context: Context, clock: Clock = Clock.systemDefaultZone()): AppContainer =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val repositories = GymRepositories(GymDatabase.open(context), TrainingData.load(context.assets), clock)
+        repositories.initializeGear(context)
+        repositories.container()
+    }
+
+private object PendingServices : BackupService, UpdateService {
+    override suspend fun export(target: String, password: CharArray, includePhotos: Boolean) =
+        BackupResult.Failed(BackupFailure.UNAVAILABLE)
+    override suspend fun inspect(source: String, password: CharArray) = InspectResult.Failed(BackupFailure.UNAVAILABLE)
+    override suspend fun restore(source: String, password: CharArray) = RestoreResult.Failed(BackupFailure.UNAVAILABLE)
+    override suspend fun check() = UpdateCheck.Failed(UpdateFailure.UNAVAILABLE)
+    override suspend fun download(info: UpdateInfo) = DownloadResult.Failed(UpdateFailure.UNAVAILABLE)
+}
