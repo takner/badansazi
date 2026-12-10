@@ -15,13 +15,13 @@ Upper A end to end first; the other three sessions are data plus tests on top of
 |---|---|---|---|---|
 | A1 | Gradle project, module graph, contract types, fakes, CI | section 3, CONTRACTS | - | done |
 | B1 | ~~HTML prototype~~ dropped: the owner wants the real app only | - | - | dropped |
-| A2 | Catalog, health rules, no-floor filter, planner, substitutes | HLT, CAT-01..04, CAT-07, PLN-01..05, 9.6, 9.7 | A1 | doing |
+| A2 | Catalog, health rules, no-floor filter, planner, substitutes | HLT, CAT-01..04, CAT-07, PLN-01..05, 9.6, 9.7 | A1 | done |
 | B2 | Design system in Compose: theme, RTL, digits, load label, buttons, timer | SES-06, section 12 | A1 | doing |
 | A3 | Media pipeline and source records for 40 exercises | CAT-05, CAT-06, section 13 | A1 | todo |
 | B3 | Onboarding, health, equipment, home, session preview | ONB, HLT, PLN | B2 | todo |
-| A4 | Room schema, session controller, crash-safe state, prefill, pain return | SES, PRG-05, 9.6, section 11 | A2 | todo |
+| A4 | Room schema, session controller, crash-safe state, prefill, pain return | SES, PRG-05, 9.6, section 11 | A2 | doing |
 | B4 | Active session, cluster flow, pain sheet, substitute sheet, summary | SES, TMR | B2 | doing |
-| A5 | Timer service, sound and vibration, permission fallback | TMR | A4 | todo |
+| A5 | Timer service, sound and vibration, permission fallback | TMR | A4 | doing |
 | B5 | Exercise page, history, settings, backup and update screens | CAT-07, SES-10, BAK, UPD | B3 | todo |
 | A6 | Encrypted backup, restore, migration tests | BAK | A4 | todo |
 | B6 | Static download site and `version.json` example | WEB-01, WEB-02, WEB-04 | - | todo |
