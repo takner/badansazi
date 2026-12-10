@@ -70,6 +70,9 @@ internal data class PainRow(
 
 @Dao
 internal interface GymDao {
+    @Query("SELECT COUNT(*) FROM Workout WHERE endedAt IS NOT NULL") fun closedCount(): Int
+    @Query("SELECT * FROM BackupLog WHERE id=1") fun backupLog(): BackupLog?
+    @Upsert fun put(log: BackupLog)
     @Query("SELECT * FROM ProfileRow WHERE id=1") fun profile(): ProfileRow?
     @Upsert fun put(row: ProfileRow)
     @Query("SELECT * FROM ScreeningRow WHERE id=1") fun screening(): ScreeningRow?
@@ -111,11 +114,11 @@ internal interface GymDao {
 }
 
 @Database(entities = [ProfileRow::class, ScreeningRow::class, AnswerRow::class, LimitRow::class, EquipmentRow::class, ExercisePain::class,
-    Workout::class, ActiveCursor::class, LogReceipt::class, SetLog::class, PainRow::class], version = 1, exportSchema = true)
+    Workout::class, ActiveCursor::class, LogReceipt::class, SetLog::class, PainRow::class, BackupLog::class, Photo::class, PhotoPart::class], version = GYM_VERSION, exportSchema = true)
 internal abstract class GymDatabase : RoomDatabase() {
     abstract fun gym(): GymDao
     companion object {
         fun open(context: Context, name: String = "gym.db") =
-            Room.databaseBuilder(context.applicationContext, GymDatabase::class.java, name).build()
+            Room.databaseBuilder(context.applicationContext, GymDatabase::class.java, name).addMigrations(fromVersionOne).build()
     }
 }

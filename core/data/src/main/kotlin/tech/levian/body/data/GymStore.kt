@@ -12,7 +12,21 @@ import tech.levian.body.model.*
 internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: Clock) {
     val dao = db.gym()
     val planner = Planner(data.exercises, data.healthRules)
-    suspend fun <T> transaction(block: () -> T): T = db.withTransaction { block() }
+    suspend fun <T> transaction(block: () -> T): T {
+        // SQLITE_FULL can roll back at the SQLite level. Room's subsequent endTransaction
+        // may then throw "no transaction is active", hiding the reason the write failed.
+        var writeFailure: android.database.sqlite.SQLiteException? = null
+        return try {
+            db.withTransaction {
+                try { block() } catch (error: android.database.sqlite.SQLiteException) {
+                    writeFailure = error
+                    throw error
+                }
+            }
+        } catch (error: Exception) {
+            throw writeFailure ?: error
+        }
+    }
     private val failures = MutableSharedFlow<StorageAction>(extraBufferCapacity = 16,
         onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     val storageFailures = failures.asSharedFlow()

@@ -111,7 +111,7 @@ class SessionRecoveryTest {
         val before = session()
         suspend fun checkFailure(kind: StorageAction, sql: String, action: suspend () -> Unit) {
             db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail $sql BEGIN SELECT RAISE(ABORT,'test failure'); END")
-            val event = async(start = CoroutineStart.UNDISPATCHED) { gym.container().storageFailures.first() }
+            val event = async(start = CoroutineStart.UNDISPATCHED) { gym.storageFailures.first() }
             action()
             assertEquals(kind, withTimeout(3000) { event.await() })
             db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail")

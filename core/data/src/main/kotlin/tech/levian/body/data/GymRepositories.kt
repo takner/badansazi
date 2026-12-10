@@ -2,6 +2,8 @@ package tech.levian.body.data
 
 import android.content.Context
 import java.time.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.*
 import tech.levian.body.contract.*
 import tech.levian.body.engine.*
@@ -89,7 +91,19 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
         }
         refreshGear()
     }
-    private suspend fun refreshGear() = store.transaction { gearSnapshot = store.gear().associateBy { it.id } }
+    private val gearLock = Mutex()
+    private suspend fun refreshGear() = gearLock.withLock {
+        gearSnapshot = store.transaction { store.gear().associateBy { it.id } }
+    }
+
+    fun backup(context: Context, versionCode: Int, files: BackupFiles = SafFiles(context)) =
+        GymBackup(context, store, versionCode, files) { staged ->
+            val gear = staged.gym().gear().associate { it.id to it.item.unpack<Equipment>() }
+            gearLock.withLock {
+                store.transaction { replaceTables(store.db.openHelper.writableDatabase, staged.openHelper.readableDatabase) }
+                gearSnapshot = gear
+            }
+        }
 
     @Volatile private var previewVariant: SessionVariant? = null
     private fun defaultVariant() = defaultVariant(store.profile().profile?.unpack<OnboardingAnswer.Profile>()?.durationMinutes
@@ -119,21 +133,20 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     override val sessions = store.observe("Workout", "SetLog", "PainRow", read = store::history)
     override fun exercise(id: String) = with(store) { dao.exerciseLogs(id).map { rows -> rows.map(SetLog::record) }.recoverReads() }
 
-    fun container() = AppContainer(this, this, this, this, this, timer, this, catalog, PendingServices, PendingServices, store.storageFailures)
+    val storageFailures get() = store.storageFailures
+    fun container(backup: BackupService) = AppContainer(this, this, this, this, this, timer, this, catalog, backup, PendingUpdates, storageFailures)
 }
 
 suspend fun openGym(context: Context, clock: Clock = Clock.systemDefaultZone()): AppContainer =
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val repositories = GymRepositories(GymDatabase.open(context), TrainingData.load(context.assets), clock)
         repositories.initializeGear(context)
-        repositories.container()
+        @Suppress("DEPRECATION")
+        val versionCode = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+        repositories.container(repositories.backup(context, versionCode))
     }
 
-private object PendingServices : BackupService, UpdateService {
-    override suspend fun export(target: String, password: CharArray, includePhotos: Boolean) =
-        BackupResult.Failed(BackupFailure.UNAVAILABLE)
-    override suspend fun inspect(source: String, password: CharArray) = InspectResult.Failed(BackupFailure.UNAVAILABLE)
-    override suspend fun restore(source: String, password: CharArray) = RestoreResult.Failed(BackupFailure.UNAVAILABLE)
+private object PendingUpdates : UpdateService {
     override suspend fun check() = UpdateCheck.Failed(UpdateFailure.UNAVAILABLE)
     override suspend fun download(info: UpdateInfo) = DownloadResult.Failed(UpdateFailure.UNAVAILABLE)
 }

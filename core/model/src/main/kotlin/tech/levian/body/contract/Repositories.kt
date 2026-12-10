@@ -90,6 +90,8 @@ interface CatalogRepository {
 }
 
 interface BackupService {
+    val reminderDue: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
+    /** target is the fresh document returned by ACTION_CREATE_DOCUMENT. */
     suspend fun export(target: String, password: CharArray, includePhotos: Boolean): BackupResult
     suspend fun inspect(source: String, password: CharArray): InspectResult // counts and dates
     suspend fun restore(source: String, password: CharArray): RestoreResult // after the preview
