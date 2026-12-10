@@ -67,7 +67,11 @@ both from `body.levian.tech` over HTTPS. Refuse an `apkUrl` on any other host.
 phone. Cover home, preview, a normal set, a cluster set (2+2+2), rest timer, pain, first
 time with no history, resume after interruption, and summary. Show two visual directions
 for the active session screen so the owner can choose one. This is a design tool; its code
-is not reused in the app. Deliver screenshots at 360x800 and 412x915.
+is not reused in the app. Deliver screenshots at 360x800 and 412x915. Also deliver one
+self-contained `prototype.html` with the CSS, JS and font inlined: a phone that opens a local
+file usually cannot load its neighbours, and the owner must try it on the real phone. Use
+Vazirmatn (OFL, with its license text) from its official repository once the owner approves
+the download.
 
 **B4.** The most important screen. Time it: an unchanged set is one tap. Check it with the
 phone in one hand and with the screen at full brightness outdoors, if you can.

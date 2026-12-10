@@ -23,6 +23,8 @@ builds have a switch, so Worker B can run every screen before the data layer exi
 
 - Load: `Int` grams. Assistance on bodyweight lifts is negative. Never format a load
   without its `LoadType` label.
+- Dumbbell loads are always stored per hand. `DumbbellEntryMode` (PER_HAND, BOTH_HANDS) is a
+  display and input preference only; with `implementCount == 1` both modes show one dumbbell.
 - Timer deadlines: wall-clock `Instant`, so they survive process death.
 - Engine output never contains Persian text. It returns a `Reason` with typed arguments;
   the UI maps each code to one string resource.
@@ -54,6 +56,7 @@ data class Exercise(
     val primaryMuscle: Muscle, val bodyPosition: BodyPosition,
     val loadType: LoadType, val equipmentType: String,
     val repMin: Int, val repMax: Int, val clusterEligible: Boolean, val autoLoad: Boolean,
+    val implementCount: Int,                        // dumbbells held: 1 or 2
     val tags: Set<BioTag>, val substitutes: List<String>, val cuesFa: List<String>,
     val youtube: YoutubeLink,                       // Verified(videoId) or Search(url)
 )
@@ -74,7 +77,7 @@ data class SessionPreview(
 ```kotlin
 /** The exact place an action refers to. The UI copies it from the ActiveSession it rendered. */
 data class SetPosition(
-    val sessionId: Long, val slotOrder: Int, val setIndex: Int,
+    val sessionId: Long, val slotOrder: Int, val isWarmup: Boolean, val setIndex: Int,
     val clusterPart: Int?,                          // 0..2 in a cluster, null for a normal set
 )
 // LogResult: Saved(position) | AlreadyLogged(position) | StalePosition(current) | Failed(cause)
@@ -112,8 +115,10 @@ interface SessionController {
     val active: Flow<ActiveSession?>                // everything the session screen renders
     suspend fun start(variant: SessionVariant, swaps: Map<Int, String>): StartResult
     suspend fun logSet(at: SetPosition, loadGrams: Int, reps: Int, rating: SetRating): LogResult
-    suspend fun logClusterPart(at: SetPosition, loadGrams: Int, reps: Int): LogResult // «زدم»
-    suspend fun rateCluster(at: SetPosition, rating: SetRating): LogResult // after the last part
+    suspend fun logWarmup(at: SetPosition, loadGrams: Int, reps: Int): LogResult      // no rating
+    suspend fun logClusterPart(at: SetPosition, loadGrams: Int, reps: Int): LogResult // «زدم», not the last part
+    /** Last part: saves its reps and the rating of the whole cluster in one transaction. */
+    suspend fun finishCluster(at: SetPosition, loadGrams: Int, reps: Int, rating: SetRating): LogResult
     suspend fun undo(at: SetPosition): LogResult    // only the latest logged position
     suspend fun editSet(setId: Long, loadGrams: Int, reps: List<Int>, rating: SetRating): LogResult
     suspend fun deleteSet(setId: Long): LogResult
