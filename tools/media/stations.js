@@ -1,0 +1,249 @@
+// Equipment is built in the athlete's world coordinates. All dimensions are metres.
+import { T, v, X, Y, Z, group, rod, mesh, block, palette as c, rad } from './geometry.js';
+import { RoundedBoxGeometry } from './node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { angleAt } from './movement.js';
+
+function tube(g, a, b, r = 0.026, material = c.frame) {
+  return rod(g, v(...a), v(...b), r, material, 20);
+}
+function pad(g, center, size, pitch = 0) {
+  const m = mesh(g, new RoundedBoxGeometry(...size, 3, 0.018), c.pad);
+  m.position.set(...center);
+  m.rotation.x = rad(pitch);
+  return m;
+}
+function base(g, x, z, width = 0.48, depth = 0.1) {
+  block(g, [x, 0.035, z], [width, 0.07, depth], c.frame);
+  for (const side of [-1, 1])
+    block(g, [x + side * (width / 2 - 0.015), 0.035, z], [0.035, 0.072, depth + 0.007], c.rubber);
+}
+function hub(g, pos, r = 0.054) {
+  const [x, y, z] = pos;
+  tube(g, [x - 0.022, y, z], [x + 0.022, y, z], r, c.darkSteel);
+  tube(g, [x - 0.026, y, z], [x + 0.026, y, z], r * 0.4, c.steel);
+}
+function link(g, r, color) {
+  const m = mesh(g, new T.CylinderGeometry(r, r, 1, 16), color);
+  return (a, b) => {
+    const d = b.clone().sub(a);
+    m.scale.y = d.length();
+    m.position.copy(a).lerp(b, 0.5);
+    m.quaternion.setFromUnitVectors(Y, d.normalize());
+  };
+}
+function bench(g, b) {
+  for (const item of b.pads) pad(g, item[0], item[1], item[2]);
+  for (const [x, z, y] of b.posts) {
+    base(g, x, z, b.width ?? 0.46);
+    block(g, [x, y / 2, z], [0.057, y, 0.064], c.frame);
+  }
+  for (const [a, end] of b.braces ?? []) tube(g, a, end, 0.028);
+}
+function bell(g, axis) {
+  const db = group(g);
+  function disc(radius, lo, hi, mat, n = 16) {
+    rod(db, axis.clone().multiplyScalar(lo), axis.clone().multiplyScalar(hi), radius, mat, n);
+  }
+  disc(0.014, -0.13, 0.13, c.steel);
+  for (const s of [-1, 1]) {
+    disc(0.065, s * 0.06, s * 0.118, c.rubber, 8);
+    disc(0.048, s * 0.118, s * 0.124, c.pad, 8);
+    disc(0.016, s * 0.124, s * 0.127, c.steel);
+  }
+  return db;
+}
+function weightBar(g, half, plateRadius) {
+  const bar = group(g);
+  tube(bar, [-half, 0, 0], [half, 0, 0], 0.014, c.steel);
+  for (const s of [-1, 1]) {
+    const x = s * (half - 0.155);
+    tube(bar, [x - 0.028, 0, 0], [x + 0.028, 0, 0], plateRadius, c.rubber);
+    tube(bar, [x - 0.032, 0, 0], [x + 0.032, 0, 0], plateRadius * 0.65, c.pad);
+    tube(bar, [x - 0.038, 0, 0], [x + 0.038, 0, 0], 0.033, c.steel);
+  }
+  return bar;
+}
+function rack(g, r) {
+  const [width, height, z] = r;
+  for (const s of [-1, 1]) {
+    const x = s * width;
+    block(g, [x, height / 2, z], [0.055, height, 0.058], c.frame);
+    block(g, [x, 0.04, z], [0.085, 0.08, 0.54], c.darkSteel);
+    block(g, [x, height - 0.1, z + 0.04], [0.065, 0.042, 0.12], c.darkSteel);
+    for (let y = 0.65; y < height - 0.16; y += 0.12)
+      tube(g, [x, y, z + 0.026], [x, y, z + 0.034], 0.008, c.rubber);
+  }
+  tube(g, [-width, 0.16, z], [width, 0.16, z], 0.035);
+}
+function pulley(g, point, ax) {
+  const p = v(...point),
+    axis = v(...ax).normalize();
+  rod(
+    g,
+    p.clone().addScaledVector(axis, -0.018),
+    p.clone().addScaledVector(axis, 0.018),
+    0.061,
+    c.rubber
+  );
+  rod(
+    g,
+    p.clone().addScaledVector(axis, -0.024),
+    p.clone().addScaledVector(axis, 0.024),
+    0.033,
+    c.steel
+  );
+}
+// Exposed guide rods, selected plates and a continuous line from the load to the outlet.
+function cable(g, config) {
+  const [x, y, z] = config.outlet,
+    [sx, sz] = config.stack,
+    top = config.height;
+  const axis = config.axis ?? [1, 0, 0];
+  base(g, sx, sz, 0.49, 0.28);
+  for (const side of [-1, 1]) {
+    block(g, [sx + side * 0.186, top / 2, sz], [0.043, top, 0.05], c.frame);
+    tube(g, [sx + side * 0.095, 0.1, sz], [sx + side * 0.095, top - 0.06, sz], 0.011, c.steel);
+  }
+  block(g, [sx, top, sz], [0.417, 0.064, 0.065], c.frame);
+  const guide = v(x, top - 0.07, z);
+  tube(g, [sx, top, sz], [x, top, z], 0.024, c.frame);
+  if (top - y > 0.2) tube(g, [x - 0.045, 0.07, z], [x - 0.045, top, z], 0.023, c.frame);
+  const entry = v(sx, top - 0.07, sz + 0.03),
+    outlet = v(x, y, z);
+  pulley(g, entry.toArray(), axis);
+  pulley(g, config.outlet, axis);
+  const redirect = link(g, 0.007, c.darkSteel);
+  redirect(entry, guide);
+  if (guide.distanceTo(outlet) > 0.032) {
+    pulley(g, guide.toArray(), axis);
+    link(g, 0.007, c.darkSteel)(guide, outlet);
+  }
+  const stack = group(g);
+  for (let i = 0; i < 12; i++) {
+    const active = i >= 5;
+    block(
+      active ? stack : g,
+      [sx, 0.12 + 0.037 * i, sz],
+      [0.289, 0.032, 0.158],
+      active ? c.darkSteel : c.rubber
+    );
+  }
+  block(stack, [sx + 0.09, 0.362, sz + 0.085], [0.04, 0.014, 0.027], c.trim);
+  const lead = link(g, 0.008, c.darkSteel),
+    lift = link(g, 0.007, c.darkSteel);
+  const rope = config.rope ? [link(g, 0.014, c.rubber), link(g, 0.014, c.rubber)] : [];
+  let rest;
+  return (p) => {
+    const [a, b] = p.sides.map((j) => j.grip);
+    const mid = a.clone().lerp(b, 0.5);
+    let end = mid;
+    if (config.rope) {
+      const half = a.distanceTo(b) / 2;
+      if (half >= config.rope) throw Error('Rope spread exceeds branch length');
+      const normal = b.clone().sub(a).normalize();
+      const pull = outlet.clone().sub(mid);
+      pull.addScaledVector(normal, -pull.dot(normal)).normalize();
+      end = mid.clone().addScaledVector(pull, Math.sqrt(config.rope ** 2 - half ** 2));
+      rope[0](end, a);
+      rope[1](end, b);
+    }
+    const length = end.distanceTo(outlet);
+    if (rest === undefined) rest = length;
+    stack.position.y = (config.preload ?? 0.04) + length - rest;
+    if (stack.position.y < -0.001 || 0.55 + stack.position.y >= entry.y)
+      throw Error('Stack beyond guides');
+    lead(outlet, end);
+    lift(v(sx, 0.55 + stack.position.y, sz), entry);
+  };
+}
+function roller(g, center, width, radius) {
+  const [x, y, z] = center;
+  tube(g, [x - width / 2, y, z], [x + width / 2, y, z], radius, c.pad);
+}
+export function station(scene, spec) {
+  const cfg = spec.apparatus,
+    fixed = group(scene),
+    update = [];
+  const axis = cfg.gripAxis === 'z' ? Z : X,
+    handles = [null, null];
+  if (cfg.bench) bench(fixed, cfg.bench);
+  if (cfg.rack) rack(fixed, cfg.rack);
+  for (const [a, b, r] of cfg.braces ?? []) tube(fixed, a, b, r);
+  for (const [center, size, angle] of cfg.pads ?? []) pad(fixed, center, size, angle);
+  for (const [center, width, r] of cfg.rollers ?? []) roller(fixed, center, width, r);
+  for (const xyz of cfg.bases ?? []) base(fixed, ...xyz);
+  if (cfg.cable) update.push(cable(fixed, cfg.cable));
+  if (cfg.load === 'bells') {
+    for (const k of cfg.single ? [1] : [0, 1]) {
+      handles[k] = bell(fixed, axis);
+      update.push((p) => handles[k].position.copy(p.sides[k].grip));
+    }
+  }
+  if (cfg.load === 'bar' || cfg.load === 'handle' || cfg.load === 'fixedBar') {
+    const half = cfg.half ?? 0.85;
+    const bar = cfg.load === 'bar' ? weightBar(fixed, half, cfg.plate ?? 0.165) : group(fixed);
+    if (cfg.load !== 'bar')
+      tube(
+        bar,
+        [-half, 0, 0],
+        [half, 0, 0],
+        cfg.load === 'fixedBar' ? 0.021 : 0.014,
+        cfg.load === 'fixedBar' ? c.darkSteel : c.steel
+      );
+    if (cfg.fixed) bar.position.set(...cfg.fixed);
+    else update.push((p) => bar.position.copy(p.sides[0].grip).lerp(p.sides[1].grip, 0.5));
+    handles.fill(bar);
+  }
+  if (cfg.load === 'parallel') {
+    for (const [i, s] of [-1, 1].entries()) {
+      const [x, y, z] = cfg.grips,
+        g = group(fixed);
+      g.position.set(s * x, y, z);
+      tube(g, [0, 0, -0.3], [0, 0, 0.28], 0.024, c.rubber);
+      handles[i] = g;
+    }
+  }
+  if (cfg.rocker) {
+    const motion = spec.arms.orbit;
+    for (const [i, s] of [-1, 1].entries()) {
+      const pivot = v(...motion.pivot);
+      pivot.x *= s;
+      const rot = group(fixed);
+      rot.position.copy(pivot);
+      const offset = v(...motion.offset);
+      offset.x *= s;
+      tube(rot, [0, 0, 0], offset.toArray(), 0.027, c.darkSteel);
+      const h = group(rot);
+      h.position.copy(offset);
+      rod(
+        h,
+        axis.clone().multiplyScalar(-0.09),
+        axis.clone().multiplyScalar(0.09),
+        0.019,
+        c.rubber
+      );
+      handles[i] = h;
+      const plateArm = offset
+        .clone()
+        .multiplyScalar(0.6)
+        .add(v(s * 0.095, 0, 0));
+      tube(rot, [0, 0, 0], plateArm.toArray(), 0.024, c.frame);
+      rod(rot, plateArm.clone(), plateArm.clone().add(v(s * 0.067, 0, 0)), 0.106, c.rubber);
+      hub(fixed, pivot.toArray());
+      base(fixed, pivot.x, pivot.z, 0.28);
+      tube(fixed, [pivot.x, 0.06, pivot.z], pivot.toArray(), 0.033);
+      const spin = v(...motion.axis);
+      spin.y *= s;
+      spin.z *= s;
+      update.push((p) => rot.quaternion.setFromAxisAngle(spin, angleAt(motion.angle, p.t)));
+    }
+  }
+  return {
+    handles,
+    axis,
+    half: cfg.half ?? (cfg.rocker ? 0.09 : 2),
+    update(p) {
+      for (const f of update) f(p);
+    }
+  };
+}

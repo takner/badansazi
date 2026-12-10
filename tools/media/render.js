@@ -72,6 +72,38 @@ export function render(spec, steps) {
   floor.position.y = -0.004;
   floor.receiveShadow = true;
   scene.add(floor);
+  if (spec.camera.fit) {
+    camera.updateMatrixWorld();
+    const bounds = new T.Box2();
+    for (const phase of [0, spec.turn / 2, spec.turn]) {
+      const p = evaluate(spec, phase);
+      figure.update(p);
+      kit.update(p);
+      scene.updateMatrixWorld(true);
+      scene.traverse((m) => {
+        if (!m.isMesh || m === floor) return;
+        const g = m.geometry;
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox;
+        for (const x of [min.x, max.x])
+          for (const y of [min.y, max.y])
+            for (const z of [min.z, max.z]) {
+              const pt = v(x, y, z)
+                .applyMatrix4(m.matrixWorld)
+                .applyMatrix4(camera.matrixWorldInverse);
+              bounds.expandByPoint(new T.Vector2(pt.x, pt.y));
+            }
+      });
+    }
+    const center = bounds.getCenter(new T.Vector2()),
+      size = bounds.getSize(new T.Vector2());
+    const extent = (Math.max(size.y, (size.x * h) / w) * 1.075) / 2;
+    camera.left = center.x - (extent * w) / h;
+    camera.right = center.x + (extent * w) / h;
+    camera.bottom = center.y - extent;
+    camera.top = center.y + extent;
+    camera.updateProjectionMatrix();
+  }
   const first = evaluate(spec, 0),
     frames = [];
   const gripOffsets = [],
@@ -93,12 +125,14 @@ export function render(spec, steps) {
       ];
       for (const [a, b, key] of chain)
         near(limb[a].position.distanceTo(limb[b].position), lengths[key], key);
-      const grip = kit.handles[k].worldToLocal(limb.palm.getWorldPosition(v()));
-      const axial = grip.dot(kit.axis);
-      if (i === 0) gripOffsets[k] = axial;
-      near(axial, gripOffsets[k], 'grip sliding along handle');
-      near(grip.addScaledVector(kit.axis, -axial).length(), 0, 'grip off handle');
-      if (Math.abs(axial) > kit.half) throw Error('grip beyond handle');
+      if (kit.handles[k]) {
+        const grip = kit.handles[k].worldToLocal(limb.palm.getWorldPosition(v()));
+        const axial = grip.dot(kit.axis);
+        if (i === 0) gripOffsets[k] = axial;
+        near(axial, gripOffsets[k], 'grip sliding along handle');
+        near(grip.addScaledVector(kit.axis, -axial).length(), 0, 'grip off handle');
+        if (Math.abs(axial) > kit.half) throw Error('grip beyond handle');
+      }
       if (spec.legs.mode === 'planted') {
         const toe = limb.foot.localToWorld(v(0, -0.092, 0.14));
         if (i === 0) plantedToes[k] = toe;
@@ -123,6 +157,8 @@ export function render(spec, steps) {
         )
           throw Error('contact beyond pad');
       }
+      if (Math.min(j.hip.y, j.knee.y, j.elbow.y, j.grip.y) < 0.047)
+        throw Error('Non-foot floor contact');
       if (i === steps) {
         for (const name of ['shoulder', 'elbow', 'grip', 'hip', 'knee', 'ankle'])
           near(j[name].distanceTo(ref[name]), 0, 'loop ' + name);

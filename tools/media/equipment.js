@@ -1,3 +1,4 @@
+import { station } from './stations.js';
 import { RoundedBoxGeometry } from './node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { v, X, group, mesh, block, rod, palette as c, rad } from './geometry.js';
 
@@ -127,5 +128,6 @@ function overhead(scene, spec) {
   return { handles: [bar, bar], axis: X, half: span, update() {} };
 }
 export function equipment(scene, spec) {
+  if (spec.apparatus.kind === 'station') return station(scene, spec);
   return { press, dumbbells, overhead }[spec.apparatus.kind](scene, spec);
 }

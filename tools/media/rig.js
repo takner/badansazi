@@ -1,3 +1,4 @@
+import { movement } from './movement.js';
 import { v, X, rad } from './geometry.js';
 
 export const lengths = { upperArm: 0.31, elbowToGrip: 0.315, thigh: 0.43, shin: 0.415 };
@@ -9,7 +10,7 @@ export function local(pose, x, y, z) {
 }
 
 // Pick the elbow/knee on the circle where the two fixed-length bones intersect.
-function joint(a, b, pole, proximal, distal) {
+export function joint(a, b, pole, proximal, distal) {
   const direction = b.clone().sub(a);
   const span = direction.length();
   if (span >= proximal + distal || span <= Math.abs(proximal - distal))
@@ -28,6 +29,7 @@ function down(angle, flare = 0) {
 export function evaluate(spec, phase) {
   const half = phase <= spec.turn ? phase / spec.turn : (1 - phase) / (1 - spec.turn);
   const t = (1 - Math.cos(Math.PI * half)) / 2;
+  if (spec.rig === 'articulated') return movement(spec, t);
   const pitch = rad(mix(spec.trunk.pitch, t));
   // The pelvis rolls towards the ribcage while the head and shoulder girdle stay supported.
   const upperTrunk = { pelvis: v(...spec.trunk.pelvis), pitch: rad(spec.trunk.pitch[0]) };

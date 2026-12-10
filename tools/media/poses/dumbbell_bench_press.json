@@ -1,0 +1,46 @@
+{
+  "id": "dumbbell_bench_press",
+  "rig": "articulated",
+  "muscle": "CHEST",
+  "size": [400, 350],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.9, 1.25, 2.05],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.564, 0],
+    "pitch": [-90, -90]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.32, 0.756, -0.36],
+      [0.238, 1.18, -0.475]
+    ],
+    "pole": [0.9, -0.3, 0.55],
+    "space": "world"
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.233, 0.092, 0.41],
+      [0.233, 0.092, 0.41]
+    ],
+    "pole": [0.13, 1, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "bench": {
+      "pads": [[[0, 0.418, -0.31], [0.3, 0.084, 1.19], 0]],
+      "posts": [
+        [0, -0.72, 0.38],
+        [0, 0.14, 0.38]
+      ]
+    },
+    "load": "bells"
+  }
+}

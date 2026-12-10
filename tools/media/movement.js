@@ -1,0 +1,76 @@
+// Angles run from the downward vertical towards +Z. Positions are metres.
+import { v, X, Y, Z, rad } from './geometry.js';
+import { joint, lengths, local } from './rig.js';
+
+export const angleAt = (pair, t) => rad(pair[0] + (pair[1] - pair[0]) * t);
+function point(keys, t) {
+  return v(...keys[0]).lerp(v(...keys[1]), t);
+}
+function mirror(a, side) {
+  a.x *= side;
+  return a;
+}
+function direction(angles, spread, t, side) {
+  const a = angleAt(angles, t),
+    b = side * angleAt(spread ?? [0, 0], t);
+  return v(Math.sin(b), -Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a));
+}
+export function orbit(track, t, side) {
+  const axis = v(...track.axis);
+  const offset = v(...track.offset).applyAxisAngle(axis, angleAt(track.angle, t));
+  return mirror(offset.add(v(...track.pivot)), side);
+}
+export function movement(spec, t) {
+  const root = {
+    pelvis: point(spec.trunk.path ?? [spec.trunk.pelvis, spec.trunk.pelvis], t),
+    pitch: angleAt(spec.trunk.pitch, t),
+    sides: [],
+    t
+  };
+  for (const side of [-1, 1]) {
+    const arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms;
+    const leg = side < 0 && spec.legs.left ? spec.legs.left : spec.legs;
+    const hip = local(root, side * 0.089, 0, 0);
+    const shoulder = local(root, side * 0.19, 0.5, 0);
+    let grip, elbow, knee, ankle;
+    if (arm.mode === 'fk') {
+      elbow = shoulder
+        .clone()
+        .addScaledVector(direction(arm.upper, arm.flare, t, side), lengths.upperArm);
+      grip = elbow
+        .clone()
+        .addScaledVector(direction(arm.lower, arm.lowerFlare, t, side), lengths.elbowToGrip);
+    } else {
+      if (arm.orbit) grip = orbit(arm.orbit, t, side);
+      else {
+        grip = mirror(point(arm.grip, t), side);
+        if (arm.space === 'trunk') grip.applyAxisAngle(X, root.pitch).add(root.pelvis);
+        if (arm.space === 'shoulder') grip.add(shoulder);
+      }
+      elbow = joint(
+        shoulder,
+        grip,
+        mirror(v(...arm.pole), side),
+        lengths.upperArm,
+        lengths.elbowToGrip
+      );
+    }
+    let footPitch = angleAt(leg.shoe ?? [0, 0], t);
+    if (leg.mode === 'fk') {
+      knee = hip.clone().addScaledVector(direction(leg.thigh, leg.flare, t, side), lengths.thigh);
+      ankle = knee
+        .clone()
+        .addScaledVector(direction(leg.shin, leg.lowerFlare, t, side), lengths.shin);
+      if (leg.followShin) footPitch -= angleAt(leg.shin, t);
+    } else {
+      ankle = mirror(point(leg.feet, t), side);
+      if (leg.toePivot) {
+        const toe = v(0, -0.092, 0.14);
+        ankle.add(toe).sub(toe.clone().applyAxisAngle(X, footPitch));
+      }
+      knee = joint(hip, ankle, mirror(v(...leg.pole), side), lengths.thigh, lengths.shin);
+    }
+    root.sides.push({ side, hip, knee, ankle, footPitch, shoulder, elbow, grip });
+  }
+  return root;
+}

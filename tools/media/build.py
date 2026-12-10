@@ -13,8 +13,13 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 
 ROOT = Path(__file__).resolve().parent
-FRAMES_PER_REP = 80
-PILOT = ROOT / 'pilot'
+from encoding import encode
+from concurrent.futures import ThreadPoolExecutor
+
+FRAMES_PER_REP = 64
+ASSETS = ROOT.parents[1] / 'core/data/src/main/assets'
+MEDIA = ASSETS / 'media'
+REVIEW = ROOT / 'review'
 RESAMPLE = Image.Resampling.LANCZOS
 
 
@@ -39,20 +44,8 @@ def frames_for(spec, count):
     payload = result.stdout.partition(b'<pre>')[2].partition(b'</pre>')[0]
     if not payload.startswith(b'['):
         raise RuntimeError(payload.decode() or '\n'.join(l for l in result.stderr.decode().splitlines() if 'CONSOLE' in l) or result.stderr.decode()[-1500:])
-    return [Image.open(io.BytesIO(base64.b64decode(s))).convert('RGB').resize(spec['size'], RESAMPLE)
+    return [Image.open(io.BytesIO(base64.b64decode(s))).convert('RGB').resize(spec['size'], Image.Resampling.BILINEAR)
             for s in json.loads(payload)]
-
-
-def encode(frames, spec, out):
-    path = out / (spec['id'] + '.webp')
-    boundaries = [round(i * spec['durationMs'] / len(frames)) for i in range(len(frames)+1)]
-    durations = [b-a for a,b in zip(boundaries,boundaries[1:])]
-    for quality in [82, 73, 63, 52]:
-        frames[0].save(path, save_all=True, append_images=frames[1:], duration=durations,
-                       quality=quality, method=5, loop=0, minimize_size=True)
-        if path.stat().st_size <= 300_000:
-            break
-    return path
 
 
 def decode(path, spec, preview):
@@ -83,7 +76,7 @@ def decode(path, spec, preview):
     assert preview or (fps >= 15 and path.stat().st_size <= 300_000)
     print(f'{path.name}: {len(frames)} frames, {total} ms, {fps:.2f} fps, {path.stat().st_size} bytes', flush=True)
     ends = list(accumulate(times))
-    return [frames[bisect_right(ends, i*total/8)] for i in range(8)]
+    return [frames[bisect_right(ends, i*total/8)] for i in range(8)], frames[bisect_right(ends, spec['turn']*total)]
 
 
 def sheet(frames):
@@ -95,20 +88,15 @@ def sheet(frames):
 
 
 def overview(items):
-    # Native 360-pixel tiles simulate a 360dp viewport at mdpi.
-    width, margin = 360, 12
-    tile_heights = [round(width * frames[0].height / frames[0].width) + 50 for _, frames in items]
-    image = Image.new('RGB', (2*(width+2*margin), sum(tile_heights)))
+    image = Image.new('RGB', (1000, 4*205), '#eff2ef')
     draw = ImageDraw.Draw(image)
-    for i, (spec, frames) in enumerate(items):
-        for theme, (bg, fg) in enumerate([('#f7f8f6','#29383b'),('#182023','#e8eeeb')]):
-            tile_h = tile_heights[i]
-            x, y = theme*(width+2*margin), sum(tile_heights[:i])
-            draw.rectangle((x,y,x+width+2*margin-1,y+tile_h-1), fill=bg)
-            frame = frames[4].resize((width, round(width*frames[4].height/frames[4].width)), RESAMPLE)
-            image.paste(frame,(x+margin,y+(tile_h-frame.height-24)//2))
-            draw.text((x+margin,y+tile_h-24),spec['nameEn'], fill=fg,
-                      font=ImageFont.load_default(size=15))
+    for i,(spec,frames,peak) in enumerate(items):
+        x,y = (i//4)*500,(i%4)*205
+        for j, frame in enumerate((frames[0],peak)):
+            tile = frame.copy()
+            tile.thumbnail((245,177), RESAMPLE)
+            image.paste(tile,(x+250*j+(250-tile.width)//2,y+(177-tile.height)//2))
+        draw.text((x+14,y+181),spec['nameEn'],fill='#253d40',font=ImageFont.load_default(size=17))
     return image
 
 
@@ -134,36 +122,56 @@ def source_record(spec, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument('--preview', action='store_true', help='eight-frame draft in --out')
-    modes.add_argument('--check', action='store_true', help='check encoded media and review artifacts')
-    parser.add_argument('--out', type=Path, default=PILOT)
+    parser.add_argument('ids', nargs='*', help='pose ids to render, default all')
+    parser.add_argument('--preview', type=Path, help='render draft sheets into a scratch directory')
+    parser.add_argument('--check', action='store_true', help='verify all bundled media and review images')
+    parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
-    if args.preview and args.out.resolve() == PILOT:
-        parser.error('choose a scratch directory with --out for previews')
-    if not args.check:
-        args.out.mkdir(parents=True, exist_ok=True)
-    catalog_path = ROOT.parents[1] / 'core/data/src/main/assets/catalog.json'
-    catalog = {e['id']: e for e in json.loads(catalog_path.read_text())['exercises']}
-    items, sources = [], []
+    catalog = {e['id']:e for e in json.loads((ASSETS/'catalog.json').read_text())['exercises']}
+    specs = {}
     for path in sorted((ROOT/'poses').glob('*.json')):
         spec = json.loads(path.read_text())
         assert spec['id'] == path.stem and spec['muscle'] == catalog[path.stem]['primaryMuscle']
         spec['nameEn'] = catalog[path.stem]['nameEn']
-        webp = args.out / (path.stem + '.webp')
-        if not args.check:
-            frames = frames_for(spec, 8 if args.preview else FRAMES_PER_REP)
-            encode(frames, spec, args.out)
-        samples = decode(webp, spec, args.preview)
-        review_image(args.out / (path.stem+'_sheet.png'), sheet(samples), args.check)
-        items.append((spec, samples))
-        sources.append(source_record(spec, webp))
-    review_image(args.out / 'overview.png', overview(items), args.check)
-    manifest = args.out / 'sources.json'
-    if args.check:
-        assert json.loads(manifest.read_text()) == sources, manifest
+        specs[path.stem] = spec
+    if args.preview:
+        args.preview.mkdir(parents=True,exist_ok=True)
     else:
-        manifest.write_text(json.dumps(sources, indent=2, ensure_ascii=False)+'\n')
+        MEDIA.mkdir(exist_ok=True)
+        REVIEW.mkdir(exist_ok=True)
+    def render_one(key):
+        spec = specs[key]
+        if args.preview:
+            raw = frames_for(spec,8)
+            sheet(raw).save(args.preview/(key+'.png'))
+        else:
+            raw = frames_for(spec,FRAMES_PER_REP)
+            encode(raw,spec,MEDIA)
+    if not args.check:
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            list(pool.map(render_one,args.ids or specs))
+    if args.preview:
+        return
+    items,sources = [],[]
+    files = {p.stem for p in MEDIA.glob('*.webp')}
+    assert files <= specs.keys()
+    for key in catalog:
+        if key not in files:
+            continue
+        path = MEDIA/(key+'.webp')
+        spec = specs[key]
+        samples,peak = decode(path,spec,False)
+        review_image(REVIEW/(key+'.png'),sheet(samples),args.check)
+        items.append((spec,samples,peak))
+        sources.append(source_record(spec,path))
+    assert sum(p.stat().st_size for p in MEDIA.glob('*.webp')) <= 12_000_000
+    for i in range(0,len(items),8):
+        review_image(REVIEW/f'overview-{1+i//8:02}.png',overview(items[i:i+8]),args.check)
+    manifest = MEDIA/'manifest.json'
+    if args.check:
+        assert json.loads(manifest.read_text()) == sources
+    else:
+        manifest.write_text(json.dumps(sources,indent=2,ensure_ascii=False)+'\n')
 
 
 if __name__ == '__main__':

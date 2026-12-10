@@ -300,7 +300,7 @@ function spinalFlexion(surfaces) {
 }
 // Single continuous skin across each flexing joint. Rings on the joint use the
 // bisector plane, so the front stretches and the inside folds as the limb bends.
-function limbSkin(parent, rows) {
+function limbSkin(parent, rows, target, isArm) {
   const sides = 32,
     indices = [];
   for (let i = 1; i < rows.length; i++) {
@@ -312,6 +312,20 @@ function limbSkin(parent, rows) {
   }
   const body = surface(parent, new Float32Array(rows.length * sides * 3), indices, c.skin);
   body.frustumCulled = false;
+  const patches = isArm
+    ? { SHOULDERS: [-0.12, 0.34], BICEPS: [0.28, 0.83], TRICEPS: [0.26, 0.89] }
+    : { QUADS: [0.38, 0.9], HAMSTRINGS: [0.39, 0.86], CALVES: [1.15, 1.65] };
+  const patch = patches[target];
+  const skinColor = new T.Color(c.skin),
+    highlight = new T.Color(c.muscle);
+  let colors;
+  if (patch) {
+    body.material = body.material.clone();
+    body.material.color.set(0xffffff);
+    body.material.vertexColors = true;
+    colors = new T.Float32BufferAttribute(new Float32Array(rows.length * sides * 3), 3);
+    body.geometry.setAttribute('color', colors);
+  }
   const position = body.geometry.attributes.position;
   return (a, b, d) => {
     const upper = b.clone().sub(a),
@@ -335,9 +349,24 @@ function limbSkin(parent, rows) {
           .addScaledVector(across, width * Math.sin(angle))
           .addScaledVector(forward, depth * Math.cos(angle) + bias);
         position.setXYZ(i * sides + j, vertex.x, vertex.y, vertex.z);
+        if (colors) {
+          const normal = vertex.clone().sub(center).normalize();
+          let facing = normal.dot(forward);
+          if (target === 'QUADS') facing *= -1;
+          if (target === 'BICEPS' || target === 'TRICEPS') {
+            const bend = l.clone().addScaledVector(u, -l.dot(u)).normalize();
+            facing = normal.dot(bend) * (target === 'BICEPS' ? 1 : -1);
+          }
+          if (target === 'SHOULDERS') facing = normal.x * Math.sign(a.x);
+          const along = (f - patch[0]) / (patch[1] - patch[0]);
+          const selected = along > 0 && along < 1 && facing > 1 - 1.25 * Math.sin(Math.PI * along);
+          const color = selected ? highlight : skinColor;
+          colors.setXYZ(i * sides + j, color.r, color.g, color.b);
+        }
       }
     });
     position.needsUpdate = true;
+    if (colors) colors.needsUpdate = true;
     body.geometry.computeVertexNormals();
     body.geometry.computeBoundingSphere();
   };
@@ -453,6 +482,11 @@ function hand(root, side) {
 export function athlete(scene, spec) {
   const root = group(scene);
   const surfaces = torso(root, spec.muscle);
+  if (spec.muscle === 'GLUTES')
+    for (const side of [-1, 1]) {
+      const glute = oval(root, [side * 0.076, -0.022, -0.071], [0.078, 0.085, 0.061], c.muscle);
+      glute.rotation.z = side * 0.15;
+    }
   root.position.set(...spec.trunk.pelvis);
   root.rotation.x = rad(spec.trunk.pitch[0]);
   const curl = spec.trunk.pitch[0] === spec.trunk.pitch[1] ? null : spinalFlexion(surfaces);
@@ -461,8 +495,8 @@ export function athlete(scene, spec) {
       fore = group(scene),
       thigh = group(scene),
       shin = group(scene);
-    const armSkin = limbSkin(scene, armProfile),
-      legSkin = limbSkin(scene, legProfile);
+    const armSkin = limbSkin(scene, armProfile, spec.muscle, true),
+      legSkin = limbSkin(scene, legProfile, spec.muscle, false);
     loft(
       thigh,
       [
@@ -487,7 +521,11 @@ export function athlete(scene, spec) {
     return { upper, fore, thigh, shin, foot, palm, armSkin, legSkin };
   });
   function update(p) {
-    if (curl) curl(p.pitch - root.rotation.x);
+    if (spec.rig === 'articulated') {
+      root.position.copy(p.pelvis);
+      root.rotation.x = p.pitch;
+    }
+    if (curl && spec.rig !== 'articulated') curl(p.pitch - root.rotation.x);
     p.sides.forEach(({ side, shoulder, elbow, grip, hip, knee, ankle, footPitch }, i) => {
       const { upper, fore, thigh, shin, foot, palm, armSkin, legSkin } = limbs[i];
       armSkin(shoulder, elbow, grip);
@@ -497,9 +535,12 @@ export function athlete(scene, spec) {
       segment(thigh, hip, knee);
       segment(shin, knee, ankle);
       foot.position.copy(ankle);
-      foot.rotation.set(footPitch, rad(spec.legs.toeOut * side), 0, 'YXZ');
+      foot.rotation.set(footPitch, rad((spec.legs.toeOut ?? 0) * side), 0, 'YXZ');
       palm.position.copy(grip);
-      const axis = spec.apparatus.kind === 'dumbbells' ? Z.clone().multiplyScalar(-side) : X;
+      const axis =
+        spec.apparatus.kind === 'dumbbells' || spec.apparatus.gripAxis === 'z'
+          ? Z.clone().multiplyScalar(-side)
+          : X;
       const wrist = elbow.clone().sub(grip);
       wrist.addScaledVector(axis, -wrist.dot(axis)).normalize();
       palm.quaternion.setFromRotationMatrix(
