@@ -94,7 +94,18 @@ export function attachments(g, spec, tools) {
         base(g, pivotX, knee.z, 0.28, 0.15);
         tube(g, [-0.285, knee.y, knee.z], [pivotX, knee.y, knee.z], 0.019, c.steel);
         hub(g, [-0.285, knee.y, knee.z], 0.072);
-        camLead(v(-0.285, knee.y + 0.071, knee.z), v(stackX, pulleyY, stackZ));
+        if (cfg.kneeLever === 'extend') {
+          // Two return pulleys keep the cam cable below the seat on its way to the stack.
+          const guideY = 0.26, radius = 0.032;
+          const frontZ = knee.z - 0.072 - radius, rearZ = stackZ + 0.043 + radius;
+          hub(g, [-0.285, guideY, frontZ], radius);
+          hub(g, [stackX, guideY, rearZ], radius);
+          camLead(v(-0.285, knee.y, frontZ + radius), v(-0.285, guideY, frontZ + radius));
+          tube(g, [-0.285, guideY - radius, frontZ], [stackX, guideY - radius, rearZ], 0.006, c.darkSteel);
+          tube(g, [stackX, guideY, rearZ - radius], [stackX, pulleyY, rearZ - radius], 0.006, c.darkSteel);
+        } else {
+          camLead(v(-0.285, knee.y + 0.071, knee.z), v(stackX, pulleyY, stackZ));
+        }
       }
       if (center.distanceTo(mount) > 0.001) throw Error('Knee left the machine pivot');
       rotating.position.copy(center);
