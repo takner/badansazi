@@ -8,6 +8,11 @@ object EngineConfig {
     const val barGrams = 20000
     const val freeWeightStepGrams = 2500
     const val machineStepGrams = 5000
+    const val barbellMaxGrams = 250_000
+    const val dumbbellMaxGrams = 50_000
+    const val stackMaxGrams = 120_000
+    const val plateMaxGrams = 400_000
+    const val addedBodyweightMaxGrams = 60_000
     val fullMinutes = 55..70
     val shortMinutes = 25..25
     const val shortSlots = 3

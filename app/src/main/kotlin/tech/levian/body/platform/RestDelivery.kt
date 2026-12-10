@@ -1,5 +1,7 @@
 package tech.levian.body.platform
 
+import tech.levian.body.contract.RestAvailability
+
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -8,7 +10,7 @@ import kotlinx.coroutines.flow.*
 import tech.levian.body.contract.RestTimer
 import tech.levian.body.model.TimerState
 
-internal enum class RestAvailability { AVAILABLE, NOTIFICATIONS_DISABLED, START_RESTRICTED }
+
 
 /** The activity and the started service share one observer and one completion signal. */
 internal class RestDelivery(

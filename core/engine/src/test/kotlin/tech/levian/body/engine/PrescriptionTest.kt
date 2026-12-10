@@ -79,6 +79,7 @@ class PrescriptionTest {
 
     @Test fun painNeedsAnswerAndRepeatWindowIsInclusiveAndLatched() {
         val first = PainState().report(end)
+        assertEquals(PainState(PainStatus.SUSPENDED, end), first.report(end.minusSeconds(1)))
         assertEquals(PainStatus.NEEDS_CHECK, first.status)
         assertEquals(first, first.answerStillInPain(true))
         assertEquals(PainStatus.RETURNING, first.answerStillInPain(false).status)

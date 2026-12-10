@@ -1,5 +1,8 @@
 package tech.levian.body.platform
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import tech.levian.body.contract.FeedbackSettings
 import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -10,10 +13,19 @@ internal class RestFeedback(private val context: Context) {
     private val settings = context.getSharedPreferences("rest-feedback", Context.MODE_PRIVATE)
     var sound: Boolean
         get() = settings.getBoolean("sound", true)
-        set(value) = settings.edit { putBoolean("sound", value) }
+        set(value) {
+            settings.edit { putBoolean("sound", value) }
+            changes.value = FeedbackSettings(sound, vibration)
+        }
     var vibration: Boolean
         get() = settings.getBoolean("vibration", true)
-        set(value) = settings.edit { putBoolean("vibration", value) }
+        set(value) {
+            settings.edit { putBoolean("vibration", value) }
+            changes.value = FeedbackSettings(sound, vibration)
+        }
+
+    private val changes = MutableStateFlow(FeedbackSettings(sound, vibration))
+    val choices = changes.asStateFlow()
 
     var askedForNotifications: Boolean
         get() = settings.getBoolean("asked", false)

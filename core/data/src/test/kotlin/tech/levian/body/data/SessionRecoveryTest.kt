@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import tech.levian.body.model.*
+import tech.levian.body.contract.StorageAction
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -55,6 +56,75 @@ class SessionRecoveryTest {
         val at = position()
         assertEquals(LogResult.Saved(at), gym.logClusterPart(at, 40000, 2))
         return at
+    }
+
+    @Test fun defaultButtonsReachWorkingWeightsForEveryLoadedStation() = runBlocking {
+        val data = TrainingData.load(context.assets)
+        val defaults = defaultGear(context, data)
+        gym.save(OnboardingAnswer.Gym(defaults, DumbbellEntryMode.PER_HAND))
+        for (type in data.exercises.map { it.equipmentType }.distinct()) {
+            val item = defaults.single { it.type == type }
+            val target = when (type) {
+                "dumbbell" -> 25_000
+                "leg_press_machine", "hack_squat_machine" -> 160_000
+                "barbell", "smith" -> 80_000
+                else -> 40_000
+            }
+            var load = item.minGrams
+            while (load < target) {
+                val next = requireNotNull(gym.loadStep(item.id, load, true)) { type }
+                assertEquals(type, load + item.stepGrams, next)
+                load = next
+            }
+            assertEquals(target, load)
+        }
+    }
+
+    @Test fun reopeningWidensOnlyTheUntouchedLegacyGym() = runBlocking {
+        val defaults = defaultGear(context, TrainingData.load(context.assets))
+        val old = defaults.map { it.copy(maxGrams = it.minGrams + it.stepGrams) }
+        gym.save(OnboardingAnswer.Gym(old, DumbbellEntryMode.PER_HAND))
+        gym.initializeGear(context)
+        assertEquals(defaults.toSet(), gym.equipment.first().toSet())
+        val customized = old.map { if (it.type == "barbell") it.copy(maxGrams = 65_000) else it }
+        gym.save(OnboardingAnswer.Gym(customized, DumbbellEntryMode.PER_HAND))
+        gym.initializeGear(context)
+        assertEquals(customized.toSet(), gym.equipment.first().toSet())
+    }
+
+    @Test fun defaultBenchRampRisesAndTypedWeightCanExceedButtonRange() = runBlocking {
+        gym.finish()
+        gym.save(OnboardingAnswer.Gym(defaultGear(context, TrainingData.load(context.assets)), DumbbellEntryMode.PER_HAND))
+        gym.save(OnboardingAnswer.TrainingStyle(true, false))
+        gym.start(SessionVariant.SHORT, emptyMap())
+        warmup()
+        val at = position()
+        assertEquals(LogResult.Saved(at), gym.logSet(at, 260_000, 8, SetRating.OK))
+        assertEquals(260_000, session().records.last().loadGrams)
+        gym.editSet(session().records.last().id, 60_000, listOf(8), SetRating.OK)
+        gym.finish()
+        val ramp = requireNotNull(gym.preview(SessionVariant.SHORT)?.warmup).ramp
+        assertEquals(listOf(22_500, 35_000, 47_500), ramp.map { it.loadGrams })
+    }
+
+    @Test fun failedWritesLeaveSessionActiveAndPublishTypedFailures() = runBlocking {
+        val before = session()
+        suspend fun checkFailure(kind: StorageAction, sql: String, action: suspend () -> Unit) {
+            db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail $sql BEGIN SELECT RAISE(ABORT,'test failure'); END")
+            val event = async(start = CoroutineStart.UNDISPATCHED) { gym.container().storageFailures.first() }
+            action()
+            assertEquals(kind, withTimeout(3000) { event.await() })
+            db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail")
+        }
+        checkFailure(StorageAction.PAIN, "BEFORE INSERT ON PainRow") {
+            assertTrue(gym.reportPain(position(), BodyArea.OTHER, null).isEmpty())
+        }
+        checkFailure(StorageAction.FINISH, "BEFORE UPDATE ON Workout") { assertNull(gym.finish()) }
+        checkFailure(StorageAction.EQUIPMENT, "BEFORE UPDATE ON EquipmentRow") { gym.update(gym.equipment.first().first()) }
+        checkFailure(StorageAction.HEALTH, "BEFORE UPDATE ON ScreeningRow") { gym.update(gym.screening.first().answers) }
+        checkFailure(StorageAction.ONBOARDING, "BEFORE UPDATE ON ProfileRow") { gym.save(OnboardingAnswer.TrainingStyle(false, false)) }
+        checkFailure(StorageAction.TIMER, "BEFORE UPDATE ON ActiveCursor") { gym.timer.skip() }
+        assertEquals(before, session())
     }
 
     @Test fun racingTapsAndStaleTokenCannotFillNextPart() = runBlocking {
@@ -160,7 +230,7 @@ class SessionRecoveryTest {
             val position = position()
             assertEquals(LogResult.Saved(record.position), gym.editSet(record.id, 40000, listOf(2, 1, 1), SetRating.EASY))
             assertEquals(position, position())
-            val summary = gym.finish()
+            val summary = requireNotNull(gym.finish())
             assertEquals(4, summary.plannedWorkSets)
             assertEquals(count, summary.doneWorkSets)
             assertEquals(count * 5 - 1, summary.workReps)
@@ -215,7 +285,7 @@ class SessionRecoveryTest {
         gym.logSet(repeat, 22000, 9, SetRating.HARD)
         assertEquals(LogResult.Saved(repeat), gym.deleteSet(session().records.last().id))
         assertEquals(LogResult.AlreadyLogged(repeat), gym.logSet(repeat, 22000, 9, SetRating.HARD))
-        assertEquals(0, gym.finish().doneWorkSets)
+        assertEquals(0, requireNotNull(gym.finish()).doneWorkSets)
     }
 
     @Test fun painRequiresExplicitReturnAndReducesComparableLoadAfterReopening() = runBlocking {
@@ -229,7 +299,7 @@ class SessionRecoveryTest {
         val alternatives = gym.reportPain(position(), BodyArea.SHOULDER, null)
         assertFalse(alternatives.any { it.id == exercise })
         assertTrue(session().awaitingPainDecision)
-        assertEquals(2, gym.finish().skippedPainSets)
+        assertEquals(2, requireNotNull(gym.finish()).skippedPainSets)
         db.close()
         open()
         assertFalse(gym.preview(SessionVariant.SHORT)!!.slots.any { it.exercise.id == exercise })

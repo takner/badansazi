@@ -6,7 +6,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import tech.levian.body.R
 import tech.levian.body.contract.AppContainer
 import tech.levian.body.testing.FakeScenario
@@ -15,9 +16,13 @@ import tech.levian.body.testing.fakeApp
 @Composable
 internal fun BuildDependencies(real: AppContainer, content: @Composable (AppContainer) -> Unit) {
     var selected by rememberSaveable { mutableStateOf<FakeScenario?>(null) }
-    ScenarioMenu(selected) { selected = it }
     val app = remember(selected, real) { selected?.let { fakeApp(it) } ?: real }
-    key(app) { content(app) }
+    Box(Modifier.fillMaxSize()) {
+        key(app) { content(app) }
+        Box(Modifier.align(androidx.compose.ui.Alignment.CenterEnd)) {
+            ScenarioMenu { selected = it }
+        }
+    }
 }
 
 private val FakeScenario.label: Int get() = when (this) {
@@ -32,11 +37,14 @@ private val FakeScenario.label: Int get() = when (this) {
 }
 
 @Composable
-private fun ScenarioMenu(selected: FakeScenario?, select: (FakeScenario?) -> Unit) {
+private fun ScenarioMenu(select: (FakeScenario?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.choose_fixture)
     Box {
-        OutlinedButton({ expanded = true }, modifier = Modifier.heightIn(min = 56.dp)) {
-            Text(stringResource(R.string.choose_fixture))
+        IconButton({ expanded = true }, modifier = Modifier.semantics {
+            contentDescription = description
+        }) {
+            Text("⋮")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.real_data)) }, onClick = {
@@ -51,5 +59,4 @@ private fun ScenarioMenu(selected: FakeScenario?, select: (FakeScenario?) -> Uni
             }
         }
     }
-    if (selected != null) Text(stringResource(R.string.fixture_selected, stringResource(selected.label)))
 }

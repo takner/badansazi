@@ -19,7 +19,8 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     }
 
     override val state = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", read = store::onboarding)
-    override suspend fun save(step: OnboardingAnswer) {
+    override suspend fun save(step: OnboardingAnswer) = store.action(
+        if (step is OnboardingAnswer.Health) StorageAction.HEALTH else StorageAction.ONBOARDING, Unit) {
         store.transaction {
             val profile = store.profile()
             when (step) {
@@ -43,18 +44,18 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     override val gate = assessment.map { it.gate }.distinctUntilChanged()
     override val needsAssessment = assessment.map { it.needsAssessment }.distinctUntilChanged()
     override suspend fun update(answers: HealthAnswers) = save(OnboardingAnswer.Health(answers))
-    override suspend fun setMovementLimits(limits: Set<BioTag>, fromSpecialist: Boolean, noteFa: String?) = store.transaction {
+    override suspend fun setMovementLimits(limits: Set<BioTag>, fromSpecialist: Boolean, noteFa: String?) = store.guardedTransaction(StorageAction.HEALTH, Unit) {
         val screening = store.screening()
         val remaining = screening.limits.filter { it.fromSpecialist != fromSpecialist }
         store.save(screening.copy(limits = remaining + MovementLimits(limits, fromSpecialist, noteFa),
             specialistAssessmentCurrent = fromSpecialist || screening.specialistAssessmentCurrent))
     }
-    override suspend fun confirmClearance(date: LocalDate) = store.transaction {
+    override suspend fun confirmClearance(date: LocalDate) = store.guardedTransaction(StorageAction.HEALTH, Unit) {
         store.save(store.screening().copy(clearanceDate = date))
     }
 
     override val equipment = store.observe("EquipmentRow", read = store::gear)
-    override suspend fun update(item: Equipment) {
+    override suspend fun update(item: Equipment) = store.action(StorageAction.EQUIPMENT, Unit) {
         store.transaction { dao.put(EquipmentRow(item.id, item.pack())) }
         refreshGear()
     }
@@ -70,10 +71,20 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
         return listOfNotNull(grid, gear.extraLoadsGrams.filter { it > fromGrams }.minOrNull()).minOrNull()
     }
     @Volatile private var gearSnapshot = emptyMap<String, Equipment>()
-    suspend fun initializeGear(context: Context) {
+    suspend fun initializeGear(context: Context) = store.action(StorageAction.EQUIPMENT, Unit) {
         store.transaction {
-            if (store.profile().dumbbellMode == null && dao.gear().isEmpty()) {
-                defaultGear(context, store.data).forEach { dao.put(EquipmentRow(it.id, it.pack())) }
+            val saved = store.gear().associateBy { it.id }
+            val defaults = defaultGear(context, store.data)
+            fun oldRange(item: Equipment) = item.copy(maxGrams = item.minGrams + item.stepGrams)
+            // A confirmed gym has no per-field provenance in v1. Only upgrade the complete,
+            // untouched factory set. A confirmed empty gym and any customized gym stay as saved.
+            val factorySet = defaults.size == saved.size && defaults.all { saved[it.id] == oldRange(it) }
+            if (store.profile().dumbbellMode == null || factorySet) {
+                for (item in defaults) {
+                    if (saved.isEmpty() || (oldRange(item) != item && saved[item.id] == oldRange(item))) {
+                        dao.put(EquipmentRow(item.id, item.pack()))
+                    }
+                }
             }
         }
         refreshGear()
@@ -86,11 +97,11 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     override val next = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", "Workout", "ExercisePain") {
         store.preview(defaultVariant())
     }
-    override suspend fun preview(variant: SessionVariant) = store.transaction {
+    override suspend fun preview(variant: SessionVariant) = store.guardedTransaction(StorageAction.PLAN, null) {
         previewVariant = variant
         store.preview(variant)
     }
-    override suspend fun substitutes(type: SessionType, slotOrder: Int) = store.transaction {
+    override suspend fun substitutes(type: SessionType, slotOrder: Int) = store.guardedTransaction(StorageAction.PLAN, emptyList()) {
         val current = dao.cursor()?.let { dao.workout(it.sessionId).plan.unpack<SessionPreview>() }
             ?: store.preview(previewVariant ?: defaultVariant())
         if (current == null || current.type != type) emptyList()
@@ -99,16 +110,16 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     private fun painInActiveSession(id: String) = dao.cursor()?.let { cursor ->
         dao.pain(cursor.sessionId).any { it.exerciseId == id }
     } == true
-    override suspend fun answerStillInPain(exerciseId: String, yes: Boolean) = store.transaction {
+    override suspend fun answerStillInPain(exerciseId: String, yes: Boolean) = store.guardedTransaction(StorageAction.PAIN, Unit) {
         if (!painInActiveSession(exerciseId)) store.changePain(exerciseId) { it.answerStillInPain(yes) }
     }
-    override suspend fun reactivateManually(exerciseId: String) = store.transaction {
+    override suspend fun reactivateManually(exerciseId: String) = store.guardedTransaction(StorageAction.PAIN, Unit) {
         if (!painInActiveSession(exerciseId)) store.changePain(exerciseId) { it.reactivateManually() }
     }
     override val sessions = store.observe("Workout", "SetLog", "PainRow", read = store::history)
-    override fun exercise(id: String) = dao.exerciseLogs(id).map { rows -> rows.map(SetLog::record) }
+    override fun exercise(id: String) = with(store) { dao.exerciseLogs(id).map { rows -> rows.map(SetLog::record) }.recoverReads() }
 
-    fun container() = AppContainer(this, this, this, this, this, timer, this, catalog, PendingServices, PendingServices)
+    fun container() = AppContainer(this, this, this, this, this, timer, this, catalog, PendingServices, PendingServices, store.storageFailures)
 }
 
 suspend fun openGym(context: Context, clock: Clock = Clock.systemDefaultZone()): AppContainer =

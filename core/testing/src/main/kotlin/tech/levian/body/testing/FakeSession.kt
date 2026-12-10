@@ -214,8 +214,8 @@ internal class FakeSession(private val store: FakeStore) : SessionController {
         LogResult.Saved(at)
     }
 
-    override suspend fun finish(): SessionSummary = store.transaction { state ->
-        val session = state.session ?: return@transaction state.history.first()
+    override suspend fun finish(): SessionSummary? = store.transaction { state ->
+        val session = state.session ?: return@transaction state.history.firstOrNull()
         val planned = session.preview.slots.sumOf { it.plannedSets }
         val done = session.records.count { !it.position.isWarmup && it.status == SetStatus.DONE }
         val partial = session.pendingClusterReps.takeIf { it.isNotEmpty() }?.let { reps ->

@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import tech.levian.body.contract.StorageAction
 import tech.levian.body.contract.SessionController
 import tech.levian.body.engine.*
 import tech.levian.body.model.*
@@ -191,9 +192,9 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
                 rating = null, estimatedRir = null, status = status, loggedAt = now.toString()))
         }
     }
-    override suspend fun reportPain(at: SetPosition, area: BodyArea, noteFa: String?) = store.transaction {
+    override suspend fun reportPain(at: SetPosition, area: BodyArea, noteFa: String?) = store.guardedTransaction(StorageAction.PAIN, emptyList()) {
         val cursor = dao.cursor()
-        if (reject(cursor, at) != null) return@transaction emptyList()
+        if (reject(cursor, at) != null) return@guardedTransaction emptyList()
         requireNotNull(cursor)
         val plan = dao.workout(at.sessionId).plan.unpack<SessionPreview>()
         if (!cursor.awaitingPain) {
@@ -229,8 +230,8 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         LogResult.Saved(at)
     }
 
-    override suspend fun finish(): SessionSummary = store.transaction {
-        val cursor = dao.cursor() ?: return@transaction store.summary(dao.closed().first())
+    override suspend fun finish(): SessionSummary? = store.guardedTransaction(StorageAction.FINISH, null) {
+        val cursor = dao.cursor() ?: return@guardedTransaction dao.closed().firstOrNull()?.let(store::summary)
         val workout = dao.workout(cursor.sessionId)
         val plan = workout.plan.unpack<SessionPreview>()
         val done = dao.sets(workout.id).map(SetLog::record).filter { !it.position.isWarmup && it.status == SetStatus.DONE }

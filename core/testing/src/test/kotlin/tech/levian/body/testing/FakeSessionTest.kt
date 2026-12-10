@@ -64,7 +64,7 @@ class FakeSessionTest {
         val cluster = app.active().records.first { !it.position.isWarmup }
         assertEquals(listOf(2, 2, 1), cluster.reps)
         assertEquals(LogResult.Saved(cluster.position), app.session.editSet(cluster.id, 50000, listOf(2, 1, 1), SetRating.EASY))
-        val summary = app.session.finish()
+        val summary = requireNotNull(app.session.finish())
         assertEquals(22, summary.doneWorkSets)
         assertEquals(25, summary.records.size)
         assertEquals(4, summary.records.first { it.id == cluster.id }.reps.sum())
@@ -127,7 +127,7 @@ class FakeSessionTest {
         val next = app.position()
         assertEquals(LogResult.Saved(normal), app.session.deleteSet(set.id))
         assertEquals(next, app.position())
-        val summary = app.session.finish()
+        val summary = requireNotNull(app.session.finish())
         assertEquals(SessionStatus.INCOMPLETE, summary.status)
         assertEquals(4, summary.skippedPainSets)
         assertEquals(0, summary.workReps)

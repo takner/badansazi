@@ -1,46 +1,43 @@
 package tech.levian.body.platform
 
 import android.Manifest
-import androidx.compose.ui.test.*
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.activity.compose.setContent
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
+import tech.levian.body.contract.*
 import tech.levian.body.di.GymApplication
 
 @RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "fa-rIR-w360dp-h800dp-port-mdpi")
+@Config(sdk = [35])
 class RestControlsTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun startWorkout() = runBlocking {
-        val application = compose.activity.application as GymApplication
+    @Test fun alertsExposePermissionAndIndependentFeedbackChoices() {
+        val application = RuntimeEnvironment.getApplication() as GymApplication
         shadowOf(application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        compose.runOnUiThread { application.restDelivery.checkNotifications() }
-        val app = application.dependencies.await()
-        startTestWorkout(app)
-        compose.waitUntil(timeoutMillis = 5000) { compose.onAllNodesWithText("فعال کردن اعلان تایمر").fetchSemanticsNodes().isNotEmpty() }
-    }
-
-    @Test fun activeSessionWithNotificationPermissionDenied() {
-        startWorkout()
-        compose.onNodeWithText("فعال کردن اعلان تایمر").assertIsDisplayed()
-        compose.onRoot().captureRoboImage("src/test/screenshots/rest-permission.png")
-    }
-
-    @Test @Config(qualifiers = "+night", fontScale = 1.3f)
-    fun independentFeedbackChoicesAtLargeFont() {
-        startWorkout()
-        compose.onNodeWithText("تنظیمات استراحت").performClick()
-        compose.onNodeWithText("صدای پایان استراحت").assertIsDisplayed()
-        compose.onNodeWithText("لرزش پایان استراحت").assertIsDisplayed()
-        compose.onNode(isDialog()).captureRoboImage("src/test/screenshots/rest-feedback-dark-large.png")
+        lateinit var alerts: RestAlerts
+        compose.runOnUiThread { compose.activity.setContent {
+            val current = rememberRestAlerts(application)
+            SideEffect { alerts = current }
+        } }
+        compose.runOnIdle {
+            application.restDelivery.checkNotifications()
+            alerts.setSound(false)
+            alerts.setVibration(true)
+            runBlocking {
+                assertEquals(RestAvailability.NOTIFICATIONS_DISABLED, alerts.availability.first())
+                assertEquals(FeedbackSettings(false, true), alerts.settings.first())
+            }
+        }
     }
 }

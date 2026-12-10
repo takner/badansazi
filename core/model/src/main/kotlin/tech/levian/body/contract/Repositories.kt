@@ -58,7 +58,19 @@ interface SessionController {
     suspend fun swap(at: SetPosition, exerciseId: String): LogResult
     suspend fun skipSlot(at: SetPosition): LogResult
     /** Call after start. Repeating finish returns the same summary until another session starts. */
-    suspend fun finish(): SessionSummary
+    suspend fun finish(): SessionSummary?
+}
+
+enum class StorageAction { ONBOARDING, HEALTH, EQUIPMENT, PAIN, FINISH, TIMER, PLAN, READ }
+enum class RestAvailability { AVAILABLE, NOTIFICATIONS_DISABLED, START_RESTRICTED }
+data class FeedbackSettings(val sound: Boolean, val vibration: Boolean)
+
+interface RestAlerts {
+    val availability: Flow<RestAvailability>
+    val settings: Flow<FeedbackSettings>
+    fun setSound(enabled: Boolean)
+    fun setVibration(enabled: Boolean)
+    fun enableNotifications()
 }
 
 interface RestTimer {
@@ -94,4 +106,6 @@ data class AppContainer(
     val equipment: EquipmentRepository, val plan: PlanRepository, val session: SessionController,
     val timer: RestTimer, val history: HistoryRepository, val catalog: CatalogRepository,
     val backup: BackupService, val updates: UpdateService,
+    val storageFailures: Flow<StorageAction> = kotlinx.coroutines.flow.emptyFlow(),
+    val restAlerts: RestAlerts? = null,
 )

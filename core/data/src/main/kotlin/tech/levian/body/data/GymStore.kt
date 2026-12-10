@@ -5,6 +5,7 @@ import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.flow.*
 import tech.levian.body.engine.*
+import tech.levian.body.contract.StorageAction
 import tech.levian.body.model.*
 
 /** Reads composing a screen and writes validating its token use the same database transaction. */
@@ -12,8 +13,29 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     val dao = db.gym()
     val planner = Planner(data.exercises, data.healthRules)
     suspend fun <T> transaction(block: () -> T): T = db.withTransaction { block() }
+    private val failures = MutableSharedFlow<StorageAction>(extraBufferCapacity = 16,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    val storageFailures = failures.asSharedFlow()
+
+    suspend fun <T> action(kind: StorageAction, fallback: T, block: suspend () -> T): T = try {
+        block()
+    } catch (_: android.database.sqlite.SQLiteException) {
+        failures.emit(kind)
+        fallback
+    }
+
+    suspend fun <T> guardedTransaction(kind: StorageAction, fallback: T, block: () -> T) =
+        action(kind, fallback) { transaction(block) }
+
+    fun <T> Flow<T>.recoverReads(): Flow<T> = retryWhen { error, _ ->
+        if (error !is android.database.sqlite.SQLiteException) return@retryWhen false
+        failures.emit(StorageAction.READ)
+        kotlinx.coroutines.delay(1000)
+        true
+    }
+
     fun <T> observe(vararg tables: String, read: () -> T): Flow<T> =
-        db.invalidationTracker.createFlow(*tables).map { transaction(read) }.distinctUntilChanged()
+        db.invalidationTracker.createFlow(*tables).map { transaction(read) }.recoverReads().distinctUntilChanged()
 
     fun profile() = dao.profile() ?: ProfileRow()
     fun screening(): HealthScreening {
