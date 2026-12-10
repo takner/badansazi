@@ -23,9 +23,9 @@ Upper A end to end first; the other three sessions are data plus tests on top of
 | B4 | Active session, cluster flow, pain sheet, substitute sheet, summary | SES, TMR | B2 | doing |
 | A5 | Timer service, sound and vibration, permission fallback | TMR | A4 | done |
 | B5 | Exercise page, history, settings, backup and update screens | CAT-07, SES-10, BAK, UPD | B3 | todo |
-| A6 | Encrypted backup, restore, migration tests | BAK | A4 | doing |
+| A6 | Encrypted backup, restore, migration tests | BAK | A4 | done |
 | B6 | Static download site and `version.json` example | WEB-01, WEB-02, WEB-04 | - | todo |
-| A7 | Update check, download, SHA-256, installer handoff, release script | UPD, WEB-02 | A1 | todo |
+| A7 | Update check, download, SHA-256, installer handoff, release script | UPD, WEB-02 | A1 | doing |
 | A8 | Switch `app/di` from fakes to real implementations, end-to-end tests | all P1 | A2-A7, B3-B5 | todo |
 | L0 | Specialist reviews health questions, table 9.7 and movement tags | HLT-04, HLT-10, 9.7 | - | todo |
 | L1 | Signing key, Traefik route and certificate, deploy the site | UPD-04, WEB-03 | B6, A7 | todo |
