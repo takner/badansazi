@@ -1,5 +1,7 @@
 package tech.levian.body.platform
 
+import tech.levian.body.contract.RestAvailability
+
 import android.Manifest
 import android.app.*
 import android.content.pm.ServiceInfo

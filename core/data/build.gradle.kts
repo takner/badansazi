@@ -14,6 +14,7 @@ android {
         }
     }
     defaultConfig.minSdk = libs.versions.minSdk.get().toInt()
+    sourceSets["test"].resources.srcDir("schemas")
     testOptions.unitTests.isIncludeAndroidResources = true
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -36,3 +37,15 @@ tasks.withType<Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
 apply(from = "validate-catalog.gradle.kts")
+
+val checkRoomMigrations = tasks.register("checkRoomMigrations") {
+    val sources = fileTree("src/main") { include("**/*.kt", "**/*.java") }
+    inputs.files(sources)
+    doLast {
+        val destructive = Regex("""\bfallbackToDestructiveMigration\w*\s*\(""")
+        check(sources.none { destructive.containsMatchIn(it.readText()) }) {
+            "Destructive Room migration is forbidden"
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn(checkRoomMigrations) }

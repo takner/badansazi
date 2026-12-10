@@ -2,7 +2,7 @@ package tech.levian.body.model
 
 import java.time.Instant
 
-enum class BackupFailure { WRONG_PASSWORD, CORRUPT, NEWER_SCHEMA, NO_SPACE, FILE_UNAVAILABLE, EMPTY_PASSWORD, UNAVAILABLE }
+enum class BackupFailure { WRONG_PASSWORD, CORRUPT, NEWER_SCHEMA, NO_SPACE, FILE_UNAVAILABLE, EMPTY_PASSWORD, PREVIEW_REQUIRED, UNAVAILABLE }
 data class BackupInfo(
     val createdAt: Instant, val sessionCount: Int, val setCount: Int, val photoCount: Int,
     val schemaVersion: Int, val appVersionCode: Int,

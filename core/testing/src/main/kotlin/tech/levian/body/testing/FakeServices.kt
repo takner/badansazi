@@ -50,6 +50,11 @@ internal class FakeHistory(store: FakeStore) : HistoryRepository {
 internal class FakeBackup(private val store: FakeStore) : BackupService {
     private data class Entry(val snapshot: Snapshot, val info: BackupInfo, val verifier: ByteArray)
     private val files = mutableMapOf<String, Entry>()
+    private var inspected: Entry? = null
+    private val baseline = MutableStateFlow(0)
+    override val reminderDue = combine(store.read { it.history.size }, baseline) { sessions, saved ->
+        sessions - saved >= 7
+    }.distinctUntilChanged()
     private fun verifier(password: CharArray): ByteArray {
         val hash = MessageDigest.getInstance("SHA-256")
         for (c in password) {
@@ -65,6 +70,7 @@ internal class FakeBackup(private val store: FakeStore) : BackupService {
         val info = BackupInfo(store.clock.instant(), it.history.size + (if (it.session == null) 0 else 1),
             it.history.sumOf { session -> session.records.size } + it.session?.records.orEmpty().size, 0, 1, 1)
         files[target] = Entry(it, info, verifier(password))
+        baseline.value = it.history.size
         BackupResult.Exported(info)
     }
     private fun inspectEntry(source: String, password: CharArray): InspectResult {
@@ -72,12 +78,18 @@ internal class FakeBackup(private val store: FakeStore) : BackupService {
         return if (MessageDigest.isEqual(file.verifier, verifier(password))) InspectResult.Valid(file.info)
         else InspectResult.Failed(BackupFailure.WRONG_PASSWORD)
     }
-    override suspend fun inspect(source: String, password: CharArray) = store.transaction { inspectEntry(source, password) }
+    override suspend fun inspect(source: String, password: CharArray) = store.transaction {
+        inspectEntry(source, password).also { result -> inspected = files[source].takeIf { result is InspectResult.Valid } }
+    }
     override suspend fun restore(source: String, password: CharArray) = store.transaction {
         when (val result = inspectEntry(source, password)) {
             is InspectResult.Failed -> RestoreResult.Failed(result.cause)
             is InspectResult.Valid -> {
-                store.state.value = files.getValue(source).snapshot
+                val file = files.getValue(source)
+                if (file !== inspected) return@transaction RestoreResult.Failed(BackupFailure.PREVIEW_REQUIRED)
+                inspected = null
+                baseline.value = file.snapshot.history.size
+                store.state.value = file.snapshot
                 RestoreResult.Restored(result.info)
             }
         }
