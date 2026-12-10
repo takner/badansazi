@@ -485,4 +485,133 @@
     <string name="home_style_standard">ست‌های عادی</string>
     <string name="home_open_health_btn">مرور سلامت و محدودیت‌ها</string>
     <string name="home_open_equipment_btn">تنظیم تجهیزات باشگاه</string>
+
+    <!-- B5: Home navigation & backup reminder -->
+    <string name="home_nav_history">تاریخچه</string>
+    <string name="home_nav_settings">تنظیمات</string>
+    <string name="home_backup_reminder_title">یادآوری پشتیبان‌گیری</string>
+    <string name="home_backup_reminder_body">مدتی از آخرین نسخهٔ پشتیبان گذشته است. بهتر است یک نسخهٔ رمزشده روی گوشی یا درایو ذخیره کنی.</string>
+    <string name="home_backup_reminder_action">پشتیبان‌گیری</string>
+
+    <!-- B5: Exercise Detail screen -->
+    <string name="exercise_detail_title">جزئیات حرکت</string>
+    <string name="exercise_detail_not_found">این حرکت در کاتالوگ پیدا نشد.</string>
+    <string name="exercise_detail_muscle_rep">%1$s · بازهٔ %2$s تا %3$s تکرار</string>
+    <string name="exercise_detail_cues_title">نکات اجرای صحیح</string>
+    <string name="exercise_detail_media_source_title">منبع انیمیشن</string>
+    <string name="exercise_detail_media_source_ready">منبع: %1$s (بررسی‌شده)</string>
+    <string name="exercise_detail_media_source_draft">منبع: %1$s (در انتظار بازبینی نهایی)</string>
+    <string name="exercise_detail_media_placeholder">هنوز انیمیشن این حرکت آماده نشده است؛ فعلاً از نکات اجرا و لینک یوتیوب استفاده کن.</string>
+    <string name="exercise_detail_youtube_btn">جستجو و مشاهده در یوتیوب</string>
+    <string name="exercise_detail_tags_title">الزامات حرکتی</string>
+    <string name="exercise_detail_history_title">سابقهٔ آخرین ست‌ها</string>
+    <string name="exercise_detail_history_empty">هنوز ستی برای این حرکت ثبت نشده است.</string>
+    <string name="exercise_detail_open_hint">جزئیات</string>
+
+    <!-- B5: Session History screen -->
+    <string name="history_screen_title">تاریخچهٔ جلسه‌ها</string>
+    <string name="history_empty_title">هنوز جلسه‌ای تمام نشده</string>
+    <string name="history_empty_body">بعد از پایان اولین جلسه، جزئیات ست‌ها و رکوردهایت این‌جا نمایش داده می‌شود.</string>
+    <string name="history_status_completed">کامل</string>
+    <string name="history_status_incomplete">ناقص</string>
+    <string name="history_status_active">در حال انجام</string>
+    <string name="history_card_stats">%1$s از %2$s ست کاری · %3$s تکرار</string>
+    <string name="history_card_duration">%1$s دقیقه</string>
+    <string name="history_card_pain_badge">%1$s گزارش درد</string>
+    <string name="summary_back_history">بازگشت به تاریخچه</string>
+
+    <!-- B5: Settings screen -->
+    <string name="settings_screen_title">تنظیمات</string>
+    <string name="settings_section_timer">هشدارهای تایمر استراحت</string>
+    <string name="settings_sound_title">صدای پایان استراحت</string>
+    <string name="settings_sound_desc">پخش صدای کوتاه هنگام تمام شدن زمان استراحت.</string>
+    <string name="settings_vibration_title">لرزش پایان استراحت</string>
+    <string name="settings_vibration_desc">لرزش کوتاه گوشی در پایان استراحت و بین بخش‌های خوشه.</string>
+    <string name="settings_alerts_unavailable">تنظیمات صدای تایمر در این حالت فعال نیست.</string>
+    <string name="settings_section_training">ترجیحات تمرین</string>
+    <string name="settings_dumbbell_title">شیوهٔ ثبت دمبل</string>
+    <string name="settings_schedule_title">روزها و ساعت تمرین</string>
+    <string name="settings_schedule_edit">ویرایش برنامهٔ هفتگی</string>
+    <string name="settings_schedule_done">ذخیرهٔ برنامهٔ هفتگی</string>
+    <string name="settings_section_manage">مدیریت برنامه و داده‌ها</string>
+    <string name="settings_item_equipment_title">تجهیزات باشگاه</string>
+    <string name="settings_item_equipment_desc">روشن/خاموش کردن دستگاه‌ها و تنظیم پلهٔ وزنه‌ها</string>
+    <string name="settings_item_health_title">سلامت و محدودیت‌های حرکتی</string>
+    <string name="settings_item_health_desc">پرسش‌نامهٔ سلامت، اجازهٔ پزشک و محدودیت‌های سخت</string>
+    <string name="settings_item_backup_title">پشتیبان‌گیری و بازیابی</string>
+    <string name="settings_item_backup_desc">خروجی رمزشده (⁦.bsbak⁩) و بازگردانی امن اطلاعات</string>
+    <string name="settings_item_backup_due_badge">پشتیبان لازم است</string>
+    <string name="settings_item_updates_title">بررسی نسخهٔ جدید</string>
+    <string name="settings_item_updates_desc">دریافت مستقیم از body.levian.tech با بررسی SHA-256</string>
+    <string name="settings_section_appearance">ظاهر و نسخه</string>
+    <string name="settings_theme_follows_system">پوستهٔ روشن و تیره به‌طور خودکار از تنظیمات گوشی پیروی می‌کند.</string>
+    <string name="settings_version_label">نسخهٔ فعلی اپ: %1$s (کد %2$s)</string>
+    <string name="settings_saved_feedback">تنظیمات ذخیره شد.</string>
+
+    <!-- B5: Backup & Restore screen (BAK-01..BAK-07) -->
+    <string name="backup_screen_title">پشتیبان‌گیری و بازیابی</string>
+    <string name="backup_reminder_banner">بیش از ۷ جلسه از آخرین پشتیبان‌گیری گذشته است. بهتر است همین حالا یک نسخهٔ پشتیبان ذخیره کنی.</string>
+    <string name="backup_export_title">ساخت نسخهٔ پشتیبان رمزشده</string>
+    <string name="backup_password_label">رمز عبور پشتیبان</string>
+    <string name="backup_password_confirm_label">تکرار رمز عبور</string>
+    <string name="backup_password_show">نمایش رمز</string>
+    <string name="backup_password_hide">مخفی کردن رمز</string>
+    <string name="backup_include_photos">شامل عکس‌های بدن (در صورت وجود)</string>
+    <string name="backup_export_button">انتخاب محل ذخیره و ساخت پشتیبان</string>
+    <string name="backup_export_working">در حال رمزگذاری و ذخیره…</string>
+    <string name="backup_export_mismatch">دو رمز عبور واردشده با هم یکسان نیستند.</string>
+    <string name="backup_export_success_title">نسخهٔ پشتیبان با موفقیت ذخیره شد</string>
+    <string name="backup_info_summary">تاریخ: %1$s · %2$s جلسه · %3$s ست · %4$s عکس</string>
+    <string name="backup_restore_title">بازیابی از فایل پشتیبان (⁦.bsbak⁩)</string>
+    <string name="backup_restore_desc">ابتدا فایل پشتیبان و رمزش را بررسی می‌کنیم تا تعداد جلسه‌ها و تاریخ آن را ببینی؛ بدون تأیید نهایی هیچ داده‌ای جایگزین نمی‌شود.</string>
+    <string name="backup_pick_file_button">انتخاب فایل پشتیبان</string>
+    <string name="backup_file_selected">فایل انتخاب شد و آمادهٔ بررسی است.</string>
+    <string name="backup_restore_password_label">رمز عبور فایل پشتیبان</string>
+    <string name="backup_inspect_button">بررسی و پیش‌نمایش فایل</string>
+    <string name="backup_inspect_working">در حال رمزگشایی و بررسی فایل…</string>
+    <string name="backup_preview_title">پیش‌نمایش فایل پشتیبان معتبر است</string>
+    <string name="backup_preview_warning">با تأیید، همهٔ داده‌های فعلی این گوشی با این نسخه جایگزین می‌شوند. در صورت بروز خطا هیچ تغییری اعمال نمی‌شود.</string>
+    <string name="backup_preview_counts">تاریخ ساخت: %1$s\nجلسه‌ها: %2$s · ست‌ها: %3$s · عکس‌ها: %4$s</string>
+    <string name="backup_confirm_restore_button">تأیید و بازیابی کامل داده‌ها</string>
+    <string name="backup_restore_working">در حال بازیابی داده‌ها…</string>
+    <string name="backup_restore_success_title">بازیابی با موفقیت انجام شد</string>
+    <string name="backup_picker_unavailable">پنجرهٔ انتخاب فایل روی این گوشی در دسترس نیست.</string>
+
+    <!-- BackupFailure messages (all 8 enum values) -->
+    <string name="backup_fail_wrong_password">رمز عبور اشتباه است یا فایل دست‌کاری شده است. داده‌های فعلی تغییری نکردند.</string>
+    <string name="backup_fail_corrupt">فایل پشتیبان خراب یا ناقص است و قابل خواندن نیست. داده‌های فعلی دست‌نخورده ماندند.</string>
+    <string name="backup_fail_newer_schema">این پشتیبان با نسخهٔ جدیدتری از اپ ساخته شده است. ابتدا اپ را به‌روزرسانی کن و سپس دوباره بازیابی را بزن.</string>
+    <string name="backup_fail_no_space">فضای خالی گوشی کافی نیست. کمی فضا آزاد کن و دوباره امتحان کن.</string>
+    <string name="backup_fail_file_unavailable">دسترسی به فایل ممکن نبود یا فایل دیگر وجود ندارد. دوباره فایل را انتخاب کن.</string>
+    <string name="backup_fail_empty_password">لطفاً یک رمز عبور غیرخالی وارد کن.</string>
+    <string name="backup_fail_preview_required">پیش از بازیابی باید ابتدا دکمهٔ «بررسی و پیش‌نمایش فایل» را بزنی تا محتوای پشتیبان تأیید شود.</string>
+    <string name="backup_fail_unavailable">سرویس پشتیبان‌گیری در حال حاضر در دسترس نیست.</string>
+
+    <!-- B5: Update screen (UPD-01..UPD-03) -->
+    <string name="update_screen_title">بررسی نسخهٔ جدید</string>
+    <string name="update_privacy_note">فقط آدرس امن body.levian.tech بررسی می‌شود و هیچ اطلاعات شخصی، شناسه یا دادهٔ سلامت ارسال نمی‌شود.</string>
+    <string name="update_check_button">بررسی نسخهٔ جدید</string>
+    <string name="update_checking">در حال بررسی نسخهٔ جدید…</string>
+    <string name="update_uptodate_title">اپ به‌روز است</string>
+    <string name="update_uptodate_body">جدیدترین نسخهٔ بدن‌سازی روی گوشی تو نصب است.</string>
+    <string name="update_available_title">نسخهٔ جدید آماده است: %1$s</string>
+    <string name="update_available_meta">کد نسخه: %1$s · حجم: %2$s · تاریخ انتشار: %3$s</string>
+    <string name="update_available_notes_label">تغییرات این نسخه</string>
+    <string name="update_available_sha_label">اثر انگشت SHA-256: %1$s</string>
+    <string name="update_download_button">دانلود و بررسی امن فایل نصب</string>
+    <string name="update_downloading">در حال دانلود و تطبیق SHA-256…</string>
+    <string name="update_offline_title">اتصال اینترنت برقرار نیست</string>
+    <string name="update_offline_body">اپ به‌صورت آفلاین بدون مشکل کار می‌کند. هر زمان به اینترنت وصل شدی می‌توانی دوباره بررسی کنی.</string>
+    <string name="update_verified_title">فایل نصب دانلود و تأیید شد</string>
+    <string name="update_verified_body">اثر انگشت SHA-256 فایل کاملاً مطابقت دارد. فایل آمادهٔ نصب در مسیر زیر ذخیره شد:\n%1$s</string>
+    <string name="update_hash_mismatch_title">تطابق امنیتی فایل رد شد</string>
+    <string name="update_hash_mismatch_body">اثر انگشت SHA-256 فایل دانلودشده با مقدار اعلام‌شده یکی نبود؛ فایل حذف شد و نصب انجام نشد.</string>
+
+    <!-- UpdateFailure messages (all 6 enum values) -->
+    <string name="update_fail_network">خطا در ارتباط با سرور. اتصال اینترنت را بررسی کن و دوباره تلاش کن.</string>
+    <string name="update_fail_invalid_manifest">اطلاعات نسخهٔ دریافت‌شده معتبر نبود. کمی بعد دوباره بررسی کن.</string>
+    <string name="update_fail_untrusted_url">نشانی فایل از دامنهٔ مجاز نبود و به‌دلیل امنیت متوقف شد.</string>
+    <string name="update_fail_insufficient_space">فضای خالی گوشی برای دانلود فایل نصب کافی نیست.</string>
+    <string name="update_fail_incomplete_download">دانلود فایل نیمه‌کاره ماند. دوباره دکمهٔ دانلود را بزن.</string>
+    <string name="update_fail_unavailable">به‌روزرسانی خودکار هنوز روی این نسخه فعال نشده است.</string>
 </resources>

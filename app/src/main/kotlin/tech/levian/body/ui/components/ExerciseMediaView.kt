@@ -63,6 +63,7 @@ fun ExerciseMediaStage(
     onOpenYoutube: (YoutubeLink) -> Unit,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean? = null,
+    showFooterRow: Boolean = true,
 ) {
     val colors = BadansaziThemeTokens.colors
     val context = LocalContext.current
@@ -209,31 +210,33 @@ fun ExerciseMediaStage(
         }
 
         // Compact execution cues + YouTube link row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
+        if (showFooterRow) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                exercise.cuesFa.take(2).forEach { cue ->
-                    Text(
-                        text = "• $cue",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    exercise.cuesFa.take(2).forEach { cue ->
+                        Text(
+                            text = "• $cue",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+                YoutubeLinkButton(
+                    youtube = exercise.youtube,
+                    onClick = { onOpenYoutube(exercise.youtube) },
+                )
             }
-            YoutubeLinkButton(
-                youtube = exercise.youtube,
-                onClick = { onOpenYoutube(exercise.youtube) },
-            )
         }
     }
 }

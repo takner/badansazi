@@ -55,6 +55,10 @@ fun HomeScreen(
     onOpenHealth: (openLimitsWithSpecialist: Boolean) -> Unit,
     onOpenHealthQuestionnaire: () -> Unit,
     onOpenEquipment: () -> Unit,
+    onOpenHistory: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+    backupReminderDue: Boolean = false,
     finishErrorRes: Int? = null,
     onRetryFinish: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -72,30 +76,31 @@ fun HomeScreen(
             .testTag("home_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Header
+        // Header: App title + one-tap History & Settings
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium,
                 color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.bgSubtle)
-                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.home_offline_badge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.inkMuted,
-                )
-            }
+            HeaderActionChip(
+                text = stringResource(R.string.home_nav_history),
+                tag = "home_open_history",
+                onClick = onOpenHistory,
+            )
+            HeaderActionChip(
+                text = stringResource(R.string.home_nav_settings),
+                tag = "home_open_settings",
+                showDot = backupReminderDue,
+                onClick = onOpenSettings,
+            )
         }
 
         // Quick-access bar for Health & Equipment (always accessible even when gate is closed)
@@ -170,10 +175,106 @@ fun HomeScreen(
                     }
                 }
 
+                // BAK-06: Backup reminder after 7 sessions since last backup
+                if (backupReminderDue) {
+                    BackupReminderCard(onOpenBackup = onOpenBackup)
+                }
+
                 // Quiet training summary footer (history count + active style & dumbbell mode)
                 TrainingSummaryFooter(
                     historyCount = historyCount,
                     onboarding = onboarding,
+                    onClick = onOpenHistory,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderActionChip(
+    text: String,
+    tag: String,
+    onClick: () -> Unit,
+    showDot: Boolean = false,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .heightIn(min = 42.dp)
+            .testTag(tag),
+        shape = RoundedCornerShape(8.dp),
+        color = colors.bgElev,
+        border = BorderStroke(1.dp, colors.borderStrong),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.ink,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            if (showDot) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colors.accent),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupReminderCard(
+    onOpenBackup: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.warnBg)
+            .border(1.dp, colors.warnBorder, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("home_backup_reminder_card"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.home_backup_reminder_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.warnInk,
+            )
+            Text(
+                text = stringResource(R.string.home_backup_reminder_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.warnInk,
+            )
+        }
+        Surface(
+            onClick = onOpenBackup,
+            modifier = Modifier
+                .heightIn(min = 42.dp)
+                .testTag("home_open_backup_from_reminder"),
+            shape = RoundedCornerShape(8.dp),
+            color = colors.bgElev,
+            border = BorderStroke(1.dp, colors.warnBorder),
+        ) {
+            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.home_backup_reminder_action),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.warnInk,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -562,6 +663,7 @@ private fun AllFilteredCard(
 private fun TrainingSummaryFooter(
     historyCount: Int,
     onboarding: OnboardingState,
+    onClick: () -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
     val style = onboarding.style
@@ -578,24 +680,40 @@ private fun TrainingSummaryFooter(
             R.string.load_per_hand
         },
     )
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(colors.bgElev)
-            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = colors.bgElev,
+        border = BorderStroke(1.dp, colors.border),
     ) {
-        Text(
-            text = stringResource(R.string.home_history_count, formatPersianInt(historyCount)),
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.ink,
-        )
-        Text(
-            text = stringResource(R.string.home_style_summary, styleLabel, dumbbellLabel),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.inkMuted,
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_history_count, formatPersianInt(historyCount)),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.ink,
+                )
+                Text(
+                    text = stringResource(R.string.home_offline_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.inkMuted,
+                )
+            }
+            Text(
+                text = stringResource(R.string.home_style_summary, styleLabel, dumbbellLabel),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+            )
+        }
     }
 }

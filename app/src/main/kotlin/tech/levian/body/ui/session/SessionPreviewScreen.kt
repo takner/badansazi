@@ -3,6 +3,7 @@ package tech.levian.body.ui.session
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +44,7 @@ fun SessionPreviewScreen(
     onRequestSwap: (PlannedSlot) -> Unit,
     onAnswerStillInPain: (exerciseId: String, yes: Boolean) -> Unit = { _, _ -> },
     onReactivateManually: (exerciseId: String) -> Unit = {},
+    onOpenExercise: ((String) -> Unit)? = null,
     onStart: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -360,6 +362,7 @@ fun SessionPreviewScreen(
                         slot = slot,
                         barWeightGrams = gear?.barWeightGrams,
                         dumbbellMode = dumbbellMode,
+                        onOpenExercise = onOpenExercise?.let { open -> { open(slot.exercise.id) } },
                         onSwap = { onRequestSwap(slot) },
                     )
                 }
@@ -448,6 +451,7 @@ private fun PreviewSlotRow(
     slot: PlannedSlot,
     barWeightGrams: Int?,
     dumbbellMode: DumbbellEntryMode,
+    onOpenExercise: (() -> Unit)?,
     onSwap: () -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
@@ -462,7 +466,16 @@ private fun PreviewSlotRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .let { mod ->
+                    if (onOpenExercise != null) {
+                        mod
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onOpenExercise)
+                            .testTag("preview_exercise_${slot.exercise.id}")
+                    } else mod
+                },
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(

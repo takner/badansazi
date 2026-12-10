@@ -5,7 +5,10 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import tech.levian.body.R
@@ -487,4 +490,95 @@ val PERSIAN_WEEK_DAYS: List<DayOfWeek> = listOf(
 
 /** Selectable movement limits (FLOOR_CONTACT is always enforced and cannot be turned off). */
 val SELECTABLE_MOVEMENT_LIMITS: List<BioTag> = BioTag.entries.filter { it != BioTag.FLOOR_CONTACT }
+
+private val JALALI_MONTH_NAMES = arrayOf(
+    "فروردین", "اردیبهشت", "خرداد",
+    "تیر", "مرداد", "شهریور",
+    "مهر", "آبان", "آذر",
+    "دی", "بهمن", "اسفند",
+)
+
+/**
+ * Pure Gregorian-to-Jalali (Shamsi) conversion (Borkowski algorithm, exact for 1900..2100+).
+ * Returns Triple(jy, jm (1..12), jd (1..31)).
+ */
+fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
+    val gDaysInMonth = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+    val gy2 = if (gm > 2) gy + 1 else gy
+    var days = 355666 + (365 * gy) + ((gy2 + 3) / 4) - ((gy2 + 99) / 100) + ((gy2 + 399) / 400) + gd + gDaysInMonth[gm - 1]
+    var jy = -1595 + (33 * (days / 12053))
+    days %= 12053
+    jy += 4 * (days / 1461)
+    days %= 1461
+    if (days > 365) {
+        jy += (days - 1) / 365
+        days = (days - 1) % 365
+    }
+    val jm: Int
+    val jd: Int
+    if (days < 186) {
+        jm = 1 + days / 31
+        jd = 1 + (days % 31)
+    } else {
+        jm = 7 + (days - 186) / 30
+        jd = 1 + ((days - 186) % 30)
+    }
+    return Triple(jy, jm, jd)
+}
+
+/** Formats a [LocalDate] as Persian Jalali date, e.g. «۱۹ آذر ۱۴۰۵». */
+fun formatJalaliDate(date: LocalDate): String {
+    val (jy, jm, jd) = gregorianToJalali(date.year, date.monthValue, date.dayOfMonth)
+    val monthName = JALALI_MONTH_NAMES[(jm - 1).coerceIn(0, 11)]
+    return "${formatPersianInt(jd)} $monthName ${formatPersianInt(jy)}"
+}
+
+/** Formats an [Instant] as Persian Jalali date in the given timezone. */
+fun formatJalaliDate(instant: Instant, zoneId: ZoneId = ZoneId.systemDefault()): String =
+    formatJalaliDate(instant.atZone(zoneId).toLocalDate())
+
+/** Formats an [Instant] as Persian Jalali date + HH:MM time, e.g. «۱۹ آذر ۱۴۰۵ · ۱۸:۰۰». */
+fun formatJalaliDateTime(instant: Instant, zoneId: ZoneId = ZoneId.systemDefault()): String {
+    val zdt = instant.atZone(zoneId)
+    val dateStr = formatJalaliDate(zdt.toLocalDate())
+    val hh = zdt.hour.toString().padStart(2, '0')
+    val mm = zdt.minute.toString().padStart(2, '0')
+    return "$dateStr · ${toPersianDigits("$hh:$mm")}"
+}
+
+/** Formats byte size as Persian megabytes (e.g. «۱۸٫۵ مگابایت») or kilobytes. */
+fun formatFileSize(bytes: Long): String {
+    if (bytes <= 0L) return "${formatPersianInt(0)} کیلوبایت"
+    if (bytes < 1024L * 1024L) {
+        val kb = ((bytes + 512L) / 1024L).coerceAtLeast(1L)
+        return "${toPersianDigits(kb.toString())} کیلوبایت"
+    }
+    val tenthsMb = (bytes * 10L + (1024L * 1024L / 2L)) / (1024L * 1024L)
+    val whole = tenthsMb / 10L
+    val frac = tenthsMb % 10L
+    val num = if (frac == 0L) whole.toString() else "$whole.$frac"
+    return "${toPersianDigits(num)} مگابایت"
+}
+
+@StringRes
+fun BackupFailure.messageRes(): Int = when (this) {
+    BackupFailure.WRONG_PASSWORD -> R.string.backup_fail_wrong_password
+    BackupFailure.CORRUPT -> R.string.backup_fail_corrupt
+    BackupFailure.NEWER_SCHEMA -> R.string.backup_fail_newer_schema
+    BackupFailure.NO_SPACE -> R.string.backup_fail_no_space
+    BackupFailure.FILE_UNAVAILABLE -> R.string.backup_fail_file_unavailable
+    BackupFailure.EMPTY_PASSWORD -> R.string.backup_fail_empty_password
+    BackupFailure.PREVIEW_REQUIRED -> R.string.backup_fail_preview_required
+    BackupFailure.UNAVAILABLE -> R.string.backup_fail_unavailable
+}
+
+@StringRes
+fun UpdateFailure.messageRes(): Int = when (this) {
+    UpdateFailure.NETWORK -> R.string.update_fail_network
+    UpdateFailure.INVALID_MANIFEST -> R.string.update_fail_invalid_manifest
+    UpdateFailure.UNTRUSTED_URL -> R.string.update_fail_untrusted_url
+    UpdateFailure.INSUFFICIENT_SPACE -> R.string.update_fail_insufficient_space
+    UpdateFailure.INCOMPLETE_DOWNLOAD -> R.string.update_fail_incomplete_download
+    UpdateFailure.UNAVAILABLE -> R.string.update_fail_unavailable
+}
 

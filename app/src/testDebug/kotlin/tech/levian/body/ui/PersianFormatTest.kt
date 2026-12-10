@@ -1,5 +1,8 @@
 package tech.levian.body.ui
 
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -59,5 +62,18 @@ class PersianFormatTest {
         assertEquals("\u2066۰۰:۲۰\u2069", formatDurationMmSs(20))
         assertEquals("\u2066۰۰:۰۰\u2069", formatDurationMmSs(-5))
         assertEquals("\u2066۲+۲+۱\u2069", formatClusterReps(listOf(2, 2, 1)))
+    }
+
+    @Test fun convertsGregorianDatesToPersianJalaliAccurately() {
+        assertEquals("۱۹ آذر ۱۴۰۵", formatJalaliDate(LocalDate.of(2026, 12, 10)))
+        assertEquals("۳۰ اسفند ۱۴۰۳", formatJalaliDate(LocalDate.of(2025, 3, 20)))
+        assertEquals("۱ فروردین ۱۴۰۴", formatJalaliDate(LocalDate.of(2025, 3, 21)))
+        assertEquals("۱۹ آذر ۱۴۰۵ · ۱۸:۰۰", formatJalaliDateTime(Instant.parse("2026-12-10T18:00:00Z"), ZoneOffset.UTC))
+    }
+
+    @Test fun formatsFileSizesInPersian() {
+        assertEquals("۵۱۲ کیلوبایت", formatFileSize(512 * 1024L))
+        assertEquals("۱۸٫۵ مگابایت", formatFileSize((18.5 * 1024 * 1024).toLong()))
+        assertEquals("۱۰ مگابایت", formatFileSize(10L * 1024 * 1024))
     }
 }

@@ -6,6 +6,7 @@ import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +71,7 @@ fun ActiveSessionScreen(
     nowProvider: () -> Instant,
     onGoHome: () -> Unit,
     onSessionFinished: (SessionSummary) -> Unit,
+    onOpenExercise: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     armingDelayMs: Long = 400L,
     reduceMotion: Boolean? = null,
@@ -576,7 +578,12 @@ fun ActiveSessionScreen(
                                     text = slot.exercise.nameFa,
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = colors.ink,
-                                    modifier = Modifier.testTag("exercise_title"),
+                                    modifier = Modifier
+                                        .let { mod ->
+                                            if (onOpenExercise != null) mod.clickable { onOpenExercise(slot.exercise.id) }
+                                            else mod
+                                        }
+                                        .testTag("exercise_title"),
                                 )
                                 val subtitle = when {
                                     renderedPosition.isWarmup -> stringResource(

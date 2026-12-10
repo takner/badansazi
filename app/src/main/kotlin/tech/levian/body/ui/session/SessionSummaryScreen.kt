@@ -1,12 +1,16 @@
 package tech.levian.body.ui.session
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +38,8 @@ fun SessionSummaryScreen(
     equipmentLookup: (String) -> Equipment?,
     onBackHome: () -> Unit,
     modifier: Modifier = Modifier,
+    @StringRes backButtonTextRes: Int = R.string.summary_back_home,
+    onOpenExercise: ((String) -> Unit)? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
     val isCompleted = summary.status == SessionStatus.COMPLETED
@@ -250,11 +256,44 @@ fun SessionSummaryScreen(
                     groupedByExercise.forEach { (exerciseId, records) ->
                         val exercise = exerciseLookup(exerciseId)
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = exercise?.nameFa ?: exerciseId,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.ink,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .let { mod ->
+                                        if (onOpenExercise != null) {
+                                            mod
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable { onOpenExercise(exerciseId) }
+                                                .testTag("summary_exercise_$exerciseId")
+                                        } else mod
+                                    },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = exercise?.nameFa ?: exerciseId,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.ink,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (onOpenExercise != null) {
+                                    Surface(
+                                        onClick = { onOpenExercise(exerciseId) },
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = colors.bgSubtle,
+                                        border = BorderStroke(1.dp, colors.border),
+                                    ) {
+                                        Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                            Text(
+                                                text = stringResource(R.string.exercise_detail_open_hint),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.accent,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             records.forEach { record ->
                                 val gear = equipmentLookup(record.equipmentId)
                                 SummarySetChip(
@@ -280,7 +319,7 @@ fun SessionSummaryScreen(
                 .padding(14.dp),
         ) {
             BadansaziPrimaryButton(
-                text = stringResource(R.string.summary_back_home),
+                text = stringResource(backButtonTextRes),
                 onClick = onBackHome,
                 modifier = Modifier.testTag("summary_home_button"),
             )
