@@ -381,9 +381,15 @@ function limbSkin(parent, rows, target, isArm) {
             const bend = l.clone().addScaledVector(u, -l.dot(u)).normalize();
             facing = normal.dot(bend) * (target === 'BICEPS' ? 1 : -1);
           }
-          if (target === 'SHOULDERS') facing = normal.x * Math.sign(a.x);
+          if (target === 'SHOULDERS') facing = normal.dot(across) * Math.sign(a.x);
           const along = (f - patch[0]) / (patch[1] - patch[0]);
-          const selected = along > 0 && along < 1 && facing > 1 - 1.25 * Math.sin(Math.PI * along);
+          // The deltoid wraps the humeral head. Keep its cap visible when
+          // the upper arm rotates toward or away from the camera.
+          const shoulder = target === 'SHOULDERS';
+          const cap = shoulder && f >= -0.12 && f <= 0.12;
+          const coverage = shoulder ? 1.8 : 1.25;
+          const selected =
+            cap || (along > 0 && along < 1 && facing > 1 - coverage * Math.sin(Math.PI * along));
           const color = selected ? highlight : skinColor;
           colors.setXYZ(i * sides + j, color.r, color.g, color.b);
         }
@@ -503,6 +509,53 @@ function hand(root, side) {
   );
   return g;
 }
+function supportedHand(scene, side) {
+  const palm = group(scene);
+  oval(palm, [0, -0.003, 0.009], [0.038, 0.015, 0.044], c.skin);
+  for (let i = 0; i < 4; i++) {
+    const x = side * (i - 1.5) * 0.017;
+    const length = 0.088 - 0.008 * Math.abs(i - 1);
+    path(
+      palm,
+      [
+        [x, -0.005, 0.028],
+        [x * 1.06, -0.01, 0.055],
+        [x * 1.13, -0.011, length]
+      ],
+      0.0078,
+      c.skin
+    );
+  }
+  path(
+    palm,
+    [
+      [-side * 0.022, -0.003, -0.01],
+      [-side * 0.044, -0.009, 0.015],
+      [-side * 0.053, -0.011, 0.031]
+    ],
+    0.009,
+    c.skin
+  );
+  return palm;
+}
+// On a calf raise the ball of the foot stays over the step while the heel lifts.
+function flexForefoot(foot) {
+  const rest = foot.children.map((m) => m.geometry.attributes.position.clone());
+  return (angle) =>
+    foot.children.forEach((m, index) => {
+      const pos = m.geometry.attributes.position,
+        verts = rest[index];
+      for (let i = 0; i < pos.count; i++) {
+        const y = verts.getY(i) + 0.092,
+          z = verts.getZ(i) - 0.14;
+        const a = -angle * T.MathUtils.smoothstep(z, -0.045, 0);
+        pos.setY(i, -0.092 + y * Math.cos(a) - z * Math.sin(a));
+        pos.setZ(i, 0.14 + y * Math.sin(a) + z * Math.cos(a));
+      }
+      pos.needsUpdate = true;
+      m.geometry.computeVertexNormals();
+    });
+}
 export function athlete(scene, spec) {
   const root = group(scene);
   const surfaces = torso(root, spec.muscle);
@@ -536,10 +589,11 @@ export function athlete(scene, spec) {
       c.trim
     );
     const foot = sneaker(scene),
-      palm = hand(scene, side);
-    return { upper, fore, thigh, shin, foot, palm, armSkin, legSkin };
+      palm = spec.arms.left?.support && side < 0 ? supportedHand(scene, side) : hand(scene, side);
+    const toeFlex = spec.legs.toePivot ? flexForefoot(foot) : null;
+    return { upper, fore, thigh, shin, foot, palm, armSkin, legSkin, toeFlex };
   });
-  function update(p) {
+  function update(p, kit) {
     if (spec.rig === 'articulated') {
       root.position.copy(p.pelvis);
       root.rotation.x = p.pitch;
@@ -555,11 +609,17 @@ export function athlete(scene, spec) {
       segment(shin, knee, ankle);
       foot.position.copy(ankle);
       foot.rotation.set(footPitch, rad((spec.legs.toeOut ?? 0) * side), 0, 'YXZ');
+      limbs[i].toeFlex?.(footPitch);
       palm.position.copy(grip);
-      const axis =
+      if (side < 0 && spec.arms.left?.support) return;
+      let axis =
         spec.apparatus.kind === 'dumbbells' || spec.apparatus.gripAxis === 'z'
           ? Z.clone().multiplyScalar(-side)
           : X;
+      if (spec.apparatus.cable?.rope || spec.apparatus.pecDeck || spec.apparatus.lateral) {
+        const handle = kit.handles[i];
+        axis = kit.axis.clone().applyQuaternion(handle.getWorldQuaternion(new T.Quaternion()));
+      }
       const wrist = elbow.clone().sub(grip);
       wrist.addScaledVector(axis, -wrist.dot(axis)).normalize();
       palm.quaternion.setFromRotationMatrix(

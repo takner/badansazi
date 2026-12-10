@@ -1,5 +1,5 @@
 // Angles run from the downward vertical towards +Z. Positions are metres.
-import { v, X, Y, Z, rad } from './geometry.js';
+import { T, v, X, Z, rad } from './geometry.js';
 import { joint, lengths, local } from './rig.js';
 
 export const angleAt = (pair, t) => rad(pair[0] + (pair[1] - pair[0]) * t);
@@ -42,7 +42,19 @@ export function movement(spec, t) {
     const hip = local(root, side * 0.089, 0, 0);
     const shoulder = local(root, side * 0.19, 0.5, 0);
     let grip, elbow, knee, ankle;
-    if (arm.mode === 'fk') {
+    if (arm.mode === 'roll') {
+      const lift = side * angleAt(arm.flare, t),
+        bend = angleAt(arm.lower, t);
+      elbow = shoulder
+        .clone()
+        .addScaledVector(v(0, -1, 0).applyAxisAngle(Z, lift), lengths.upperArm);
+      grip = elbow
+        .clone()
+        .addScaledVector(
+          v(0, -Math.cos(bend), Math.sin(bend)).applyAxisAngle(Z, lift),
+          lengths.elbowToGrip
+        );
+    } else if (arm.mode === 'fk') {
       elbow = shoulder
         .clone()
         .addScaledVector(direction(arm.upper, arm.flare, t, side), lengths.upperArm);
@@ -73,6 +85,13 @@ export function movement(spec, t) {
       if (leg.followShin) footPitch -= angleAt(leg.shin, t);
     } else {
       ankle = mirror(point(leg.feet, t), side);
+      if (leg.stepClearance) {
+        const [start, end] = leg.feet;
+        ankle.y =
+          T.MathUtils.lerp(start[1], end[1], T.MathUtils.smoothstep(t, 0, 0.62)) +
+          leg.stepClearance * Math.sin(Math.PI * t);
+        ankle.z = T.MathUtils.lerp(start[2], end[2], T.MathUtils.smoothstep(t, 0.62, 0.98));
+      }
       if (leg.toePivot) {
         const toe = v(0, -0.092, 0.14);
         ankle.add(toe).sub(toe.clone().applyAxisAngle(X, footPitch));

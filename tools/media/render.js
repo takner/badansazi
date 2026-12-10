@@ -1,14 +1,10 @@
 import { T, v } from './geometry.js';
 import { athlete } from './athlete.js';
 import { equipment } from './equipment.js';
-import { evaluate, lengths } from './rig.js';
+import { rigChecks } from './checks.js';
+import { evaluate } from './rig.js';
 
 const background = 0xe5e8e4;
-const tolerance = 1e-5;
-function near(a, b, description, tol = tolerance) {
-  if (!Number.isFinite(a) || Math.abs(a - b) > tol)
-    throw Error(description + ' (' + a + ' vs ' + b + ')');
-}
 export function render(spec, steps) {
   const [w, h] = spec.size;
   const scene = new T.Scene();
@@ -77,8 +73,8 @@ export function render(spec, steps) {
     const bounds = new T.Box2();
     for (const phase of [0, spec.turn / 2, spec.turn]) {
       const p = evaluate(spec, phase);
-      figure.update(p);
       kit.update(p);
+      figure.update(p, kit);
       scene.updateMatrixWorld(true);
       scene.traverse((m) => {
         if (!m.isMesh || m === floor) return;
@@ -104,67 +100,15 @@ export function render(spec, steps) {
     camera.top = center.y + extent;
     camera.updateProjectionMatrix();
   }
-  const first = evaluate(spec, 0),
-    frames = [];
-  const gripOffsets = [],
-    plantedToes = [];
+  const frames = [];
+  const check = rigChecks(spec, figure, kit, steps);
   // Also evaluate the next cycle's first pose without encoding a duplicate endpoint.
   for (let i = 0; i <= steps; i++) {
     const p = evaluate(spec, i / steps);
-    figure.update(p);
     kit.update(p);
+    figure.update(p, kit);
     scene.updateMatrixWorld(true);
-    p.sides.forEach((j, k) => {
-      const limb = figure.limbs[k],
-        ref = first.sides[k];
-      const chain = [
-        ['upper', 'fore', 'upperArm'],
-        ['fore', 'palm', 'elbowToGrip'],
-        ['thigh', 'shin', 'thigh'],
-        ['shin', 'foot', 'shin']
-      ];
-      for (const [a, b, key] of chain)
-        near(limb[a].position.distanceTo(limb[b].position), lengths[key], key);
-      if (kit.handles[k]) {
-        const grip = kit.handles[k].worldToLocal(limb.palm.getWorldPosition(v()));
-        const axial = grip.dot(kit.axis);
-        if (i === 0) gripOffsets[k] = axial;
-        near(axial, gripOffsets[k], 'grip sliding along handle');
-        near(grip.addScaledVector(kit.axis, -axial).length(), 0, 'grip off handle');
-        if (Math.abs(axial) > kit.half) throw Error('grip beyond handle');
-      }
-      if (spec.legs.mode === 'planted') {
-        const toe = limb.foot.localToWorld(v(0, -0.092, 0.14));
-        if (i === 0) plantedToes[k] = toe;
-        near(toe.distanceTo(plantedToes[k]), 0, 'toe drift');
-        near(limb.foot.position.distanceTo(ref.ankle), 0, 'foot drift');
-        near(limb.foot.localToWorld(v(0, -0.092, 0)).y, 0, 'sole off ground');
-      }
-      if (spec.apparatus.kind === 'overhead') {
-        near(j.shoulder.distanceTo(ref.shoulder), 0, 'shoulder sway');
-        near(j.grip.distanceTo(ref.grip), 0, 'grip drift');
-      }
-      if (kit.pad) {
-        // Intersect an actual support surface with the bench at a torso contact landmark.
-        const press = spec.apparatus.kind === 'press';
-        const bodyPoint = figure.root.localToWorld(press ? v(0, 0.466, -0.11) : v(0, 0.41, 0.132));
-        const local = kit.pad.worldToLocal(bodyPoint);
-        const gap = press ? local.y - 0.044 : -local.z - 0.037;
-        near(gap, 0, 'torso/bench gap', 0.01);
-        if (
-          Math.abs(local.x) > 0.14 ||
-          Math.abs(press ? local.z : local.y) > (press ? 0.595 : 0.33)
-        )
-          throw Error('contact beyond pad');
-      }
-      if (Math.min(j.hip.y, j.knee.y, j.elbow.y, j.grip.y) < 0.047)
-        throw Error('Non-foot floor contact');
-      if (i === steps) {
-        for (const name of ['shoulder', 'elbow', 'grip', 'hip', 'knee', 'ankle'])
-          near(j[name].distanceTo(ref[name]), 0, 'loop ' + name);
-        near(j.footPitch, ref.footPitch, 'loop foot rotation');
-      }
-    });
+    check(p, i);
     if (i < steps) {
       renderer.render(scene, camera);
       frames.push(renderer.domElement.toDataURL('image/png').split(',')[1]);

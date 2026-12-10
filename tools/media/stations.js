@@ -1,3 +1,4 @@
+import { specialized } from './specialized.js';
 import { attachments } from './attachments.js';
 // Equipment is built in the athlete's world coordinates. All dimensions are metres.
 import { T, v, X, Y, Z, group, rod, mesh, block, palette as c, rad } from './geometry.js';
@@ -95,7 +96,7 @@ function pulley(g, point, ax) {
   );
 }
 // Exposed guide rods, selected plates and a continuous line from the load to the outlet.
-function cable(g, config) {
+function cable(g, config, handles) {
   const [x, y, z] = config.outlet,
     [sx, sz] = config.stack,
     top = config.height;
@@ -133,6 +134,13 @@ function cable(g, config) {
   const lead = link(g, 0.008, c.darkSteel),
     lift = link(g, 0.007, c.darkSteel);
   const rope = config.rope ? [link(g, 0.014, c.rubber), link(g, 0.014, c.rubber)] : [];
+  if (config.rope)
+    for (let k = 0; k < 2; k++) {
+      const handle = group(g);
+      tube(handle, [-0.042, 0, 0], [0.039, 0, 0], 0.014, c.rubber);
+      tube(handle, [0.036, 0, 0], [0.064, 0, 0], 0.026, c.rubber);
+      handles[k] = handle;
+    }
   let rest;
   return (p) => {
     const [a, b] = p.sides.map((j) => j.grip);
@@ -147,6 +155,11 @@ function cable(g, config) {
       end = mid.clone().addScaledVector(pull, Math.sqrt(config.rope ** 2 - half ** 2));
       rope[0](end, a);
       rope[1](end, b);
+      [a, b].forEach((grip, k) => {
+        handles[k].position.copy(grip);
+        handles[k].quaternion.setFromUnitVectors(X, grip.clone().sub(end).normalize());
+        if (Math.abs(grip.distanceTo(end) - config.rope) > 1e-6) throw Error('Rope length changed');
+      });
     }
     const length = end.distanceTo(outlet);
     if (rest === undefined) rest = length;
@@ -165,7 +178,7 @@ export function station(scene, spec) {
   const cfg = spec.apparatus,
     fixed = group(scene),
     update = [];
-  const axis = cfg.gripAxis === 'z' ? Z : X,
+  const axis = cfg.gripAxis === 'z' ? Z : cfg.gripAxis === 'y' ? Y : X,
     handles = [null, null];
   if (cfg.bench) bench(fixed, cfg.bench);
   if (cfg.rack) rack(fixed, cfg.rack);
@@ -173,7 +186,7 @@ export function station(scene, spec) {
   for (const [center, size, angle] of cfg.pads ?? []) pad(fixed, center, size, angle);
   for (const [center, width, r] of cfg.rollers ?? []) roller(fixed, center, width, r);
   for (const xyz of cfg.bases ?? []) base(fixed, ...xyz);
-  if (cfg.cable) update.push(cable(fixed, cfg.cable));
+  if (cfg.cable) update.push(cable(fixed, cfg.cable, handles));
   if (cfg.fixedGrips) {
     const [x, y, z] = spec.arms.grip[0];
     for (const [i, sign] of [-1, 1].entries()) {
@@ -241,14 +254,17 @@ export function station(scene, spec) {
       tube(rot, [0, 0, 0], plateArm.toArray(), 0.024, c.frame);
       rod(rot, plateArm.clone(), plateArm.clone().add(v(s * 0.067, 0, 0)), 0.106, c.rubber);
       hub(fixed, pivot.toArray());
-      base(fixed, pivot.x, pivot.z, 0.28);
-      tube(fixed, [pivot.x, 0.06, pivot.z], pivot.toArray(), 0.033);
+      const postZ = cfg.mountZ ?? pivot.z;
+      base(fixed, pivot.x, postZ, 0.28);
+      tube(fixed, [pivot.x, 0.06, postZ], [pivot.x, pivot.y, postZ], 0.033);
+      if (cfg.mountZ !== undefined) tube(fixed, [pivot.x, pivot.y, postZ], pivot.toArray(), 0.03);
       const spin = v(...motion.axis);
       spin.y *= s;
       spin.z *= s;
       update.push((p) => rot.quaternion.setFromAxisAngle(spin, angleAt(motion.angle, p.t)));
     }
   }
+  update.push(specialized(fixed, spec, handles, { tube, base, pad, hub, link }));
   update.push(attachments(fixed, spec, { pad, base, tube, link, hub, roller }));
   return {
     handles,

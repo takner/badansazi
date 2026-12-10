@@ -25,7 +25,7 @@ class BundledMediaTest {
             val catalog = GymRepositories(db, data, Clock.systemUTC()).catalog
             val files = mutableSetOf<String>()
             var total = 0
-            assertTrue(records.length() > 0)
+            assertEquals(data.exercises.map { it.id }.toSet(), data.media.keys)
             assertEquals(data.media.size, records.length())
             for (i in 0 until records.length()) {
                 val row = records.getJSONObject(i)
@@ -47,6 +47,18 @@ class BundledMediaTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test fun replacingOneManifestRecordChangesOnlyItsAsset() {
+        val updated = JSONArray(records.toString())
+        val target = updated.getJSONObject(0)
+        val id = target.getString("exerciseId")
+        val replacement = "replacement.webp"
+        target.put("file", replacement)
+        val available = assets.list("media").orEmpty().toSet() + replacement
+        val replaced = BundledMedia.index(updated, available)
+        assertEquals("media/$replacement", replaced.getValue(id).path)
+        assertEquals(data.media - id, replaced - id)
     }
 
     @Test fun omittedAssetFallsBackThroughCatalog() {

@@ -28,7 +28,8 @@
         [0.145, 0.515, 0.49]
       ],
       "pole": [0.25, -0.12, -1],
-      "space": "world"
+      "space": "world",
+      "support": true
     }
   },
   "legs": {

@@ -1,5 +1,5 @@
 /* Guided carriages and weight-stack levers. Pivot and rail positions are in world space. */
-import { v, X, group, block, rod, palette as c, rad } from './geometry.js';
+import { v, group, block, palette as c, rad } from './geometry.js';
 
 export function attachments(g, spec, tools) {
   const { pad, base, tube, link, hub, roller } = tools;
@@ -7,6 +7,23 @@ export function attachments(g, spec, tools) {
     updates = [];
   if (cfg.sled) {
     const carriage = group(g);
+    // The bearing centres and rails share the same line for the whole stroke.
+    const [railStart, railEnd] = cfg.braces[1];
+    const line = v(...railEnd)
+      .sub(v(...railStart))
+      .normalize();
+    const bearing = v(...cfg.bearing);
+    for (const sign of [-1, 1]) {
+      const x = sign * bearing.x;
+      tube(
+        carriage,
+        [x, bearing.y - 0.088, bearing.z],
+        [x, bearing.y + 0.088, bearing.z],
+        0.044,
+        c.darkSteel
+      );
+      tube(carriage, [x, bearing.y, bearing.z], [x * 0.74, bearing.y, bearing.z + 0.07], 0.028);
+    }
     if (cfg.sled === 'footplate') {
       pad(carriage, [0, -0.128, 0.045], [0.7, 0.063, 0.46]);
       tube(carriage, [-0.44, -0.16, 0.04], [0.44, -0.16, 0.04], 0.022, c.steel);
@@ -31,10 +48,13 @@ export function attachments(g, spec, tools) {
         carriage.rotation.x = p.pitch;
       });
     }
+    updates.push(() => {
+      const point = carriage.localToWorld(bearing.clone()).sub(v(...railStart));
+      if (point.cross(line).length() > 0.007) throw Error('Carriage left the guide rail');
+    });
   }
   if (cfg.kneeLever) {
-    const pivotX = 0.235,
-      side = cfg.kneeLever === 'lying' ? -1 : 1;
+    const pivotX = 0.235;
     const rest = spec.legs.shin[0],
       angle = rad(rest);
     // In the link's local frame the shin points straight down. The roller sits
