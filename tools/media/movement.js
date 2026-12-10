@@ -27,6 +27,15 @@ export function movement(spec, t) {
     sides: [],
     t
   };
+  // A deadlift keeps straight arms and the bar over the mid-foot as the hips extend.
+  if (spec.trunk.barZ !== undefined) {
+    const arm = spec.arms;
+    root.pelvis.z =
+      spec.trunk.barZ -
+      0.5 * Math.sin(root.pitch) -
+      lengths.upperArm * direction(arm.upper, arm.flare, t, 1).z -
+      lengths.elbowToGrip * direction(arm.lower, arm.lowerFlare, t, 1).z;
+  }
   for (const side of [-1, 1]) {
     const arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms;
     const leg = side < 0 && spec.legs.left ? spec.legs.left : spec.legs;

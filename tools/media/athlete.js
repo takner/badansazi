@@ -94,18 +94,42 @@ function singlet(root) {
 function torso(root, target) {
   loft(root, ribcage, c.skin);
   singlet(root);
-  loft(
-    root,
-    [
-      [-0.108, 0.037, 0.047],
-      [-0.097, 0.102, 0.082],
-      [-0.077, 0.137, 0.104],
-      [-0.05, 0.153, 0.113],
-      [0.006, 0.161, 0.12],
-      [0.088, 0.152, 0.108]
-    ],
-    c.shorts
-  );
+  const shortsProfile = [
+    [-0.108, 0.037, 0.047],
+    [-0.097, 0.102, 0.082],
+    [-0.077, 0.137, 0.104],
+    [-0.05, 0.153, 0.113],
+    [0.006, 0.161, 0.12],
+    [0.088, 0.152, 0.108]
+  ];
+  loft(root, shortsProfile, c.shorts);
+  if (target === 'GLUTES')
+    for (const side of [-1, 1]) {
+      // Map the two gluteal regions onto the seat of the shorts.
+      const points = [],
+        triangles = [];
+      for (let i = 0; i <= 16; i++)
+        for (let j = 0; j <= 32; j++) {
+          const f = j / 32,
+            azimuth = 0.045 + 1.58 * f;
+          const center = -0.019 + 0.019 * f,
+            height = 0.077 * Math.sin(Math.PI * f) ** 0.38;
+          const y = center + (i / 8 - 1) * height;
+          const n = shortsProfile.findIndex((r) => r[0] >= y);
+          const [lo, hi] = [shortsProfile[n - 1], shortsProfile[n]];
+          const blend = (y - lo[0]) / (hi[0] - lo[0]);
+          points.push(
+            side * Math.sin(azimuth) * (T.MathUtils.lerp(lo[1], hi[1], blend) + 0.003),
+            y,
+            -Math.cos(azimuth) * (T.MathUtils.lerp(lo[2], hi[2], blend) + 0.003)
+          );
+          if (i && j) {
+            const k = i * 33 + j;
+            triangles.push(k - 34, k - 1, k, k - 34, k, k - 33);
+          }
+        }
+      surface(root, points, triangles, c.muscle);
+    }
   loft(
     root,
     [
@@ -482,11 +506,6 @@ function hand(root, side) {
 export function athlete(scene, spec) {
   const root = group(scene);
   const surfaces = torso(root, spec.muscle);
-  if (spec.muscle === 'GLUTES')
-    for (const side of [-1, 1]) {
-      const glute = oval(root, [side * 0.076, -0.022, -0.071], [0.078, 0.085, 0.061], c.muscle);
-      glute.rotation.z = side * 0.15;
-    }
   root.position.set(...spec.trunk.pelvis);
   root.rotation.x = rad(spec.trunk.pitch[0]);
   const curl = spec.trunk.pitch[0] === spec.trunk.pitch[1] ? null : spinalFlexion(surfaces);

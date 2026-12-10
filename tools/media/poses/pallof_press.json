@@ -35,7 +35,7 @@
   "apparatus": {
     "kind": "station",
     "load": "handle",
-    "half": 0.058,
+    "half": 0.074,
     "cable": {
       "outlet": [-1.01, 1.322, 0.21],
       "stack": [-1.22, 0.21],

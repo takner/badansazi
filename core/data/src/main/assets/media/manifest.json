@@ -312,7 +312,7 @@
     "reviewedAt": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "f10c8dc945c26bf016f03d389d12422e626de81589b96e4b33fc59269a1f8a2a"
+    "sha256": "df7e2fd5c2a1b3461dbc4519adb7aac93a4d995caa81ffab663f7858320a7f31"
   },
   {
     "exerciseId": "barbell_back_squat",
@@ -342,7 +342,37 @@
     "reviewedAt": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "56525c0b405aa4fe6372bf8525a5e2444db4bcd18dd2f26a192a8f8222fb0275"
+    "sha256": "11db1cac763e1b17646cb01eb1b3442a0003d44c464a1bc8cfc5ab3b799bad74"
+  },
+  {
+    "exerciseId": "bulgarian_split_squat",
+    "file": "bulgarian_split_squat.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "56c708da6bf6e880b10f74083c50f7fcba9f467dffd43463507e2bd582a796c0"
+  },
+  {
+    "exerciseId": "leg_extension",
+    "file": "leg_extension.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "b5cba23664a1994e0f078d51297eb280335c1e62f1c7b9086e6c750c521e097c"
   },
   {
     "exerciseId": "seated_leg_curl",
@@ -357,7 +387,7 @@
     "reviewedAt": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "0b9ede473905cd80a8bc0ce78a83719c720e12d58a080572e6e0caa92f6092d2"
+    "sha256": "d8aa897a2e2b13e2096daabe5da6927094939e01532d38ad97c89e3d25d898b2"
   },
   {
     "exerciseId": "romanian_deadlift",
@@ -375,6 +405,36 @@
     "sha256": "60c588d97f21796c11d32db95f0c5e94dbb35b3ca57fbf8d39a83c1e7458abee"
   },
   {
+    "exerciseId": "barbell_deadlift",
+    "file": "barbell_deadlift.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "4691dc0b61c34a7b5da04e8651ad959e4e3d5205cc1ab1c87489e2299917212c"
+  },
+  {
+    "exerciseId": "back_extension_45",
+    "file": "back_extension_45.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "1652b52f3b9f50ae4cb5165294d2c4e9a9e0e25f570c38ec3cf2f6a40e9e4a8c"
+  },
+  {
     "exerciseId": "standing_calf_raise",
     "file": "standing_calf_raise.webp",
     "source": "BUNDLED",
@@ -388,5 +448,20 @@
     "releaseReady": false,
     "retrievedAt": null,
     "sha256": "56e20b01b0ee4bf49f706ca938d2900bffc157fbc86defc6d2bf73bd5f5fd0d3"
+  },
+  {
+    "exerciseId": "seated_calf_raise",
+    "file": "seated_calf_raise.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "317ce63e0f83fc0285759a8f12bffbb64b5d54638b4f0ceeee869fe70ad92c3b"
   }
 ]

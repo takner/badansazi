@@ -1,0 +1,60 @@
+{
+  "id": "bulgarian_split_squat",
+  "rig": "articulated",
+  "muscle": "QUADS",
+  "size": [336, 294],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.3, 0.48, 0.84],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.88, -0.014],
+    "pitch": [8, 18],
+    "path": [
+      [0, 0.88, -0.014],
+      [0, 0.583, -0.03]
+    ]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [1, 1],
+    "lower": [3, 3],
+    "flare": [9, 9],
+    "lowerFlare": [2, 2]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.131, 0.092, 0.255],
+      [0.131, 0.092, 0.255]
+    ],
+    "pole": [0, 0.14, 1],
+    "left": {
+      "mode": "feet",
+      "feet": [
+        [0.149, 0.487, -0.58],
+        [0.149, 0.487, -0.58]
+      ],
+      "pole": [0.14, -0.45, 1],
+      "shoe": [171, 171]
+    }
+  },
+  "apparatus": {
+    "kind": "station",
+    "bench": {
+      "pads": [[[0, 0.419, -0.707], [0.68, 0.076, 0.32], 0]],
+      "posts": [
+        [-0.233, -0.69, 0.379],
+        [0.233, -0.69, 0.379]
+      ],
+      "width": 0.22
+    },
+    "load": "bells",
+    "gripAxis": "z"
+  },
+  "framesPerRep": 56
+}

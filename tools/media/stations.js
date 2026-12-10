@@ -137,7 +137,7 @@ function cable(g, config) {
   return (p) => {
     const [a, b] = p.sides.map((j) => j.grip);
     const mid = a.clone().lerp(b, 0.5);
-    let end = mid;
+    let end = config.sideHandle ? mid.clone().add(v(-0.074, 0, 0)) : mid;
     if (config.rope) {
       const half = a.distanceTo(b) / 2;
       if (half >= config.rope) throw Error('Rope spread exceeds branch length');
@@ -174,6 +174,16 @@ export function station(scene, spec) {
   for (const [center, width, r] of cfg.rollers ?? []) roller(fixed, center, width, r);
   for (const xyz of cfg.bases ?? []) base(fixed, ...xyz);
   if (cfg.cable) update.push(cable(fixed, cfg.cable));
+  if (cfg.fixedGrips) {
+    const [x, y, z] = spec.arms.grip[0];
+    for (const [i, sign] of [-1, 1].entries()) {
+      const grip = group(fixed);
+      grip.position.set(sign * x, y, z);
+      tube(grip, [0, 0, -0.084], [0, 0, 0.084], 0.019, c.rubber);
+      tube(grip, [0, 0, -0.084], [-sign * 0.092, -0.065, -0.084], 0.018, c.frame);
+      handles[i] = grip;
+    }
+  }
   if (cfg.load === 'bells') {
     for (const k of cfg.single ? [1] : [0, 1]) {
       handles[k] = bell(fixed, axis);
