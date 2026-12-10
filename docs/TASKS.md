@@ -13,10 +13,10 @@ Upper A end to end first; the other three sessions are data plus tests on top of
 
 | ID | Task | PRD | Needs | Status |
 |---|---|---|---|---|
-| A1 | Gradle project, module graph, contract types, fakes, CI | section 3, CONTRACTS | - | todo |
-| B1 | Clickable HTML prototype of the workout flow | flows 1-5, section 10 | - | todo |
+| A1 | Gradle project, module graph, contract types, fakes, CI | section 3, CONTRACTS | - | doing |
+| B1 | ~~HTML prototype~~ dropped: the owner wants the real app only | - | - | dropped |
 | A2 | Catalog, health rules, no-floor filter, planner, substitutes | HLT, CAT-01..04, CAT-07, PLN-01..05, 9.6, 9.7 | A1 | todo |
-| B2 | Design system in Compose: theme, RTL, digits, load label, buttons, timer | SES-06, section 12 | A1, B1 approved by owner | todo |
+| B2 | Design system in Compose: theme, RTL, digits, load label, buttons, timer | SES-06, section 12 | A1 | todo |
 | A3 | Media pipeline and source records for 40 exercises | CAT-05, CAT-06, section 13 | A1 | todo |
 | B3 | Onboarding, health, equipment, home, session preview | ONB, HLT, PLN | B2 | todo |
 | A4 | Room schema, session controller, crash-safe state, prefill, pain return | SES, PRG-05, 9.6, section 11 | A2 | todo |
@@ -24,15 +24,16 @@ Upper A end to end first; the other three sessions are data plus tests on top of
 | A5 | Timer service, sound and vibration, permission fallback | TMR | A4 | todo |
 | B5 | Exercise page, history, settings, backup and update screens | CAT-07, SES-10, BAK, UPD | B3 | todo |
 | A6 | Encrypted backup, restore, migration tests | BAK | A4 | todo |
-| B6 | Static download site and `version.json` example | WEB-01, WEB-02, WEB-04 | B1 | todo |
+| B6 | Static download site and `version.json` example | WEB-01, WEB-02, WEB-04 | - | todo |
 | A7 | Update check, download, SHA-256, installer handoff, release script | UPD, WEB-02 | A1 | todo |
 | A8 | Switch `app/di` from fakes to real implementations, end-to-end tests | all P1 | A2-A7, B3-B5 | todo |
 | L0 | Specialist reviews health questions, table 9.7 and movement tags | HLT-04, HLT-10, 9.7 | - | todo |
 | L1 | Signing key, Traefik route and certificate, deploy the site | UPD-04, WEB-03 | B6, A7 | todo |
 | L2 | Gym test with the owner in airplane mode | section 15, P1 | A8, L0, L1 | todo |
 
-Order for Codex: A1, A2, A4, A5, A6, A7, A3, A8. A3 can move earlier if A2 is in review.
-Order for Antigravity: B1, B6 while A1 is pending, then B2, B4, B3, B5.
+Everything before the first installable APK comes first.
+Order for Codex: A1, A2, A4, A5, A3 (Upper A exercises first), A6, A8, A7.
+Order for Antigravity: B2, B4, B3, B5, B6.
 
 ## Notes per task
 
@@ -63,15 +64,13 @@ real process death.
 **A7.** The network code may do exactly two things: GET `version.json` and GET the APK,
 both from `body.levian.tech` over HTTPS. Refuse an `apkUrl` on any other host.
 
-**B1.** Plain HTML, CSS and JS in `design/prototype/`, no build step, works offline on a
-phone. Cover home, preview, a normal set, a cluster set (2+2+2), rest timer, pain, first
-time with no history, resume after interruption, and summary. Show two visual directions
-for the active session screen so the owner can choose one. This is a design tool; its code
-is not reused in the app. Deliver screenshots at 360x800 and 412x915. Also deliver one
-self-contained `prototype.html` with the CSS, JS and font inlined: a phone that opens a local
-file usually cannot load its neighbours, and the owner must try it on the real phone. Use
-Vazirmatn (OFL, with its license text) from its official repository once the owner approves
-the download.
+**B1 (dropped).** The branch `antigravity/b1-workout-prototype` stays as a visual reference
+and is not merged. The lead chose **Direction A** for the active session: weight and reps in
+two full-width rows with large numbers, quiet dark and light surfaces, orange for the current
+state. Change one thing: the empty space in the middle goes to the exercise animation.
+
+**B2.** Bundle Vazirmatn from the B1 branch (`design/prototype/fonts/`, with `OFL.txt`) until
+the owner provides Dana. Check screens with screenshot tests on the JVM; there is no emulator.
 
 **B4.** The most important screen. Time it: an unchanged set is one tap. Check it with the
 phone in one hand and with the screen at full brightness outdoors, if you can.

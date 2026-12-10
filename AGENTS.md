@@ -13,8 +13,8 @@ For the rest: PRD decides *what* the product does, CONTRACTS decides the
 
 | Role | Who | Owns |
 |---|---|---|
-| Owner | The human, speaks Persian | Product decisions, gym testing, secrets, signing key, merging |
-| Lead | Claude | `AGENTS.md`, `docs/**`, reviews, deployment files |
+| Owner | The human, speaks Persian | Product decisions, gym testing, secrets, signing key |
+| Lead | Claude | `AGENTS.md`, `docs/**`, starting the workers, reviews, pull requests, merging, deployment files |
 | Worker A | Codex | Gradle root files, `core/**`, `tools/**`, `.github/**`, `app/src/**/platform/**`, `app/src/**/di/**` |
 | Worker B | Antigravity | `app/src/**/ui/**`, `app/src/main/res/**`, `design/**`, `web/**` |
 
@@ -27,11 +27,19 @@ and `app/build.gradle.kts` belong to Worker A; Worker B requests changes there.
 1. Work in your own clone, never in another worker's folder.
 2. Take the next task assigned to you in `docs/TASKS.md` whose dependencies are merged.
 3. Branch from fresh `main`: `codex/<task-id>-<slug>` or `antigravity/<task-id>-<slug>`.
-4. One task, one PR. No direct pushes to `main`, no force-push to shared branches.
-5. Open the PR with the template below, then stop. The lead reviews it and the owner merges it.
+4. One task, one PR. Workers never push to `main` and never force-push.
+5. Commit on your branch and end with a report in the template below, then stop. The lead
+   pushes the branch, opens the PR, reviews it and merges it once the checks pass. The owner
+   delegated merging to the lead on 2026-12-10.
 6. Do not edit `docs/TASKS.md`; the lead updates status.
+7. The lead starts the workers from the command line and is their only contact. Never wait for
+   the owner: put questions in the report, choose the cautious default and continue.
+8. The JDK is in `~/.local/opt/jdk-21` and the Android SDK in `~/Android/Sdk`. Set `JAVA_HOME`
+   and `ANDROID_HOME` to them. The owner approved these, missing SDK platform and build-tools
+   packages, and project libraries. Anything else (emulator images, system packages) needs the
+   lead to ask first.
 
-PR description:
+Report, also used as the PR description:
 
 ```
 Task: <id>
@@ -82,7 +90,7 @@ is a fine answer; a guess presented as a result is not.
 - Never commit the owner's measurements, health data or photos. The weight and height already
   in the owner's PRD are the only exception; do not copy them anywhere. Fixtures are synthetic.
 - Do not connect to the server. Deployment is done by the lead with the owner.
-- Ask the owner before installing system tools or downloading large SDKs.
+- Do not install system tools or download large SDKs beyond workflow rule 8.
 
 ## Definition of done
 
