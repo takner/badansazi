@@ -1,0 +1,45 @@
+{
+  "id": "barbell_deadlift",
+  "rig": "articulated",
+  "muscle": "GLUTES",
+  "size": [336, 294],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.24, 0.44, -0.84],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.553, -0.14],
+    "pitch": [56, 2],
+    "path": [
+      [0, 0.553, -0.14],
+      [0, 0.93, -0.013]
+    ],
+    "barZ": 0.139
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [-1, 10],
+    "lower": [-1, 10],
+    "flare": [8, 8],
+    "lowerFlare": [8, 8]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.167, 0.092, 0.025],
+      [0.167, 0.092, 0.025]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bar",
+    "half": 0.9,
+    "plate": 0.211
+  },
+  "framesPerRep": 56
+}

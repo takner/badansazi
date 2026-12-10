@@ -1,0 +1,42 @@
+{
+  "id": "overhead_cable_triceps_extension",
+  "rig": "articulated",
+  "muscle": "TRICEPS",
+  "size": [400, 350],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.1, 0.55, 0.95],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [7, 7]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [164, 164],
+    "lower": [-65, -189],
+    "flare": [7, 7],
+    "lowerFlare": [-7, -7]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "cable": {
+      "outlet": [0, 0.3, -0.78],
+      "stack": [0, -1.05],
+      "height": 1.78,
+      "rope": 0.3
+    }
+  }
+}

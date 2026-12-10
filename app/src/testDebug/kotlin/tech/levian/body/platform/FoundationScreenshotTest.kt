@@ -16,7 +16,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Record with :app:recordRoborazziDebug and compare with :app:verifyRoborazziDebug. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "fa-rIR-w360dp-h800dp-port-mdpi")
+@Config(application = OfflineGymApplication::class, sdk = [35], qualifiers = "fa-rIR-w360dp-h800dp-port-mdpi")
 class FoundationScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 

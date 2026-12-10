@@ -1,0 +1,48 @@
+{
+  "id": "hanging_leg_raise",
+  "rig": "articulated",
+  "muscle": "CORE",
+  "size": [400, 350],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.94, 0.26, 1.22],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 1.16, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.258, 2.279, 0.026],
+      [0.258, 2.279, 0.026]
+    ],
+    "pole": [0.7, 0, -1],
+    "space": "world"
+  },
+  "legs": {
+    "mode": "fk",
+    "thigh": [3, 93],
+    "shin": [-3, 84],
+    "followShin": true,
+    "shoe": [12, 12]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "fixedBar",
+    "half": 1.04,
+    "fixed": [0, 2.279, 0.026],
+    "braces": [
+      [[-1.04, 0.07, 0.026], [-1.04, 2.279, 0.026], 0.035],
+      [[1.04, 0.07, 0.026], [1.04, 2.279, 0.026], 0.035]
+    ],
+    "bases": [
+      [-1.04, 0.026, 0.09, 0.58],
+      [1.04, 0.026, 0.09, 0.58]
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "barbell_bench_press",
+  "muscle": "CHEST",
+  "size": [448, 328],
+  "durationMs": 3600,
+  "turn": 0.5625,
+  "camera": {
+    "direction": [1.45, 0.96, 2.55],
+    "target": [0.15, 0.635, -0.151],
+    "height": 1.85
+  },
+  "trunk": {
+    "pelvis": [0, 0.564, 0],
+    "pitch": [-90, -90]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.39, 1.155, -0.49],
+      [0.39, 0.712, -0.35]
+    ],
+    "pole": [0.82, -0.6, 0.75]
+  },
+  "legs": {
+    "mode": "planted",
+    "ankle": [0.233, 0.092, 0.41],
+    "pole": [0.13, 1, 1],
+    "toeOut": 10
+  },
+  "apparatus": {
+    "kind": "press",
+    "benchTop": 0.46,
+    "barHalf": 0.91,
+    "plateX": 0.69
+  }
+}

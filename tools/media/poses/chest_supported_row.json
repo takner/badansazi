@@ -1,0 +1,33 @@
+{
+  "id": "chest_supported_row",
+  "muscle": "BACK",
+  "size": [416, 324],
+  "durationMs": 3600,
+  "turn": 0.4625,
+  "camera": {
+    "direction": [2.3, 0.57, -0.74],
+    "target": [0, 0.66, -0.07],
+    "height": 1.65
+  },
+  "trunk": {
+    "pelvis": [0, 0.71, -0.09],
+    "pitch": [49, 49]
+  },
+  "arms": {
+    "mode": "sweep",
+    "shoulderGlide": [0.019, -0.016],
+    "upper": [-3, 73],
+    "lower": [-6, -24],
+    "flare": 13
+  },
+  "legs": {
+    "mode": "planted",
+    "ankle": [0.236, 0.092, -0.63],
+    "pole": [0.27, 0, 1],
+    "toeOut": 10
+  },
+  "apparatus": {
+    "kind": "dumbbells",
+    "padOffset": 0.132
+  }
+}

@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import tech.levian.body.di.FoundationHost
 import tech.levian.body.di.GymApplication
 import tech.levian.body.ui.AppRoot
@@ -13,6 +16,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         restDelivery.setVisible(true)
+        lifecycleScope.launch(Dispatchers.IO) { (application as GymApplication).updates.onOpen() }
     }
     override fun onResume() {
         super.onResume()

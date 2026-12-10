@@ -1,0 +1,48 @@
+{
+  "id": "cable_pull_through",
+  "rig": "articulated",
+  "muscle": "GLUTES",
+  "size": [336, 294],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.55, 0.72, -0.86],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.918, -0.015],
+    "pitch": [3, 67],
+    "path": [
+      [0, 0.918, -0.015],
+      [0, 0.78, -0.315]
+    ]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [12, -34],
+    "lower": [20, -28],
+    "flare": [-11, -11],
+    "lowerFlare": [-12, -12]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.22, 0.092, 0.033],
+      [0.22, 0.092, 0.033]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "cable": {
+      "outlet": [0, 0.176, -0.92],
+      "stack": [0, -1.17],
+      "height": 1.63,
+      "rope": 0.25,
+      "preload": 0.55
+    }
+  },
+  "framesPerRep": 56
+}

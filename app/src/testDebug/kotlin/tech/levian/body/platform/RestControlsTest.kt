@@ -18,7 +18,7 @@ import tech.levian.body.contract.*
 import tech.levian.body.di.GymApplication
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(application = OfflineGymApplication::class, sdk = [35])
 class RestControlsTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 

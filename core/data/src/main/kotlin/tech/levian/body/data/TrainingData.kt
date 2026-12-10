@@ -9,7 +9,8 @@ import tech.levian.body.engine.ReviewStatus
 import tech.levian.body.model.*
 
 /** The only I/O boundary for the bundled catalog and screening table. No network or profile data. */
-data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, val healthRules: HealthRules) {
+data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, val healthRules: HealthRules,
+    val media: Map<String, ExerciseMedia.Animated> = emptyMap()) {
     companion object {
         fun load(assets: AssetManager): TrainingData {
             fun read(name: String) = assets.open(name).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
@@ -21,7 +22,7 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
                 HealthRules(ReviewStatus.valueOf(health.getString("reviewStatus")),
                     HealthTag.entries.associateWith { mappings.strings(it.name).map(BioTag::valueOf).toSet() },
                     health.strings("requiresClearance").map(HealthTag::valueOf).toSet(),
-                    health.strings("fastingNotice").map(HealthTag::valueOf).toSet()))
+                    health.strings("fastingNotice").map(HealthTag::valueOf).toSet()), BundledMedia.load(assets))
         }
 
         private fun exercise(row: JSONObject): Exercise {

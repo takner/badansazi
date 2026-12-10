@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Build a signed APK and its version.json in a new directory for the download site."""
+import argparse
+import hashlib
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGE = "tech.levian.body"
+ORIGIN = "https://body.levian.tech/"
+MAX_APK = 256 * 1024 * 1024
+
+
+def need(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def build_tools():
+    sdk = Path(os.environ["ANDROID_HOME"]) / "build-tools"
+    versions = [d for d in sdk.iterdir() if re.fullmatch(r"\d+\.\d+\.\d+", d.name)
+                and (d / "aapt2").is_file() and (d / "apksigner").is_file()]
+    need(versions, "Android SDK build-tools are required")
+    return max(versions, key=lambda d: tuple(map(int, d.name.split("."))))
+
+
+def apk_metadata(apk, tools, previous):
+    subprocess.run([tools / "apksigner", "verify", apk], check=True)
+    badging = subprocess.check_output([tools / "aapt2", "dump", "badging", apk], text=True)
+    package = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'(?: |$)", badging, re.M)
+    sdk = re.search(r"^(?:minSdkVersion|sdkVersion):'(\d+)'$", badging, re.M)
+    need(package and package[1] == PACKAGE and sdk, "Unexpected package or invalid APK metadata")
+    need("application-debuggable" not in badging.splitlines(), "Refusing a debuggable APK")
+    code = int(package[2])
+    need(0 <= previous < code <= 2147483647, "APK versionCode must exceed the previous versionCode")
+    return code, package[3], int(sdk[1])
+
+
+def sha256(path):
+    with path.open("rb") as stream:
+        digest = hashlib.sha256()
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def validate_manifest(data, apk, metadata):
+    code, name, sdk = metadata
+    expected_types = {"versionCode": int, "versionName": str, "apkUrl": str, "sha256": str,
+                      "sizeBytes": int, "minSdk": int, "notesFa": str, "releasedAt": str}
+    need(data.keys() == expected_types.keys() and
+         all(type(data[k]) is kind for k, kind in expected_types.items()), "Invalid version.json schema")
+    need((data["versionCode"], data["versionName"], data["minSdk"]) == (code, name, sdk)
+         and name.strip() and sdk > 0, "Manifest version does not match APK")
+    need(data["apkUrl"] == ORIGIN + apk.name and data["notesFa"].strip(), "Missing URL or release notes")
+    need(0 < data["sizeBytes"] == apk.stat().st_size <= MAX_APK and data["sha256"] == sha256(apk),
+         "Manifest integrity check failed")
+    need(datetime.fromisoformat(data["releasedAt"].replace("Z", "+00:00")).utcoffset().total_seconds() == 0,
+         "Invalid UTC release timestamp")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, epilog=(
+        "Set JAVA_HOME, ANDROID_HOME and BADANSAZI_KEYSTORE_PROPERTIES. The external Java properties "
+        "file contains storeFile (absolute or relative to that file), keyAlias, storePassword and "
+        "keyPassword. The keystore must also be outside the checkout."))
+    parser.add_argument("--previous-version-code", type=int, required=True,
+                        help="versionCode currently distributed, or 0 for the first release")
+    parser.add_argument("--notes-fa", required=True, help="Persian release notes")
+    parser.add_argument("--out", type=Path, required=True, help="new output directory")
+    args = parser.parse_args()
+    props = Path(os.environ["BADANSAZI_KEYSTORE_PROPERTIES"]).resolve(strict=True)
+    need(props.is_file() and ROOT not in props.parents, "Signing properties must be outside the repository")
+    out = args.out.absolute()
+    need(not out.exists(), "Output directory already exists")
+    need(args.notes_fa.strip() and args.previous_version_code >= 0, "Supply notes and a valid previous version")
+    tools = build_tools()
+    # Do not echo signing inputs or Gradle's signing diagnostics.
+    subprocess.run([ROOT / "gradlew", "--no-configuration-cache", "--no-build-cache", ":app:assembleRelease"],
+                   cwd=ROOT, env={**os.environ, "BADANSAZI_KEYSTORE_PROPERTIES": str(props)},
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+    artifacts = ROOT / "app/build/outputs/apk/release"
+    listing = json.loads((artifacts / "output-metadata.json").read_text())
+    elements = listing["elements"]
+    need(listing["variantName"] == "release" and len(elements) == 1 and
+         elements[0]["outputFile"] == "app-release.apk", "Expected one signed release output")
+    source = artifacts / elements[0]["outputFile"]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as work:
+        stage = Path(work) / "release"
+        stage.mkdir()
+        apk = stage / "body.apk"
+        shutil.copyfile(source, apk)
+        metadata = apk_metadata(apk, tools, args.previous_version_code)
+        code, name, sdk = metadata
+        apk = apk.rename(stage / f"body-{code}.apk")
+        manifest = stage / "version.json"
+        manifest.write_text(json.dumps({
+            "versionCode": code, "versionName": name, "apkUrl": ORIGIN + apk.name,
+            "sha256": sha256(apk), "sizeBytes": apk.stat().st_size, "minSdk": sdk,
+            "notesFa": args.notes_fa.strip(),
+            "releasedAt": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        need(manifest.stat().st_size <= 64 * 1024, "Release notes exceed the manifest size limit")
+        validate_manifest(json.loads(manifest.read_text(encoding="utf-8")), apk, metadata)
+        stage.rename(out)
+    print(f"Verified version {code}. APK and version.json are in {out}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError:
+        sys.exit("Release build or APK verification failed.")
+    except (ValueError, OSError, KeyError) as error:
+        sys.exit(str(error))
