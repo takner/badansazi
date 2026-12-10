@@ -40,6 +40,7 @@ enum class LoadType { PER_HAND, TOTAL, PLATES_ADDED, MACHINE_STACK, BODYWEIGHT }
 enum class SetRating { EASY, OK, HARD }            // estimated RIR lives in EngineConfig
 enum class TimerKind { REST, CLUSTER_INTRA, CLUSTER_INTER }
 enum class Muscle { CHEST, BACK, SHOULDERS, BICEPS, TRICEPS, QUADS, HAMSTRINGS, GLUTES, CALVES, CORE }
+enum class BodyPosition { STANDING, SEATED, LYING_ON_BENCH, LYING_ON_MACHINE, HANGING, SUPPORTED }
 enum class BodyArea { NECK, SHOULDER, ELBOW, WRIST, CHEST, UPPER_BACK, LOWER_BACK, HIP, KNEE, ANKLE, OTHER }
 enum class BioTag { AXIAL, OVERHEAD, DEEP_KNEE, HIP_HINGE, GRIP, SHOULDER_EXTENSION, HIGH_BRACING, SPINAL_FLEXION, FLOOR_CONTACT }
 enum class HealthAnswer { YES, NO, UNKNOWN }      // UNKNOWN is stored and shown as such
@@ -50,7 +51,8 @@ data class Reason(val code: ReasonCode, val args: List<ReasonArg> = emptyList())
 
 data class Exercise(
     val id: String, val nameFa: String, val nameEn: String,
-    val primaryMuscle: Muscle, val loadType: LoadType, val equipmentType: String,
+    val primaryMuscle: Muscle, val bodyPosition: BodyPosition,
+    val loadType: LoadType, val equipmentType: String,
     val repMin: Int, val repMax: Int, val clusterEligible: Boolean, val autoLoad: Boolean,
     val tags: Set<BioTag>, val substitutes: List<String>, val cuesFa: List<String>,
     val youtube: YoutubeLink,                       // Verified(videoId) or Search(url)
@@ -69,6 +71,15 @@ data class SessionPreview(
 )
 ```
 
+```kotlin
+/** The exact place an action refers to. The UI copies it from the ActiveSession it rendered. */
+data class SetPosition(
+    val sessionId: Long, val slotOrder: Int, val setIndex: Int,
+    val clusterPart: Int?,                          // 0..2 in a cluster, null for a normal set
+)
+// LogResult: Saved(position) | AlreadyLogged(position) | StalePosition(current) | Failed(cause)
+```
+
 ## Contracts used by the UI
 
 ```kotlin
@@ -78,7 +89,7 @@ interface OnboardingRepository {
 }
 
 interface HealthRepository {
-    val gate: Flow<TrainingGate>                    // Open | NeedsScreening | Blocked(redFlags)
+    val gate: Flow<TrainingGate>                    // Open | NeedsScreening | Blocked(redFlags) | NeedsSpecialistLimits(tags)
     val needsAssessment: Flow<Set<HealthTag>>       // HLT-09: no clusters, no load increase
     suspend fun update(answers: HealthAnswers)
     suspend fun setMovementLimits(limits: Set<BioTag>, fromSpecialist: Boolean, noteFa: String?)
@@ -100,15 +111,15 @@ interface PlanRepository {
 interface SessionController {
     val active: Flow<ActiveSession?>                // everything the session screen renders
     suspend fun start(variant: SessionVariant, swaps: Map<Int, String>): StartResult
-    suspend fun logSet(loadGrams: Int, reps: Int, rating: SetRating): LogResult
-    suspend fun logClusterPart(loadGrams: Int, reps: Int): LogResult   // parts 1..3 («زدم»)
-    suspend fun rateCluster(rating: SetRating): LogResult              // after part 3
-    suspend fun undoLast(): LogResult
+    suspend fun logSet(at: SetPosition, loadGrams: Int, reps: Int, rating: SetRating): LogResult
+    suspend fun logClusterPart(at: SetPosition, loadGrams: Int, reps: Int): LogResult // «زدم»
+    suspend fun rateCluster(at: SetPosition, rating: SetRating): LogResult // after the last part
+    suspend fun undo(at: SetPosition): LogResult    // only the latest logged position
     suspend fun editSet(setId: Long, loadGrams: Int, reps: List<Int>, rating: SetRating): LogResult
     suspend fun deleteSet(setId: Long): LogResult
-    suspend fun reportPain(area: BodyArea, noteFa: String?): List<Exercise> // allowed substitutes
-    suspend fun swapCurrent(exerciseId: String): LogResult
-    suspend fun skipSlot(): LogResult
+    suspend fun reportPain(at: SetPosition, area: BodyArea, noteFa: String?): List<Exercise> // allowed substitutes
+    suspend fun swap(at: SetPosition, exerciseId: String): LogResult
+    suspend fun skipSlot(at: SetPosition): LogResult
     suspend fun finish(): SessionSummary
 }
 
@@ -145,11 +156,15 @@ interface UpdateService {
 1. A `LogResult.Saved` is returned only after the Room transaction commits. The UI shows a
    set as logged only then.
 2. Logging a set and the new position and timer deadline are written in one transaction.
-3. `logSet`, `logClusterPart` and `rateCluster` ignore a duplicate call for a position that
-   is already logged, so a double tap cannot create two sets.
+3. Every session action carries the `SetPosition` it was rendered for. A repeat for a logged
+   position returns `AlreadyLogged`; any other position that is not current returns
+   `StalePosition`. Neither writes anything, and an action is never redirected to the current
+   position. A double tap therefore cannot create a set or fill the next cluster part.
 4. `substitutes`, `reportPain` and `PlanRepository` never return an exercise excluded by a
    health tag, `FLOOR_CONTACT`, missing equipment or pain suspension.
-5. `start` re-checks the health gate and refuses when it is not `Open`.
+5. `start` re-checks the health gate and refuses when it is not `Open`. While the health rules
+   are `UNREVIEWED`, any YES or UNKNOWN condition keeps the gate closed until specialist
+   limits are recorded (PRD HLT-10).
 6. `restore` changes nothing unless the whole file has been validated.
 
 Contracts for P2 (goal, photos, streak, notifications) and P3 (nutrition) are added by the

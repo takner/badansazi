@@ -27,8 +27,9 @@ Upper A end to end first; the other three sessions are data plus tests on top of
 | B6 | Static download site and `version.json` example | WEB-01, WEB-02, WEB-04 | B1 | todo |
 | A7 | Update check, download, SHA-256, installer handoff, release script | UPD, WEB-02 | A1 | todo |
 | A8 | Switch `app/di` from fakes to real implementations, end-to-end tests | all P1 | A2-A7, B3-B5 | todo |
+| L0 | Specialist reviews health questions, table 9.7 and movement tags | HLT-04, HLT-10, 9.7 | - | todo |
 | L1 | Signing key, Traefik route and certificate, deploy the site | UPD-04, WEB-03 | B6, A7 | todo |
-| L2 | Gym test with the owner in airplane mode | section 15, P1 | A8, L1 | todo |
+| L2 | Gym test with the owner in airplane mode | section 15, P1 | A8, L0, L1 | todo |
 
 Order for Codex: A1, A2, A4, A5, A6, A7, A3, A8. A3 can move earlier if A2 is in review.
 Order for Antigravity: B1, B6 while A1 is pending, then B2, B4, B3, B5.
@@ -80,7 +81,8 @@ Do not add server or Traefik configuration.
 1. PRD section 16, mainly Q2 (which machines the gym has). Q1 (buying licensed animations)
    is decided after the first gym test.
    The defaults apply until answered.
-2. A specialist to review the health table (Q5). The app says it is unreviewed until then.
+2. A specialist to review the health content (Q5, task L0). Building continues without it, but
+   the first real gym test does not start until it is done.
 3. The Dana font files and a license that allows bundling them in the app.
 4. How apps are deployed on the server, needed for L1 only.
 
