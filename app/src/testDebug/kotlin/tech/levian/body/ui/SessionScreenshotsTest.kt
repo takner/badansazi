@@ -1,0 +1,435 @@
+package tech.levian.body.ui
+
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import tech.levian.body.contract.AppContainer
+import tech.levian.body.model.*
+import tech.levian.body.testing.FakeScenario
+import tech.levian.body.testing.fakeApp
+import tech.levian.body.ui.session.SessionSummaryScreen
+import tech.levian.body.ui.theme.BadansaziTheme
+
+/**
+ * Roborazzi visual verification matrix across every B4 session state in Light & Dark themes,
+ * at 360x800 and 412x915, and at 130% font scale.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "fa-rIR-w360dp-h800dp-port-mdpi")
+class SessionScreenshotsTest {
+    private val harness = ComposeTestHarness()
+    @get:Rule val rule = harness.rule
+    private val compose get() = harness.compose
+
+    private val fixedInstant = Instant.parse("2026-12-10T18:00:00Z")
+    private val fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
+
+    private fun seedNormalSet(container: AppContainer) = runBlocking {
+        container.session.start(SessionVariant.FULL, emptyMap())
+        repeat(3) {
+            val active = requireNotNull(container.session.active.first())
+            container.session.logWarmup(requireNotNull(active.position), active.target?.loadGrams ?: 20_000, active.target?.reps ?: 8)
+            container.timer.skip()
+        }
+        val clusterActive = requireNotNull(container.session.active.first())
+        container.session.skipSlot(requireNotNull(clusterActive.position))
+    }
+
+    private fun seedClusterPart3(container: AppContainer) = runBlocking {
+        container.session.start(SessionVariant.FULL, emptyMap())
+        repeat(3) {
+            val active = requireNotNull(container.session.active.first())
+            container.session.logWarmup(requireNotNull(active.position), active.target?.loadGrams ?: 20_000, active.target?.reps ?: 8)
+            container.timer.skip()
+        }
+        repeat(2) {
+            val active = requireNotNull(container.session.active.first())
+            container.session.logClusterPart(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 2)
+            container.timer.skip()
+        }
+    }
+
+    private fun seedRestTimer(container: AppContainer) = runBlocking {
+        seedNormalSet(container)
+        val active = requireNotNull(container.session.active.first())
+        container.session.logSet(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), active.target?.reps ?: 8, SetRating.OK)
+    }
+
+    private fun seedSummary(container: AppContainer): SessionSummary = runBlocking {
+        container.session.start(SessionVariant.SHORT, emptyMap())
+        repeat(3) {
+            val active = requireNotNull(container.session.active.first())
+            container.session.logWarmup(requireNotNull(active.position), active.target?.loadGrams ?: 20_000, active.target?.reps ?: 8)
+            container.timer.skip()
+        }
+        // Log 2 full clusters on bench
+        repeat(2) {
+            repeat(2) {
+                val active = requireNotNull(container.session.active.first())
+                container.session.logClusterPart(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 2)
+                container.timer.skip()
+            }
+            val active = requireNotNull(container.session.active.first())
+            container.session.finishCluster(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), if (it == 1) 1 else 2, SetRating.OK)
+            container.timer.skip()
+        }
+        // Start a 3rd cluster partially (1 part logged) then report pain on slot 1 after skipping remaining cluster
+        val posCluster = requireNotNull(container.session.active.first()?.position)
+        container.session.skipSlot(posCluster)
+        val posRow = requireNotNull(container.session.active.first())
+        container.session.logSet(requireNotNull(posRow.position), requireNotNull(posRow.target?.loadGrams), 10, SetRating.OK)
+        container.timer.skip()
+        val posRow2 = requireNotNull(container.session.active.first())
+        container.session.logSet(requireNotNull(posRow2.position), requireNotNull(posRow2.target?.loadGrams), 10, SetRating.HARD)
+        container.timer.skip()
+        val posShoulder = requireNotNull(container.session.active.first())
+        container.session.reportPain(requireNotNull(posShoulder.position), BodyArea.SHOULDER, "کشش خفیف در بالا بردن")
+        container.session.finish()
+    }
+
+    // --- Home & Interrupted Resume ---
+    @Test fun homeResumeLight360() {
+        val container = fakeApp(FakeScenario.INTERRUPTED_SESSION, fixedClock)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-home-resume-light-360x800.png")
+    }
+
+    @Test fun homeResumeDark360() {
+        val container = fakeApp(FakeScenario.INTERRUPTED_SESSION, fixedClock)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-home-resume-dark-360x800.png")
+    }
+
+    @Test
+    @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
+    fun homeResumeLight412() {
+        val container = fakeApp(FakeScenario.INTERRUPTED_SESSION, fixedClock)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-home-resume-light-412x915.png")
+    }
+
+    // --- Session Preview ---
+    @Test fun previewLight360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_preview_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-preview-light-360x800.png")
+    }
+
+    @Test fun previewDark360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_preview_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-preview-dark-360x800.png")
+    }
+
+    // --- Standing Warm-up & Ramp-up ---
+    @Test fun warmupLight360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        runBlocking { container.session.start(SessionVariant.FULL, emptyMap()) }
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-warmup-light-360x800.png")
+    }
+
+    @Test fun warmupDark360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        runBlocking { container.session.start(SessionVariant.FULL, emptyMap()) }
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-warmup-dark-360x800.png")
+    }
+
+    // --- Normal Set (360x800, 412x915, Light, Dark, 130% Font Scale) ---
+    @Test fun normalSetLight360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-light-360x800.png")
+    }
+
+    @Test fun normalSetDark360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-dark-360x800.png")
+    }
+
+    @Test
+    @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
+    fun normalSetLight412() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-light-412x915.png")
+    }
+
+    @Test
+    @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
+    fun normalSetDark412() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-dark-412x915.png")
+    }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun normalSetLight130() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-light-130-360x800.png")
+    }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun normalSetDark130() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-dark-130-360x800.png")
+    }
+
+    // --- 2+2+2 Cluster Part 3 ---
+    @Test fun clusterPart3Light360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedClusterPart3(container)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-cluster-part3-light-360x800.png")
+    }
+
+    @Test
+    @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
+    fun clusterPart3Dark412() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedClusterPart3(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-cluster-part3-dark-412x915.png")
+    }
+
+    // --- Rest Timer ---
+    @Test fun restTimerLight360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedRestTimer(container)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-rest-timer-light-360x800.png")
+    }
+
+    @Test
+    @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
+    fun restTimerDark412() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedRestTimer(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-rest-timer-dark-412x915.png")
+    }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun restTimerDark130() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedRestTimer(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-rest-timer-dark-130-360x800.png")
+    }
+
+    // --- Weight Keypad (No-History First Time) ---
+    @Test fun weightKeypadLight360() {
+        val container = fakeApp(FakeScenario.NO_HISTORY, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("weight_display").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-keypad-light-360x800.png")
+    }
+
+    @Test fun weightKeypadDark360() {
+        val container = fakeApp(FakeScenario.NO_HISTORY, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("weight_display").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-keypad-dark-360x800.png")
+    }
+
+    // --- Pain Sheet & Substitute Sheet ---
+    @Test fun painSheetLight360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("pain_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-pain-sheet-light-360x800.png")
+    }
+
+    @Test fun painSheetDark360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("pain_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-pain-sheet-dark-360x800.png")
+    }
+
+    @Test fun substituteSheetLight360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("session_swap_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-substitute-light-360x800.png")
+    }
+
+    @Test fun substituteSheetDark360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("session_swap_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-substitute-dark-360x800.png")
+    }
+
+    // --- Edit Set Sheet ---
+    @Test fun editSetSheetLight360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedRestTimer(container)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("timer_edit_last").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-edit-set-light-360x800.png")
+    }
+
+    // --- Save Failure State ---
+    @Test fun saveFailureLight360() {
+        val container = fakeApp(FakeScenario.SAVE_FAILURE, fixedClock)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("warmup_done_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-save-failure-light-360x800.png")
+    }
+
+    @Test fun saveFailureDark360() {
+        val container = fakeApp(FakeScenario.SAVE_FAILURE, fixedClock)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("warmup_done_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-save-failure-dark-360x800.png")
+    }
+
+    // --- Session Summary ---
+    @Test fun summaryLight360() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val summary = seedSummary(container)
+        val equipment = runBlocking { container.equipment.equipment.first() }
+        compose.setContent {
+            BadansaziTheme(darkTheme = false) {
+                SessionSummaryScreen(
+                    summary = summary,
+                    dumbbellMode = DumbbellEntryMode.PER_HAND,
+                    exerciseLookup = container.catalog::exercise,
+                    equipmentLookup = { id -> equipment.firstOrNull { it.id == id } },
+                    onBackHome = {},
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-summary-light-360x800.png")
+    }
+
+    @Test
+    @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
+    fun summaryDark412() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val summary = seedSummary(container)
+        val equipment = runBlocking { container.equipment.equipment.first() }
+        compose.setContent {
+            BadansaziTheme(darkTheme = true) {
+                SessionSummaryScreen(
+                    summary = summary,
+                    dumbbellMode = DumbbellEntryMode.PER_HAND,
+                    exerciseLookup = container.catalog::exercise,
+                    equipmentLookup = { id -> equipment.firstOrNull { it.id == id } },
+                    onBackHome = {},
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-summary-dark-412x915.png")
+    }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun summaryLight130() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val summary = seedSummary(container)
+        val equipment = runBlocking { container.equipment.equipment.first() }
+        compose.setContent {
+            BadansaziTheme(darkTheme = false) {
+                SessionSummaryScreen(
+                    summary = summary,
+                    dumbbellMode = DumbbellEntryMode.PER_HAND,
+                    exerciseLookup = container.catalog::exercise,
+                    equipmentLookup = { id -> equipment.firstOrNull { it.id == id } },
+                    onBackHome = {},
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-summary-light-130-360x800.png")
+    }
+}

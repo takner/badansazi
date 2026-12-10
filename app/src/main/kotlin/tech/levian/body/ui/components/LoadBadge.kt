@@ -84,12 +84,12 @@ fun LoadValueWithLabel(
 @Composable
 fun LoadMeaningText(
     loadType: LoadType,
+    modifier: Modifier = Modifier,
     loadGrams: Int? = null,
     implementCount: Int = 2,
     dumbbellMode: DumbbellEntryMode = DumbbellEntryMode.PER_HAND,
     barWeightGrams: Int? = null,
     emphasized: Boolean = true,
-    modifier: Modifier = Modifier,
 ) {
     val colors = BadansaziThemeTokens.colors
     val label = loadTypeLabel(

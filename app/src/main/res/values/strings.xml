@@ -71,7 +71,7 @@
     <string name="unit_kg">کیلوگرم</string>
     <string name="unit_kg_short">کیلو</string>
     <string name="unit_reps">تکرار</string>
-    <string name="load_tap_for_keypad">کیلوگرم · لمس برای عدد دلخواه</string>
+    <string name="load_tap_for_keypad">کیلوگرم · لمس برای ویرایش</string>
     <string name="load_empty_dash">—</string>
     <string name="load_empty_hint">وزنه را وارد کن</string>
 
@@ -159,7 +159,6 @@
     <string name="preview_back">بازگشت</string>
     <string name="preview_start_session">شروع جلسه</string>
     <string name="preview_short_hint">وقت کمتر دارم</string>
-    <string name="preview_variant_meta">%1$s حرکت · حدود %2$s دقیقه</string>
     <string name="preview_machine_busy">دستگاه اشغال است</string>
     <string name="preview_removed_title">حرکت‌های حذف‌شده به‌علت فیلترها</string>
     <string name="preview_empty_title">هیچ حرکتی برای اجرا نماند</string>

@@ -3,10 +3,10 @@ package tech.levian.body.ui.components
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.widget.ImageView
+import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,7 +76,7 @@ fun ExerciseMediaStage(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 112.dp, max = 148.dp)
+                .heightIn(min = 88.dp, max = 104.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(colors.bgSubtle)
                 .border(1.dp, colors.border, RoundedCornerShape(8.dp)),
@@ -131,11 +133,11 @@ fun ExerciseMediaStage(
                         accentColor = colors.accent,
                         trackColor = colors.border,
                         modifier = Modifier
-                            .size(width = 78.dp, height = 78.dp)
+                            .size(width = 64.dp, height = 64.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(colors.bgElev)
                             .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                            .padding(8.dp),
+                            .padding(6.dp),
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -202,10 +204,17 @@ fun YoutubeLinkButton(
     modifier: Modifier = Modifier,
 ) {
     val colors = BadansaziThemeTokens.colors
+    val cd = stringResource(
+        when (youtube) {
+            is YoutubeLink.Verified -> R.string.session_youtube_verified_label
+            is YoutubeLink.Search -> R.string.session_youtube_search_label
+        },
+    )
     Surface(
         onClick = onClick,
         modifier = modifier
             .heightIn(min = 44.dp)
+            .semantics { contentDescription = cd }
             .testTag("youtube_button"),
         shape = RoundedCornerShape(8.dp),
         color = colors.bgSubtle,
@@ -293,7 +302,7 @@ private fun loadAssetDrawableSafely(context: android.content.Context, assetPath:
         } else {
             context.assets.open(cleanPath).use { stream ->
                 val bmp = BitmapFactory.decodeStream(stream) ?: return null
-                BitmapDrawable(context.resources, bmp)
+                bmp.toDrawable(context.resources)
             }
         }
     }.getOrNull()
