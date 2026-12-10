@@ -23,7 +23,7 @@ data class UpdateInfo(
     val versionCode: Int, val versionName: String, val apkUrl: String, val sha256: String,
     val sizeBytes: Long, val minSdk: Int, val notesFa: String, val releasedAt: Instant,
 )
-enum class UpdateFailure { NETWORK, INVALID_MANIFEST, UNTRUSTED_URL, INSUFFICIENT_SPACE, INCOMPLETE_DOWNLOAD, UNAVAILABLE }
+enum class UpdateFailure { NETWORK, INVALID_MANIFEST, UNTRUSTED_URL, INSUFFICIENT_SPACE, INCOMPLETE_DOWNLOAD, UNAVAILABLE, INVALID_APK, INCOMPATIBLE_SDK }
 sealed interface UpdateCheck {
     data object UpToDate : UpdateCheck
     data class Available(val info: UpdateInfo) : UpdateCheck
@@ -35,3 +35,6 @@ sealed interface DownloadResult {
     data object HashMismatch : DownloadResult
     data class Failed(val cause: UpdateFailure) : DownloadResult
 }
+
+enum class InstallPermission { ALLOWED, REQUIRED, UNAVAILABLE }
+enum class InstallerResult { OPENED, PERMISSION_REQUIRED, INVALID_APK, UNAVAILABLE }

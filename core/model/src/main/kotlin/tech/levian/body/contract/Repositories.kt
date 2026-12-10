@@ -98,6 +98,15 @@ interface BackupService {
 }
 
 interface UpdateService {
+    val automaticChecks: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
+    suspend fun setAutomaticChecks(enabled: Boolean) {}
+    /** Latest check this process, including a quiet check when the app was opened. */
+    val latestCheck: Flow<UpdateCheck?> get() = kotlinx.coroutines.flow.flowOf(null)
+    /** Read again on resume after visiting Android settings. */
+    fun installPermission(): InstallPermission = InstallPermission.UNAVAILABLE
+    fun openInstallSettings(): Boolean = false
+    /** Only a previously downloaded, verified private APK can be handed off. */
+    suspend fun install(info: UpdateInfo): InstallerResult = InstallerResult.UNAVAILABLE
     suspend fun check(): UpdateCheck                // UpToDate | Available(info) | Offline | Failed
     suspend fun download(info: UpdateInfo): DownloadResult  // Verified(path) | HashMismatch | Failed
 }

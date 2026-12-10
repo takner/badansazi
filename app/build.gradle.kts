@@ -20,11 +20,18 @@ android {
         versionCode = 1
         versionName = "0.1"
     }
-    val signingFile = rootProject.file("keystore.properties")
-    if (signingFile.exists()) {
+    val signingPath = providers.environmentVariable("BADANSAZI_KEYSTORE_PROPERTIES").orNull
+    if (signingPath != null && file(signingPath).isFile) {
+        fun externalFile(input: File): File = input.canonicalFile.also {
+            require(it.isFile && !it.toPath().startsWith(rootDir.canonicalFile.toPath())) {
+                "Release signing files must exist outside the repository"
+            }
+        }
+        val signingFile = externalFile(file(signingPath))
         val keys = Properties().apply { signingFile.inputStream().use { load(it) } }
+        val store = externalFile(signingFile.parentFile.resolve(keys.getProperty("storeFile")))
         signingConfigs.create("external") {
-            storeFile = rootProject.file(keys.getProperty("storeFile"))
+            storeFile = store
             storePassword = keys.getProperty("storePassword")
             keyAlias = keys.getProperty("keyAlias")
             keyPassword = keys.getProperty("keyPassword")
@@ -44,6 +51,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.serialization.json)
     implementation(project(":core:model"))
     implementation(project(":core:engine"))
     implementation(project(":core:data"))
@@ -63,3 +71,5 @@ tasks.withType<Test>().configureEach {
     systemProperty("maven.repo.local", gradle.gradleUserHomeDir.resolve("caches/robolectric").absolutePath)
     systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
+
+apply(from = "check-network.gradle.kts")

@@ -5,11 +5,13 @@ import kotlinx.coroutines.*
 import tech.levian.body.data.openGym
 import tech.levian.body.platform.RestDelivery
 import tech.levian.body.platform.RestFeedback
+import tech.levian.body.platform.update.AndroidUpdates
 
-class GymApplication : Application() {
+open class GymApplication : Application() {
     internal val restFeedback by lazy { RestFeedback(this) }
     internal val restDelivery by lazy { RestDelivery(this, { dependencies.await().timer }, restFeedback::play) }
+    internal val updates by lazy { AndroidUpdates(this) }
     internal val dependencies = CoroutineScope(SupervisorJob() + Dispatchers.IO).async(start = CoroutineStart.LAZY) {
-        openGym(this@GymApplication)
+        openGym(this@GymApplication).copy(updates = updates)
     }
 }
