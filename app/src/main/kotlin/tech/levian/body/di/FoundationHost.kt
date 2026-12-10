@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import tech.levian.body.R
 import tech.levian.body.contract.AppContainer
+import tech.levian.body.platform.RestControls
+
 /** Replacing the implementation here does not change AppRoot's signature. */
 @Composable
 fun FoundationHost(content: @Composable (AppContainer) -> Unit) {
@@ -23,7 +25,12 @@ fun FoundationHost(content: @Composable (AppContainer) -> Unit) {
             ProvideTextStyle(TextStyle(fontFamily = FontFamily(Font(R.font.vazirmatn_regular)))) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().padding(16.dp)) {
-                        real?.let { BuildDependencies(it, content) }
+                        real?.let { actual ->
+                            BuildDependencies(actual) { selected ->
+                                if (selected === actual) RestControls(application, selected)
+                                content(selected)
+                            }
+                        }
                     }
                 }
             }

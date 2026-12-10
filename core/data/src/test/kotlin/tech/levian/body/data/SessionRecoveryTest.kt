@@ -94,6 +94,23 @@ class SessionRecoveryTest {
         assertEquals(TimerState.Idle, gym.timer.state.first())
     }
 
+    @Test fun adjustmentsAndSkipSurviveReopeningWithoutRestartingTheCountdown() = runBlocking {
+        val at = position()
+        gym.logWarmup(at, 10000, 8)
+        gym.timer.adjust(30)
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(70)))
+        assertEquals(TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(90)), gym.timer.state.first())
+        gym.timer.adjust(-30)
+        assertEquals(TimerState.Finished(TimerKind.REST), gym.timer.state.first())
+        assertNull(session().undoPosition)
+        gym.timer.skip()
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(80)))
+        assertEquals(TimerState.Idle, gym.timer.state.first())
+        assertEquals(1, session().records.size)
+    }
+
     @Test fun expiredDeadlineAndResumePromptUseTheReopenedClock() = runBlocking {
         val at = position()
         gym.logWarmup(at, 10000, 8)
