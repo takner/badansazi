@@ -90,6 +90,10 @@ private fun validateCursor(cursor: ActiveCursor, plan: SessionPreview) {
     cursor.undoToken?.unpack<SetPosition>()?.let(::checkPosition)
     checkBackup((cursor.timerKind == null) == (cursor.endsAt == null) &&
         (cursor.previousTimerKind == null) == (cursor.previousEndsAt == null))
+    checkBackup((cursor.endsAt == null) == (cursor.timerStartedAt == null) &&
+        (cursor.previousEndsAt == null) == (cursor.previousTimerStartedAt == null))
+    cursor.timerStartedAt?.let(Instant::parse)
+    cursor.previousTimerStartedAt?.let(Instant::parse)
     cursor.endsAt?.let(Instant::parse)
     cursor.previousEndsAt?.let(Instant::parse)
     fun parts(value: String?, grams: Int?, position: String?) {

@@ -133,7 +133,7 @@ internal class FakeSession(private val store: FakeStore) : SessionController {
             pendingClusterReps = if (action == Action.PART) parts else emptyList())
         store.state.value = state.copy(
             session = next.copy(target = state.target(next, grams.takeIf { action == Action.PART })),
-            logged = state.logged + at, timer = TimerState.Running(kind, now.plusSeconds(seconds.toLong())),
+            logged = state.logged + at, timer = TimerState.Running(kind, now.plusSeconds(seconds.toLong()), now),
             undo = UndoFrame(session, state.timer),
         )
         LogResult.Saved(at)

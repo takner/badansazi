@@ -68,7 +68,7 @@ internal class FakeBackup(private val store: FakeStore) : BackupService {
         if (target.isBlank()) return@transaction BackupResult.Failed(BackupFailure.FILE_UNAVAILABLE)
         if (password.isEmpty()) return@transaction BackupResult.Failed(BackupFailure.EMPTY_PASSWORD)
         val info = BackupInfo(store.clock.instant(), it.history.size + (if (it.session == null) 0 else 1),
-            it.history.sumOf { session -> session.records.size } + it.session?.records.orEmpty().size, 0, 1, 1)
+            it.history.sumOf { session -> session.doneWorkSets } + (it.session?.doneWorkSets ?: 0), 0, 1, 1)
         files[target] = Entry(it, info, verifier(password))
         baseline.value = it.history.size
         BackupResult.Exported(info)

@@ -350,6 +350,7 @@
     <string name="onb_disclaimer_subtitle">اپ شخصی و کاملاً آفلاین برای اجرای دقیق ۴ جلسه تمرین در هفته</string>
     <string name="onb_disclaimer_body">این اپ توصیهٔ پزشکی، تشخیص یا برنامهٔ توان‌بخشی نیست. همهٔ تمرین‌ها بدون تماس با کف باشگاه طراحی شده‌اند و اطلاعات سلامت فقط روی گوشی خودت می‌ماند.</string>
     <string name="onb_disclaimer_checkbox">متوجه شدم؛ این اپ توصیهٔ پزشکی نیست.</string>
+    <string name="onb_restore_backup">بازیابی از پشتیبان</string>
     <string name="onb_disclaimer_accept">تأیید و شروع راه‌اندازی</string>
 
     <string name="onb_profile_title">هدف و شرایط تمرین</string>
@@ -572,7 +573,7 @@
     <string name="backup_export_working">در حال رمزگذاری و ذخیره…</string>
     <string name="backup_export_mismatch">دو رمز عبور واردشده با هم یکسان نیستند.</string>
     <string name="backup_export_success_title">نسخهٔ پشتیبان با موفقیت ذخیره شد</string>
-    <string name="backup_info_summary">تاریخ: %1$s · %2$s جلسه · %3$s ست · %4$s عکس</string>
+    <string name="backup_info_summary">تاریخ: %1$s · %2$s جلسه · %3$s ست کاری انجام‌شده · %4$s عکس</string>
     <string name="backup_restore_title">بازیابی از فایل پشتیبان (⁦.bsbak⁩)</string>
     <string name="backup_restore_desc">ابتدا فایل پشتیبان و رمزش را بررسی می‌کنیم تا تعداد جلسه‌ها و تاریخ آن را ببینی؛ بدون تأیید نهایی هیچ داده‌ای جایگزین نمی‌شود.</string>
     <string name="backup_pick_file_button">انتخاب فایل پشتیبان</string>
@@ -582,7 +583,7 @@
     <string name="backup_inspect_working">در حال رمزگشایی و بررسی فایل…</string>
     <string name="backup_preview_title">پیش‌نمایش فایل پشتیبان معتبر است</string>
     <string name="backup_preview_warning">با تأیید، همهٔ داده‌های فعلی این گوشی با این نسخه جایگزین می‌شوند. در صورت بروز خطا هیچ تغییری اعمال نمی‌شود.</string>
-    <string name="backup_preview_counts">تاریخ ساخت: %1$s\nجلسه‌ها: %2$s · ست‌ها: %3$s · عکس‌ها: %4$s</string>
+    <string name="backup_preview_counts">تاریخ ساخت: %1$s\nجلسه‌ها: %2$s · ست‌های کاری انجام‌شده: %3$s · عکس‌ها: %4$s</string>
     <string name="backup_confirm_restore_button">تأیید و بازیابی کامل داده‌ها</string>
     <string name="backup_restore_working">در حال بازیابی داده‌ها…</string>
     <string name="backup_restore_success_title">بازیابی با موفقیت انجام شد</string>

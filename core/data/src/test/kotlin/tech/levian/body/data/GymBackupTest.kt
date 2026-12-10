@@ -103,12 +103,21 @@ class GymBackupTest {
             assertEquals(LogResult.Saved(point), gym.logWarmup(point, 12_500, 8))
             gym.timer.skip()
         }
+        repeat(2) {
+            val at = active().position!!
+            assertEquals(LogResult.Saved(at), gym.logClusterPart(at, 22_500, 2))
+            gym.timer.skip()
+        }
+        val last = active().position!!
+        assertEquals(LogResult.Saved(last), gym.finishCluster(last, 22_500, 1, SetRating.OK))
+        gym.timer.skip()
         val logged = requireNotNull(active().position)
         assertEquals(LogResult.Saved(logged), gym.logClusterPart(logged, 22_500, 2))
         val session = active()
         val timer = gym.timer.state.first()
         photo(4)
         val info = export(true)
+        assertEquals(1, info.setCount) // One finished cluster across both sessions, alongside skips, warm-ups and a partial.
         assertEquals(2, info.sessionCount)
         assertEquals(1, info.photoCount)
         val expected = contents()

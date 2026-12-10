@@ -112,6 +112,29 @@ class ActiveSessionFlowTest {
         compose.onNodeWithTag("rest_timer_dock").assertIsDisplayed()
     }
 
+    @Test fun restBarUsesTheLoggedIntervalAcrossDurationsAndAfterAdjustment() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtClusterSet(base)
+        val state = MutableStateFlow<TimerState>(TimerState.Idle)
+        val timer = object : tech.levian.body.contract.RestTimer by base.timer {
+            override val state = state
+        }
+        compose.setContent { AppRoot(base.copy(timer = timer), nowProvider = { fixedInstant }) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        fun checkBar(seconds: Long, elapsed: Long, kind: TimerKind) {
+            val start = fixedInstant.minusSeconds(elapsed)
+            state.value = TimerState.Running(kind, start.plusSeconds(seconds), start)
+            val info = compose.onNodeWithTag("timer_progress").fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo]
+            assertEquals((seconds - elapsed).toFloat() / seconds, info.current, 0.001f)
+        }
+        for (seconds in listOf(60L, 90L, 120L)) checkBar(seconds, 0, TimerKind.REST)
+        checkBar(150, 0, TimerKind.CLUSTER_INTER)
+        checkBar(20, 0, TimerKind.CLUSTER_INTRA)
+        checkBar(90, 15, TimerKind.REST)
+        checkBar(60, 15, TimerKind.REST)
+    }
+
     @Test fun doubleTapLogsOnlyOneRecord() {
         val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
         startAtNormalSlot(base)

@@ -1,6 +1,7 @@
 package tech.levian.body.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -89,7 +90,9 @@ fun RestTimerDock(
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .background(colors.timerBarTrack),
+                .background(colors.timerBarTrack)
+                .progressSemantics(progress)
+                .testTag("timer_progress"),
         ) {
             Box(
                 modifier = Modifier

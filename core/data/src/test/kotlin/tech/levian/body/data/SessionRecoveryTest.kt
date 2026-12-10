@@ -144,7 +144,7 @@ class SessionRecoveryTest {
         gym.timer.skip()
         val middle = part()
         val before = session()
-        val deadline = TimerState.Running(TimerKind.CLUSTER_INTRA, clock.instant().plusSeconds(20))
+        val deadline = TimerState.Running(TimerKind.CLUSTER_INTRA, clock.instant().plusSeconds(20), clock.instant())
         db.close()
         open()
         assertEquals(before, session())
@@ -154,7 +154,7 @@ class SessionRecoveryTest {
         val last = position()
         assertEquals(LogResult.Saved(last), gym.finishCluster(last, 40000, 1, SetRating.OK))
         assertEquals(listOf(2, 2, 1), session().records.last().reps)
-        assertEquals(TimerState.Running(TimerKind.CLUSTER_INTER, clock.instant().plusSeconds(150)), gym.timer.state.first())
+        assertEquals(TimerState.Running(TimerKind.CLUSTER_INTER, clock.instant().plusSeconds(150), clock.instant()), gym.timer.state.first())
         db.close()
         open()
         assertEquals(LogResult.Saved(last), gym.undo(last))
@@ -170,7 +170,7 @@ class SessionRecoveryTest {
         gym.timer.adjust(30)
         db.close()
         open(Clock.offset(clock, Duration.ofSeconds(70)))
-        assertEquals(TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(90)), gym.timer.state.first())
+        assertEquals(TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(90), clock.instant()), gym.timer.state.first())
         gym.timer.adjust(-30)
         assertEquals(TimerState.Finished(TimerKind.REST), gym.timer.state.first())
         assertNull(session().undoPosition)
@@ -179,6 +179,26 @@ class SessionRecoveryTest {
         open(Clock.offset(clock, Duration.ofSeconds(80)))
         assertEquals(TimerState.Idle, gym.timer.state.first())
         assertEquals(1, session().records.size)
+    }
+
+    @Test fun adjustedRestKeepsItsOriginalStartAfterReopening() = runBlocking {
+        val at = position()
+        gym.logWarmup(at, 10000, 8)
+        assertEquals(60, (gym.timer.state.first() as TimerState.Running).totalSeconds)
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(15)))
+        gym.timer.adjust(30)
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(30)))
+        val extended = gym.timer.state.first() as TimerState.Running
+        assertEquals(90, extended.totalSeconds)
+        assertEquals(clock.instant(), extended.startedAt)
+        gym.timer.adjust(-30)
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(45)))
+        val shortened = gym.timer.state.first() as TimerState.Running
+        assertEquals(60, shortened.totalSeconds)
+        assertEquals(clock.instant().plusSeconds(60), shortened.endsAt)
     }
 
     @Test fun expiredDeadlineAndResumePromptUseTheReopenedClock() = runBlocking {

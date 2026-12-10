@@ -10,6 +10,12 @@ import kotlinx.serialization.json.*
 import tech.levian.body.model.*
 
 internal class BackupArchive(private val db: SupportSQLiteDatabase) {
+    // DONE working sets have a rating. Warm-ups and skipped sets do not.
+    private fun doneWorkSets() = db.query("SELECT COUNT(*) FROM SetLog WHERE status='DONE' AND rating IS NOT NULL").use {
+        it.moveToFirst()
+        it.getInt(0)
+    }
+
     private fun photoIds() = db.query("SELECT id FROM Photo ORDER BY id").use { c ->
         buildList { while (c.moveToNext()) add(c.getLong(0)) }
     }
@@ -55,7 +61,7 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
             zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
             zip.closeEntry()
         }
-        return BackupInfo(created, counts.getValue("Workout"), counts.getValue("SetLog"),
+        return BackupInfo(created, counts.getValue("Workout"), doneWorkSets(),
             counts.getValue("Photo"), GYM_VERSION, versionCode)
     }
 
@@ -89,8 +95,9 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
             consumed += name
         }
         for (table in tables - "PhotoPart") entry("data/$table.json") {
-            checkBackup(readTable(db, table, it) == counts[table])
+            checkBackup(readTable(db, table, it, version) == counts[table])
         }
+        if (version < 3) migrateRestInterval(db)
         var parts = 0
         for (id in photoIds()) entry("photos/$id") { input ->
             val buffer = ByteArray(photoPartSize)
@@ -113,6 +120,6 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
         val app = manifest.getValue("appVersionCode").jsonPrimitive.int
         checkBackup(app > 0)
         BackupInfo(Instant.parse(manifest.getValue("createdAt").jsonPrimitive.content), counts.getValue("Workout"),
-            counts.getValue("SetLog"), counts["Photo"] ?: 0, version, app)
+            doneWorkSets(), counts["Photo"] ?: 0, version, app)
     }
 }

@@ -16,7 +16,9 @@ data class SetPosition(
 
 sealed interface TimerState {
     data object Idle : TimerState
-    data class Running(val kind: TimerKind, val endsAt: Instant) : TimerState
+    data class Running(val kind: TimerKind, val endsAt: Instant, val startedAt: Instant) : TimerState {
+        val totalSeconds get() = java.time.Duration.between(startedAt, endsAt).seconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+    }
     data class Finished(val kind: TimerKind) : TimerState
 }
 

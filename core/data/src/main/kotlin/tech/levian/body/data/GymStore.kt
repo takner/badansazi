@@ -140,5 +140,5 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
 }
 
 internal fun ActiveCursor.running(now: Instant) = endsAt?.let { Instant.parse(it) > now } == true
-internal fun ActiveCursor.withoutUndo() = copy(undoToken = null, previousTimerKind = null, previousEndsAt = null,
+internal fun ActiveCursor.withoutUndo() = copy(undoToken = null, previousTimerStartedAt = null, previousTimerKind = null, previousEndsAt = null,
     previousPendingReps = null, previousPendingLoad = null)

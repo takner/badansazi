@@ -1,5 +1,10 @@
 package tech.levian.body.data
 
+import java.time.Instant
+import tech.levian.body.engine.EngineConfig
+import tech.levian.body.model.SessionPreview
+import tech.levian.body.model.SetPosition
+import tech.levian.body.model.TimerKind
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -19,11 +24,48 @@ internal data class Photo(@PrimaryKey val id: Long, val takenAt: String, val pos
     parentColumns = ["id"], childColumns = ["photoId"], onDelete = ForeignKey.CASCADE)])
 internal class PhotoPart(val photoId: Long, val part: Int, val bytes: ByteArray)
 
-internal const val GYM_VERSION = 2
+internal const val GYM_VERSION = 3
 internal val fromVersionOne = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE BackupLog (id INTEGER NOT NULL PRIMARY KEY, createdAt TEXT NOT NULL, includedPhotos INTEGER NOT NULL, sessionCountAtBackup INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE Photo (id INTEGER NOT NULL PRIMARY KEY, takenAt TEXT NOT NULL, pose TEXT NOT NULL, file TEXT NOT NULL, sessionId INTEGER)")
         db.execSQL("CREATE TABLE PhotoPart (photoId INTEGER NOT NULL, part INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY(photoId, part), FOREIGN KEY(photoId) REFERENCES Photo(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+    }
+}
+
+internal val fromVersionTwo = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE ActiveCursor ADD COLUMN timerStartedAt TEXT")
+        db.execSQL("ALTER TABLE ActiveCursor ADD COLUMN previousTimerStartedAt TEXT")
+        migrateRestInterval(db)
+    }
+}
+
+/** Older cursors kept only deadlines. Use the triggering set's timestamp where it still exists.
+ * For partial clusters and deleted sets, recover the planned duration from their receipt. */
+internal fun migrateRestInterval(db: SupportSQLiteDatabase) {
+    db.query("""SELECT c.sessionId, w.plan, c.timerKind, c.endsAt, c.previousTimerKind, c.previousEndsAt
+        FROM ActiveCursor c JOIN Workout w ON w.id = c.sessionId WHERE c.endsAt IS NOT NULL""").use { cursor ->
+        if (!cursor.moveToFirst()) return
+        val sessionId = cursor.getLong(0)
+        val plan = cursor.getString(1).unpack<SessionPreview>()
+        fun start(kind: String?, end: String?, offset: Int): String? {
+            if (kind == null || end == null) return null
+            return db.query("""SELECT r.token, s.loggedAt FROM LogReceipt r LEFT JOIN SetLog s
+                ON s.sessionId=r.sessionId AND s.token=r.token AND s.status='DONE'
+                WHERE r.sessionId=? ORDER BY r.rowid DESC LIMIT 1 OFFSET ?""", arrayOf<Any>(sessionId, offset)).use { row ->
+                checkBackup(row.moveToFirst())
+                if (!row.isNull(1)) return@use row.getString(1)
+                val at = row.getString(0).unpack<SetPosition>()
+                val duration = when {
+                    kind == TimerKind.CLUSTER_INTRA.name -> EngineConfig.intraClusterSeconds
+                    at.isWarmup -> EngineConfig.warmupRestSeconds
+                    else -> plan.slots.single { it.order == at.slotOrder }.restSeconds
+                }
+                Instant.parse(end).minusSeconds(duration.toLong()).toString()
+            }
+        }
+        db.execSQL("UPDATE ActiveCursor SET timerStartedAt=?, previousTimerStartedAt=? WHERE sessionId=?",
+            arrayOf<Any?>(start(cursor.getString(2), cursor.getString(3), 0), start(cursor.getString(4), cursor.getString(5), 1), sessionId))
     }
 }

@@ -72,6 +72,7 @@ fun OnboardingWizardScreen(
     onSaveStep: (OnboardingAnswer) -> Unit,
     onConfirmClearance: (LocalDate) -> Unit,
     onOpenSpecialistLimits: () -> Unit,
+    onRestoreBackup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BadansaziThemeTokens.colors
@@ -322,6 +323,11 @@ fun OnboardingWizardScreen(
                                 )
                             }
                         }
+                        BadansaziSecondaryButton(
+                            text = stringResource(R.string.onb_restore_backup),
+                            onClick = onRestoreBackup,
+                            modifier = Modifier.testTag("onb_restore_backup"),
+                        )
                     }
 
                     OnboardingStep.PROFILE -> {

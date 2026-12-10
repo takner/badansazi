@@ -829,16 +829,10 @@ fun ActiveSessionScreen(
             // Bottom Thumb-Reach Dock
             if (oldSessionConfirmed && renderedPosition != null && slot != null && !active.awaitingPainDecision) {
                 if (runningTimer != null && remainingSeconds > 0) {
-                    val totalTimerSeconds = when (runningTimer.kind) {
-                        TimerKind.CLUSTER_INTRA -> slot.intraClusterSeconds ?: 20
-                        TimerKind.CLUSTER_INTER -> slot.restSeconds
-                        TimerKind.REST -> if (renderedPosition.isWarmup) 60 else slot.restSeconds
-                    }.coerceAtLeast(remainingSeconds)
-
                     RestTimerDock(
                         kind = runningTimer.kind,
                         remainingSeconds = remainingSeconds,
-                        totalSeconds = totalTimerSeconds,
+                        totalSeconds = runningTimer.totalSeconds,
                         canUndo = active.undoPosition != null,
                         canEditLast = lastEditableWorkRecord != null,
                         onAdjustSeconds = { delta -> scope.launch { dependencies.timer.adjust(delta) } },

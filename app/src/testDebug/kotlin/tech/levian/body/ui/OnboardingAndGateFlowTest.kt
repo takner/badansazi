@@ -1,6 +1,15 @@
 package tech.levian.body.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
+import androidx.core.app.ActivityOptionsCompat
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -36,6 +45,52 @@ class OnboardingAndGateFlowTest {
 
     private val fixedInstant = Instant.parse("2026-12-10T18:00:00Z")
     private val fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
+
+    @Test fun freshInstallRestoresCompletedOnboardingToHome() = restoreFromFirstStep(complete = true)
+
+    @Test fun freshInstallRestoresPartiallySavedOnboardingToProfile() = restoreFromFirstStep(complete = false)
+
+    private fun restoreFromFirstStep(complete: Boolean) {
+        val phone = fakeApp(FakeScenario.FIRST_RUN, fixedClock)
+        val uri = "content://test/saved.bsbak"
+        val password = "test".toCharArray()
+        runBlocking {
+            val saved = fakeApp(FakeScenario.UPPER_A, fixedClock).onboarding.state.first()
+            phone.backup.export("blank", password, false)
+            phone.onboarding.save(requireNotNull(saved.disclaimer))
+            if (complete) {
+                listOfNotNull(saved.profile, saved.health, saved.gym, saved.style, saved.schedule).forEach { phone.onboarding.save(it) }
+            }
+            phone.backup.export(uri, password, false)
+            phone.backup.inspect("blank", password)
+            phone.backup.restore("blank", password)
+        }
+        val picker = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I,
+                    options: ActivityOptionsCompat?) {
+                    dispatchResult(requestCode, Activity.RESULT_OK, Intent().setData(Uri.parse(uri)))
+                }
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+                AppRoot(phone, nowProvider = { fixedInstant })
+            }
+        }
+        compose.onNodeWithText("بازیابی از پشتیبان").performClick()
+        compose.onNodeWithTag("backup_pick_file_button").assertIsDisplayed()
+        compose.onNodeWithTag("backup_back_button").performClick()
+        compose.onNodeWithTag("onb_continue_button").assertIsNotEnabled()
+        compose.onNodeWithText("بازیابی از پشتیبان").performClick()
+        compose.onNodeWithTag("backup_pick_file_button").performClick()
+        compose.onNodeWithTag("backup_restore_password").performTextInput("test")
+        compose.onNodeWithTag("backup_inspect_button").performScrollTo().performClick()
+        compose.onNodeWithTag("backup_confirm_restore_button").performScrollTo().performClick()
+        compose.onNodeWithTag("backup_screen").assertDoesNotExist()
+        if (complete) compose.onNodeWithTag("home_screen").assertIsDisplayed()
+        else compose.onNodeWithTag("onb_step_counter").assertTextContains("۲ از ۶", substring = true)
+    }
 
     @Test fun fullOnboardingWizardSavesStepByStepAndReachesHome() {
         val container = fakeApp(FakeScenario.FIRST_RUN, fixedClock)

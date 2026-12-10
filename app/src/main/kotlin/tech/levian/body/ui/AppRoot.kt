@@ -48,7 +48,7 @@ private sealed interface AppScreen {
     data object Equipment : AppScreen
     data object History : AppScreen
     data object Settings : AppScreen
-    data object Backup : AppScreen
+    data class Backup(val restoreOnly: Boolean = false) : AppScreen
     data object Updates : AppScreen
     data class ExerciseDetail(val exerciseId: String) : AppScreen
 }
@@ -164,7 +164,7 @@ private fun AppRootContent(
     val inOnboarding = currentOnboarding.currentStep != OnboardingStep.COMPLETE
 
     BackHandler(
-        enabled = (inOnboarding && currentScreen is AppScreen.Health) || (!inOnboarding && backStack.size > 1),
+        enabled = backStack.size > 1,
     ) {
         if (previewSwapTarget != null) {
             previewSwapTarget = null
@@ -180,7 +180,7 @@ private fun AppRootContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (inOnboarding && currentScreen !is AppScreen.Health) {
+            if (inOnboarding && currentScreen !is AppScreen.Health && currentScreen !is AppScreen.Backup) {
                 OnboardingWizardScreen(
                     state = currentOnboarding,
                     gate = gate ?: TrainingGate.NeedsScreening,
@@ -194,6 +194,7 @@ private fun AppRootContent(
                     onConfirmClearance = { date ->
                         scope.launch { dependencies.health.confirmClearance(date) }
                     },
+                    onRestoreBackup = { push(AppScreen.Backup(restoreOnly = true)) },
                     onOpenSpecialistLimits = {
                         push(AppScreen.Health(tab = HealthTab.LIMITS, fromSpecialist = true))
                     },
@@ -250,7 +251,7 @@ private fun AppRootContent(
                             onOpenEquipment = { push(AppScreen.Equipment) },
                             onOpenHistory = { push(AppScreen.History) },
                             onOpenSettings = { push(AppScreen.Settings) },
-                            onOpenBackup = { push(AppScreen.Backup) },
+                            onOpenBackup = { push(AppScreen.Backup()) },
                             onOpenUpdates = { push(AppScreen.Updates) },
                             backupReminderDue = backupReminderDue,
                             availableUpdate = availableUpdate,
@@ -441,15 +442,17 @@ private fun AppRootContent(
                             onOpenHealth = {
                                 push(AppScreen.Health(tab = HealthTab.LIMITS, fromSpecialist = false))
                             },
-                            onOpenBackup = { push(AppScreen.Backup) },
+                            onOpenBackup = { push(AppScreen.Backup()) },
                             onOpenUpdates = { push(AppScreen.Updates) },
                             onBack = ::pop,
                         )
                     }
 
-                    AppScreen.Backup -> {
+                    is AppScreen.Backup -> {
                         BackupScreen(
                             backup = dependencies.backup,
+                            restoreOnly = currentScreen.restoreOnly,
+                            onRestored = { if (currentScreen.restoreOnly) backStack = listOf(AppScreen.Home) },
                             zoneId = zoneId,
                             onBack = ::pop,
                         )

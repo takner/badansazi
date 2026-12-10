@@ -53,6 +53,8 @@ fun BackupScreen(
     zoneId: ZoneId = ZoneId.systemDefault(),
     onRequestCreateDocument: (((String) -> Unit) -> Unit)? = null,
     onRequestOpenDocument: (((String) -> Unit) -> Unit)? = null,
+    restoreOnly: Boolean = false,
+    onRestored: () -> Unit = {},
 ) {
     val colors = BadansaziThemeTokens.colors
     val scope = rememberCoroutineScope()
@@ -187,7 +189,7 @@ fun BackupScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // BAK-06 reminder banner
-            if (reminderDue) {
+            if (reminderDue && !restoreOnly) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -207,7 +209,7 @@ fun BackupScreen(
             }
 
             // --- EXPORT CARD ---
-            Column(
+            if (!restoreOnly) Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
@@ -596,6 +598,7 @@ fun BackupScreen(
                                                 restoredInfo = res.info
                                                 inspectedInfo = null
                                                 restorePass = ""
+                                                onRestored()
                                             }
                                             is RestoreResult.Failed -> {
                                                 restoreErrorRes = res.cause.messageRes()
