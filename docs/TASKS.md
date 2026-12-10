@@ -17,7 +17,7 @@ Upper A end to end first; the other three sessions are data plus tests on top of
 | B1 | ~~HTML prototype~~ dropped: the owner wants the real app only | - | - | dropped |
 | A2 | Catalog, health rules, no-floor filter, planner, substitutes | HLT, CAT-01..04, CAT-07, PLN-01..05, 9.6, 9.7 | A1 | done |
 | B2 | Design system in Compose: theme, RTL, digits, load label, buttons, timer | SES-06, section 12 | A1 | doing |
-| A3 | Media pipeline and source records for 40 exercises | CAT-05, CAT-06, section 13 | A1 | doing |
+| A3 | Media pipeline and source records for 40 exercises | CAT-05, CAT-06, section 13 | A1 | done |
 | B3 | Onboarding, health, equipment, home, session preview | ONB, HLT, PLN | B2 | doing |
 | A4 | Room schema, session controller, crash-safe state, prefill, pain return | SES, PRG-05, 9.6, section 11 | A2 | done |
 | B4 | Active session, cluster flow, pain sheet, substitute sheet, summary | SES, TMR | B2 | doing |
