@@ -16,17 +16,17 @@ Upper A end to end first; the other three sessions are data plus tests on top of
 | A1 | Gradle project, module graph, contract types, fakes, CI | section 3, CONTRACTS | - | done |
 | B1 | ~~HTML prototype~~ dropped: the owner wants the real app only | - | - | dropped |
 | A2 | Catalog, health rules, no-floor filter, planner, substitutes | HLT, CAT-01..04, CAT-07, PLN-01..05, 9.6, 9.7 | A1 | done |
-| B2 | Design system in Compose: theme, RTL, digits, load label, buttons, timer | SES-06, section 12 | A1 | doing |
+| B2 | Design system in Compose: theme, RTL, digits, load label, buttons, timer | SES-06, section 12 | A1 | done |
 | A3 | Media pipeline and source records for 40 exercises | CAT-05, CAT-06, section 13 | A1 | done |
-| B3 | Onboarding, health, equipment, home, session preview | ONB, HLT, PLN | B2 | doing |
+| B3 | Onboarding, health, equipment, home, session preview | ONB, HLT, PLN | B2 | done |
 | A4 | Room schema, session controller, crash-safe state, prefill, pain return | SES, PRG-05, 9.6, section 11 | A2 | done |
-| B4 | Active session, cluster flow, pain sheet, substitute sheet, summary | SES, TMR | B2 | doing |
+| B4 | Active session, cluster flow, pain sheet, substitute sheet, summary | SES, TMR | B2 | done |
 | A5 | Timer service, sound and vibration, permission fallback | TMR | A4 | done |
-| B5 | Exercise page, history, settings, backup and update screens | CAT-07, SES-10, BAK, UPD | B3 | doing |
+| B5 | Exercise page, history, settings, backup and update screens | CAT-07, SES-10, BAK, UPD | B3 | done |
 | A6 | Encrypted backup, restore, migration tests | BAK | A4 | done |
 | B6 | Static download site and `version.json` example | WEB-01, WEB-02, WEB-04 | - | todo |
 | A7 | Update check, download, SHA-256, installer handoff, release script | UPD, WEB-02 | A1 | done |
-| A8 | Switch `app/di` from fakes to real implementations, end-to-end tests | all P1 | A2-A7, B3-B5 | todo |
+| A8 | Switch `app/di` from fakes to real implementations, end-to-end tests | all P1 | A2-A7, B3-B5 | done |
 | L0 | Specialist reviews health questions, table 9.7 and movement tags | HLT-04, HLT-10, 9.7 | - | todo |
 | L1 | Signing key, Traefik route and certificate, deploy the site | UPD-04, WEB-03 | B6, A7 | todo |
 | L2 | Gym test with the owner in airplane mode | section 15, P1 | A8, L0, L1 | todo |
