@@ -301,7 +301,55 @@ class ActiveSessionFlowTest {
         compose.onNodeWithTag("timer_skip").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("session_finish_early_button").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_finish_button").performClick()
         compose.waitForIdle()
+        compose.onNodeWithTag("summary_screen").assertIsDisplayed()
+    }
+
+    @Test fun homeFinishCanBeDismissedAndRequiresConfirmationEvenAfterSkippingAllRemainingSlots() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtNormalSlot(container)
+        runBlocking {
+            val at = requireNotNull(container.session.active.first()?.position)
+            container.session.logSet(at, 40000, 8, SetRating.OK)
+            while (true) {
+                val position = container.session.active.first()?.position ?: break
+                assertEquals(LogResult.Saved(position), container.session.skipSlot(position))
+            }
+        }
+        compose.setContent { AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_finish_active_button").performScrollTo().performClick()
+        compose.onNode(hasAnyAncestor(hasTestTag("finish_session_sheet")) and hasText("۱ از ", substring = true)).assertIsDisplayed()
+        compose.onNodeWithText("ادامه می‌دهم").performClick()
+        compose.onNodeWithTag("finish_session_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("home_resume_button").assertIsDisplayed()
+        compose.onNodeWithTag("home_finish_active_button").performClick()
+        compose.onNodeWithText("پایان جلسه").performClick()
+        compose.onNodeWithTag("summary_screen").assertIsDisplayed()
+        assertEquals(1, runBlocking { container.history.sessions.first().first().doneWorkSets })
+    }
+
+    @Test fun fullyLoggedWorkoutFinishesDirectly() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtClusterSet(container)
+        runBlocking {
+            while (true) {
+                val active = requireNotNull(container.session.active.first())
+                val at = active.position ?: break
+                val target = requireNotNull(active.target)
+                val grams = requireNotNull(target.loadGrams)
+                val result = when (at.clusterPart) {
+                    null -> container.session.logSet(at, grams, target.reps, SetRating.OK)
+                    target.clusterPattern?.lastIndex -> container.session.finishCluster(at, grams, target.reps, SetRating.OK)
+                    else -> container.session.logClusterPart(at, grams, target.reps)
+                }
+                assertEquals(LogResult.Saved(at), result)
+                container.timer.skip()
+            }
+        }
+        compose.setContent { AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.onNodeWithTag("finish_session_button").performClick()
         compose.onNodeWithTag("summary_screen").assertIsDisplayed()
     }
 
@@ -530,6 +578,7 @@ class ActiveSessionFlowTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag("session_finish_early_button").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_finish_button").performClick()
         compose.waitForIdle()
 
         // First finish returned null -> stays on ActiveSession with error banner & retry button

@@ -385,7 +385,7 @@ private fun InterruptedSessionCard(
     onRetryFinish: () -> Unit = {},
 ) {
     val colors = BadansaziThemeTokens.colors
-    val loggedWorkSets = session.records.count { !it.position.isWarmup && it.status == SetStatus.DONE }
+    val loggedWorkSets = session.doneWorkSets
     val currentExerciseName = session.currentSlot?.exercise?.nameFa
     val remainingSeconds = if (timerState is TimerState.Running) {
         val ms = Duration.between(nowProvider(), timerState.endsAt).toMillis()

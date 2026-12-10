@@ -20,8 +20,7 @@ private val sessionOrder = compareBy(SessionSummary::endedAt, SessionSummary::id
 private fun lastComparable(slot: PlannedSlot, index: Int, history: List<SessionSummary>, mode: BodyweightMode?): SetRecord? {
     fun matches(record: SetRecord): Boolean {
         val grams = record.loadGrams ?: return false
-        return record.exerciseId == slot.exercise.id && record.equipmentId == slot.equipmentId &&
-            record.loadType == slot.exercise.loadType && record.status == SetStatus.DONE && !record.position.isWarmup &&
+        return record.isWorkingSetOf(slot) &&
             record.reps.size == (slot.clusterPattern?.size ?: 1) &&
             (record.loadType != LoadType.BODYWEIGHT || mode == null || mode.matches(grams))
     }
@@ -54,9 +53,10 @@ private fun reducedLoad(gear: Equipment, load: LoadType, grams: Int, dropPercent
 }
 
 /** A4 supplies the persisted slot, closed sessions and pain state. pendingLoad is the actual load
- * already logged in the current cluster, which takes precedence over historical prefill. */
+ * already logged in the current cluster. activeRecords are from this session in logging order. */
 fun workTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, history: List<SessionSummary>, gear: Equipment,
-    pain: PainState? = null, mode: BodyweightMode? = null, pendingLoad: Int? = null): SetTarget? {
+    pain: PainState? = null, mode: BodyweightMode? = null, pendingLoad: Int? = null,
+    activeRecords: List<SetRecord> = emptyList()): SetTarget? {
     if (!gear.available || gear.id != slot.equipmentId || gear.type != slot.exercise.equipmentType) return null
     if (pain?.status == PainStatus.NEEDS_CHECK || pain?.status == PainStatus.SUSPENDED) return null
     require(setIndex in 0 until slot.plannedSets)
@@ -64,15 +64,23 @@ fun workTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, history: Lis
     require(if (pattern == null) clusterPart == null else clusterPart != null && clusterPart in pattern.indices)
     require(pendingLoad == null || (clusterPart != null && clusterPart > 0))
     val firstReps = if (clusterPart == null) slot.exercise.repMin else requireNotNull(pattern)[clusterPart]
-    val previous = lastComparable(slot, setIndex, history, mode)?.takeUnless {
-        // The station may have lost its assistance attachment since the last execution.
-        slot.exercise.loadType == LoadType.BODYWEIGHT && requireNotNull(it.loadGrams) < 0 && roundDown(gear, -1) == null
-    }
+    // The station may have lost its assistance attachment since this load was logged.
+    fun availableLoad(grams: Int) =
+        slot.exercise.loadType != LoadType.BODYWEIGHT || grams >= 0 || roundDown(gear, -1) != null
+    val previous = lastComparable(slot, setIndex, history, mode)?.takeIf { availableLoad(requireNotNull(it.loadGrams)) }
     val lastLoad = previous?.loadGrams
     if (pain?.status == PainStatus.RETURNING && lastLoad != null) {
         val reduced = reducedLoad(gear, slot.exercise.loadType, lastLoad, EngineConfig.painReturnDropPercent)
         val reason = if (reduced == null || reduced == lastLoad) ReasonCode.PAIN_RETURN_AT_MINIMUM else ReasonCode.PAIN_RETURN
         return SetTarget(pendingLoad ?: reduced, firstReps, pattern, Reason(reason))
+    }
+    if (previous == null && pain?.status != PainStatus.RETURNING) {
+        val currentLoad = activeRecords.lastOrNull { record ->
+            val grams = record.loadGrams ?: return@lastOrNull false
+            record.isWorkingSetOf(slot) && (record.loadType != LoadType.BODYWEIGHT || mode == null || mode.matches(grams))
+        }?.loadGrams
+        if (currentLoad != null && availableLoad(currentLoad))
+            return SetTarget(pendingLoad ?: currentLoad, firstReps, pattern, Reason(ReasonCode.PREVIOUS_SET_THIS_SESSION))
     }
     return SetTarget(pendingLoad ?: lastLoad, previous?.reps?.get(clusterPart ?: 0) ?: firstReps, pattern,
         Reason(if (previous == null) ReasonCode.FIRST_LOG else ReasonCode.LAST_COMPARABLE_SET))

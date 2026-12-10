@@ -28,11 +28,9 @@ private fun ActiveSession.advance(): SetPosition? {
 private fun Snapshot.target(session: ActiveSession, partialLoad: Int? = null): SetTarget? {
     val at = session.position ?: return null
     val slot = requireNotNull(session.currentSlot)
-    val latest = history.firstOrNull { past -> past.records.any {
-        it.exerciseId == slot.exercise.id && it.equipmentId == slot.equipmentId && !it.position.isWarmup && it.status == SetStatus.DONE
-    } }
-    val record = latest?.records?.find { it.exerciseId == slot.exercise.id && it.equipmentId == slot.equipmentId &&
-        !it.position.isWarmup && it.position.setIndex == (if (at.isWarmup) 0 else at.setIndex) && it.status == SetStatus.DONE }
+    val latest = history.firstOrNull { past -> past.records.any { it.isWorkingSetOf(slot) } }
+    val index = if (at.isWarmup) 0 else at.setIndex
+    val record = latest?.records?.find { it.isWorkingSetOf(slot) && it.position.setIndex == index }
     if (at.isWarmup) {
         val gear = equipment.find { it.id == slot.equipmentId }
         val desired = record?.loadGrams?.let { it.toLong() * UpperA.warmupPercent[at.setIndex] / 100 }
@@ -42,8 +40,13 @@ private fun Snapshot.target(session: ActiveSession, partialLoad: Int? = null): S
     val part = at.clusterPart
     val reps = if (part != null) requireNotNull(slot.clusterPattern)[part]
         else record?.reps?.singleOrNull() ?: slot.exercise.repMin
-    return SetTarget(partialLoad ?: record?.loadGrams, reps, slot.clusterPattern,
-        Reason(if (record == null) ReasonCode.FIRST_LOG else ReasonCode.LAST_COMPARABLE_SET))
+    val previous = session.records.lastOrNull { it.isWorkingSetOf(slot) }
+    val reason = when {
+        record != null -> ReasonCode.LAST_COMPARABLE_SET
+        previous != null -> ReasonCode.PREVIOUS_SET_THIS_SESSION
+        else -> ReasonCode.FIRST_LOG
+    }
+    return SetTarget(partialLoad ?: record?.loadGrams ?: previous?.loadGrams, reps, slot.clusterPattern, Reason(reason))
 }
 
 internal class FakeSession(private val store: FakeStore) : SessionController {
@@ -162,7 +165,10 @@ internal class FakeSession(private val store: FakeStore) : SessionController {
         val (error, new) = change(old)
         if (error != null) return@transaction LogResult.Failed(error)
         val records = session.records.mapNotNull { if (it.id == id) new else it }
-        store.state.value = state.copy(session = session.copy(records = records, undoPosition = null), undo = null)
+        val updated = session.copy(records = records, undoPosition = null)
+        val pendingLoad = session.target?.loadGrams.takeIf { session.pendingClusterReps.isNotEmpty() }
+        val target = if (session.awaitingPainDecision) null else state.target(updated, pendingLoad)
+        store.state.value = state.copy(session = updated.copy(target = target), undo = null)
         LogResult.Saved(old.position)
     }
 

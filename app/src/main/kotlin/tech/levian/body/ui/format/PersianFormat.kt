@@ -368,6 +368,7 @@ fun formatReason(
         val originalId = reason.args.filterIsInstance<ReasonArg.ExerciseId>().firstOrNull()?.id
         stringResource(R.string.reason_substituted, originalId?.let(exerciseName) ?: "")
     }
+    ReasonCode.PREVIOUS_SET_THIS_SESSION -> stringResource(R.string.reason_previous_set_this_session)
     ReasonCode.FIRST_LOG -> stringResource(R.string.reason_first_log)
     ReasonCode.LAST_COMPARABLE_SET -> stringResource(R.string.reason_last_comparable_set)
     ReasonCode.WARMUP -> stringResource(R.string.reason_warmup)

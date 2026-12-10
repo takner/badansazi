@@ -23,7 +23,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val lastActivity = maxOf(started, records.maxOfOrNull { it.loggedAt } ?: started,
             events.maxOfOrNull { it.createdAt } ?: started)
         return ActiveSession(workout.id, started, plan, cursor.position?.unpack(),
-            store.target(cursor, plan), records, events,
+            store.target(cursor, plan, records), records, events,
             cursor.pendingReps?.unpack() ?: emptyList(), cursor.undoToken?.unpack(), cursor.awaitingPain,
             clock.instant() >= lastActivity.plus(EngineConfig.resumeConfirmationAfter))
     }

@@ -251,6 +251,35 @@ class SessionScreenshotsTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-cluster-part3-dark-412x915.png")
     }
 
+    @Test fun secondWorkingSetWithoutHistoryLight360() {
+        val container = fakeApp(FakeScenario.NO_HISTORY, fixedClock).withRealBundledMedia(fixedClock)
+        seedNormalSet(container)
+        runBlocking {
+            val at = requireNotNull(container.session.active.first()?.position)
+            container.session.logSet(at, 40000, 8, SetRating.OK)
+            container.timer.skip()
+        }
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = true) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        awaitRealMedia()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-second-working-set-light-360x800.png")
+        compose.onNodeWithTag("rate_ok").performClick()
+        val active = runBlocking { requireNotNull(container.session.active.first()) }
+        org.junit.Assert.assertEquals(2, active.doneWorkSets)
+        org.junit.Assert.assertEquals(40000, active.records.last().loadGrams)
+    }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun finishConfirmationDark130() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedRestTimer(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }) }
+        compose.onNodeWithTag("home_finish_active_button").performClick()
+        compose.onNodeWithTag("finish_session_sheet").assertExists()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-finish-confirm-dark-130-360x800.png")
+    }
+
     // --- Rest Timer ---
     @Test fun restTimerLight360() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock)

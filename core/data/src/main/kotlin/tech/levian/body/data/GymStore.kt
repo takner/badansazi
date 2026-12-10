@@ -117,7 +117,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val first = plan.slots.firstOrNull() ?: return null
         return planner.warmup(plan, inputs, comparableHistory(first.exercise.id))
     }
-    fun target(cursor: ActiveCursor, plan: SessionPreview): SetTarget? {
+    fun target(cursor: ActiveCursor, plan: SessionPreview,
+        activeRecords: List<SetRecord> = dao.sets(cursor.sessionId).map(SetLog::record)): SetTarget? {
         val at = cursor.position?.unpack<SetPosition>() ?: return null
         if (cursor.awaitingPain) return null
         val slot = plan.slots.single { it.order == at.slotOrder }
@@ -126,7 +127,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         if (at.isWarmup) return plan.warmup?.ramp?.getOrNull(at.setIndex)
         val gear = inputs.equipment.single { it.id == slot.equipmentId }
         return workTarget(slot, at.setIndex, at.clusterPart, comparableHistory(slot.exercise.id), gear,
-            inputs.pain[slot.exercise.id], pendingLoad = cursor.pendingLoad)
+            inputs.pain[slot.exercise.id], pendingLoad = cursor.pendingLoad, activeRecords = activeRecords)
     }
 
     // Only read prior work for this exercise on the one-tap logging/render path.

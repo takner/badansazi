@@ -117,6 +117,7 @@
     <string name="reason_planned">طبق برنامهٔ چرخهٔ امروز</string>
     <string name="reason_short_session">نسخهٔ کوتاه برای زمان کمتر</string>
     <string name="reason_substituted">جایگزین «%1$s»</string>
+    <string name="reason_previous_set_this_session">وزنهٔ ست قبلی همین جلسه</string>
     <string name="reason_first_log">اولین ثبت — وزنه‌ای بردار که حدود ۳ تکرار دیگر جا داشته باشی.</string>
     <string name="reason_last_comparable_set">بر اساس آخرین ثبت قابل مقایسه در همین دستگاه</string>
     <string name="reason_warmup">ست گرم‌کردن پیشرونده برای آماده‌سازی مفصل و عضله</string>
@@ -218,6 +219,10 @@
 
     <!-- Active session -->
     <string name="session_home_btn">خانه</string>
+    <string name="finish_session_title">جلسه را پایان می‌دهی؟</string>
+    <string name="finish_session_body">%1$s از %2$s ست کاری برنامه را انجام داده‌ای. با پایان جلسه، ست‌های باقی‌مانده انجام‌نشده می‌مانند.</string>
+    <string name="finish_session_confirm">پایان جلسه</string>
+    <string name="finish_session_continue">ادامه می‌دهم</string>
     <string name="session_finish_btn">پایان</string>
     <string name="session_slot_progress">حرکت %1$s از %2$s · %3$s</string>
     <string name="session_set_normal">ست %1$s از %2$s · هدف: %3$s تا %4$s تکرار</string>

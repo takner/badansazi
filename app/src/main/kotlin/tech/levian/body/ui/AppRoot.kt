@@ -201,6 +201,8 @@ private fun AppRootContent(
             } else {
                 when (currentScreen) {
                     AppScreen.Home -> {
+                        val session = active
+                        var confirmFinish by remember(session?.id) { mutableStateOf(false) }
                         val finishFromHome: () -> Unit = {
                             scope.launch {
                                 val summary = dependencies.session.finish()
@@ -225,7 +227,9 @@ private fun AppRootContent(
                                 homeFinishErrorRes = null
                                 push(AppScreen.Active)
                             },
-                            onFinishActiveSession = finishFromHome,
+                            onFinishActiveSession = {
+                                if (session?.hasUnfinishedWork == true) confirmFinish = true else finishFromHome()
+                            },
                             finishErrorRes = homeFinishErrorRes,
                             onRetryFinish = finishFromHome,
                             onOpenPreview = { variant ->
@@ -251,6 +255,12 @@ private fun AppRootContent(
                             backupReminderDue = backupReminderDue,
                             availableUpdate = availableUpdate,
                         )
+                        if (confirmFinish && session != null) {
+                            FinishSessionConfirmSheet(session, onConfirm = {
+                                confirmFinish = false
+                                finishFromHome()
+                            }, onDismiss = { confirmFinish = false })
+                        }
                     }
 
                     is AppScreen.Health -> {

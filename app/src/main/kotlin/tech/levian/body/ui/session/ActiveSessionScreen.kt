@@ -44,6 +44,7 @@ private sealed interface ActiveSheet {
     data class Substitute(val candidates: List<Exercise>, val afterPain: Boolean) : ActiveSheet
     data object LoggedSets : ActiveSheet
     data class EditSet(val record: SetRecord) : ActiveSheet
+    data object ConfirmFinish : ActiveSheet
     data object ConfirmSkip : ActiveSheet
 }
 
@@ -95,8 +96,7 @@ fun ActiveSessionScreen(
 
     // Draft weight & reps keyed by the exact SetPosition (including revision)
     var draftLoadGrams by remember(renderedPosition, target?.loadGrams) {
-        val initial = target?.loadGrams ?: if (slot?.exercise?.loadType == LoadType.BODYWEIGHT) 0 else null
-        mutableStateOf(initial)
+        mutableStateOf(target?.loadGrams)
     }
     var draftReps by remember(renderedPosition, target?.reps) {
         mutableIntStateOf(target?.reps ?: slot?.exercise?.repMin ?: 8)
@@ -215,6 +215,10 @@ fun ActiveSessionScreen(
         }
     }
 
+    fun requestFinish() {
+        if (active.hasUnfinishedWork) activeSheet = ActiveSheet.ConfirmFinish else attemptFinish()
+    }
+
     fun submitLog(action: RetryableLogAction) {
         if (isSubmitting) return
         scope.launch {
@@ -268,8 +272,8 @@ fun ActiveSessionScreen(
 
     val slotIdx = slot?.let { s -> active.preview.slots.indexOfFirst { it.order == s.order } } ?: -1
     val totalSlots = active.preview.slots.size.coerceAtLeast(1)
-    val plannedWorkSets = active.preview.slots.sumOf { it.plannedSets }.coerceAtLeast(1)
-    val completedWorkSets = active.records.count { !it.position.isWarmup && it.status == SetStatus.DONE }
+    val plannedWorkSets = active.plannedWorkSets.coerceAtLeast(1)
+    val completedWorkSets = active.doneWorkSets
     val sessionProgress = (completedWorkSets.toFloat() / plannedWorkSets.toFloat()).coerceIn(0.05f, 1f)
 
     Box(
@@ -469,7 +473,7 @@ fun ActiveSessionScreen(
                             )
                             BadansaziSecondaryButton(
                                 text = stringResource(R.string.home_finish_as_is),
-                                onClick = { attemptFinish() },
+                                onClick = { requestFinish() },
                                 modifier = Modifier.testTag("finish_old_session_button"),
                             )
                         }
@@ -503,7 +507,7 @@ fun ActiveSessionScreen(
                             )
                             BadansaziPrimaryButton(
                                 text = stringResource(R.string.session_finish_and_summary),
-                                onClick = { attemptFinish() },
+                                onClick = { requestFinish() },
                                 enabled = !isSubmitting,
                                 modifier = Modifier.testTag("finish_session_button"),
                             )
@@ -701,7 +705,9 @@ fun ActiveSessionScreen(
 
                         // Last comparable set & typed Reason strip (SES-01, SES-02)
                         LastRecordAndReasonStrip(
-                            lastRecord = lastComparableSet,
+                            lastRecord = if (target?.reason?.code == ReasonCode.PREVIOUS_SET_THIS_SESSION)
+                                active.records.lastOrNull { it.isWorkingSetOf(slot) } else lastComparableSet,
+                            showFirstLog = renderedPosition.isWarmup || renderedPosition.setIndex == 0,
                             reason = target?.reason,
                             exercise = slot.exercise,
                             dumbbellMode = dumbbellMode,
@@ -801,7 +807,7 @@ fun ActiveSessionScreen(
                             horizontalArrangement = Arrangement.End,
                         ) {
                             Surface(
-                                onClick = { attemptFinish() },
+                                onClick = { requestFinish() },
                                 modifier = Modifier.heightIn(min = 40.dp).testTag("session_finish_early_button"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = colors.bgSubtle,
@@ -995,6 +1001,10 @@ fun ActiveSessionScreen(
                     onDismiss = { activeSheet = null },
                 )
             }
+            ActiveSheet.ConfirmFinish -> FinishSessionConfirmSheet(active, onConfirm = {
+                activeSheet = null
+                attemptFinish()
+            }, onDismiss = { activeSheet = null })
             ActiveSheet.ConfirmSkip -> if (slot != null && renderedPosition != null) {
                 SkipSlotConfirmSheet(
                     exerciseName = slot.exercise.nameFa,
@@ -1103,6 +1113,7 @@ private fun BottomLoggingDock(
 @Composable
 private fun LastRecordAndReasonStrip(
     lastRecord: SetRecord?,
+    showFirstLog: Boolean,
     reason: Reason?,
     exercise: Exercise,
     dumbbellMode: DumbbellEntryMode,
@@ -1162,7 +1173,7 @@ private fun LastRecordAndReasonStrip(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("last_record_line"),
                 )
-            } else {
+            } else if (showFirstLog) {
                 Text(
                     text = stringResource(R.string.session_first_log_title),
                     style = MaterialTheme.typography.labelMedium,

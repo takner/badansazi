@@ -24,6 +24,18 @@ class PrescriptionTest {
             stop, records.size, records.toList(), emptyList())
     }
 
+    @Test fun finishConfirmationCountsWholeWorkingSetsEvenWhenTheCursorIsExhausted() {
+        val plan = SessionPreview(SessionType.UPPER_A, SessionVariant.FULL, listOf(slot), emptyList(), emptyList(), 40..60)
+        val work = record(0, reps = listOf(2, 2, 1))
+        val active = ActiveSession(1, end, plan, null, null, listOf(work,
+            work.copy(position = work.position.copy(isWarmup = true)), record(1).copy(status = SetStatus.SKIPPED),
+            record(2).copy(status = SetStatus.SKIPPED_PAIN)), emptyList(), emptyList(), null, false)
+        assertEquals(1, active.doneWorkSets)
+        assertEquals(3, active.plannedWorkSets)
+        assertTrue(active.hasUnfinishedWork)
+        assertFalse(active.copy(records = listOf(work, record(1), record(2))).hasUnfinishedWork)
+    }
+
     @Test fun firstLogUsesRepTargetWithoutInventingAnyLoad() {
         val target = workTarget(slot, 0, null, emptyList(), gear)!!
         assertNull(target.loadGrams)
@@ -47,6 +59,26 @@ class PrescriptionTest {
         assertEquals(ReasonCode.FIRST_LOG, workTarget(slot, 2, null, history, gear)!!.reason.code)
         val newGear = gear.copy(id = "never-used")
         assertNull(workTarget(slot.copy(equipmentId = newGear.id), 0, null, history, newGear)!!.loadGrams)
+    }
+
+    @Test fun missingOrdinalUsesLatestMatchingActiveWorkLoadAndPlannedReps() {
+        val latest = record(1, 42500, listOf(1))
+        val other = record(2, 90000)
+        val active = listOf(record(0), latest, other.copy(exerciseId = "other"), other.copy(equipmentId = "other"),
+            other.copy(loadType = LoadType.TOTAL), other.copy(position = other.position.copy(isWarmup = true)),
+            other.copy(status = SetStatus.SKIPPED), other.copy(status = SetStatus.SKIPPED_PAIN))
+        val history = listOf(session(record(0)))
+        val target = workTarget(slot, 2, null, history, gear, activeRecords = active)!!
+        assertEquals(42500, target.loadGrams)
+        assertEquals(slot.exercise.repMin, target.reps)
+        assertEquals(ReasonCode.PREVIOUS_SET_THIS_SESSION, target.reason.code)
+        val sameOrdinal = workTarget(slot, 0, null, history, gear, activeRecords = active)!!
+        assertEquals(40000, sameOrdinal.loadGrams)
+        assertEquals(9, sameOrdinal.reps)
+        assertEquals(ReasonCode.LAST_COMPARABLE_SET, sameOrdinal.reason.code)
+        val returning = PainState().report(end).answerStillInPain(false)
+        assertNull(workTarget(slot, 2, null, history, gear, returning, activeRecords = active)!!.loadGrams)
+        assertNull(workTarget(slot, 2, null, history, gear, PainState().report(end), activeRecords = active))
     }
 
     @Test fun mostRecentClusterSuppliesActualMiniSetRepsAndPendingLoadWins() {

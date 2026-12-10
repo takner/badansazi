@@ -197,6 +197,12 @@ class RealRoomEndToEndTest {
         compose.onNodeWithTag("rate_ok").performClick()
         skipTimerUi("cluster_part_3")
 
+        // The next cluster is ready without another weight entry.
+        compose.onNodeWithText("وزنهٔ ست قبلی همین جلسه").assertExists()
+        compose.onNodeWithText("اولین ثبت این حرکت").assertDoesNotExist()
+        compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled().performClick()
+        skipTimerUi("cluster_2_part_1")
+
         // Skip remaining sets of the cluster slot so we reach the normal-set exercise (slot 1)
         compose.onNodeWithTag("session_skip_button").performClick()
         compose.waitUntil(5_000L) {
@@ -241,6 +247,11 @@ class RealRoomEndToEndTest {
             compose.onAllNodesWithTag("active_session_screen").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("session_finish_early_button").performScrollTo().performClick()
+        compose.onNode(hasAnyAncestor(hasTestTag("finish_session_sheet")) and hasText("۲ از ", substring = true)).assertIsDisplayed()
+        compose.onNodeWithText("ادامه می‌دهم").performClick()
+        assertEquals(beforeRecreate.records, runBlocking { reopenedContainer.session.active.first()!!.records })
+        compose.onNodeWithTag("session_finish_early_button").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_finish_button").performClick()
         compose.waitUntil(5_000L) {
             compose.onAllNodesWithTag("summary_screen").fetchSemanticsNodes().isNotEmpty()
         }

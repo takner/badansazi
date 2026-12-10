@@ -977,25 +977,64 @@ fun SkipSlotConfirmSheet(
     onConfirmSkip: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    SessionConfirmationSheet(
+        title = stringResource(R.string.skip_slot_confirm_title),
+        body = stringResource(R.string.skip_slot_confirm_body, exerciseName),
+        confirmLabel = stringResource(R.string.skip_slot_confirm_yes),
+        dismissLabel = stringResource(R.string.cancel),
+        sheetTag = "skip_slot_sheet",
+        confirmTag = "skip_slot_confirm_button",
+        onConfirm = onConfirmSkip,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+internal fun FinishSessionConfirmSheet(session: ActiveSession, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
+    SessionConfirmationSheet(
+        title = stringResource(R.string.finish_session_title),
+        body = stringResource(R.string.finish_session_body,
+            formatPersianInt(session.doneWorkSets), formatPersianInt(session.plannedWorkSets)),
+        confirmLabel = stringResource(R.string.finish_session_confirm),
+        dismissLabel = stringResource(R.string.finish_session_continue),
+        sheetTag = "finish_session_sheet",
+        confirmTag = "confirm_finish_button",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun SessionConfirmationSheet(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    dismissLabel: String,
+    sheetTag: String,
+    confirmTag: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val colors = BadansaziThemeTokens.colors
     BadansaziBottomSheetOverlay(
-        title = stringResource(R.string.skip_slot_confirm_title),
+        title = title,
         onDismiss = onDismiss,
-        sheetTag = "skip_slot_sheet",
+        sheetTag = sheetTag,
         footer = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 BadansaziPrimaryButton(
-                    text = stringResource(R.string.skip_slot_confirm_yes),
-                    onClick = onConfirmSkip,
+                    text = confirmLabel,
+                    onClick = onConfirm,
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("skip_slot_confirm_button"),
+                        .testTag(confirmTag),
                 )
                 BadansaziSecondaryButton(
-                    text = stringResource(R.string.cancel),
+                    text = dismissLabel,
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
@@ -1003,7 +1042,7 @@ fun SkipSlotConfirmSheet(
         },
     ) {
         Text(
-            text = stringResource(R.string.skip_slot_confirm_body, exerciseName),
+            text = body,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.inkMuted,
         )
