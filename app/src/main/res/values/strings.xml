@@ -303,4 +303,157 @@
     <string name="cd_increase_reps">افزایش تکرار</string>
     <string name="cd_decrease_reps">کاهش تکرار</string>
     <string name="cd_backspace">پاک کردن رقم آخر</string>
+
+    <!-- B3: Onboarding wizard -->
+    <string name="onb_step_counter">مرحلهٔ %1$s از %2$s</string>
+    <string name="onb_next">ادامه</string>
+    <string name="onb_back">قبلی</string>
+    <string name="onb_finish">ذخیره و ورود به خانه</string>
+
+    <string name="onb_disclaimer_title">خوش آمدی به بدن‌سازی</string>
+    <string name="onb_disclaimer_subtitle">اپ شخصی و کاملاً آفلاین برای اجرای دقیق ۴ جلسه تمرین در هفته</string>
+    <string name="onb_disclaimer_body">این اپ توصیهٔ پزشکی، تشخیص یا برنامهٔ توان‌بخشی نیست. همهٔ تمرین‌ها بدون تماس با کف باشگاه طراحی شده‌اند و اطلاعات سلامت فقط روی گوشی خودت می‌ماند.</string>
+    <string name="onb_disclaimer_checkbox">متوجه شدم؛ این اپ توصیهٔ پزشکی نیست.</string>
+    <string name="onb_disclaimer_accept">تأیید و شروع راه‌اندازی</string>
+
+    <string name="onb_profile_title">هدف و شرایط تمرین</string>
+    <string name="onb_profile_subtitle">این موارد بعداً هر زمان قابل ویرایش‌اند و سابقهٔ تمرین را تغییر نمی‌دهند.</string>
+    <string name="onb_goal_label">هدف اصلی</string>
+    <string name="onb_goal_maintain">حفظ وزن</string>
+    <string name="onb_goal_change">تغییر وزن</string>
+    <string name="onb_goal_performance">بهبود عملکرد و قدرت</string>
+    <string name="onb_goal_muscle">تمرکز روی یک عضله</string>
+    <string name="onb_focus_muscle_label">عضلهٔ مورد تمرکز</string>
+    <string name="onb_age_label">سن (سال)</string>
+    <string name="onb_experience_label">سابقهٔ تمرین</string>
+    <string name="onb_exp_beginner">تازه‌کار</string>
+    <string name="onb_exp_intermediate">متوسط</string>
+    <string name="onb_exp_advanced">پیشرفته</string>
+    <string name="onb_duration_label">مدت معمول هر جلسه</string>
+    <string name="onb_duration_short_hint">کمتر از ۵۵ دقیقه نسخهٔ کوتاه را پیش‌فرض می‌کند.</string>
+    <string name="onb_duration_min">%1$s دقیقه</string>
+    <string name="onb_weight_optional_label">وزن بدن — اختیاری (کیلوگرم)</string>
+    <string name="onb_weight_optional_placeholder">مثلاً ۸۲٫۵ (می‌توانی خالی بگذاری)</string>
+    <string name="onb_weight_optional_note">اپ بدون وزن بدن هم کامل کار می‌کند و هیچ هدف غذایی از وزن نمی‌سازد.</string>
+
+    <string name="onb_health_title">غربالگری سلامت</string>
+    <string name="onb_health_subtitle">برای هر مورد یک گزینه انتخاب کن. اگر مطمئن نیستی، «نامشخص» را بزن؛ اپ جانب احتیاط را نگه می‌دارد.</string>
+    <string name="onb_health_progress">پاسخ‌داده‌شده: %1$s از %2$s</string>
+    <string name="onb_health_save_continue">ذخیرهٔ پاسخ‌ها و ادامه</string>
+    <string name="onb_health_incomplete_hint">برای ادامه، به همهٔ موارد پاسخ بده.</string>
+    <string name="health_answer_yes">بله</string>
+    <string name="health_answer_no">نه</string>
+    <string name="health_answer_unknown">نامشخص</string>
+    <string name="health_section_red_flags">هشدارهای فوری (نیازمند تأیید پزشک)</string>
+    <string name="health_section_current">وضعیت فعلی درد و جراحی</string>
+    <string name="health_section_conditions">شرایط و سوابق مرتبط</string>
+    <string name="health_mark_remaining_no">هیچ‌کدام را ندارم (ثبت «نه» برای موارد خالی)</string>
+    <string name="health_q_current_pain">آیا هم‌اکنون دردی در مفصل یا عضله داری؟</string>
+    <string name="health_q_related_surgery">آیا سابقهٔ جراحی مرتبط با تمرین داری؟</string>
+
+    <!-- RedFlags (PRD 9.7) -->
+    <string name="redflag_chest_pain">درد یا فشار قفسهٔ سینه هنگام فعالیت</string>
+    <string name="redflag_fainting">غش یا سرگیجهٔ شدید هنگام فعالیت</string>
+    <string name="redflag_breathlessness">تنگی نفس غیرعادی با فعالیت سبک</string>
+    <string name="redflag_heart_disease">بیماری قلبی تشخیص‌داده‌شده بدون اجازهٔ تمرین</string>
+    <string name="redflag_advised_against">توصیهٔ قبلی پزشک به تمرین نکردن</string>
+    <string name="redflag_recent_surgery">جراحی در ۳ ماه اخیر بدون اجازهٔ تمرین</string>
+
+    <!-- HealthTags (PRD 9.7 & HLT-06) -->
+    <string name="healthtag_lower_back">مشکل کمر یا دیسک</string>
+    <string name="healthtag_neck">مشکل گردن</string>
+    <string name="healthtag_shoulder">مشکل شانه</string>
+    <string name="healthtag_knee">مشکل زانو</string>
+    <string name="healthtag_wrist_elbow">مشکل مچ دست یا آرنج</string>
+    <string name="healthtag_high_bp">فشار خون بالای تشخیص‌داده‌شده</string>
+    <string name="healthtag_hernia">فتق</string>
+    <string name="healthtag_pregnancy">بارداری</string>
+    <string name="healthtag_kidney">بیماری کلیه</string>
+    <string name="healthtag_diabetes">دیابت</string>
+    <string name="healthtag_glucose_med">داروی پایین‌آورندهٔ قند خون</string>
+    <string name="healthtag_eating_disorder">سابقهٔ اختلال خوردن</string>
+
+    <!-- B3: Equipment editor -->
+    <string name="onb_equipment_title">تجهیزات باشگاه و پلهٔ وزنه‌ها</string>
+    <string name="onb_equipment_subtitle">تجهیزاتی را که باشگاه ندارد خاموش کن تا از برنامه و جایگزین‌ها حذف شوند.</string>
+    <string name="equip_screen_title">تجهیزات باشگاه</string>
+    <string name="equip_dumbbell_mode_title">شیوهٔ نمایش و ورود دمبل</string>
+    <string name="equip_dumbbell_mode_note">رکوردها همیشه به‌ازای هر دست ذخیره می‌شوند؛ تغییر این گزینه سابقه را عوض نمی‌کند. حرکات تک‌دمبل همیشه وزن یک دمبل را نشان می‌دهند.</string>
+    <string name="equip_available">موجود</string>
+    <string name="equip_unavailable">ناموجود</string>
+    <string name="equip_step_summary">پلهٔ وزنه: %1$s کیلو</string>
+    <string name="equip_bar_summary">میله: %1$s کیلو</string>
+    <string name="equip_edit_steps">تنظیم پله</string>
+    <string name="equip_done_steps">بستن تنظیم</string>
+    <string name="equip_step_label">پلهٔ وزنه (کیلوگرم)</string>
+    <string name="equip_bar_label">وزن میله (کیلوگرم)</string>
+    <string name="equip_save_changes">ذخیرهٔ تجهیزات</string>
+
+    <!-- B3: Training style (ONB-08) -->
+    <string name="onb_style_title">الگوی تمرین</string>
+    <string name="onb_style_subtitle">تمرین با وزن بدن و ست خوشه‌ای مستقل از هم هستند؛ هر دو می‌توانند روشن یا خاموش باشند.</string>
+    <string name="onb_style_bw_title">حرکات وزن بدن (ایستاده و آویزان)</string>
+    <string name="onb_style_bw_desc">شامل بارفیکس، دیپ پارالل و بالاآوردن پا/زانو آویزان (با امکان کمک دستگاه یا وزنهٔ اضافه). اگر خاموش شود، جایگزین با دستگاه یا دمبل قرار می‌گیرد.</string>
+    <string name="onb_style_cluster_title">ست خوشه‌ای (۲+۲+۲)</string>
+    <string name="onb_style_cluster_desc">حرکت اصلی هر جلسه به‌صورت ۳ بخش دوتایی با ۲۰ ثانیه مکث کوتاه انجام می‌شود تا کیفیت هر تکرار بالا بماند. اگر خاموش شود، ۳ ست عادی می‌شود.</string>
+    <string name="onb_style_on">فعال</string>
+    <string name="onb_style_off">خاموش</string>
+
+    <!-- B3: Schedule (ONB-04) -->
+    <string name="onb_schedule_title">روزها و ساعت معمول تمرین</string>
+    <string name="onb_schedule_subtitle">این انتخاب فقط برای یادآوری است و ترتیب چرخشی جلسه‌ها را قفل نمی‌کند.</string>
+    <string name="onb_schedule_days_label">۴ روز ترجیحی هفته (%1$s روز انتخاب شده)</string>
+    <string name="onb_schedule_time_label">ساعت معمول تمرین</string>
+    <string name="onb_schedule_reschedule">امکان جابه‌جایی روز تمرین در همان هفته</string>
+    <string name="day_sat">شنبه</string>
+    <string name="day_sun">یک‌شنبه</string>
+    <string name="day_mon">دوشنبه</string>
+    <string name="day_tue">سه‌شنبه</string>
+    <string name="day_wed">چهارشنبه</string>
+    <string name="day_thu">پنج‌شنبه</string>
+    <string name="day_fri">جمعه</string>
+
+    <!-- B3: Closed-gate & Health management screens -->
+    <string name="health_screen_title">سلامت و محدودیت‌ها</string>
+    <string name="gate_blocked_title">اول ارزیابی پزشکی لازم است</string>
+    <string name="gate_blocked_body">به‌دلیل موارد زیر، ساخت برنامه و شروع جلسه فعلاً متوقف است. پیش از تمرین با پزشک مشورت کن و بعد از گرفتن اجازه، تاریخ آن را همین‌جا ثبت کن.</string>
+    <string name="gate_blocked_confirm_clearance">پزشک اجازهٔ تمرین داده (ثبت تاریخ امروز)</string>
+    <string name="gate_blocked_cleared_note">اجازهٔ پزشک در تاریخ %1$s ثبت شده است.</string>
+    <string name="gate_specialist_title">ثبت محدودیت حرکتی با نظر متخصص لازم است</string>
+    <string name="gate_specialist_body">نام یک بیماری یا شرط به‌تنهایی تعیین نمی‌کند کدام حرکت برایت امن است. تا وقتی محدودیت‌های حرکتی اعلام‌شده از سوی متخصص را ثبت نکنی، شروع تمرین بسته می‌ماند.</string>
+    <string name="gate_current_pain_blocked_title">به‌علت درد فعلی، شروع تمرین متوقف است</string>
+    <string name="gate_current_pain_blocked_body">چون الان درد داری، پیش از شروع تمرین وضعیتت را با پزشک یا فیزیوتراپیست بررسی کن و سپس محدودیت‌های حرکتی اعلام‌شده را ثبت کن.</string>
+    <string name="gate_surgery_blocked_body">به‌علت سابقهٔ جراحی مرتبط، پیش از شروع تمرین محدودیت‌های حرکتی را با نظر متخصص ثبت کن.</string>
+    <string name="gate_set_specialist_limits">ثبت محدودیت‌های حرکتی متخصص</string>
+    <string name="gate_edit_health_answers">ویرایش پاسخ‌های سلامت</string>
+    <string name="gate_open_equipment">بررسی تجهیزات باشگاه</string>
+
+    <string name="limits_section_title">محدودیت‌های حرکتی (فیلتر سخت)</string>
+    <string name="limits_section_desc">هر موردی را که انتخاب کنی، از برنامه، گرم‌کردن و همهٔ جایگزین‌ها حذف می‌شود. قانون بدون تماس با زمین همیشه فعال است.</string>
+    <string name="limits_source_label">منبع این محدودیت‌ها</string>
+    <string name="limits_source_owner">انتخاب خودم</string>
+    <string name="limits_source_specialist">اعلام‌شده از سوی متخصص</string>
+    <string name="limits_note_label">توضیح اختیاری (فقط برای یادآوری خودت)</string>
+    <string name="limits_note_placeholder">مثلاً نظر فیزیوتراپیست در مهر ۱۴۰۵</string>
+    <string name="limits_save">ذخیرهٔ محدودیت‌های حرکتی</string>
+    <string name="limits_saved_banner">محدودیت‌های حرکتی ذخیره شد و از جلسهٔ بعد اعمال می‌شود.</string>
+    <string name="health_status_open">وضعیت سلامت: مجاز به تمرین</string>
+    <string name="health_status_closed">وضعیت سلامت: شروع تمرین فعلاً بسته است</string>
+    <string name="health_tab_limits">محدودیت‌ها</string>
+    <string name="health_tab_questionnaire">پرسش‌نامه</string>
+
+    <!-- B3: Finished Home additions -->
+    <string name="home_nav_health">سلامت و محدودیت‌ها</string>
+    <string name="home_nav_equipment">تجهیزات باشگاه</string>
+    <string name="home_missed_day_muscles">عضله‌های معوق این جلسه: %1$s</string>
+    <string name="home_missed_day_action_full">امروز کامل انجامش می‌دهم</string>
+    <string name="home_missed_day_action_short">نسخهٔ کوتاه (~۲۵ دقیقه)</string>
+    <string name="home_history_count">جلسه‌های ثبت‌شده: %1$s</string>
+    <string name="home_style_summary">الگو: %1$s · دمبل: %2$s</string>
+    <string name="home_style_both">وزن بدن + خوشه‌ای</string>
+    <string name="home_style_bw_only">وزن بدن</string>
+    <string name="home_style_cluster_only">ست خوشه‌ای</string>
+    <string name="home_style_standard">ست‌های عادی</string>
+    <string name="home_open_health_btn">مرور سلامت و محدودیت‌ها</string>
+    <string name="home_open_equipment_btn">تنظیم تجهیزات باشگاه</string>
 </resources>

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import java.time.DayOfWeek
+import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import tech.levian.body.R
@@ -380,3 +382,82 @@ fun formatDurationRange(range: IntRange): String {
         )
     }
 }
+
+fun formatTimeHhMm(time: LocalTime): String {
+    val raw = "%02d:%02d".format(time.hour, time.minute)
+    return "$LRI${toPersianDigits(raw)}$PDI"
+}
+
+@StringRes
+fun GoalType.labelRes(): Int = when (this) {
+    GoalType.MAINTAIN_WEIGHT -> R.string.onb_goal_maintain
+    GoalType.CHANGE_WEIGHT -> R.string.onb_goal_change
+    GoalType.PERFORMANCE -> R.string.onb_goal_performance
+    GoalType.MUSCLE_FOCUS -> R.string.onb_goal_muscle
+}
+
+@StringRes
+fun Experience.labelRes(): Int = when (this) {
+    Experience.BEGINNER -> R.string.onb_exp_beginner
+    Experience.INTERMEDIATE -> R.string.onb_exp_intermediate
+    Experience.ADVANCED -> R.string.onb_exp_advanced
+}
+
+@StringRes
+fun HealthAnswer.labelRes(): Int = when (this) {
+    HealthAnswer.YES -> R.string.health_answer_yes
+    HealthAnswer.NO -> R.string.health_answer_no
+    HealthAnswer.UNKNOWN -> R.string.health_answer_unknown
+}
+
+@StringRes
+fun RedFlag.labelRes(): Int = when (this) {
+    RedFlag.EXERTIONAL_CHEST_PAIN -> R.string.redflag_chest_pain
+    RedFlag.EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS -> R.string.redflag_fainting
+    RedFlag.BREATHLESSNESS_WITH_LIGHT_ACTIVITY -> R.string.redflag_breathlessness
+    RedFlag.HEART_DISEASE_WITHOUT_CLEARANCE -> R.string.redflag_heart_disease
+    RedFlag.ADVISED_AGAINST_EXERCISE -> R.string.redflag_advised_against
+    RedFlag.RECENT_SURGERY_WITHOUT_CLEARANCE -> R.string.redflag_recent_surgery
+}
+
+@StringRes
+fun HealthTag.labelRes(): Int = when (this) {
+    HealthTag.LOWER_BACK -> R.string.healthtag_lower_back
+    HealthTag.NECK -> R.string.healthtag_neck
+    HealthTag.SHOULDER -> R.string.healthtag_shoulder
+    HealthTag.KNEE -> R.string.healthtag_knee
+    HealthTag.WRIST_ELBOW -> R.string.healthtag_wrist_elbow
+    HealthTag.HIGH_BP -> R.string.healthtag_high_bp
+    HealthTag.HERNIA -> R.string.healthtag_hernia
+    HealthTag.PREGNANCY -> R.string.healthtag_pregnancy
+    HealthTag.KIDNEY -> R.string.healthtag_kidney
+    HealthTag.DIABETES -> R.string.healthtag_diabetes
+    HealthTag.GLUCOSE_LOWERING_MED -> R.string.healthtag_glucose_med
+    HealthTag.EATING_DISORDER -> R.string.healthtag_eating_disorder
+}
+
+@StringRes
+fun DayOfWeek.persianLabelRes(): Int = when (this) {
+    DayOfWeek.SATURDAY -> R.string.day_sat
+    DayOfWeek.SUNDAY -> R.string.day_sun
+    DayOfWeek.MONDAY -> R.string.day_mon
+    DayOfWeek.TUESDAY -> R.string.day_tue
+    DayOfWeek.WEDNESDAY -> R.string.day_wed
+    DayOfWeek.THURSDAY -> R.string.day_thu
+    DayOfWeek.FRIDAY -> R.string.day_fri
+}
+
+/** Persian week order: Saturday through Friday (PRD section 12). */
+val PERSIAN_WEEK_DAYS: List<DayOfWeek> = listOf(
+    DayOfWeek.SATURDAY,
+    DayOfWeek.SUNDAY,
+    DayOfWeek.MONDAY,
+    DayOfWeek.TUESDAY,
+    DayOfWeek.WEDNESDAY,
+    DayOfWeek.THURSDAY,
+    DayOfWeek.FRIDAY,
+)
+
+/** Selectable movement limits (FLOOR_CONTACT is always enforced and cannot be turned off). */
+val SELECTABLE_MOVEMENT_LIMITS: List<BioTag> = BioTag.entries.filter { it != BioTag.FLOOR_CONTACT }
+

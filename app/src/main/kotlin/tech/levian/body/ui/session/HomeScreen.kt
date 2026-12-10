@@ -1,5 +1,6 @@
 package tech.levian.body.ui.session
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -7,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,6 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Duration
 import java.time.Instant
@@ -23,15 +27,22 @@ import tech.levian.body.model.*
 import tech.levian.body.ui.components.BadansaziPrimaryButton
 import tech.levian.body.ui.components.BadansaziSecondaryButton
 import tech.levian.body.ui.format.*
+import tech.levian.body.ui.health.ClosedGateCard
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
 /**
- * Simple Home shell for B4 so the athlete can start a session, pick short variant,
- * or resume/finish an interrupted session. B3 expands home and onboarding later.
+ * Finished B3 Home screen:
+ * - Shows interrupted session resume card (if active)
+ * - Shows closed-gate card with actionable clearance/limits steps (if gate != Open; zero session route!)
+ * - Shows missed-day card using real planned sets & muscle counts (never insults, never guesses)
+ * - Shows next session card with FULL & SHORT preview entry
+ * - Quick access to Health & Movement Limits and Gym Equipment editor
  */
 @Composable
 fun HomeScreen(
     gate: TrainingGate?,
+    screening: HealthScreening,
+    onboarding: OnboardingState,
     activeSession: ActiveSession?,
     timerState: TimerState,
     preview: SessionPreview?,
@@ -40,6 +51,10 @@ fun HomeScreen(
     onResumeSession: () -> Unit,
     onFinishActiveSession: () -> Unit,
     onOpenPreview: (SessionVariant) -> Unit,
+    onConfirmClearance: () -> Unit,
+    onOpenHealth: (openLimitsWithSpecialist: Boolean) -> Unit,
+    onOpenHealthQuestionnaire: () -> Unit,
+    onOpenEquipment: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BadansaziThemeTokens.colors
@@ -50,7 +65,7 @@ fun HomeScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
             .testTag("home_screen"),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Header
         Row(
@@ -78,20 +93,40 @@ fun HomeScreen(
             }
         }
 
+        // Quick-access bar for Health & Equipment (always accessible even when gate is closed)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HomeUtilityChip(
+                text = stringResource(R.string.home_nav_health),
+                tag = "home_open_health",
+                onClick = { onOpenHealth(false) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+            HomeUtilityChip(
+                text = stringResource(R.string.home_nav_equipment),
+                tag = "home_open_equipment",
+                onClick = onOpenEquipment,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+        }
+
         when {
             gate == null -> Unit
-            gate == TrainingGate.NeedsScreening -> {
-                StatusCard(
-                    title = stringResource(R.string.first_run),
-                    body = stringResource(R.string.home_first_run_desc),
-                    isAlert = false,
-                )
-            }
             gate != TrainingGate.Open -> {
-                StatusCard(
-                    title = stringResource(R.string.gate_closed),
-                    body = stringResource(R.string.home_gate_closed_desc),
-                    isAlert = true,
+                ClosedGateCard(
+                    gate = gate,
+                    screening = screening,
+                    onConfirmClearance = onConfirmClearance,
+                    onOpenSpecialistLimits = { onOpenHealth(true) },
+                    onEditHealthAnswers = onOpenHealthQuestionnaire,
                 )
             }
             else -> {
@@ -106,11 +141,18 @@ fun HomeScreen(
                 }
 
                 if (preview != null) {
+                    if (preview.missedTrainingDate != null && preview.slots.isNotEmpty() && activeSession == null) {
+                        MissedDayCard(
+                            preview = preview,
+                            onStartFull = { onOpenPreview(SessionVariant.FULL) },
+                            onStartShort = { onOpenPreview(SessionVariant.SHORT) },
+                        )
+                    }
+
                     if (preview.slots.isEmpty()) {
-                        StatusCard(
-                            title = stringResource(R.string.filtered),
-                            body = stringResource(R.string.home_all_filtered_desc),
-                            isAlert = true,
+                        AllFilteredCard(
+                            onOpenHealth = { onOpenHealth(false) },
+                            onOpenEquipment = onOpenEquipment,
                         )
                     } else {
                         NextSessionCard(
@@ -119,12 +161,47 @@ fun HomeScreen(
                             onOpenPreview = onOpenPreview,
                         )
                     }
-
-                    if (preview.missedTrainingDate != null && preview.slots.isNotEmpty()) {
-                        MissedDayCard(preview = preview)
-                    }
                 }
+
+                // Quiet training summary footer (history count + active style & dumbbell mode)
+                TrainingSummaryFooter(
+                    historyCount = historyCount,
+                    onboarding = onboarding,
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeUtilityChip(
+    text: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .heightIn(min = 46.dp)
+            .testTag(tag),
+        shape = RoundedCornerShape(10.dp),
+        color = colors.bgElev,
+        border = BorderStroke(1.dp, colors.border),
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.ink,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -280,23 +357,43 @@ private fun NextSessionCard(
     }
 }
 
+/**
+ * Missed-day card grounded strictly in real planned sets & muscle counts from [preview].
+ * Makes the missed training tangible without shaming or invented numbers.
+ */
 @Composable
-private fun MissedDayCard(preview: SessionPreview) {
+private fun MissedDayCard(
+    preview: SessionPreview,
+    onStartFull: () -> Unit,
+    onStartShort: () -> Unit,
+) {
     val colors = BadansaziThemeTokens.colors
     val plannedSets = preview.slots.sumOf { it.plannedSets }
+    val muscleBreakdown = preview.slots
+        .groupBy { it.exercise.primaryMuscle }
+        .entries
+        .sortedByDescending { entry -> entry.value.sumOf { it.plannedSets } }
+        .take(3)
+        .map { (muscle, slots) ->
+            val sets = slots.sumOf { it.plannedSets }
+            "${formatPersianInt(sets)} ست ${stringResource(muscle.labelRes())}"
+        }
+        .joinToString("، ")
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(colors.bgElev)
-            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .background(colors.warnBg)
+            .border(1.5.dp, colors.warnBorder, RoundedCornerShape(12.dp))
+            .padding(14.dp)
+            .testTag("home_missed_day_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = stringResource(R.string.home_missed_day_title),
             style = MaterialTheme.typography.titleMedium,
-            color = colors.accent,
+            color = colors.warnInk,
         )
         Text(
             text = stringResource(
@@ -305,36 +402,142 @@ private fun MissedDayCard(preview: SessionPreview) {
                 formatPersianInt(plannedSets),
             ),
             style = MaterialTheme.typography.bodySmall,
-            color = colors.inkMuted,
+            color = colors.warnInk,
         )
+        if (muscleBreakdown.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.home_missed_day_muscles, muscleBreakdown),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.warnInk,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                onClick = onStartFull,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 52.dp)
+                    .testTag("missed_day_full_button"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.accent,
+            ) {
+                Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_missed_day_action_full),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.accentInk,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                    )
+                }
+            }
+            Surface(
+                onClick = onStartShort,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 52.dp)
+                    .testTag("missed_day_short_button"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgElev,
+                border = BorderStroke(1.dp, colors.warnBorder),
+            ) {
+                Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_missed_day_action_short),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ink,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun StatusCard(
-    title: String,
-    body: String,
-    isAlert: Boolean,
+private fun AllFilteredCard(
+    onOpenHealth: () -> Unit,
+    onOpenEquipment: () -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (isAlert) colors.painBg else colors.bgElev)
-            .border(1.5.dp, if (isAlert) colors.painBorder else colors.border, RoundedCornerShape(14.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .background(colors.painBg)
+            .border(1.5.dp, colors.painBorder, RoundedCornerShape(14.dp))
+            .padding(16.dp)
+            .testTag("home_all_filtered_card"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = title,
+            text = stringResource(R.string.filtered),
             style = MaterialTheme.typography.titleLarge,
-            color = if (isAlert) colors.painInk else colors.ink,
+            color = colors.painInk,
         )
         Text(
-            text = body,
+            text = stringResource(R.string.home_all_filtered_desc),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (isAlert) colors.painInk else colors.inkMuted,
+            color = colors.painInk,
+        )
+        BadansaziPrimaryButton(
+            text = stringResource(R.string.home_open_equipment_btn),
+            onClick = onOpenEquipment,
+        )
+        BadansaziSecondaryButton(
+            text = stringResource(R.string.home_open_health_btn),
+            onClick = onOpenHealth,
+        )
+    }
+}
+
+@Composable
+private fun TrainingSummaryFooter(
+    historyCount: Int,
+    onboarding: OnboardingState,
+) {
+    val colors = BadansaziThemeTokens.colors
+    val style = onboarding.style
+    val styleLabel = when {
+        style == null || (style.bodyweight && style.clusters) -> stringResource(R.string.home_style_both)
+        style.bodyweight -> stringResource(R.string.home_style_bw_only)
+        style.clusters -> stringResource(R.string.home_style_cluster_only)
+        else -> stringResource(R.string.home_style_standard)
+    }
+    val dumbbellLabel = stringResource(
+        if (onboarding.gym?.dumbbellMode == DumbbellEntryMode.BOTH_HANDS) {
+            R.string.load_both_hands
+        } else {
+            R.string.load_per_hand
+        },
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.bgElev)
+            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.home_history_count, formatPersianInt(historyCount)),
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.ink,
+        )
+        Text(
+            text = stringResource(R.string.home_style_summary, styleLabel, dumbbellLabel),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkMuted,
         )
     }
 }
