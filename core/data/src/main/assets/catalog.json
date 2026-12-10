@@ -1,0 +1,1047 @@
+{
+  "catalogVersion": 1,
+  "exercises": [
+    {
+      "id": "barbell_bench_press",
+      "nameFa": "پرس سینه هالتر",
+      "nameEn": "Barbell Bench Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell",
+        "bench",
+        "rack"
+      ],
+      "repMin": 6,
+      "repMax": 10,
+      "clusterEligible": true,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIGH_BRACING"
+      ],
+      "substitutes": [
+        "dumbbell_bench_press"
+      ],
+      "cuesFa": [
+        "کتف‌ها را روی نیمکت ثابت نگه دار.",
+        "میله را با کنترل به سمت سینه پایین بیاور."
+      ]
+    },
+    {
+      "id": "dumbbell_bench_press",
+      "nameFa": "پرس سینه دمبل",
+      "nameEn": "Dumbbell Bench Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": true,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "دمبل‌ها را دو سوی سینه نگه دار.",
+        "هر دو دست را هم‌زمان و با کنترل بالا ببر."
+      ]
+    },
+    {
+      "id": "machine_chest_press",
+      "nameFa": "پرس سینه دستگاه",
+      "nameEn": "Machine Chest Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "chest_machine",
+      "requiredEquipmentTypes": [
+        "chest_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": true,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "صندلی را طوری تنظیم کن که دستگیره‌ها هم‌سطح سینه باشند.",
+        "پشت را روی تکیه‌گاه نگه دار."
+      ]
+    },
+    {
+      "id": "incline_dumbbell_press",
+      "nameFa": "پرس بالاسینه دمبل",
+      "nameEn": "Incline Dumbbell Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [
+        "smith_incline_press"
+      ],
+      "cuesFa": [
+        "پشت را روی نیمکت شیب‌دار نگه دار.",
+        "دمبل‌ها را آرام تا کنار بالای سینه پایین بیاور."
+      ]
+    },
+    {
+      "id": "smith_incline_press",
+      "nameFa": "پرس بالاسینه اسمیت",
+      "nameEn": "Smith Machine Incline Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "TOTAL",
+      "equipmentType": "smith",
+      "requiredEquipmentTypes": [
+        "smith",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "نیمکت شیب‌دار را زیر مسیر میله قرار بده.",
+        "میله را آرام به سمت بالای سینه پایین بیاور."
+      ]
+    },
+    {
+      "id": "dip",
+      "nameFa": "دیپ پارالل",
+      "nameEn": "Parallel Bar Dip",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "parallel_bars",
+      "requiredEquipmentTypes": [
+        "parallel_bars"
+      ],
+      "repMin": 6,
+      "repMax": 10,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SHOULDER_EXTENSION"
+      ],
+      "substitutes": [
+        "machine_chest_press"
+      ],
+      "cuesFa": [
+        "روی پارالل تنه را ثابت نگه دار.",
+        "با خم‌کردن آرنج‌ها آرام پایین برو."
+      ]
+    },
+    {
+      "id": "seated_dumbbell_shoulder_press",
+      "nameFa": "پرس سرشانه دمبل نشسته",
+      "nameEn": "Seated Dumbbell Shoulder Press",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SEATED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "OVERHEAD",
+        "AXIAL"
+      ],
+      "substitutes": [
+        "machine_shoulder_press"
+      ],
+      "cuesFa": [
+        "پشت را به نیمکت تکیه بده.",
+        "دمبل‌ها را از کنار شانه با کنترل بالا ببر."
+      ]
+    },
+    {
+      "id": "machine_shoulder_press",
+      "nameFa": "پرس سرشانه دستگاه",
+      "nameEn": "Machine Shoulder Press",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "shoulder_machine",
+      "requiredEquipmentTypes": [
+        "shoulder_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دستگیره‌ها را هم‌سطح شانه تنظیم کن.",
+        "پشت را هنگام پرس روی تکیه‌گاه نگه دار."
+      ]
+    },
+    {
+      "id": "dumbbell_lateral_raise",
+      "nameFa": "نشر جانب دمبل",
+      "nameEn": "Dumbbell Lateral Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [
+        "machine_lateral_raise"
+      ],
+      "cuesFa": [
+        "آرنج‌ها را کمی خم نگه دار.",
+        "دمبل‌ها را بدون تاب دادن تنه از کنار بالا ببر."
+      ]
+    },
+    {
+      "id": "machine_lateral_raise",
+      "nameFa": "نشر جانب دستگاه",
+      "nameEn": "Machine Lateral Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "lateral_raise_machine",
+      "requiredEquipmentTypes": [
+        "lateral_raise_machine"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "ارتفاع صندلی را با محور دستگاه هماهنگ کن.",
+        "بازوها را از کنار به پدها فشار بده."
+      ]
+    },
+    {
+      "id": "face_pull",
+      "nameFa": "فیس‌پول سیم‌کش",
+      "nameEn": "Cable Face Pull",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [
+        "reverse_pec_deck"
+      ],
+      "cuesFa": [
+        "طناب را روبه‌روی صورت تنظیم کن.",
+        "دو سر طناب را به دو سوی صورت بکش."
+      ]
+    },
+    {
+      "id": "reverse_pec_deck",
+      "nameFa": "نشر خم دستگاه",
+      "nameEn": "Reverse Pec Deck Fly",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "pec_deck",
+      "requiredEquipmentTypes": [
+        "pec_deck"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "سینه را به پد تکیه بده.",
+        "بازوها را با کنترل به طرفین باز کن."
+      ]
+    },
+    {
+      "id": "chest_supported_row",
+      "nameFa": "روئینگ دمبل با تکیه‌ی سینه روی نیمکت",
+      "nameEn": "Chest Supported Dumbbell Row",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [
+        "one_arm_dumbbell_row"
+      ],
+      "cuesFa": [
+        "سینه را روی نیمکت شیب‌دار نگه دار.",
+        "دمبل‌ها را با کشیدن آرنج‌ها به عقب بالا بیاور."
+      ]
+    },
+    {
+      "id": "seated_cable_row",
+      "nameFa": "روئینگ سیم‌کش نشسته",
+      "nameEn": "Seated Cable Row",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "seated_cable_row_station",
+      "requiredEquipmentTypes": [
+        "seated_cable_row_station",
+        "cable"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [
+        "one_arm_dumbbell_row"
+      ],
+      "cuesFa": [
+        "روی صندلی سیم‌کش بنشین و تنه را ثابت نگه دار.",
+        "دستگیره را به سمت پایین دنده‌ها بکش."
+      ]
+    },
+    {
+      "id": "one_arm_dumbbell_row",
+      "nameFa": "روئینگ تک‌دمبل روی نیمکت",
+      "nameEn": "One Arm Dumbbell Bench Row",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "دست آزاد و زانوی همان سمت را روی نیمکت بگذار.",
+        "آرنج دست دیگر را به سمت لگن بکش."
+      ]
+    },
+    {
+      "id": "lat_pulldown",
+      "nameFa": "لت سیم‌کش از جلو",
+      "nameEn": "Front Lat Pulldown",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "lat_pulldown_station",
+      "requiredEquipmentTypes": [
+        "lat_pulldown_station",
+        "cable"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": true,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD"
+      ],
+      "substitutes": [
+        "pull_up"
+      ],
+      "cuesFa": [
+        "ران‌ها را زیر پد تنظیم کن.",
+        "میله را از جلوی بدن به سمت بالای سینه بکش."
+      ]
+    },
+    {
+      "id": "pull_up",
+      "nameFa": "بارفیکس",
+      "nameEn": "Pull Up",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "HANGING",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "pullup_bar",
+      "requiredEquipmentTypes": [
+        "pullup_bar"
+      ],
+      "repMin": 6,
+      "repMax": 10,
+      "clusterEligible": true,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD",
+        "GRIP"
+      ],
+      "substitutes": [
+        "lat_pulldown"
+      ],
+      "cuesFa": [
+        "میله را با دو دست بگیر.",
+        "بدن را بدون تاب دادن بالا بکش."
+      ]
+    },
+    {
+      "id": "cable_triceps_pushdown",
+      "nameFa": "پشت‌بازو سیم‌کش",
+      "nameEn": "Cable Triceps Pushdown",
+      "primaryMuscle": "TRICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [
+        "overhead_cable_triceps_extension"
+      ],
+      "cuesFa": [
+        "آرنج‌ها را کنار تنه نگه دار.",
+        "دستگیره را پایین ببر و آرام برگردان."
+      ]
+    },
+    {
+      "id": "overhead_cable_triceps_extension",
+      "nameFa": "پشت‌بازو سیم‌کش بالای سر",
+      "nameEn": "Overhead Cable Triceps Extension",
+      "primaryMuscle": "TRICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "طناب را پشت سر بگیر.",
+        "بازوها را ثابت نگه دار و آرنج‌ها را باز کن."
+      ]
+    },
+    {
+      "id": "dumbbell_curl",
+      "nameFa": "جلوبازو دمبل ایستاده",
+      "nameEn": "Standing Dumbbell Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [
+        "cable_curl"
+      ],
+      "cuesFa": [
+        "آرنج‌ها را کنار بدن نگه دار.",
+        "دمبل‌ها را بدون تاب دادن تنه بالا بیاور."
+      ]
+    },
+    {
+      "id": "cable_curl",
+      "nameFa": "جلوبازو سیم‌کش",
+      "nameEn": "Standing Cable Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "روبه‌روی قرقرهٔ پایین بایست.",
+        "با ثابت ماندن بازو، دستگیره را بالا بکش."
+      ]
+    },
+    {
+      "id": "hanging_knee_raise",
+      "nameFa": "بالاآوردن زانو آویزان",
+      "nameEn": "Hanging Knee Raise",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "HANGING",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "pullup_bar",
+      "requiredEquipmentTypes": [
+        "pullup_bar"
+      ],
+      "repMin": 8,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": false,
+      "implementCount": 1,
+      "tags": [
+        "GRIP",
+        "OVERHEAD",
+        "SPINAL_FLEXION"
+      ],
+      "substitutes": [
+        "captains_chair_knee_raise"
+      ],
+      "cuesFa": [
+        "از میله آویزان شو و تاب بدن را بگیر.",
+        "زانوها را خم کن و با کنترل بالا بیاور."
+      ]
+    },
+    {
+      "id": "hanging_leg_raise",
+      "nameFa": "بالاآوردن پا آویزان",
+      "nameEn": "Hanging Leg Raise",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "HANGING",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "pullup_bar",
+      "requiredEquipmentTypes": [
+        "pullup_bar"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": false,
+      "implementCount": 1,
+      "tags": [
+        "GRIP",
+        "OVERHEAD",
+        "SPINAL_FLEXION"
+      ],
+      "substitutes": [
+        "captains_chair_knee_raise"
+      ],
+      "cuesFa": [
+        "بدن را زیر میله ثابت کن.",
+        "پاها را با هم بالا بیاور و آرام برگردان."
+      ]
+    },
+    {
+      "id": "captains_chair_knee_raise",
+      "nameFa": "بالاآوردن زانو روی دستگاه (captain's chair)",
+      "nameEn": "Captain's Chair Knee Raise",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "captains_chair",
+      "requiredEquipmentTypes": [
+        "captains_chair"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": false,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "substitutes": [
+        "pallof_press"
+      ],
+      "cuesFa": [
+        "ساعدها را روی پدها قرار بده.",
+        "زانوها را بدون تاب دادن بالا بیاور."
+      ]
+    },
+    {
+      "id": "pallof_press",
+      "nameFa": "پالوف پرس ایستاده",
+      "nameEn": "Standing Cable Pallof Press",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 10,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [
+        "captains_chair_knee_raise"
+      ],
+      "cuesFa": [
+        "از پهلو کنار سیم‌کش بایست.",
+        "دست‌ها را از جلوی سینه جلو ببر و تنه را ثابت نگه دار."
+      ]
+    },
+    {
+      "id": "barbell_back_squat",
+      "nameFa": "اسکوات هالتر",
+      "nameEn": "Barbell Back Squat",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell",
+        "rack"
+      ],
+      "repMin": 6,
+      "repMax": 10,
+      "clusterEligible": true,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "DEEP_KNEE",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [
+        "hack_squat"
+      ],
+      "cuesFa": [
+        "میله را روی بخش بالایی پشت قرار بده.",
+        "زانوها را هم‌جهت با پنجه‌ها خم کن."
+      ]
+    },
+    {
+      "id": "hack_squat",
+      "nameFa": "هاک اسکوات دستگاه",
+      "nameEn": "Machine Hack Squat",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "hack_squat_machine",
+      "requiredEquipmentTypes": [
+        "hack_squat_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": true,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "DEEP_KNEE",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت و شانه‌ها را روی پدها نگه دار.",
+        "سکو را با هر دو پا یکنواخت فشار بده."
+      ]
+    },
+    {
+      "id": "leg_press",
+      "nameFa": "پرس پا",
+      "nameEn": "Leg Press",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "leg_press_machine",
+      "requiredEquipmentTypes": [
+        "leg_press_machine"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": true,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "DEEP_KNEE",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [
+        "goblet_squat"
+      ],
+      "cuesFa": [
+        "کمر را روی تکیه‌گاه نگه دار.",
+        "زانوها را در راستای پنجه‌ها خم کن."
+      ]
+    },
+    {
+      "id": "goblet_squat",
+      "nameFa": "اسکوات گابلت",
+      "nameEn": "Dumbbell Goblet Squat",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "DEEP_KNEE"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "یک دمبل را با دو دست جلوی سینه نگه دار.",
+        "با ثابت ماندن کف پاها بنشین و برخیز."
+      ]
+    },
+    {
+      "id": "bulgarian_split_squat",
+      "nameFa": "اسکوات بلغاری",
+      "nameEn": "Bulgarian Split Squat",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "STANDING",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "DEEP_KNEE"
+      ],
+      "substitutes": [
+        "dumbbell_step_up"
+      ],
+      "cuesFa": [
+        "روی پای عقب را روی نیمکت بگذار.",
+        "با تکیه بر پای جلو پایین برو و زانوی عقب را به زمین نزن."
+      ]
+    },
+    {
+      "id": "dumbbell_step_up",
+      "nameFa": "استپ‌آپ روی نیمکت با دمبل",
+      "nameEn": "Dumbbell Bench Step Up",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "STANDING",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "تمام کف پای جلو را روی نیمکت ثابت بگذار.",
+        "با همان پا بالا برو و با کنترل پایین بیا."
+      ]
+    },
+    {
+      "id": "leg_extension",
+      "nameFa": "جلوپا دستگاه",
+      "nameEn": "Seated Leg Extension",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "leg_extension_machine",
+      "requiredEquipmentTypes": [
+        "leg_extension_machine"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [
+        "goblet_squat"
+      ],
+      "cuesFa": [
+        "محور دستگاه را کنار مفصل زانو تنظیم کن.",
+        "ساق‌ها را بالا بیاور و پد را آرام برگردان."
+      ]
+    },
+    {
+      "id": "seated_leg_curl",
+      "nameFa": "پشت‌پا نشسته",
+      "nameEn": "Seated Leg Curl",
+      "primaryMuscle": "HAMSTRINGS",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "seated_leg_curl_machine",
+      "requiredEquipmentTypes": [
+        "seated_leg_curl_machine"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [
+        "lying_leg_curl"
+      ],
+      "cuesFa": [
+        "ران‌ها را زیر پد ثابت کن.",
+        "پاشنه‌ها را به زیر صندلی بکش."
+      ]
+    },
+    {
+      "id": "lying_leg_curl",
+      "nameFa": "پشت‌پا خوابیده روی دستگاه",
+      "nameEn": "Lying Machine Leg Curl",
+      "primaryMuscle": "HAMSTRINGS",
+      "bodyPosition": "LYING_ON_MACHINE",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "lying_leg_curl_machine",
+      "requiredEquipmentTypes": [
+        "lying_leg_curl_machine"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "روی پد دستگاه دراز بکش و لگن را ثابت نگه دار.",
+        "با خم کردن زانوها پاشنه‌ها را بالا بیاور."
+      ]
+    },
+    {
+      "id": "romanian_deadlift",
+      "nameFa": "ددلیفت رومانیایی",
+      "nameEn": "Barbell Romanian Deadlift",
+      "primaryMuscle": "HAMSTRINGS",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell"
+      ],
+      "repMin": 8,
+      "repMax": 10,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE",
+        "AXIAL",
+        "GRIP",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [
+        "back_extension_45"
+      ],
+      "cuesFa": [
+        "میله را نزدیک ران‌ها نگه دار.",
+        "با کمی خم نگه داشتن زانوها، لگن را عقب ببر."
+      ]
+    },
+    {
+      "id": "barbell_deadlift",
+      "nameFa": "ددلیفت هالتر",
+      "nameEn": "Barbell Deadlift",
+      "primaryMuscle": "GLUTES",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell"
+      ],
+      "repMin": 6,
+      "repMax": 10,
+      "clusterEligible": true,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE",
+        "AXIAL",
+        "GRIP",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [
+        "romanian_deadlift"
+      ],
+      "cuesFa": [
+        "میله را نزدیک ساق‌ها قرار بده.",
+        "لگن و شانه‌ها را با هم بالا بیاور."
+      ]
+    },
+    {
+      "id": "back_extension_45",
+      "nameFa": "فیله روی نیمکت 45 درجه",
+      "nameEn": "45 Degree Bench Back Extension",
+      "primaryMuscle": "GLUTES",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "back_extension_bench",
+      "requiredEquipmentTypes": [
+        "back_extension_bench"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "substitutes": [
+        "cable_pull_through"
+      ],
+      "cuesFa": [
+        "پاها را زیر تکیه‌گاه ثابت کن.",
+        "از لگن خم شو و تا هم‌راستا شدن تنه با پاها بالا بیا."
+      ]
+    },
+    {
+      "id": "cable_pull_through",
+      "nameFa": "پول‌ترو سیم‌کش",
+      "nameEn": "Cable Pull Through",
+      "primaryMuscle": "GLUTES",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت به قرقرهٔ پایین بایست و طناب را از بین پاها بگیر.",
+        "لگن را عقب ببر و سپس راست بایست."
+      ]
+    },
+    {
+      "id": "standing_calf_raise",
+      "nameFa": "ساق ایستاده دستگاه",
+      "nameEn": "Standing Machine Calf Raise",
+      "primaryMuscle": "CALVES",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "standing_calf_machine",
+      "requiredEquipmentTypes": [
+        "standing_calf_machine"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL"
+      ],
+      "substitutes": [
+        "seated_calf_raise"
+      ],
+      "cuesFa": [
+        "پنجه‌ها را روی لبهٔ سکو بگذار.",
+        "پاشنه‌ها را بالا ببر و آرام پایین بیاور."
+      ]
+    },
+    {
+      "id": "seated_calf_raise",
+      "nameFa": "ساق نشسته دستگاه",
+      "nameEn": "Seated Calf Raise",
+      "primaryMuscle": "CALVES",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "seated_calf_machine",
+      "requiredEquipmentTypes": [
+        "seated_calf_machine"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [
+        "standing_calf_raise"
+      ],
+      "cuesFa": [
+        "پد را روی ران‌ها تنظیم کن.",
+        "با فشار پنجه‌ها پاشنه‌ها را بالا ببر."
+      ]
+    }
+  ]
+}

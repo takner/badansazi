@@ -37,6 +37,18 @@ data class SessionPreview(
     val healthNotices: List<HealthNotice>,
     val durationMinutes: IntRange,
     val missedTrainingDate: java.time.LocalDate? = null,
+    val warmup: WarmupPlan? = null,
+    val painFollowUps: List<PainFollowUp> = emptyList(),
+)
+
+enum class PainFollowUpKind { ASK_IF_STILL_IN_PAIN, DISCUSS_REPEATED_PAIN_WITH_CLINICIAN }
+data class PainFollowUp(val slotOrder: Int, val exerciseId: String, val kind: PainFollowUpKind)
+
+enum class WarmupActivity { TREADMILL_WALK, STATIONARY_BIKE, STANDING_MARCH }
+
+/** The first surviving work slot owns the ramp sets. Cardio choices and standing movement are skippable. */
+data class WarmupPlan(
+    val slot: PlannedSlot, val activities: List<WarmupActivity>, val cardioMinutes: Int, val ramp: List<SetTarget>,
 )
 
 enum class HealthTag {
@@ -54,7 +66,7 @@ enum class RedFlag {
 enum class ReasonCode {
     PLANNED, SHORT_SESSION, SUBSTITUTED, FIRST_LOG, LAST_COMPARABLE_SET,
     WARMUP, LIGHT_WARMUP, MISSING_EQUIPMENT, MOVEMENT_LIMIT, FLOOR_CONTACT,
-    PAIN_SUSPENSION, BODYWEIGHT_DISABLED, NO_ALLOWED_SUBSTITUTE
+    PAIN_SUSPENSION, BODYWEIGHT_DISABLED, NO_ALLOWED_SUBSTITUTE, PAIN_RETURN, PAIN_RETURN_AT_MINIMUM
 }
 
 sealed interface ReasonArg {
