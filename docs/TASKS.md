@@ -22,10 +22,10 @@ Upper A end to end first; the other three sessions are data plus tests on top of
 | A4 | Room schema, session controller, crash-safe state, prefill, pain return | SES, PRG-05, 9.6, section 11 | A2 | done |
 | B4 | Active session, cluster flow, pain sheet, substitute sheet, summary | SES, TMR | B2 | doing |
 | A5 | Timer service, sound and vibration, permission fallback | TMR | A4 | done |
-| B5 | Exercise page, history, settings, backup and update screens | CAT-07, SES-10, BAK, UPD | B3 | todo |
+| B5 | Exercise page, history, settings, backup and update screens | CAT-07, SES-10, BAK, UPD | B3 | doing |
 | A6 | Encrypted backup, restore, migration tests | BAK | A4 | done |
 | B6 | Static download site and `version.json` example | WEB-01, WEB-02, WEB-04 | - | todo |
-| A7 | Update check, download, SHA-256, installer handoff, release script | UPD, WEB-02 | A1 | doing |
+| A7 | Update check, download, SHA-256, installer handoff, release script | UPD, WEB-02 | A1 | done |
 | A8 | Switch `app/di` from fakes to real implementations, end-to-end tests | all P1 | A2-A7, B3-B5 | todo |
 | L0 | Specialist reviews health questions, table 9.7 and movement tags | HLT-04, HLT-10, 9.7 | - | todo |
 | L1 | Signing key, Traefik route and certificate, deploy the site | UPD-04, WEB-03 | B6, A7 | todo |
@@ -88,5 +88,10 @@ Do not add server or Traefik configuration.
 
 ## Later phases
 
-P2 (progression, goals, photos, streak, notifications), P3 (nutrition) and P4 (optional AI)
-are broken into tasks after L2, using what the gym test teaches us.
+| ID | Task | PRD | Needs | Status |
+|---|---|---|---|---|
+| C1 | Progression engine: next-load suggestions, repeated drops, deload | PRG | A4 | doing |
+
+C1 runs on its own branch and is merged after the first APK is delivered. The rest of P2
+(goals, photos, streak, notifications), P3 (nutrition) and P4 (optional AI) are broken into
+tasks after the first APK, using what the gym test teaches us.
