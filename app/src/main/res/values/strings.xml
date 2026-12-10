@@ -1,4 +1,5 @@
 <resources>
+    <!-- Existing A1 keys (preserved for FoundationHost and FoundationScreenshotTest) -->
     <string name="app_name">بدن‌سازی</string>
     <string name="choose_fixture">انتخاب وضعیت آزمایشی</string>
     <string name="upper_a">بالاتنه الف</string>
@@ -11,4 +12,631 @@
     <string name="save_failure">خطای ثبت ست</string>
     <string name="fixture_selected">وضعیت آزمایشی فعلی: %1$s</string>
     <string name="resume">ادامهٔ جلسه</string>
+
+    <!-- Session types -->
+    <string name="session_type_upper_a">بالاتنه الف</string>
+    <string name="session_type_lower_a">پایین‌تنه الف</string>
+    <string name="session_type_upper_b">بالاتنه ب</string>
+    <string name="session_type_lower_b">پایین‌تنه ب</string>
+    <string name="session_variant_full">نسخهٔ کامل</string>
+    <string name="session_variant_short">نسخهٔ کوتاه</string>
+
+    <!-- Muscles -->
+    <string name="muscle_chest">سینه</string>
+    <string name="muscle_back">پشت</string>
+    <string name="muscle_shoulders">شانه</string>
+    <string name="muscle_biceps">جلوبازو</string>
+    <string name="muscle_triceps">پشت‌بازو</string>
+    <string name="muscle_quads">چهارسر</string>
+    <string name="muscle_hamstrings">همسترینگ</string>
+    <string name="muscle_glutes">سرینی</string>
+    <string name="muscle_calves">ساق</string>
+    <string name="muscle_core">میان‌تنه</string>
+
+    <!-- Body areas for pain -->
+    <string name="area_neck">گردن</string>
+    <string name="area_shoulder">شانه</string>
+    <string name="area_elbow">آرنج</string>
+    <string name="area_wrist">مچ دست</string>
+    <string name="area_chest">سینه</string>
+    <string name="area_upper_back">بالای کمر</string>
+    <string name="area_lower_back">کمر</string>
+    <string name="area_hip">لگن</string>
+    <string name="area_knee">زانو</string>
+    <string name="area_ankle">مچ پا</string>
+    <string name="area_other">سایر</string>
+
+    <!-- Biomechanical tags (plain owner-friendly Persian + example exercises) -->
+    <string name="biotag_axial">فشار وزنه روی کمر و ستون فقرات</string>
+    <string name="biotag_axial_example">مثل اسکوات هالتر و ددلیفت</string>
+    <string name="biotag_overhead">حرکت دست‌ها بالای سر</string>
+    <string name="biotag_overhead_example">مثل پرس سرشانه و لت سیم‌کش</string>
+    <string name="biotag_deep_knee">خم‌شدن زیاد زانو زیر فشار</string>
+    <string name="biotag_deep_knee_example">مثل اسکوات عمیق و پرس پا</string>
+    <string name="biotag_hip_hinge">خم‌شدن از کمر و لگن زیر وزنه</string>
+    <string name="biotag_hip_hinge_example">مثل ددلیفت رومانیایی و فیله</string>
+    <string name="biotag_grip">آویزان‌شدن یا گرفتن سنگین میله با دست</string>
+    <string name="biotag_grip_example">مثل بارفیکس و بالاآوردن پا آویزان</string>
+    <string name="biotag_shoulder_extension">کشش زیاد شانه به عقب</string>
+    <string name="biotag_shoulder_extension_example">مثل دیپ پارالل</string>
+    <string name="biotag_high_bracing">فشار زیاد به شکم و حبس نفس</string>
+    <string name="biotag_high_bracing_example">مثل پرس سینه و اسکوات سنگین</string>
+    <string name="biotag_spinal_flexion">خم‌کردن کمر و شکم زیر فشار</string>
+    <string name="biotag_spinal_flexion_example">مثل بالاآوردن زانو آویزان</string>
+    <string name="biotag_floor_contact">تماس بدن با کف باشگاه</string>
+    <string name="biotag_floor_contact_example">همیشه غیرفعال است</string>
+
+    <!-- Load type labels (SES-06) -->
+    <string name="load_per_hand">هر دست</string>
+    <string name="load_both_hands">مجموع دو دست</string>
+    <string name="load_single_dumbbell">وزن یک دمبل</string>
+    <string name="load_total">مجموع با وزن میله</string>
+    <string name="load_total_with_bar">مجموع با میلهٔ %1$s کیلویی</string>
+    <string name="load_total_short">با میله</string>
+    <string name="load_plates_added">صفحهٔ اضافه‌شده، بدون وزن دستگاه</string>
+    <string name="load_plates_added_short">صفحهٔ اضافه</string>
+    <string name="load_machine_stack">عدد روی دستگاه</string>
+    <string name="load_machine_stack_short">دستگاه</string>
+    <string name="load_bodyweight">وزن بدن</string>
+    <string name="load_bodyweight_extra">وزنهٔ اضافه به وزن بدن</string>
+    <string name="load_bodyweight_extra_short">وزنهٔ اضافه</string>
+    <string name="load_bodyweight_assist">کمک دستگاه یا کش</string>
+    <string name="load_bodyweight_assist_short">کمک دستگاه</string>
+    <string name="unit_kg">کیلوگرم</string>
+    <string name="unit_kg_short">کیلو</string>
+    <string name="unit_reps">تکرار</string>
+    <string name="load_tap_for_keypad">کیلوگرم · لمس برای ویرایش</string>
+    <string name="load_empty_dash">—</string>
+    <string name="load_empty_hint">وزنه را وارد کن</string>
+
+    <!-- Ratings (SES-03, SES-04) -->
+    <string name="rating_easy">آسان</string>
+    <string name="rating_easy_sub">جای زیاد داشت</string>
+    <string name="rating_ok">مناسب</string>
+    <string name="rating_ok_sub">در هدف</string>
+    <string name="rating_hard">سنگین</string>
+    <string name="rating_hard_sub">خیلی نزدیک مرز</string>
+    <string name="pain_button">درد داشتم</string>
+
+    <!-- Timer (TMR-01..04) -->
+    <string name="timer_rest_label">تایمر استراحت بین ست‌ها</string>
+    <string name="timer_cluster_intra_label">مکث کوتاه داخل خوشه</string>
+    <string name="timer_cluster_inter_label">تایمر استراحت بین خوشه‌ها</string>
+    <string name="timer_finished_banner">زمان استراحت تمام شد؛ آمادهٔ ست بعدی</string>
+    <string name="timer_minus_30">−۳۰ ثانیه</string>
+    <string name="timer_plus_30">+۳۰ ثانیه</string>
+    <string name="timer_skip">رد کن و آماده شو</string>
+    <string name="timer_undo_last">برگردان ست قبلی</string>
+    <string name="timer_edit_last">ویرایش ست قبلی</string>
+    <string name="timer_next_preview_hint">مقادیر ست بعدی — همین الان هم قابل تغییر است</string>
+    <string name="timer_notif_disabled_banner">اعلان تایمر خاموش است؛ تایمر داخل اپ کار می‌کند ولی با صفحهٔ قفل هشدار نمی‌دهد.</string>
+    <string name="timer_notif_enable_btn">فعال‌کردن اعلان</string>
+    <string name="timer_start_restricted_banner">گوشی اجرای سرویس پس‌زمینهٔ تایمر را محدود کرده است؛ تایمر داخل اپ دقیق می‌ماند ولی در پس‌زمینه ممکن است هشدار ندهد.</string>
+
+    <!-- Reason codes -->
+    <string name="reason_planned">طبق برنامهٔ چرخهٔ امروز</string>
+    <string name="reason_short_session">نسخهٔ کوتاه برای زمان کمتر</string>
+    <string name="reason_substituted">جایگزین «%1$s»</string>
+    <string name="reason_previous_set_this_session">وزنهٔ ست قبلی همین جلسه</string>
+    <string name="reason_first_log">اولین ثبت — وزنه‌ای بردار که حدود ۳ تکرار دیگر جا داشته باشی.</string>
+    <string name="reason_last_comparable_set">بر اساس آخرین ثبت قابل مقایسه در همین دستگاه</string>
+    <string name="reason_warmup">ست گرم‌کردن پیشرونده برای آماده‌سازی مفصل و عضله</string>
+    <string name="reason_light_warmup">با وزنهٔ سبک چند تکرار بزن و آرام بالا برو.</string>
+    <string name="reason_missing_equipment">تجهیز «%1$s» در باشگاه موجود نیست.</string>
+    <string name="reason_movement_limit">به‌علت محدودیت حرکتی: %1$s</string>
+    <string name="reason_floor_contact">به‌علت قانون بدون تماس با زمین حذف شد.</string>
+    <string name="reason_pain_suspension">به‌علت ثبت درد قبلی فعلاً متوقف است.</string>
+    <string name="reason_bodyweight_disabled">حرکات وزن بدن غیرفعال شده‌اند.</string>
+    <string name="reason_no_allowed_substitute">جایگزین مجازی پیدا نشد.</string>
+    <string name="reason_pain_return">بازگشت پس از درد: سبک‌تر و با حداقل تکرار شروع می‌کنیم.</string>
+    <string name="reason_pain_return_at_minimum">بازگشت پس از درد: روی کمترین وزنهٔ موجود است؛ تکرار کمتر هم قبول است.</string>
+
+    <!-- Log results & failures -->
+    <string name="log_already_logged">این ست قبلاً ثبت شده است؛ رکورد تکراری ساخته نشد.</string>
+    <string name="log_stale_position">صفحه به‌روزرسانی شد؛ ست قبلی قبلاً تغییر کرده بود.</string>
+    <string name="log_fail_save_failed">ذخیرهٔ ست روی گوشی انجام نشد. ست ثبت نشده است؛ دوباره تلاش کن.</string>
+    <string name="log_fail_wrong_action">این عمل با وضعیت فعلی ست هم‌خوان نیست.</string>
+    <string name="log_fail_invalid_load">مقدار وزنه معتبر نیست.</string>
+    <string name="log_fail_invalid_reps">تعداد تکرار معتبر نیست.</string>
+    <string name="log_fail_rest_running">تایمر استراحت هنوز فعال است؛ اول آن را رد کن یا صبر کن.</string>
+    <string name="log_fail_undo_expired">فرصت برگرداندن این ست تمام شده؛ می‌توانی از ویرایش ست استفاده کنی.</string>
+    <string name="log_fail_unknown_set">ست مورد نظر پیدا نشد.</string>
+    <string name="log_fail_substitute_unavailable">این حرکت جایگزین دیگر مجاز نیست.</string>
+    <string name="log_fail_pain_decision_required">ابتدا برای حرکت دارای درد جایگزین انتخاب کن یا از آن عبور کن.</string>
+    <string name="log_fail_exercise_unavailable">این حرکت با محدودیت‌ها یا تجهیزات فعلی دیگر قابل اجرا نیست؛ جایگزین انتخاب کن یا از آن عبور کن.</string>
+    <string name="session_finish_failed">ذخیرهٔ پایان جلسه انجام نشد و جلسه هنوز باز است. فضای خالی گوشی را بررسی کن و دوباره تلاش کن.</string>
+    <string name="session_old_resume_title">بیش از ۱۲ ساعت از این جلسه گذشته است</string>
+    <string name="session_old_resume_body">می‌خواهی همین جلسه را ادامه بدهی یا با ست‌های ثبت‌شده ببندی؟</string>
+
+    <!-- Storage failures -->
+    <string name="storage_fail_onboarding">ذخیرهٔ اطلاعات راه‌اندازی انجام نشد. فضای خالی گوشی را بررسی کن و دوباره تلاش کن.</string>
+    <string name="storage_fail_health">ذخیرهٔ اطلاعات سلامت انجام نشد. فضای خالی گوشی را بررسی کن و دوباره تلاش کن.</string>
+    <string name="storage_fail_equipment">ذخیرهٔ تنظیمات تجهیزات انجام نشد. دوباره تلاش کن.</string>
+    <string name="storage_fail_pain">ذخیرهٔ وضعیت درد انجام نشد. دوباره تلاش کن.</string>
+    <string name="storage_fail_finish">پایان جلسه ذخیره نشد و جلسه هنوز فعال است. دوباره تلاش کن.</string>
+    <string name="storage_fail_timer">وضعیت تایمر روی حافظه ذخیره نشد. دوباره تلاش کن.</string>
+    <string name="storage_fail_plan">بارگذاری برنامه از حافظه با خطا روبه‌رو شد. دوباره تلاش کن.</string>
+    <string name="storage_fail_read">خواندن اطلاعات از حافظهٔ گوشی دچار خطا شد. در حال تلاش مجدد هستیم؛ فضای خالی گوشی را هم بررسی کن.</string>
+    <string name="dismiss_banner">بستن</string>
+
+    <!-- Start results -->
+    <string name="start_fail_gate_closed">شروع جلسه فعلاً مسدود است؛ ابتدا غربالگری سلامت را تکمیل یا بررسی کن.</string>
+    <string name="start_fail_onboarding">پیش از شروع جلسه، راه‌اندازی اولیه باید کامل شود.</string>
+    <string name="start_fail_no_exercises">با محدودیت‌ها و تجهیزات فعلی حرکتی برای این جلسه باقی نمانده است.</string>
+    <string name="start_fail_invalid_swap">یکی از جایگزین‌های انتخاب‌شده دیگر معتبر نیست.</string>
+    <string name="start_fail_save">شروع جلسه ذخیره نشد؛ دوباره تلاش کن.</string>
+
+    <!-- Health notices -->
+    <string name="notice_unreviewed_rules">قوانین سلامت این اپ را هنوز متخصص تأیید نکرده است.</string>
+    <string name="notice_discuss_fasting">تمرین ناشتا و فستینگ را با پزشکت هماهنگ کن.</string>
+
+    <!-- Warmup activities & pain follow-ups -->
+    <string name="warmup_activity_treadmill">پیاده‌روی روی تردمیل</string>
+    <string name="warmup_activity_bike">دوچرخهٔ ثابت</string>
+    <string name="warmup_activity_march">درجا زدن ایستاده</string>
+    <string name="warmup_cardio_plan_body">%1$s دقیقه %2$s + تحرک ایستادهٔ مفاصل.</string>
+    <string name="warmup_cardio_fallback_body">چند دقیقه تحرک سبک ایستاده (بدون تماس با زمین).</string>
+    <string name="warmup_preview_title">گرم‌کردن ایستاده پیش از شروع</string>
+    <string name="warmup_preview_ramp">%1$s ست پیشرونده برای «%2$s»</string>
+    <string name="pain_followup_title">پیگیری درد جلسه‌های قبل</string>
+    <string name="pain_followup_ask">در اجرای قبلی برای «%1$s» درد ثبت شد. هنوز درد داری؟</string>
+    <string name="pain_followup_yes">بله، هنوز درد دارم</string>
+    <string name="pain_followup_no">نه، خوب شده</string>
+    <string name="pain_followup_clinician">برای «%1$s» چند بار درد ثبت شده و فعلاً متوقف است. اگر درد ادامه دارد با پزشک یا فیزیوتراپیست مشورت کن.</string>
+    <string name="pain_followup_reactivate">فعال‌سازی دستی حرکت</string>
+
+    <!-- Home screen (simple shell for B4; B3 expands later) -->
+    <string name="home_offline_badge">آفلاین · بدون زمین</string>
+    <string name="home_next_session_kicker">جلسهٔ بعدی چرخه</string>
+    <string name="home_start_preview">پیش‌نمایش و شروع جلسه</string>
+    <string name="home_start_short">وقت کمتر دارم — نسخهٔ کوتاه</string>
+    <string name="home_resume_title">جلسهٔ نیمه‌تمام داری</string>
+    <string name="home_resume_sets_logged">%1$s ست ثبت‌شده</string>
+    <string name="home_resume_timer_running">تایمر فعال: %1$s</string>
+    <string name="home_finish_as_is">پایان با همین ست‌ها</string>
+    <string name="home_first_session_empty">هنوز جلسه‌ای ثبت نشده — اولین جلسه‌ات را شروع کن.</string>
+    <string name="home_missed_day_title">جلسهٔ قبلی انجام نشد</string>
+    <string name="home_missed_day_body">جلسهٔ %1$s سر جایش در چرخه مانده و از %2$s ست برنامه‌ریزی‌شده هنوز چیزی ثبت نشده. امروز انجامش می‌دهی یا نسخهٔ کوتاه را برمی‌داری؟</string>
+    <string name="home_first_run_desc">راه‌اندازی اولیه و غربالگری سلامت هنوز کامل نشده است. صفحهٔ کامل راه‌اندازی در مرحلهٔ بعدی اضافه می‌شود.</string>
+    <string name="home_gate_closed_desc">بر اساس پاسخ‌های غربالگری سلامت، شروع تمرین تا روشن‌شدن وضعیت یا تأیید متخصص متوقف است.</string>
+    <string name="home_all_filtered_desc">با محدودیت‌ها و تجهیزات فعلی هیچ حرکتی در این جلسه باقی نمانده است. تجهیزات یا محدودیت‌ها را بررسی کن.</string>
+    <string name="home_session_meta">%1$s حرکت · %2$s ست کاری · حدود %3$s دقیقه</string>
+    <string name="home_duration_range">%1$s تا %2$s</string>
+
+    <!-- Preview screen -->
+    <string name="preview_title">پیش‌نمایش %1$s</string>
+    <string name="preview_back">بازگشت</string>
+    <string name="preview_start_session">شروع جلسه</string>
+    <string name="preview_short_hint">وقت کمتر دارم</string>
+    <string name="preview_machine_busy">دستگاه اشغال است</string>
+    <string name="preview_removed_title">حرکت‌های حذف‌شده به‌علت فیلترها</string>
+    <string name="preview_empty_title">هیچ حرکتی برای اجرا نماند</string>
+    <string name="preview_empty_body">همهٔ جایگاه‌های این جلسه به‌علت محدودیت‌های سلامت یا نبود تجهیزات حذف شدند. تنظیمات تجهیزات و محدودیت‌ها را بررسی کن.</string>
+    <string name="preview_cluster_badge">خوشه‌ای %1$s</string>
+    <string name="preview_slot_sets_normal">%1$s ست × %2$s تا %3$s</string>
+    <string name="preview_slot_sets_cluster">%1$s خوشه (%2$s)</string>
+    <string name="preview_equipment_summary">تجهیزات مورد نیاز: %1$s</string>
+
+    <!-- Active session -->
+    <string name="session_home_btn">خانه</string>
+    <string name="finish_session_title">جلسه را پایان می‌دهی؟</string>
+    <string name="finish_session_body">%1$s از %2$s ست کاری برنامه را انجام داده‌ای. با پایان جلسه، ست‌های باقی‌مانده انجام‌نشده می‌مانند.</string>
+    <string name="finish_session_confirm">پایان جلسه</string>
+    <string name="finish_session_continue">ادامه می‌دهم</string>
+    <string name="session_finish_btn">پایان</string>
+    <string name="session_slot_progress">حرکت %1$s از %2$s · %3$s</string>
+    <string name="session_set_normal">ست %1$s از %2$s · هدف: %3$s تا %4$s تکرار</string>
+    <string name="session_set_cluster">خوشهٔ %1$s از %2$s · الگو: %3$s</string>
+    <string name="session_set_warmup">گرم‌کردن %1$s از %2$s · پیشرونده</string>
+    <string name="session_swap_btn">جایگزین</string>
+    <string name="session_skip_btn">عبور</string>
+    <string name="session_history_btn">ست‌ها</string>
+    <string name="session_youtube_btn">یوتیوب</string>
+    <string name="session_youtube_search_label">جست‌وجوی این حرکت در یوتیوب</string>
+    <string name="session_youtube_verified_label">ویدیوی اجرای حرکت در یوتیوب</string>
+    <string name="session_youtube_unavailable">برنامه یا مرورگری برای باز کردن لینک یوتیوب پیدا نشد.</string>
+    <string name="session_media_placeholder_title">نمایش متحرک آفلاین</string>
+    <string name="session_media_placeholder_sub">راهنمای حرکتی پس از افزودن فایل رسانه نمایش داده می‌شود.</string>
+    <string name="session_media_temp_badge">انیمیشن موقت آزمایشی</string>
+    <string name="session_last_record">دفعهٔ قبل: %1$s × %2$s · %3$s</string>
+    <string name="session_media_still_badge">نمایش ثابت (انیمیشن خاموش)</string>
+    <string name="session_first_log_title">اولین ثبت این حرکت</string>
+    <string name="session_weight_header">وزنه</string>
+    <string name="session_reps_header">تکرار</string>
+    <string name="session_reps_cluster_header">تکرار بخش %1$s</string>
+    <string name="session_reps_range">بازه %1$s تا %2$s</string>
+    <string name="session_cluster_strip">خوشهٔ %1$s · بخش %2$s از %3$s</string>
+    <string name="session_cluster_part_done">زدم (بخش %1$s از %2$s)</string>
+    <string name="session_cluster_part_hint">ثبت بخش فعلی و شروع مکث کوتاه ۲۰ ثانیه‌ای</string>
+    <string name="session_cluster_last_hint">بخش آخر خوشه: یک لمس = ثبت تکرار آخر و سختی کل خوشه</string>
+    <string name="session_normal_hint">یک لمس = ثبت ست با مقادیر بالا و شروع تایمر</string>
+    <string name="session_warmup_done">زدم (گرم‌کردن)</string>
+    <string name="session_warmup_hint">ست گرم‌کردن در حجم و پیشرفت شمرده نمی‌شود.</string>
+    <string name="session_warmup_cardio_title">گرم‌کردن ایستاده (بدون تماس با زمین)</string>
+    <string name="session_warmup_cardio_skip">رد کردن هوازی</string>
+    <string name="session_retry_save">تلاش مجدد</string>
+    <string name="session_all_done_title">همهٔ حرکات این جلسه تمام شد</string>
+    <string name="session_all_done_body">می‌توانی ست‌های ثبت‌شده را بررسی یا ویرایش کنی و سپس جلسه را ببندی.</string>
+    <string name="session_finish_and_summary">پایان جلسه و مشاهدهٔ خلاصه</string>
+    <string name="session_awaiting_pain_title">این حرکت به‌علت درد متوقف شد</string>
+    <string name="session_awaiting_pain_body">یک جایگزین مجاز انتخاب کن یا از این جایگاه عبور کن.</string>
+    <string name="session_choose_substitute">انتخاب جایگزین</string>
+    <string name="session_skip_slot_after_pain">عبور از این جایگاه</string>
+
+    <!-- Weight keypad sheet -->
+    <string name="keypad_title">ورود وزنه — %1$s</string>
+    <string name="keypad_close">بستن</string>
+    <string name="keypad_input_placeholder">عدد فارسی یا انگلیسی (مثلاً ۵۲٫۵ یا 52.5)</string>
+    <string name="keypad_available_header">وزنه‌های موجود روی %1$s (پله %2$s کیلو)</string>
+    <string name="keypad_nearest_suggestion">خارج از پله‌های ثبت‌شده است؛ مقدار واقعی خودت پذیرفته می‌شود. نزدیک‌ترین وزنهٔ موجود: %1$s کیلو</string>
+    <string name="keypad_use_nearest">استفاده از %1$s</string>
+    <string name="keypad_confirm">تأیید وزنه</string>
+    <string name="keypad_high_weight_confirm">%1$s کیلو؟ مطمئنی؟</string>
+    <string name="keypad_high_weight_confirm_btn">بله، ثبت %1$s کیلو</string>
+    <string name="keypad_toggle_sign">تغییر علامت (+ / −)</string>
+
+    <!-- Pain sheet (SES-05) -->
+    <string name="pain_sheet_title">ثبت درد — %1$s</string>
+    <string name="pain_sheet_warning_title">درد هیچ‌وقت به‌عنوان «سنگین» ثبت نمی‌شود.</string>
+    <string name="pain_sheet_warning_body">ست‌های باقی‌ماندهٔ این حرکت متوقف می‌شوند، پیشنهاد افزایش وزنه قفل می‌شود و جایگزین مجاز نشان داده می‌شود.</string>
+    <string name="pain_sheet_pick_area">ناحیهٔ درد را انتخاب کن:</string>
+    <string name="pain_sheet_note_label">توضیح اختیاری (فقط برای یادآوری خودت):</string>
+    <string name="pain_sheet_note_placeholder">مثلاً تیر کشیدن در پایین حرکت</string>
+    <string name="pain_sheet_submit">توقف این حرکت و نمایش جایگزین مجاز</string>
+    <string name="pain_sheet_footer">اگر درد ادامه داشت، محدودیت‌های حرکتی را مرور کن و با متخصص مشورت کن.</string>
+
+    <!-- Substitute sheet (PLN-03, 9.6) -->
+    <string name="sub_sheet_title">جایگزین مجاز برای %1$s</string>
+    <string name="sub_sheet_subtitle">فیلترهای سلامت، تجهیزات و بدون تماس با زمین اعمال شده‌اند.</string>
+    <string name="sub_sheet_empty">جایگزین مجازی موجود نیست؛ می‌توانی از این جایگاه عبور کنی.</string>
+    <string name="sub_sheet_select">انتخاب</string>
+    <string name="sub_sheet_skip_slot">عبور از این جایگاه</string>
+
+    <!-- Logged sets / Edit set sheet (SES-10) -->
+    <string name="edit_list_title">ست‌های ثبت‌شدهٔ این جلسه</string>
+    <string name="edit_list_empty">هنوز ست کاری ثبت نشده است.</string>
+    <string name="edit_set_title">ویرایش ست — %1$s</string>
+    <string name="edit_set_save">ذخیرهٔ تغییرات</string>
+    <string name="edit_set_delete">حذف این ست</string>
+    <string name="edit_set_part_label">بخش %1$s</string>
+    <string name="edit_btn">ویرایش</string>
+
+    <!-- Skip confirmation / Finish confirmation -->
+    <string name="skip_slot_confirm_title">عبور از این حرکت؟</string>
+    <string name="skip_slot_confirm_body">ست‌های باقی‌ماندهٔ «%1$s» به‌عنوان ردشده ثبت می‌شوند.</string>
+    <string name="skip_slot_confirm_yes">بله، عبور کن</string>
+    <string name="cancel">انصراف</string>
+
+    <!-- Summary screen (SES-09) -->
+    <string name="summary_title">خلاصهٔ جلسه</string>
+    <string name="summary_status_completed">جلسه کامل شد</string>
+    <string name="summary_status_incomplete">جلسه ناقص</string>
+    <string name="summary_completed_headline">خسته نباشی! جلسه ثبت شد و چرخه یک قدم جلو رفت.</string>
+    <string name="summary_completed_body">همهٔ ست‌ها روی حافظهٔ گوشی ذخیره شدند.</string>
+    <string name="summary_incomplete_headline">جلسه با ست‌های انجام‌شده ذخیره شد.</string>
+    <string name="summary_incomplete_body">چون کمتر از نیمی از ست‌های کاری انجام شد، این جلسه ناقص ثبت می‌شود؛ ست‌ها در تاریخچه می‌مانند ولی چرخه جلو نمی‌رود.</string>
+    <string name="summary_work_sets_value">%1$s از %2$s</string>
+    <string name="summary_work_sets_label">ست‌های کاری انجام‌شده</string>
+    <string name="summary_work_reps_label">مجموع تکرار کاری</string>
+    <string name="summary_warmup_sets_label">ست گرم‌کردن (جدا از حجم)</string>
+    <string name="summary_pain_sets_label">ست متوقف‌شده به‌علت درد</string>
+    <string name="summary_pain_section_title">گزارش درد ثبت‌شده در این جلسه</string>
+    <string name="summary_pain_item">%1$s — ناحیه: %2$s</string>
+    <string name="summary_pain_item_note">%1$s — ناحیه: %2$s (%3$s)</string>
+    <string name="summary_pain_footer">پیشنهاد افزایش وزنه برای این حرکت متوقف شد. در صورت تکرار، محدودیت‌های حرکتی را مرور کن.</string>
+    <string name="summary_partial_cluster_title">خوشهٔ نیمه‌تمام</string>
+    <string name="summary_partial_cluster_body">%1$s — %2$s کیلو × %3$s (به‌عنوان ست کاری کامل شمرده نشد)</string>
+    <string name="summary_details_title">جزئیات حرکات</string>
+    <string name="summary_set_chip_done">%1$s · %2$s × %3$s · %4$s</string>
+    <string name="summary_set_chip_warmup">گرم‌کردن: %1$s · %2$s × %3$s</string>
+    <string name="summary_set_chip_skipped">ردشده</string>
+    <string name="summary_set_chip_pain">توقف به‌علت درد</string>
+    <string name="summary_back_home">بازگشت به خانه</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="cd_increase_weight">افزایش وزنه</string>
+    <string name="cd_decrease_weight">کاهش وزنه</string>
+    <string name="cd_increase_reps">افزایش تکرار</string>
+    <string name="cd_decrease_reps">کاهش تکرار</string>
+    <string name="cd_backspace">پاک کردن رقم آخر</string>
+
+    <!-- B3: Onboarding wizard -->
+    <string name="onb_step_counter">مرحلهٔ %1$s از %2$s</string>
+    <string name="onb_next">ادامه</string>
+    <string name="onb_back">قبلی</string>
+    <string name="onb_finish">ذخیره و ورود به خانه</string>
+
+    <string name="onb_disclaimer_title">خوش آمدی به بدن‌سازی</string>
+    <string name="onb_disclaimer_subtitle">اپ شخصی و کاملاً آفلاین برای اجرای دقیق ۴ جلسه تمرین در هفته</string>
+    <string name="onb_disclaimer_body">این اپ توصیهٔ پزشکی، تشخیص یا برنامهٔ توان‌بخشی نیست. همهٔ تمرین‌ها بدون تماس با کف باشگاه طراحی شده‌اند و اطلاعات سلامت فقط روی گوشی خودت می‌ماند.</string>
+    <string name="onb_disclaimer_checkbox">متوجه شدم؛ این اپ توصیهٔ پزشکی نیست.</string>
+    <string name="onb_restore_backup">بازیابی از پشتیبان</string>
+    <string name="onb_disclaimer_accept">تأیید و شروع راه‌اندازی</string>
+
+    <string name="onb_profile_title">هدف و شرایط تمرین</string>
+    <string name="onb_profile_subtitle">این موارد بعداً هر زمان قابل ویرایش‌اند و سابقهٔ تمرین را تغییر نمی‌دهند.</string>
+    <string name="onb_goal_label">هدف اصلی</string>
+    <string name="onb_goal_maintain">حفظ وزن</string>
+    <string name="onb_goal_change">تغییر وزن</string>
+    <string name="onb_goal_performance">بهبود عملکرد و قدرت</string>
+    <string name="onb_goal_muscle">تمرکز روی یک عضله</string>
+    <string name="onb_focus_muscle_label">عضلهٔ مورد تمرکز</string>
+    <string name="onb_age_label">سن (سال)</string>
+    <string name="onb_experience_label">سابقهٔ تمرین</string>
+    <string name="onb_exp_beginner">تازه‌کار</string>
+    <string name="onb_exp_intermediate">متوسط</string>
+    <string name="onb_exp_advanced">پیشرفته</string>
+    <string name="onb_duration_label">مدت معمول هر جلسه</string>
+    <string name="onb_duration_short_hint">کمتر از ۵۵ دقیقه نسخهٔ کوتاه را پیش‌فرض می‌کند.</string>
+    <string name="onb_duration_min">%1$s دقیقه</string>
+    <string name="onb_weight_optional_label">وزن بدن — اختیاری (کیلوگرم)</string>
+    <string name="onb_weight_optional_placeholder">مثلاً ۸۲٫۵ (می‌توانی خالی بگذاری)</string>
+    <string name="onb_weight_optional_note">اپ بدون وزن بدن هم کامل کار می‌کند و هیچ هدف غذایی از وزن نمی‌سازد.</string>
+
+    <string name="onb_health_title">غربالگری سلامت</string>
+    <string name="onb_health_subtitle">برای هر مورد یک گزینه انتخاب کن. اگر مطمئن نیستی، «نامشخص» را بزن؛ اپ جانب احتیاط را نگه می‌دارد.</string>
+    <string name="onb_health_progress">پاسخ‌داده‌شده: %1$s از %2$s</string>
+    <string name="onb_health_save_continue">ذخیرهٔ پاسخ‌ها و ادامه</string>
+    <string name="onb_health_remaining_button">%1$s پرسش بی‌پاسخ مانده — نمایش اولین پرسش</string>
+    <string name="onb_health_incomplete_hint">برای ادامه، به همهٔ موارد پاسخ بده.</string>
+    <string name="health_answer_yes">بله</string>
+    <string name="health_answer_no">نه</string>
+    <string name="health_answer_unknown">نامشخص</string>
+    <string name="health_section_red_flags">هشدارهای فوری (نیازمند تأیید پزشک)</string>
+    <string name="health_section_current">وضعیت فعلی درد و جراحی</string>
+    <string name="health_section_conditions">شرایط و سوابق مرتبط</string>
+    <string name="health_mark_remaining_no">هیچ‌کدام را ندارم (ثبت «نه» برای موارد خالی)</string>
+    <string name="health_q_current_pain">آیا هم‌اکنون دردی در مفصل یا عضله داری؟</string>
+    <string name="health_q_related_surgery">آیا سابقهٔ جراحی مرتبط با تمرین داری؟</string>
+
+    <!-- RedFlags (PRD 9.7) -->
+    <string name="redflag_chest_pain">درد یا فشار قفسهٔ سینه هنگام فعالیت</string>
+    <string name="redflag_fainting">غش یا سرگیجهٔ شدید هنگام فعالیت</string>
+    <string name="redflag_breathlessness">تنگی نفس غیرعادی با فعالیت سبک</string>
+    <string name="redflag_heart_disease">بیماری قلبی تشخیص‌داده‌شده بدون اجازهٔ تمرین</string>
+    <string name="redflag_advised_against">توصیهٔ قبلی پزشک به تمرین نکردن</string>
+    <string name="redflag_recent_surgery">جراحی در ۳ ماه اخیر بدون اجازهٔ تمرین</string>
+
+    <!-- HealthTags (PRD 9.7 & HLT-06) -->
+    <string name="healthtag_lower_back">مشکل کمر یا دیسک</string>
+    <string name="healthtag_neck">مشکل گردن</string>
+    <string name="healthtag_shoulder">مشکل شانه</string>
+    <string name="healthtag_knee">مشکل زانو</string>
+    <string name="healthtag_wrist_elbow">مشکل مچ دست یا آرنج</string>
+    <string name="healthtag_high_bp">فشار خون بالای تشخیص‌داده‌شده</string>
+    <string name="healthtag_hernia">فتق</string>
+    <string name="healthtag_pregnancy">بارداری</string>
+    <string name="healthtag_kidney">بیماری کلیه</string>
+    <string name="healthtag_diabetes">دیابت</string>
+    <string name="healthtag_glucose_med">داروی پایین‌آورندهٔ قند خون</string>
+    <string name="healthtag_eating_disorder">سابقهٔ اختلال خوردن</string>
+
+    <!-- B3: Equipment editor -->
+    <string name="onb_equipment_title">تجهیزات باشگاه و پلهٔ وزنه‌ها</string>
+    <string name="onb_equipment_subtitle">تجهیزاتی را که باشگاه ندارد خاموش کن تا از برنامه و جایگزین‌ها حذف شوند.</string>
+    <string name="equip_screen_title">تجهیزات باشگاه</string>
+    <string name="equip_dumbbell_mode_title">شیوهٔ نمایش و ورود دمبل</string>
+    <string name="equip_dumbbell_mode_note">رکوردها همیشه به‌ازای هر دست ذخیره می‌شوند؛ تغییر این گزینه سابقه را عوض نمی‌کند. حرکات تک‌دمبل همیشه وزن یک دمبل را نشان می‌دهند.</string>
+    <string name="equip_available">موجود</string>
+    <string name="equip_unavailable">ناموجود</string>
+    <string name="equip_step_summary">پلهٔ وزنه: %1$s کیلو</string>
+    <string name="equip_bar_summary">میله: %1$s کیلو</string>
+    <string name="equip_edit_steps">تنظیم پله</string>
+    <string name="equip_done_steps">بستن تنظیم</string>
+    <string name="equip_step_label">پلهٔ وزنه (کیلوگرم)</string>
+    <string name="equip_bar_label">وزن میله (کیلوگرم)</string>
+    <string name="equip_save_changes">ذخیرهٔ تجهیزات</string>
+
+    <!-- B3: Training style (ONB-08) -->
+    <string name="onb_style_title">الگوی تمرین</string>
+    <string name="onb_style_subtitle">تمرین با وزن بدن و ست خوشه‌ای مستقل از هم هستند؛ هر دو می‌توانند روشن یا خاموش باشند.</string>
+    <string name="onb_style_bw_title">حرکات وزن بدن (ایستاده و آویزان)</string>
+    <string name="onb_style_bw_desc">شامل بارفیکس، دیپ پارالل و بالاآوردن پا/زانو آویزان (با امکان کمک دستگاه یا وزنهٔ اضافه). اگر خاموش شود، جایگزین با دستگاه یا دمبل قرار می‌گیرد.</string>
+    <string name="onb_style_cluster_title">ست خوشه‌ای (۲+۲+۲)</string>
+    <string name="onb_style_cluster_desc">حرکت اصلی هر جلسه به‌صورت ۳ بخش دوتایی با ۲۰ ثانیه مکث کوتاه انجام می‌شود تا کیفیت هر تکرار بالا بماند. اگر خاموش شود، ۳ ست عادی می‌شود.</string>
+    <string name="onb_style_on">فعال</string>
+    <string name="onb_style_off">خاموش</string>
+
+    <!-- B3: Schedule (ONB-04) -->
+    <string name="onb_schedule_title">روزها و ساعت معمول تمرین</string>
+    <string name="onb_schedule_subtitle">این انتخاب فقط برای یادآوری است و ترتیب چرخشی جلسه‌ها را قفل نمی‌کند.</string>
+    <string name="onb_schedule_days_label">۴ روز ترجیحی هفته (%1$s روز انتخاب شده)</string>
+    <string name="onb_schedule_time_label">ساعت معمول تمرین</string>
+    <string name="onb_schedule_reschedule">امکان جابه‌جایی روز تمرین در همان هفته</string>
+    <string name="day_sat">شنبه</string>
+    <string name="day_sun">یک‌شنبه</string>
+    <string name="day_mon">دوشنبه</string>
+    <string name="day_tue">سه‌شنبه</string>
+    <string name="day_wed">چهارشنبه</string>
+    <string name="day_thu">پنج‌شنبه</string>
+    <string name="day_fri">جمعه</string>
+
+    <!-- B3: Closed-gate & Health management screens -->
+    <string name="health_screen_title">سلامت و محدودیت‌ها</string>
+    <string name="gate_blocked_title">اول ارزیابی پزشکی لازم است</string>
+    <string name="gate_blocked_body">به‌دلیل موارد زیر، ساخت برنامه و شروع جلسه فعلاً متوقف است. پیش از تمرین با پزشک مشورت کن و بعد از گرفتن اجازه، تاریخ آن را همین‌جا ثبت کن.</string>
+    <string name="gate_blocked_confirm_clearance">پزشک اجازهٔ تمرین داده (ثبت تاریخ امروز)</string>
+    <string name="gate_blocked_cleared_note">اجازهٔ پزشک در تاریخ %1$s ثبت شده است.</string>
+    <string name="gate_specialist_title">ثبت محدودیت حرکتی با نظر متخصص لازم است</string>
+    <string name="gate_specialist_body">نام یک بیماری یا شرط به‌تنهایی تعیین نمی‌کند کدام حرکت برایت امن است. تا وقتی محدودیت‌های حرکتی اعلام‌شده از سوی متخصص را ثبت نکنی، شروع تمرین بسته می‌ماند.</string>
+    <string name="gate_current_pain_blocked_title">به‌علت درد فعلی، شروع تمرین متوقف است</string>
+    <string name="gate_current_pain_blocked_body">چون الان درد داری، پیش از شروع تمرین وضعیتت را با پزشک یا فیزیوتراپیست بررسی کن و سپس محدودیت‌های حرکتی اعلام‌شده را ثبت کن.</string>
+    <string name="gate_surgery_blocked_body">به‌علت سابقهٔ جراحی مرتبط، پیش از شروع تمرین محدودیت‌های حرکتی را با نظر متخصص ثبت کن.</string>
+    <string name="gate_set_specialist_limits">ثبت محدودیت‌های حرکتی متخصص</string>
+    <string name="gate_edit_health_answers">ویرایش پاسخ‌های سلامت</string>
+    <string name="gate_open_equipment">بررسی تجهیزات باشگاه</string>
+
+    <string name="limits_section_title">محدودیت‌های حرکتی (فیلتر سخت)</string>
+    <string name="limits_section_desc">هر موردی را که انتخاب کنی، از برنامه، گرم‌کردن و همهٔ جایگزین‌ها حذف می‌شود. قانون بدون تماس با زمین همیشه فعال است.</string>
+    <string name="limits_source_label">منبع این محدودیت‌ها</string>
+    <string name="limits_source_owner">انتخاب خودم</string>
+    <string name="limits_source_specialist">اعلام‌شده از سوی متخصص</string>
+    <string name="limits_note_label">توضیح اختیاری (فقط برای یادآوری خودت)</string>
+    <string name="limits_note_placeholder">مثلاً نظر فیزیوتراپیست در مهر ۱۴۰۵</string>
+    <string name="limits_save">ذخیرهٔ محدودیت‌های حرکتی</string>
+    <string name="limits_saved_banner">محدودیت‌های حرکتی ذخیره شد و از جلسهٔ بعد اعمال می‌شود.</string>
+    <string name="health_status_open">وضعیت سلامت: مجاز به تمرین</string>
+    <string name="health_status_closed">وضعیت سلامت: شروع تمرین فعلاً بسته است</string>
+    <string name="health_tab_limits">محدودیت‌ها</string>
+    <string name="health_tab_questionnaire">پرسش‌نامه</string>
+
+    <!-- B3: Finished Home additions -->
+    <string name="home_nav_health">سلامت و محدودیت‌ها</string>
+    <string name="home_nav_equipment">تجهیزات باشگاه</string>
+    <string name="home_missed_day_muscles">عضله‌های معوق این جلسه: %1$s</string>
+    <string name="home_missed_day_action_full">امروز کامل انجامش می‌دهم</string>
+    <string name="home_missed_day_action_short">نسخهٔ کوتاه (~۲۵ دقیقه)</string>
+    <string name="home_history_count">جلسه‌های ثبت‌شده: %1$s</string>
+    <string name="home_style_summary">الگو: %1$s · دمبل: %2$s</string>
+    <string name="home_style_both">وزن بدن + خوشه‌ای</string>
+    <string name="home_style_bw_only">وزن بدن</string>
+    <string name="home_style_cluster_only">ست خوشه‌ای</string>
+    <string name="home_style_standard">ست‌های عادی</string>
+    <string name="home_open_health_btn">مرور سلامت و محدودیت‌ها</string>
+    <string name="home_open_equipment_btn">تنظیم تجهیزات باشگاه</string>
+
+    <!-- B5: Home navigation & backup reminder -->
+    <string name="home_nav_history">تاریخچه</string>
+    <string name="home_nav_settings">تنظیمات</string>
+    <string name="home_backup_reminder_title">یادآوری پشتیبان‌گیری</string>
+    <string name="home_backup_reminder_body">مدتی از آخرین نسخهٔ پشتیبان گذشته است. بهتر است یک نسخهٔ رمزشده روی گوشی یا درایو ذخیره کنی.</string>
+    <string name="home_backup_reminder_action">پشتیبان‌گیری</string>
+    <string name="home_update_available_title">نسخهٔ جدید آماده است: %1$s</string>
+    <string name="home_update_available_body">می‌توانی در بخش به‌روزرسانی توضیحات نسخه را ببینی و در صورت تمایل نصب کنی.</string>
+    <string name="home_update_available_action">مشاهده</string>
+
+    <!-- B5: Exercise Detail screen -->
+    <string name="exercise_detail_title">جزئیات حرکت</string>
+    <string name="exercise_detail_not_found">این حرکت در کاتالوگ پیدا نشد.</string>
+    <string name="exercise_detail_muscle_rep">%1$s · بازهٔ %2$s تا %3$s تکرار</string>
+    <string name="exercise_detail_cues_title">نکات اجرای صحیح</string>
+    <string name="exercise_detail_media_source_title">منبع انیمیشن</string>
+    <string name="exercise_detail_media_source_ready">ساخته‌شده برای همین اپ؛ فرم حرکت را هوش مصنوعی بررسی کرده، نه مربی.</string>
+    <string name="exercise_detail_media_source_draft">ساخته‌شده برای همین اپ؛ هنوز در انتظار بازبینی است.</string>
+    <string name="exercise_detail_media_placeholder">هنوز انیمیشن این حرکت آماده نشده است؛ فعلاً از نکات اجرا و لینک یوتیوب استفاده کن.</string>
+    <string name="exercise_detail_youtube_btn">جستجو و مشاهده در یوتیوب</string>
+    <string name="exercise_detail_tags_title">الزامات حرکتی</string>
+    <string name="exercise_detail_history_title">سابقهٔ آخرین ست‌ها</string>
+    <string name="exercise_detail_history_empty">هنوز ستی برای این حرکت ثبت نشده است.</string>
+    <string name="exercise_detail_open_hint">جزئیات</string>
+
+    <!-- B5: Session History screen -->
+    <string name="history_screen_title">تاریخچهٔ جلسه‌ها</string>
+    <string name="history_empty_title">هنوز جلسه‌ای تمام نشده</string>
+    <string name="history_empty_body">بعد از پایان اولین جلسه، جزئیات ست‌ها و رکوردهایت این‌جا نمایش داده می‌شود.</string>
+    <string name="history_status_completed">کامل</string>
+    <string name="history_status_incomplete">ناقص</string>
+    <string name="history_status_active">در حال انجام</string>
+    <string name="history_card_stats">%1$s از %2$s ست کاری · %3$s تکرار</string>
+    <string name="history_card_duration">%1$s دقیقه</string>
+    <string name="history_card_pain_badge">%1$s گزارش درد</string>
+    <string name="summary_back_history">بازگشت به تاریخچه</string>
+
+    <!-- B5: Settings screen -->
+    <string name="settings_screen_title">تنظیمات</string>
+    <string name="settings_section_timer">هشدارهای تایمر استراحت</string>
+    <string name="settings_sound_title">صدای پایان استراحت</string>
+    <string name="settings_sound_desc">پخش صدای کوتاه هنگام تمام شدن زمان استراحت.</string>
+    <string name="settings_vibration_title">لرزش پایان استراحت</string>
+    <string name="settings_vibration_desc">لرزش کوتاه گوشی در پایان استراحت و بین بخش‌های خوشه.</string>
+    <string name="settings_alerts_unavailable">تنظیمات صدای تایمر در این حالت فعال نیست.</string>
+    <string name="settings_section_training">ترجیحات تمرین</string>
+    <string name="settings_dumbbell_title">شیوهٔ ثبت دمبل</string>
+    <string name="settings_schedule_title">روزها و ساعت تمرین</string>
+    <string name="settings_schedule_edit">ویرایش برنامهٔ هفتگی</string>
+    <string name="settings_schedule_done">ذخیرهٔ برنامهٔ هفتگی</string>
+    <string name="settings_section_manage">مدیریت برنامه و داده‌ها</string>
+    <string name="settings_item_equipment_title">تجهیزات باشگاه</string>
+    <string name="settings_item_equipment_desc">روشن/خاموش کردن دستگاه‌ها و تنظیم پلهٔ وزنه‌ها</string>
+    <string name="settings_item_health_title">سلامت و محدودیت‌های حرکتی</string>
+    <string name="settings_item_health_desc">پرسش‌نامهٔ سلامت، اجازهٔ پزشک و محدودیت‌های سخت</string>
+    <string name="settings_item_backup_title">پشتیبان‌گیری و بازیابی</string>
+    <string name="settings_item_backup_desc">خروجی رمزشده (⁦.bsbak⁩) و بازگردانی امن اطلاعات</string>
+    <string name="settings_item_backup_due_badge">پشتیبان لازم است</string>
+    <string name="settings_item_updates_title">بررسی نسخهٔ جدید</string>
+    <string name="settings_item_updates_desc">دریافت مستقیم از body.levian.tech با بررسی SHA-256</string>
+    <string name="settings_section_appearance">ظاهر و نسخه</string>
+    <string name="settings_theme_follows_system">پوستهٔ روشن و تیره به‌طور خودکار از تنظیمات گوشی پیروی می‌کند.</string>
+    <string name="settings_version_label">نسخهٔ فعلی اپ: %1$s (کد %2$s)</string>
+    <string name="settings_saved_feedback">تنظیمات ذخیره شد.</string>
+
+    <!-- B5: Backup & Restore screen (BAK-01..BAK-07) -->
+    <string name="backup_screen_title">پشتیبان‌گیری و بازیابی</string>
+    <string name="backup_reminder_banner">بیش از ۷ جلسه از آخرین پشتیبان‌گیری گذشته است. بهتر است همین حالا یک نسخهٔ پشتیبان ذخیره کنی.</string>
+    <string name="backup_export_title">ساخت نسخهٔ پشتیبان رمزشده</string>
+    <string name="backup_password_label">رمز عبور پشتیبان</string>
+    <string name="backup_password_confirm_label">تکرار رمز عبور</string>
+    <string name="backup_password_show">نمایش رمز</string>
+    <string name="backup_password_hide">مخفی کردن رمز</string>
+    <string name="backup_include_photos">شامل عکس‌های بدن (در صورت وجود)</string>
+    <string name="backup_export_button">انتخاب محل ذخیره و ساخت پشتیبان</string>
+    <string name="backup_export_working">در حال رمزگذاری و ذخیره…</string>
+    <string name="backup_export_mismatch">دو رمز عبور واردشده با هم یکسان نیستند.</string>
+    <string name="backup_export_success_title">نسخهٔ پشتیبان با موفقیت ذخیره شد</string>
+    <string name="backup_info_summary">تاریخ: %1$s · %2$s جلسه · %3$s ست کاری انجام‌شده · %4$s عکس</string>
+    <string name="backup_restore_title">بازیابی از فایل پشتیبان (⁦.bsbak⁩)</string>
+    <string name="backup_restore_desc">ابتدا فایل پشتیبان و رمزش را بررسی می‌کنیم تا تعداد جلسه‌ها و تاریخ آن را ببینی؛ بدون تأیید نهایی هیچ داده‌ای جایگزین نمی‌شود.</string>
+    <string name="backup_pick_file_button">انتخاب فایل پشتیبان</string>
+    <string name="backup_file_selected">فایل انتخاب شد و آمادهٔ بررسی است.</string>
+    <string name="backup_restore_password_label">رمز عبور فایل پشتیبان</string>
+    <string name="backup_inspect_button">بررسی و پیش‌نمایش فایل</string>
+    <string name="backup_inspect_working">در حال رمزگشایی و بررسی فایل…</string>
+    <string name="backup_preview_title">پیش‌نمایش فایل پشتیبان معتبر است</string>
+    <string name="backup_preview_warning">با تأیید، همهٔ داده‌های فعلی این گوشی با این نسخه جایگزین می‌شوند. در صورت بروز خطا هیچ تغییری اعمال نمی‌شود.</string>
+    <string name="backup_preview_counts">تاریخ ساخت: %1$s\nجلسه‌ها: %2$s · ست‌های کاری انجام‌شده: %3$s · عکس‌ها: %4$s</string>
+    <string name="backup_confirm_restore_button">تأیید و بازیابی کامل داده‌ها</string>
+    <string name="backup_restore_working">در حال بازیابی داده‌ها…</string>
+    <string name="backup_restore_success_title">بازیابی با موفقیت انجام شد</string>
+    <string name="backup_picker_unavailable">پنجرهٔ انتخاب فایل روی این گوشی در دسترس نیست.</string>
+
+    <!-- BackupFailure messages (all 8 enum values) -->
+    <string name="backup_fail_wrong_password">رمز عبور اشتباه است یا فایل دست‌کاری شده است. داده‌های فعلی تغییری نکردند.</string>
+    <string name="backup_fail_corrupt">فایل پشتیبان خراب یا ناقص است و قابل خواندن نیست. داده‌های فعلی دست‌نخورده ماندند.</string>
+    <string name="backup_fail_newer_schema">این پشتیبان با نسخهٔ جدیدتری از اپ ساخته شده است. ابتدا اپ را به‌روزرسانی کن و سپس دوباره بازیابی را بزن.</string>
+    <string name="backup_fail_no_space">فضای خالی گوشی کافی نیست. کمی فضا آزاد کن و دوباره امتحان کن.</string>
+    <string name="backup_fail_file_unavailable">دسترسی به فایل ممکن نبود یا فایل دیگر وجود ندارد. دوباره فایل را انتخاب کن.</string>
+    <string name="backup_fail_empty_password">لطفاً یک رمز عبور غیرخالی وارد کن.</string>
+    <string name="backup_fail_preview_required">پیش از بازیابی باید ابتدا دکمهٔ «بررسی و پیش‌نمایش فایل» را بزنی تا محتوای پشتیبان تأیید شود.</string>
+    <string name="backup_fail_unavailable">سرویس پشتیبان‌گیری در حال حاضر در دسترس نیست.</string>
+
+    <!-- B5: Update screen (UPD-01..UPD-03) -->
+    <string name="update_screen_title">بررسی نسخهٔ جدید</string>
+    <string name="update_privacy_note">فقط آدرس امن body.levian.tech بررسی می‌شود و هیچ اطلاعات شخصی، شناسه یا دادهٔ سلامت ارسال نمی‌شود.</string>
+    <string name="update_auto_check_title">بررسی خودکار هنگام باز کردن اپ</string>
+    <string name="update_auto_check_desc">حداکثر روزی یک بار و بی‌سروصدا بررسی می‌کند آیا نسخهٔ جدیدی منتشر شده است.</string>
+    <string name="update_check_button">بررسی نسخهٔ جدید</string>
+    <string name="update_checking">در حال بررسی نسخهٔ جدید…</string>
+    <string name="update_uptodate_title">اپ به‌روز است</string>
+    <string name="update_uptodate_body">جدیدترین نسخهٔ بدن‌سازی روی گوشی تو نصب است.</string>
+    <string name="update_available_title">نسخهٔ جدید آماده است: %1$s</string>
+    <string name="update_available_meta">کد نسخه: %1$s · حجم: %2$s · تاریخ انتشار: %3$s</string>
+    <string name="update_available_notes_label">تغییرات این نسخه</string>
+    <string name="update_download_button">دانلود نسخهٔ جدید</string>
+    <string name="update_downloading">در حال دانلود و بررسی سلامت فایل…</string>
+    <string name="update_offline_title">اتصال اینترنت برقرار نیست</string>
+    <string name="update_offline_body">اپ به‌صورت آفلاین بدون مشکل کار می‌کند. هر زمان به اینترنت وصل شدی می‌توانی دوباره بررسی کنی.</string>
+    <string name="update_verified_title">فایل نصب آماده است</string>
+    <string name="update_verified_body">فایل دانلود شد و سلامت آن تأیید شد. برای ادامه دکمهٔ نصب را بزن.</string>
+    <string name="update_install_button">نصب نسخهٔ جدید</string>
+    <string name="update_installing">در حال باز کردن نصب‌کننده…</string>
+    <string name="update_permission_required_title">اجازهٔ نصب از این اپ لازم است</string>
+    <string name="update_permission_required_body">در تنظیمات اندروید اجازهٔ نصب از این برنامه را روشن کن و سپس به همین صفحه برگرد.</string>
+    <string name="update_open_install_settings">باز کردن تنظیمات اجازهٔ نصب</string>
+    <string name="update_open_settings_failed">باز کردن صفحهٔ تنظیمات روی این گوشی ممکن نبود. از تنظیمات گوشی اجازهٔ نصب را فعال کن.</string>
+    <string name="update_installer_opened">نصب‌کنندهٔ گوشی باز شد؛ برای تکمیل، تأیید نهایی را بزن.</string>
+    <string name="update_installer_permission_required">ابتدا باید در تنظیمات گوشی اجازهٔ نصب از این اپ را فعال کنی.</string>
+    <string name="update_installer_invalid_apk">فایل نصب معتبر نبود و حذف شد. لطفاً دوباره دانلود کن.</string>
+    <string name="update_installer_unavailable">باز کردن نصب‌کننده در این گوشی ممکن نبود.</string>
+    <string name="update_hash_mismatch_title">سلامت فایل تأیید نشد</string>
+    <string name="update_hash_mismatch_body">فایل دانلودشده با نسخهٔ اصلی مطابقت نداشت؛ فایل حذف شد و نصب انجام نشد.</string>
+
+    <!-- UpdateFailure messages (all 8 enum values) -->
+    <string name="update_fail_network">خطا در ارتباط با سرور. اتصال اینترنت را بررسی کن و دوباره تلاش کن.</string>
+    <string name="update_fail_invalid_manifest">اطلاعات نسخهٔ دریافت‌شده معتبر نبود. کمی بعد دوباره بررسی کن.</string>
+    <string name="update_fail_untrusted_url">نشانی فایل از دامنهٔ مجاز نبود و به‌دلیل امنیت متوقف شد.</string>
+    <string name="update_fail_insufficient_space">فضای خالی گوشی برای دانلود فایل نصب کافی نیست.</string>
+    <string name="update_fail_incomplete_download">دانلود فایل نیمه‌کاره ماند. دوباره دکمهٔ دانلود را بزن.</string>
+    <string name="update_fail_unavailable">به‌روزرسانی خودکار در حال حاضر در دسترس نیست.</string>
+    <string name="update_fail_invalid_apk">فایل نصب دریافت‌شده معتبر نیست یا با نسخهٔ فعلی همخوانی ندارد.</string>
+    <string name="update_fail_incompatible_sdk">این نسخه به اندروید جدیدتری نیاز دارد و روی گوشی تو قابل نصب نیست.</string>
 </resources>

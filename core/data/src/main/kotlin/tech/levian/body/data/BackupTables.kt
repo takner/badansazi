@@ -48,9 +48,12 @@ internal fun writeTable(db: SupportSQLiteDatabase, table: String, output: Output
     return count
 }
 
-internal fun readTable(db: SupportSQLiteDatabase, table: String, input: InputStream): Int {
-    val columns = db.columns(table)
-    val insert = "INSERT INTO `$table` VALUES (" + columns.joinToString(",") { "?" } + ")"
+internal fun readTable(db: SupportSQLiteDatabase, table: String, input: InputStream, version: Int): Int {
+    val columns = db.columns(table).filterNot {
+        version < 3 && table == "ActiveCursor" && it.name in setOf("timerStartedAt", "previousTimerStartedAt")
+    }
+    val names = columns.joinToString(",") { it.name }
+    val insert = "INSERT INTO `$table` ($names) VALUES (" + columns.joinToString(",") { "?" } + ")"
     val reader = JsonReader(input.reader(Charsets.UTF_8))
     reader.beginArray()
     reader.beginArray()

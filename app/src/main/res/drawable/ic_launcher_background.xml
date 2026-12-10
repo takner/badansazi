@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#161A1F"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle structural framing band -->
+    <path
+        android:fillColor="#1F252C"
+        android:pathData="M0,78h108v30h-108z" />
+    <path
+        android:fillColor="#2A313B"
+        android:pathData="M0,77h108v1.5h-108z" />
+</vector>

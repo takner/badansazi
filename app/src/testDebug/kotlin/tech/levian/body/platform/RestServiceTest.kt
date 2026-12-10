@@ -28,7 +28,7 @@ class RestServiceTest {
     private val app = RuntimeEnvironment.getApplication() as GymApplication
     private val notificationManager = app.getSystemService(NotificationManager::class.java)
     private val alarms = Shadows.shadowOf(app.getSystemService(AlarmManager::class.java))
-    private val running = TimerState.Running(TimerKind.CLUSTER_INTRA, Instant.now().plusSeconds(20))
+    private val running = TimerState.Running(TimerKind.CLUSTER_INTRA, Instant.now().plusSeconds(20), Instant.now())
     private val source = object : RestTimer {
         override val state = MutableStateFlow<TimerState>(TimerState.Idle)
         override suspend fun adjust(seconds: Int) {}

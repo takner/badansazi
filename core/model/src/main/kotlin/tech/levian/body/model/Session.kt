@@ -16,7 +16,9 @@ data class SetPosition(
 
 sealed interface TimerState {
     data object Idle : TimerState
-    data class Running(val kind: TimerKind, val endsAt: Instant) : TimerState
+    data class Running(val kind: TimerKind, val endsAt: Instant, val startedAt: Instant) : TimerState {
+        val totalSeconds get() = java.time.Duration.between(startedAt, endsAt).seconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+    }
     data class Finished(val kind: TimerKind) : TimerState
 }
 
@@ -33,6 +35,10 @@ data class SetRecord(
     val estimatedRir: Int?, val status: SetStatus, val loggedAt: Instant,
 )
 
+fun SetRecord.isWorkingSetOf(slot: PlannedSlot): Boolean =
+    status == SetStatus.DONE && !position.isWarmup && exerciseId == slot.exercise.id &&
+        equipmentId == slot.equipmentId && loadType == slot.exercise.loadType
+
 data class ActiveSession(
     val id: Long, val startedAt: Instant, val preview: SessionPreview,
     /** Null when the plan is exhausted. The summary can still be edited before finish. */
@@ -44,6 +50,9 @@ data class ActiveSession(
     val awaitingPainDecision: Boolean,
     val resumeConfirmationRequired: Boolean = false,
 ) {
+    val doneWorkSets get() = records.count { !it.position.isWarmup && it.status == SetStatus.DONE }
+    val plannedWorkSets get() = preview.slots.sumOf { it.plannedSets }
+    val hasUnfinishedWork get() = doneWorkSets < plannedWorkSets
     val currentSlot get() = preview.slots.firstOrNull { it.order == position?.slotOrder }
 }
 

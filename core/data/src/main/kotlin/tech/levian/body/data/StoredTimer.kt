@@ -10,14 +10,14 @@ import tech.levian.body.model.TimerState
 
 internal class StoredTimer(private val store: GymStore) : RestTimer {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    override val state = with(store) { dao.watchCursor().recoverReads() }.map { it?.timerKind to it?.endsAt }.distinctUntilChanged()
-        .transformLatest { (kind, end) ->
-            if (kind == null || end == null) {
+    override val state = with(store) { dao.watchCursor().recoverReads() }.map { Triple(it?.timerKind, it?.endsAt, it?.timerStartedAt) }.distinctUntilChanged()
+        .transformLatest { (kind, end, start) ->
+            if (kind == null || end == null || start == null) {
                 emit(TimerState.Idle)
             } else {
                 val deadline = Instant.parse(end)
                 if (deadline > store.clock.instant()) {
-                    emit(TimerState.Running(kind, deadline))
+                    emit(TimerState.Running(kind, deadline, Instant.parse(start)))
                     while (deadline > store.clock.instant()) {
                         delay(Duration.between(store.clock.instant(), deadline).toMillis().coerceIn(1, 1000))
                     }
@@ -35,6 +35,6 @@ internal class StoredTimer(private val store: GymStore) : RestTimer {
     }
     override suspend fun skip() = store.guardedTransaction(StorageAction.TIMER, Unit) {
         val cursor = store.dao.cursor() ?: return@guardedTransaction
-        store.dao.update(cursor.withoutUndo().copy(endsAt = null, timerKind = null))
+        store.dao.update(cursor.withoutUndo().copy(endsAt = null, timerKind = null, timerStartedAt = null))
     }
 }

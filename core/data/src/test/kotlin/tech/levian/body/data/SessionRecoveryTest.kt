@@ -144,7 +144,7 @@ class SessionRecoveryTest {
         gym.timer.skip()
         val middle = part()
         val before = session()
-        val deadline = TimerState.Running(TimerKind.CLUSTER_INTRA, clock.instant().plusSeconds(20))
+        val deadline = TimerState.Running(TimerKind.CLUSTER_INTRA, clock.instant().plusSeconds(20), clock.instant())
         db.close()
         open()
         assertEquals(before, session())
@@ -154,7 +154,7 @@ class SessionRecoveryTest {
         val last = position()
         assertEquals(LogResult.Saved(last), gym.finishCluster(last, 40000, 1, SetRating.OK))
         assertEquals(listOf(2, 2, 1), session().records.last().reps)
-        assertEquals(TimerState.Running(TimerKind.CLUSTER_INTER, clock.instant().plusSeconds(150)), gym.timer.state.first())
+        assertEquals(TimerState.Running(TimerKind.CLUSTER_INTER, clock.instant().plusSeconds(150), clock.instant()), gym.timer.state.first())
         db.close()
         open()
         assertEquals(LogResult.Saved(last), gym.undo(last))
@@ -170,7 +170,7 @@ class SessionRecoveryTest {
         gym.timer.adjust(30)
         db.close()
         open(Clock.offset(clock, Duration.ofSeconds(70)))
-        assertEquals(TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(90)), gym.timer.state.first())
+        assertEquals(TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(90), clock.instant()), gym.timer.state.first())
         gym.timer.adjust(-30)
         assertEquals(TimerState.Finished(TimerKind.REST), gym.timer.state.first())
         assertNull(session().undoPosition)
@@ -179,6 +179,26 @@ class SessionRecoveryTest {
         open(Clock.offset(clock, Duration.ofSeconds(80)))
         assertEquals(TimerState.Idle, gym.timer.state.first())
         assertEquals(1, session().records.size)
+    }
+
+    @Test fun adjustedRestKeepsItsOriginalStartAfterReopening() = runBlocking {
+        val at = position()
+        gym.logWarmup(at, 10000, 8)
+        assertEquals(60, (gym.timer.state.first() as TimerState.Running).totalSeconds)
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(15)))
+        gym.timer.adjust(30)
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(30)))
+        val extended = gym.timer.state.first() as TimerState.Running
+        assertEquals(90, extended.totalSeconds)
+        assertEquals(clock.instant(), extended.startedAt)
+        gym.timer.adjust(-30)
+        db.close()
+        open(Clock.offset(clock, Duration.ofSeconds(45)))
+        val shortened = gym.timer.state.first() as TimerState.Running
+        assertEquals(60, shortened.totalSeconds)
+        assertEquals(clock.instant().plusSeconds(60), shortened.endsAt)
     }
 
     @Test fun expiredDeadlineAndResumePromptUseTheReopenedClock() = runBlocking {
@@ -213,6 +233,56 @@ class SessionRecoveryTest {
         gym.timer.skip()
         val last = position()
         assertEquals(LogResult.Saved(last), gym.finishCluster(last, 40000, 1, SetRating.OK))
+    }
+
+    @Test fun recoveredTargetsFollowWorkingRecordsThroughUndoEditDeleteAndSwap() = runBlocking {
+        warmup()
+        assertNull(session().target!!.loadGrams)
+        cluster()
+        val last = session().records.last()
+        assertEquals(40000, session().target!!.loadGrams)
+        assertEquals(LogResult.Saved(last.position), gym.undo(last.position))
+        assertEquals(0, session().doneWorkSets)
+        assertEquals(40000, session().target!!.loadGrams) // The unfinished cluster keeps its load.
+        assertEquals(LogResult.Saved(last.position), gym.finishCluster(last.position, 40000, 1, SetRating.OK))
+        val first = session().records.last()
+        gym.timer.skip()
+        cluster()
+        val second = session().records.last()
+        assertEquals(LogResult.Saved(second.position), gym.editSet(second.id, 42500, listOf(1, 1, 1), SetRating.OK))
+        db.close()
+        open()
+        val next = session().target!!
+        assertEquals(42500, next.loadGrams)
+        assertEquals(2, next.reps)
+        assertEquals(ReasonCode.PREVIOUS_SET_THIS_SESSION, next.reason.code)
+        assertEquals(LogResult.Saved(second.position), gym.deleteSet(second.id))
+        assertEquals(first.loadGrams, session().target!!.loadGrams)
+        val at = position()
+        val replacement = gym.substitutes(SessionType.UPPER_A, at.slotOrder).first()
+        assertEquals(LogResult.Saved(at), gym.swap(at, replacement.id))
+        assertEquals(replacement.id, session().currentSlot!!.exercise.id)
+        assertNull(session().target!!.loadGrams)
+    }
+
+    @Test fun earlyFinishAfterReopeningCountsOnlyCompletedWorkAndPreservesPartialCluster() = runBlocking {
+        warmup()
+        cluster()
+        gym.timer.skip()
+        part()
+        db.close()
+        open()
+        val active = session()
+        assertTrue(active.doneWorkSets < active.plannedWorkSets)
+        assertEquals(1, active.doneWorkSets)
+        val summary = requireNotNull(gym.finish())
+        db.close()
+        open()
+        assertNull(gym.active.first())
+        assertEquals(summary, gym.sessions.first().single())
+        assertEquals(active.plannedWorkSets, summary.plannedWorkSets)
+        assertEquals(1, summary.doneWorkSets)
+        assertEquals(listOf(2), summary.unfinishedCluster!!.reps)
     }
 
     @Test fun editedTotalsAndCompletionAtHalfSurviveRestartAndAdvanceCycleOnlyOnce() = runBlocking {
@@ -276,6 +346,12 @@ class SessionRecoveryTest {
         assertEquals(LogResult.Saved(at), gym.logSet(at, 21000, 8, SetRating.OK))
         val id = session().records.last().id
         assertEquals(LogResult.Saved(at), gym.editSet(id, 22000, listOf(9), SetRating.EASY))
+        gym.timer.skip()
+        val second = position()
+        assertEquals(LogResult.Saved(second), gym.logSet(second, 30000, 7, SetRating.OK))
+        assertEquals(30000, session().target!!.loadGrams)
+        assertEquals(LogResult.Saved(second), gym.undo(second))
+        assertEquals(22000, session().target!!.loadGrams)
         gym.finish()
         gym.start(SessionVariant.SHORT, emptyMap())
         warmup()

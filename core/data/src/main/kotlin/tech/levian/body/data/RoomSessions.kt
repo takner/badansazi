@@ -23,7 +23,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val lastActivity = maxOf(started, records.maxOfOrNull { it.loggedAt } ?: started,
             events.maxOfOrNull { it.createdAt } ?: started)
         return ActiveSession(workout.id, started, plan, cursor.position?.unpack(),
-            store.target(cursor, plan), records, events,
+            store.target(cursor, plan, records), records, events,
             cursor.pendingReps?.unpack() ?: emptyList(), cursor.undoToken?.unpack(), cursor.awaitingPain,
             clock.instant() >= lastActivity.plus(EngineConfig.resumeConfirmationAfter))
     }
@@ -145,6 +145,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             dao.update(cursor.copy(position = advance(at, slot, plan)?.pack(),
                 pendingReps = parts.pack().takeIf { action == Action.PART }, pendingLoad = grams.takeIf { action == Action.PART },
                 timerKind = kind, endsAt = now.plusSeconds(seconds.toLong()).toString(),
+                timerStartedAt = now.toString(), previousTimerStartedAt = cursor.timerStartedAt,
                 undoToken = token, previousTimerKind = cursor.timerKind, previousEndsAt = cursor.endsAt,
                 previousPendingLoad = cursor.pendingLoad, previousPendingReps = cursor.pendingReps))
             LogResult.Saved(at)
@@ -158,6 +159,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         dao.undoSet(at.sessionId, token)
         dao.forget(at.sessionId, token)
         dao.update(cursor.withoutUndo().copy(position = token, timerKind = cursor.previousTimerKind,
+            timerStartedAt = cursor.previousTimerStartedAt,
             endsAt = cursor.previousEndsAt, pendingReps = cursor.previousPendingReps, pendingLoad = cursor.previousPendingLoad))
         LogResult.Saved(at)
     }

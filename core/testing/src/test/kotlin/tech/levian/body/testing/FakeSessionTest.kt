@@ -47,7 +47,7 @@ class FakeSessionTest {
                             else app.session.logClusterPart(at, 50000, actual)
                         assertEquals(LogResult.Saved(at), result)
                         val kind = if (part == pattern.lastIndex) TimerKind.CLUSTER_INTER else TimerKind.CLUSTER_INTRA
-                        assertEquals(TimerState.Running(kind, clock.instant().plusSeconds(if (part == 2) 150 else 20)), app.timer.state.first())
+                        assertEquals(TimerState.Running(kind, clock.instant().plusSeconds(if (part == 2) 150 else 20), clock.instant()), app.timer.state.first())
                         app.timer.skip()
                     }
                 } else {
@@ -55,7 +55,7 @@ class FakeSessionTest {
                     assertEquals(slot.order, at.slotOrder)
                     val target = requireNotNull(app.active().target)
                     assertEquals(LogResult.Saved(at), app.session.logSet(at, requireNotNull(target.loadGrams), target.reps, SetRating.OK))
-                    assertEquals(TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(slot.restSeconds.toLong())), app.timer.state.first())
+                    assertEquals(TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(slot.restSeconds.toLong()), clock.instant()), app.timer.state.first())
                     app.timer.skip()
                 }
             }
@@ -86,7 +86,7 @@ class FakeSessionTest {
         val next = app.position()
         assertEquals(LogResult.Failed(LogFailure.REST_RUNNING), app.session.finishCluster(next, 50000, 1, SetRating.OK))
         app.timer.adjust(30)
-        assertEquals(TimerState.Running(TimerKind.CLUSTER_INTRA, clock.instant().plusSeconds(50)), app.timer.state.first())
+        assertEquals(TimerState.Running(TimerKind.CLUSTER_INTRA, clock.instant().plusSeconds(50), clock.instant()), app.timer.state.first())
         assertEquals(LogResult.Saved(at), app.session.undo(at))
         assertEquals(at, app.position())
         assertEquals(listOf(2), app.active().pendingClusterReps)

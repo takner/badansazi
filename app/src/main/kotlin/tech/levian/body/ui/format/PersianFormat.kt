@@ -1,0 +1,595 @@
+package tech.levian.body.ui.format
+
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import tech.levian.body.R
+import tech.levian.body.contract.StorageAction
+import tech.levian.body.model.*
+
+private val PERSIAN_DIGITS = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
+private const val LRI = "\u2066" // Left-to-Right Isolate
+private const val PDI = "\u2069" // Pop Directional Isolate
+
+/** Converts Latin and Arabic-Indic digits to Persian digits and '.' to Persian decimal separator '٫'. */
+fun toPersianDigits(input: String): String = buildString(input.length) {
+    for (ch in input) {
+        when (ch) {
+            in '0'..'9' -> append(PERSIAN_DIGITS[ch - '0'])
+            in '\u0660'..'\u0669' -> append(PERSIAN_DIGITS[ch - '\u0660'])
+            '.' -> append('٫')
+            '-' -> append('−')
+            else -> append(ch)
+        }
+    }
+}
+
+/** Normalizes Persian/Arabic digits, decimal separators and minus signs to ASCII for numeric parsing. */
+fun toLatinDigits(input: String): String = buildString(input.length) {
+    for (ch in input) {
+        when (ch) {
+            in '\u06F0'..'\u06F9' -> append(('0'.code + (ch - '\u06F0')).toChar())
+            in '\u0660'..'\u0669' -> append(('0'.code + (ch - '\u0660')).toChar())
+            '٫', '،', ',', '/' -> append('.')
+            '−', '–', '—' -> append('-')
+            else -> append(ch)
+        }
+    }
+}
+
+fun formatPersianInt(value: Int): String {
+    val raw = if (value < 0) "$LRI-${abs(value)}$PDI" else value.toString()
+    return toPersianDigits(raw)
+}
+
+/**
+ * Formats integer grams into Persian kilograms without trailing zeros (e.g. 22500 -> "۲۲٫۵", 50000 -> "۵۰").
+ * Uses LRI/PDI when signed so signs never flip in RTL text.
+ */
+fun formatWeightKg(grams: Int, showPlusSign: Boolean = false): String {
+    val absGrams = abs(grams)
+    val whole = absGrams / 1000
+    val rem = absGrams % 1000
+    val number = if (rem == 0) {
+        whole.toString()
+    } else {
+        val frac = rem.toString().padStart(3, '0').trimEnd('0')
+        "$whole.$frac"
+    }
+    val signed = when {
+        grams < 0 -> "$LRI-$number$PDI"
+        grams > 0 && showPlusSign -> "$LRI+$number$PDI"
+        else -> number
+    }
+    return toPersianDigits(signed)
+}
+
+/**
+ * Converts stored grams into displayed grams according to DumbbellEntryMode (ONB-03).
+ * Single-dumbbell lifts (implementCount == 1) always display one dumbbell in both modes.
+ */
+fun displayGramsForMode(
+    storedGrams: Int,
+    loadType: LoadType,
+    implementCount: Int,
+    dumbbellMode: DumbbellEntryMode,
+): Int {
+    return if (loadType == LoadType.PER_HAND && implementCount >= 2 && dumbbellMode == DumbbellEntryMode.BOTH_HANDS) {
+        storedGrams * 2
+    } else {
+        storedGrams
+    }
+}
+
+/** Converts user-entered display grams back into storage grams (always per hand for dumbbells). */
+fun storageGramsFromDisplay(
+    displayGrams: Int,
+    loadType: LoadType,
+    implementCount: Int,
+    dumbbellMode: DumbbellEntryMode,
+): Int {
+    return if (loadType == LoadType.PER_HAND && implementCount >= 2 && dumbbellMode == DumbbellEntryMode.BOTH_HANDS) {
+        (displayGrams / 2.0).roundToInt()
+    } else {
+        displayGrams
+    }
+}
+
+/**
+ * Parses user weight input in kg (Persian or Latin digits, optional sign for bodyweight) into integer grams.
+ * Returns null for empty or invalid strings.
+ */
+fun parseWeightInputToGrams(input: String, allowNegative: Boolean = false): Int? {
+    val cleaned = toLatinDigits(input).trim().replace(" ", "")
+    if (cleaned.isEmpty() || cleaned == "-" || cleaned == "+" || cleaned == ".") return null
+    val kg = cleaned.toDoubleOrNull() ?: return null
+    if (!kg.isFinite()) return null
+    if (!allowNegative && kg < 0.0) return null
+    val grams = (kg * 1000.0).roundToInt()
+    if (abs(grams) > 1_000_000) return null // 1000 kg sanity bound
+    return grams
+}
+
+/** Formats countdown seconds as LTR-isolated Persian MM:SS (e.g. "۰۱:۳۰") so digits never mirror. */
+fun formatDurationMmSs(totalSeconds: Int): String {
+    val clamped = totalSeconds.coerceAtLeast(0)
+    val mins = clamped / 60
+    val secs = clamped % 60
+    val raw = "%02d:%02d".format(mins, secs)
+    return "$LRI${toPersianDigits(raw)}$PDI"
+}
+
+/** Formats cluster reps like [2, 2, 1] as "۲+۲+۱" in LTR order so part 1..3 never mirror. */
+fun formatClusterReps(parts: List<Int>): String {
+    val joined = parts.joinToString("+") { it.toString() }
+    return "$LRI${toPersianDigits(joined)}$PDI"
+}
+
+/** Formats a signed step badge like "+۲٫۵" or "−۲٫۵" in LTR isolation. */
+fun formatStepDelta(deltaGrams: Int, positive: Boolean): String {
+    val prefix = if (positive) "+" else "-"
+    return "$LRI${toPersianDigits(prefix + formatWeightKg(abs(deltaGrams)))}$PDI"
+}
+
+/** Resolves the mandatory SES-06 LoadType label for any weight display. */
+fun formatLoadTypeLabel(
+    context: Context,
+    loadType: LoadType,
+    grams: Int? = null,
+    implementCount: Int = 2,
+    dumbbellMode: DumbbellEntryMode = DumbbellEntryMode.PER_HAND,
+    barWeightGrams: Int? = null,
+): String = when (loadType) {
+    LoadType.PER_HAND -> when {
+        implementCount == 1 -> context.getString(R.string.load_single_dumbbell)
+        dumbbellMode == DumbbellEntryMode.BOTH_HANDS -> context.getString(R.string.load_both_hands)
+        else -> context.getString(R.string.load_per_hand)
+    }
+    LoadType.TOTAL -> if (barWeightGrams != null && barWeightGrams > 0) {
+        context.getString(R.string.load_total_with_bar, formatWeightKg(barWeightGrams))
+    } else {
+        context.getString(R.string.load_total)
+    }
+    LoadType.PLATES_ADDED -> context.getString(R.string.load_plates_added)
+    LoadType.MACHINE_STACK -> context.getString(R.string.load_machine_stack)
+    LoadType.BODYWEIGHT -> when {
+        grams == null || grams == 0 -> context.getString(R.string.load_bodyweight)
+        grams > 0 -> context.getString(R.string.load_bodyweight_extra)
+        else -> context.getString(R.string.load_bodyweight_assist)
+    }
+}
+
+@Composable
+fun loadTypeLabel(
+    loadType: LoadType,
+    grams: Int? = null,
+    implementCount: Int = 2,
+    dumbbellMode: DumbbellEntryMode = DumbbellEntryMode.PER_HAND,
+    barWeightGrams: Int? = null,
+): String = when (loadType) {
+    LoadType.PER_HAND -> when {
+        implementCount == 1 -> stringResource(R.string.load_single_dumbbell)
+        dumbbellMode == DumbbellEntryMode.BOTH_HANDS -> stringResource(R.string.load_both_hands)
+        else -> stringResource(R.string.load_per_hand)
+    }
+    LoadType.TOTAL -> if (barWeightGrams != null && barWeightGrams > 0) {
+        stringResource(R.string.load_total_with_bar, formatWeightKg(barWeightGrams))
+    } else {
+        stringResource(R.string.load_total)
+    }
+    LoadType.PLATES_ADDED -> stringResource(R.string.load_plates_added)
+    LoadType.MACHINE_STACK -> stringResource(R.string.load_machine_stack)
+    LoadType.BODYWEIGHT -> when {
+        grams == null || grams == 0 -> stringResource(R.string.load_bodyweight)
+        grams > 0 -> stringResource(R.string.load_bodyweight_extra)
+        else -> stringResource(R.string.load_bodyweight_assist)
+    }
+}
+
+@Composable
+fun shortLoadTypeLabel(
+    loadType: LoadType,
+    grams: Int? = null,
+    implementCount: Int = 2,
+    dumbbellMode: DumbbellEntryMode = DumbbellEntryMode.PER_HAND,
+): String = when (loadType) {
+    LoadType.PER_HAND -> when {
+        implementCount == 1 -> stringResource(R.string.load_single_dumbbell)
+        dumbbellMode == DumbbellEntryMode.BOTH_HANDS -> stringResource(R.string.load_both_hands)
+        else -> stringResource(R.string.load_per_hand)
+    }
+    LoadType.TOTAL -> stringResource(R.string.load_total_short)
+    LoadType.PLATES_ADDED -> stringResource(R.string.load_plates_added_short)
+    LoadType.MACHINE_STACK -> stringResource(R.string.load_machine_stack_short)
+    LoadType.BODYWEIGHT -> when {
+        grams == null || grams == 0 -> stringResource(R.string.load_bodyweight)
+        grams > 0 -> stringResource(R.string.load_bodyweight_extra_short)
+        else -> stringResource(R.string.load_bodyweight_assist_short)
+    }
+}
+
+@StringRes
+fun WarmupActivity.labelRes(): Int = when (this) {
+    WarmupActivity.TREADMILL_WALK -> R.string.warmup_activity_treadmill
+    WarmupActivity.STATIONARY_BIKE -> R.string.warmup_activity_bike
+    WarmupActivity.STANDING_MARCH -> R.string.warmup_activity_march
+}
+
+@StringRes
+fun SessionType.labelRes(): Int = when (this) {
+    SessionType.UPPER_A -> R.string.session_type_upper_a
+    SessionType.LOWER_A -> R.string.session_type_lower_a
+    SessionType.UPPER_B -> R.string.session_type_upper_b
+    SessionType.LOWER_B -> R.string.session_type_lower_b
+}
+
+@StringRes
+fun SessionVariant.labelRes(): Int = when (this) {
+    SessionVariant.FULL -> R.string.session_variant_full
+    SessionVariant.SHORT -> R.string.session_variant_short
+}
+
+@StringRes
+fun Muscle.labelRes(): Int = when (this) {
+    Muscle.CHEST -> R.string.muscle_chest
+    Muscle.BACK -> R.string.muscle_back
+    Muscle.SHOULDERS -> R.string.muscle_shoulders
+    Muscle.BICEPS -> R.string.muscle_biceps
+    Muscle.TRICEPS -> R.string.muscle_triceps
+    Muscle.QUADS -> R.string.muscle_quads
+    Muscle.HAMSTRINGS -> R.string.muscle_hamstrings
+    Muscle.GLUTES -> R.string.muscle_glutes
+    Muscle.CALVES -> R.string.muscle_calves
+    Muscle.CORE -> R.string.muscle_core
+}
+
+@StringRes
+fun BodyArea.labelRes(): Int = when (this) {
+    BodyArea.NECK -> R.string.area_neck
+    BodyArea.SHOULDER -> R.string.area_shoulder
+    BodyArea.ELBOW -> R.string.area_elbow
+    BodyArea.WRIST -> R.string.area_wrist
+    BodyArea.CHEST -> R.string.area_chest
+    BodyArea.UPPER_BACK -> R.string.area_upper_back
+    BodyArea.LOWER_BACK -> R.string.area_lower_back
+    BodyArea.HIP -> R.string.area_hip
+    BodyArea.KNEE -> R.string.area_knee
+    BodyArea.ANKLE -> R.string.area_ankle
+    BodyArea.OTHER -> R.string.area_other
+}
+
+@StringRes
+fun BioTag.labelRes(): Int = when (this) {
+    BioTag.AXIAL -> R.string.biotag_axial
+    BioTag.OVERHEAD -> R.string.biotag_overhead
+    BioTag.DEEP_KNEE -> R.string.biotag_deep_knee
+    BioTag.HIP_HINGE -> R.string.biotag_hip_hinge
+    BioTag.GRIP -> R.string.biotag_grip
+    BioTag.SHOULDER_EXTENSION -> R.string.biotag_shoulder_extension
+    BioTag.HIGH_BRACING -> R.string.biotag_high_bracing
+    BioTag.SPINAL_FLEXION -> R.string.biotag_spinal_flexion
+    BioTag.FLOOR_CONTACT -> R.string.biotag_floor_contact
+}
+
+@StringRes
+fun BioTag.exampleRes(): Int = when (this) {
+    BioTag.AXIAL -> R.string.biotag_axial_example
+    BioTag.OVERHEAD -> R.string.biotag_overhead_example
+    BioTag.DEEP_KNEE -> R.string.biotag_deep_knee_example
+    BioTag.HIP_HINGE -> R.string.biotag_hip_hinge_example
+    BioTag.GRIP -> R.string.biotag_grip_example
+    BioTag.SHOULDER_EXTENSION -> R.string.biotag_shoulder_extension_example
+    BioTag.HIGH_BRACING -> R.string.biotag_high_bracing_example
+    BioTag.SPINAL_FLEXION -> R.string.biotag_spinal_flexion_example
+    BioTag.FLOOR_CONTACT -> R.string.biotag_floor_contact_example
+}
+
+@StringRes
+fun SetRating.labelRes(): Int = when (this) {
+    SetRating.EASY -> R.string.rating_easy
+    SetRating.OK -> R.string.rating_ok
+    SetRating.HARD -> R.string.rating_hard
+}
+
+@StringRes
+fun TimerKind.labelRes(): Int = when (this) {
+    TimerKind.REST -> R.string.timer_rest_label
+    TimerKind.CLUSTER_INTRA -> R.string.timer_cluster_intra_label
+    TimerKind.CLUSTER_INTER -> R.string.timer_cluster_inter_label
+}
+
+@StringRes
+fun HealthNotice.labelRes(): Int = when (this) {
+    HealthNotice.UNREVIEWED_RULES -> R.string.notice_unreviewed_rules
+    HealthNotice.DISCUSS_FASTING_WITH_CLINICIAN -> R.string.notice_discuss_fasting
+}
+
+@StringRes
+fun LogFailure.messageRes(): Int = when (this) {
+    LogFailure.SAVE_FAILED -> R.string.log_fail_save_failed
+    LogFailure.WRONG_ACTION -> R.string.log_fail_wrong_action
+    LogFailure.INVALID_LOAD -> R.string.log_fail_invalid_load
+    LogFailure.INVALID_REPS -> R.string.log_fail_invalid_reps
+    LogFailure.REST_RUNNING -> R.string.log_fail_rest_running
+    LogFailure.UNDO_EXPIRED -> R.string.log_fail_undo_expired
+    LogFailure.UNKNOWN_SET -> R.string.log_fail_unknown_set
+    LogFailure.SUBSTITUTE_UNAVAILABLE -> R.string.log_fail_substitute_unavailable
+    LogFailure.PAIN_DECISION_REQUIRED -> R.string.log_fail_pain_decision_required
+    LogFailure.EXERCISE_UNAVAILABLE -> R.string.log_fail_exercise_unavailable
+}
+
+@StringRes
+fun StorageAction.messageRes(): Int = when (this) {
+    StorageAction.ONBOARDING -> R.string.storage_fail_onboarding
+    StorageAction.HEALTH -> R.string.storage_fail_health
+    StorageAction.EQUIPMENT -> R.string.storage_fail_equipment
+    StorageAction.PAIN -> R.string.storage_fail_pain
+    StorageAction.FINISH -> R.string.storage_fail_finish
+    StorageAction.TIMER -> R.string.storage_fail_timer
+    StorageAction.PLAN -> R.string.storage_fail_plan
+    StorageAction.READ -> R.string.storage_fail_read
+}
+
+fun LogResult.errorMessageRes(): Int? = when (this) {
+    is LogResult.Saved -> null
+    is LogResult.AlreadyLogged -> R.string.log_already_logged
+    is LogResult.StalePosition -> R.string.log_stale_position
+    is LogResult.Failed -> cause.messageRes()
+}
+
+@StringRes
+fun StartResult.errorMessageRes(): Int? = when (this) {
+    is StartResult.Started, is StartResult.AlreadyActive -> null
+    is StartResult.GateClosed -> R.string.start_fail_gate_closed
+    is StartResult.OnboardingIncomplete -> R.string.start_fail_onboarding
+    StartResult.NoAllowedExercises -> R.string.start_fail_no_exercises
+    is StartResult.InvalidSwap -> R.string.start_fail_invalid_swap
+    StartResult.SaveFailed -> R.string.start_fail_save
+}
+
+/** Translates a typed engine Reason into Persian using strings.xml and catalog/equipment lookup. */
+@Composable
+fun formatReason(
+    reason: Reason,
+    exerciseName: (String) -> String,
+    equipmentName: (String) -> String,
+): String = when (reason.code) {
+    ReasonCode.PLANNED -> stringResource(R.string.reason_planned)
+    ReasonCode.SHORT_SESSION -> stringResource(R.string.reason_short_session)
+    ReasonCode.SUBSTITUTED -> {
+        val originalId = reason.args.filterIsInstance<ReasonArg.ExerciseId>().firstOrNull()?.id
+        stringResource(R.string.reason_substituted, originalId?.let(exerciseName) ?: "")
+    }
+    ReasonCode.PREVIOUS_SET_THIS_SESSION -> stringResource(R.string.reason_previous_set_this_session)
+    ReasonCode.FIRST_LOG -> stringResource(R.string.reason_first_log)
+    ReasonCode.LAST_COMPARABLE_SET -> stringResource(R.string.reason_last_comparable_set)
+    ReasonCode.WARMUP -> stringResource(R.string.reason_warmup)
+    ReasonCode.LIGHT_WARMUP -> stringResource(R.string.reason_light_warmup)
+    ReasonCode.MISSING_EQUIPMENT -> {
+        val equipType = reason.args.filterIsInstance<ReasonArg.EquipmentType>().firstOrNull()?.id
+        stringResource(R.string.reason_missing_equipment, equipType?.let(equipmentName) ?: "")
+    }
+    ReasonCode.MOVEMENT_LIMIT -> {
+        val tag = reason.args.filterIsInstance<ReasonArg.Limit>().firstOrNull()?.tag
+        stringResource(R.string.reason_movement_limit, tag?.let { stringResource(it.labelRes()) } ?: "")
+    }
+    ReasonCode.FLOOR_CONTACT -> stringResource(R.string.reason_floor_contact)
+    ReasonCode.PAIN_SUSPENSION -> stringResource(R.string.reason_pain_suspension)
+    ReasonCode.BODYWEIGHT_DISABLED -> stringResource(R.string.reason_bodyweight_disabled)
+    ReasonCode.NO_ALLOWED_SUBSTITUTE -> stringResource(R.string.reason_no_allowed_substitute)
+    ReasonCode.PAIN_RETURN -> stringResource(R.string.reason_pain_return)
+    ReasonCode.PAIN_RETURN_AT_MINIMUM -> stringResource(R.string.reason_pain_return_at_minimum)
+}
+
+fun formatDurationRange(range: IntRange, context: Context): String {
+    return if (range.first == range.last) {
+        formatPersianInt(range.first)
+    } else {
+        context.getString(
+            R.string.home_duration_range,
+            formatPersianInt(range.first),
+            formatPersianInt(range.last),
+        )
+    }
+}
+
+@Composable
+fun formatDurationRange(range: IntRange): String {
+    return if (range.first == range.last) {
+        formatPersianInt(range.first)
+    } else {
+        stringResource(
+            R.string.home_duration_range,
+            formatPersianInt(range.first),
+            formatPersianInt(range.last),
+        )
+    }
+}
+
+fun formatTimeHhMm(time: LocalTime): String {
+    val raw = "%02d:%02d".format(time.hour, time.minute)
+    return "$LRI${toPersianDigits(raw)}$PDI"
+}
+
+@StringRes
+fun GoalType.labelRes(): Int = when (this) {
+    GoalType.MAINTAIN_WEIGHT -> R.string.onb_goal_maintain
+    GoalType.CHANGE_WEIGHT -> R.string.onb_goal_change
+    GoalType.PERFORMANCE -> R.string.onb_goal_performance
+    GoalType.MUSCLE_FOCUS -> R.string.onb_goal_muscle
+}
+
+@StringRes
+fun Experience.labelRes(): Int = when (this) {
+    Experience.BEGINNER -> R.string.onb_exp_beginner
+    Experience.INTERMEDIATE -> R.string.onb_exp_intermediate
+    Experience.ADVANCED -> R.string.onb_exp_advanced
+}
+
+@StringRes
+fun HealthAnswer.labelRes(): Int = when (this) {
+    HealthAnswer.YES -> R.string.health_answer_yes
+    HealthAnswer.NO -> R.string.health_answer_no
+    HealthAnswer.UNKNOWN -> R.string.health_answer_unknown
+}
+
+@StringRes
+fun RedFlag.labelRes(): Int = when (this) {
+    RedFlag.EXERTIONAL_CHEST_PAIN -> R.string.redflag_chest_pain
+    RedFlag.EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS -> R.string.redflag_fainting
+    RedFlag.BREATHLESSNESS_WITH_LIGHT_ACTIVITY -> R.string.redflag_breathlessness
+    RedFlag.HEART_DISEASE_WITHOUT_CLEARANCE -> R.string.redflag_heart_disease
+    RedFlag.ADVISED_AGAINST_EXERCISE -> R.string.redflag_advised_against
+    RedFlag.RECENT_SURGERY_WITHOUT_CLEARANCE -> R.string.redflag_recent_surgery
+}
+
+@StringRes
+fun HealthTag.labelRes(): Int = when (this) {
+    HealthTag.LOWER_BACK -> R.string.healthtag_lower_back
+    HealthTag.NECK -> R.string.healthtag_neck
+    HealthTag.SHOULDER -> R.string.healthtag_shoulder
+    HealthTag.KNEE -> R.string.healthtag_knee
+    HealthTag.WRIST_ELBOW -> R.string.healthtag_wrist_elbow
+    HealthTag.HIGH_BP -> R.string.healthtag_high_bp
+    HealthTag.HERNIA -> R.string.healthtag_hernia
+    HealthTag.PREGNANCY -> R.string.healthtag_pregnancy
+    HealthTag.KIDNEY -> R.string.healthtag_kidney
+    HealthTag.DIABETES -> R.string.healthtag_diabetes
+    HealthTag.GLUCOSE_LOWERING_MED -> R.string.healthtag_glucose_med
+    HealthTag.EATING_DISORDER -> R.string.healthtag_eating_disorder
+}
+
+@StringRes
+fun DayOfWeek.persianLabelRes(): Int = when (this) {
+    DayOfWeek.SATURDAY -> R.string.day_sat
+    DayOfWeek.SUNDAY -> R.string.day_sun
+    DayOfWeek.MONDAY -> R.string.day_mon
+    DayOfWeek.TUESDAY -> R.string.day_tue
+    DayOfWeek.WEDNESDAY -> R.string.day_wed
+    DayOfWeek.THURSDAY -> R.string.day_thu
+    DayOfWeek.FRIDAY -> R.string.day_fri
+}
+
+/** Persian week order: Saturday through Friday (PRD section 12). */
+val PERSIAN_WEEK_DAYS: List<DayOfWeek> = listOf(
+    DayOfWeek.SATURDAY,
+    DayOfWeek.SUNDAY,
+    DayOfWeek.MONDAY,
+    DayOfWeek.TUESDAY,
+    DayOfWeek.WEDNESDAY,
+    DayOfWeek.THURSDAY,
+    DayOfWeek.FRIDAY,
+)
+
+/** Selectable movement limits (FLOOR_CONTACT is always enforced and cannot be turned off). */
+val SELECTABLE_MOVEMENT_LIMITS: List<BioTag> = BioTag.entries.filter { it != BioTag.FLOOR_CONTACT }
+
+private val JALALI_MONTH_NAMES = arrayOf(
+    "فروردین", "اردیبهشت", "خرداد",
+    "تیر", "مرداد", "شهریور",
+    "مهر", "آبان", "آذر",
+    "دی", "بهمن", "اسفند",
+)
+
+/**
+ * Pure Gregorian-to-Jalali (Shamsi) conversion (Borkowski algorithm, exact for 1900..2100+).
+ * Returns Triple(jy, jm (1..12), jd (1..31)).
+ */
+fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
+    val gDaysInMonth = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+    val gy2 = if (gm > 2) gy + 1 else gy
+    var days = 355666 + (365 * gy) + ((gy2 + 3) / 4) - ((gy2 + 99) / 100) + ((gy2 + 399) / 400) + gd + gDaysInMonth[gm - 1]
+    var jy = -1595 + (33 * (days / 12053))
+    days %= 12053
+    jy += 4 * (days / 1461)
+    days %= 1461
+    if (days > 365) {
+        jy += (days - 1) / 365
+        days = (days - 1) % 365
+    }
+    val jm: Int
+    val jd: Int
+    if (days < 186) {
+        jm = 1 + days / 31
+        jd = 1 + (days % 31)
+    } else {
+        jm = 7 + (days - 186) / 30
+        jd = 1 + ((days - 186) % 30)
+    }
+    return Triple(jy, jm, jd)
+}
+
+/** Formats a [LocalDate] as Persian Jalali date, e.g. «۱۹ آذر ۱۴۰۵». */
+fun formatJalaliDate(date: LocalDate): String {
+    val (jy, jm, jd) = gregorianToJalali(date.year, date.monthValue, date.dayOfMonth)
+    val monthName = JALALI_MONTH_NAMES[(jm - 1).coerceIn(0, 11)]
+    return "${formatPersianInt(jd)} $monthName ${formatPersianInt(jy)}"
+}
+
+/** Formats an [Instant] as Persian Jalali date in the given timezone. */
+fun formatJalaliDate(instant: Instant, zoneId: ZoneId = ZoneId.systemDefault()): String =
+    formatJalaliDate(instant.atZone(zoneId).toLocalDate())
+
+/** Formats an [Instant] as Persian Jalali date + HH:MM time, e.g. «۱۹ آذر ۱۴۰۵ · ۱۸:۰۰». */
+fun formatJalaliDateTime(instant: Instant, zoneId: ZoneId = ZoneId.systemDefault()): String {
+    val zdt = instant.atZone(zoneId)
+    val dateStr = formatJalaliDate(zdt.toLocalDate())
+    val hh = zdt.hour.toString().padStart(2, '0')
+    val mm = zdt.minute.toString().padStart(2, '0')
+    return "$dateStr · ${toPersianDigits("$hh:$mm")}"
+}
+
+/** Formats byte size as Persian megabytes (e.g. «۱۸٫۵ مگابایت») or kilobytes. */
+fun formatFileSize(bytes: Long): String {
+    if (bytes <= 0L) return "${formatPersianInt(0)} کیلوبایت"
+    if (bytes < 1024L * 1024L) {
+        val kb = ((bytes + 512L) / 1024L).coerceAtLeast(1L)
+        return "${toPersianDigits(kb.toString())} کیلوبایت"
+    }
+    val tenthsMb = (bytes * 10L + (1024L * 1024L / 2L)) / (1024L * 1024L)
+    val whole = tenthsMb / 10L
+    val frac = tenthsMb % 10L
+    val num = if (frac == 0L) whole.toString() else "$whole.$frac"
+    return "${toPersianDigits(num)} مگابایت"
+}
+
+@StringRes
+fun BackupFailure.messageRes(): Int = when (this) {
+    BackupFailure.WRONG_PASSWORD -> R.string.backup_fail_wrong_password
+    BackupFailure.CORRUPT -> R.string.backup_fail_corrupt
+    BackupFailure.NEWER_SCHEMA -> R.string.backup_fail_newer_schema
+    BackupFailure.NO_SPACE -> R.string.backup_fail_no_space
+    BackupFailure.FILE_UNAVAILABLE -> R.string.backup_fail_file_unavailable
+    BackupFailure.EMPTY_PASSWORD -> R.string.backup_fail_empty_password
+    BackupFailure.PREVIEW_REQUIRED -> R.string.backup_fail_preview_required
+    BackupFailure.UNAVAILABLE -> R.string.backup_fail_unavailable
+}
+
+@StringRes
+fun UpdateFailure.messageRes(): Int = when (this) {
+    UpdateFailure.NETWORK -> R.string.update_fail_network
+    UpdateFailure.INVALID_MANIFEST -> R.string.update_fail_invalid_manifest
+    UpdateFailure.UNTRUSTED_URL -> R.string.update_fail_untrusted_url
+    UpdateFailure.INSUFFICIENT_SPACE -> R.string.update_fail_insufficient_space
+    UpdateFailure.INCOMPLETE_DOWNLOAD -> R.string.update_fail_incomplete_download
+    UpdateFailure.UNAVAILABLE -> R.string.update_fail_unavailable
+    UpdateFailure.INVALID_APK -> R.string.update_fail_invalid_apk
+    UpdateFailure.INCOMPATIBLE_SDK -> R.string.update_fail_incompatible_sdk
+}
+
+@StringRes
+fun InstallerResult.messageRes(): Int = when (this) {
+    InstallerResult.OPENED -> R.string.update_installer_opened
+    InstallerResult.PERMISSION_REQUIRED -> R.string.update_installer_permission_required
+    InstallerResult.INVALID_APK -> R.string.update_installer_invalid_apk
+    InstallerResult.UNAVAILABLE -> R.string.update_installer_unavailable
+}
+

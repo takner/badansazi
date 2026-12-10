@@ -44,6 +44,7 @@ internal data class ActiveCursor(
     val timerKind: TimerKind? = null, val endsAt: String? = null,
     val undoToken: String? = null, val previousTimerKind: TimerKind? = null, val previousEndsAt: String? = null,
     val previousPendingReps: String? = null, val previousPendingLoad: Int? = null,
+    val timerStartedAt: String? = null, val previousTimerStartedAt: String? = null,
 )
 
 @Entity(primaryKeys = ["sessionId", "token"], foreignKeys = [ForeignKey(entity = Workout::class, parentColumns = ["id"], childColumns = ["sessionId"], onDelete = ForeignKey.CASCADE)])
@@ -119,6 +120,6 @@ internal abstract class GymDatabase : RoomDatabase() {
     abstract fun gym(): GymDao
     companion object {
         fun open(context: Context, name: String = "gym.db") =
-            Room.databaseBuilder(context.applicationContext, GymDatabase::class.java, name).addMigrations(fromVersionOne).build()
+            Room.databaseBuilder(context.applicationContext, GymDatabase::class.java, name).addMigrations(fromVersionOne, fromVersionTwo).build()
     }
 }

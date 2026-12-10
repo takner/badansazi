@@ -1,0 +1,779 @@
+package tech.levian.body.ui.session
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.time.Duration
+import java.time.Instant
+import tech.levian.body.R
+import tech.levian.body.model.*
+import tech.levian.body.ui.components.BadansaziPrimaryButton
+import tech.levian.body.ui.components.BadansaziSecondaryButton
+import tech.levian.body.ui.format.*
+import tech.levian.body.ui.health.ClosedGateCard
+import tech.levian.body.ui.theme.BadansaziThemeTokens
+
+/**
+ * Finished B3 Home screen:
+ * - Shows interrupted session resume card (if active)
+ * - Shows closed-gate card with actionable clearance/limits steps (if gate != Open; zero session route!)
+ * - Shows missed-day card using real planned sets & muscle counts (never insults, never guesses)
+ * - Shows next session card with FULL & SHORT preview entry
+ * - Quick access to Health & Movement Limits and Gym Equipment editor
+ */
+@Composable
+fun HomeScreen(
+    gate: TrainingGate?,
+    screening: HealthScreening,
+    onboarding: OnboardingState,
+    activeSession: ActiveSession?,
+    timerState: TimerState,
+    preview: SessionPreview?,
+    historyCount: Int,
+    nowProvider: () -> Instant,
+    onResumeSession: () -> Unit,
+    onFinishActiveSession: () -> Unit,
+    onOpenPreview: (SessionVariant) -> Unit,
+    onConfirmClearance: () -> Unit,
+    onOpenHealth: (openLimitsWithSpecialist: Boolean) -> Unit,
+    onOpenHealthQuestionnaire: () -> Unit,
+    onOpenEquipment: () -> Unit,
+    onOpenHistory: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+    onOpenUpdates: () -> Unit = {},
+    backupReminderDue: Boolean = false,
+    availableUpdate: UpdateInfo? = null,
+    finishErrorRes: Int? = null,
+    onRetryFinish: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.bg)
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .displayCutoutPadding()
+            .navigationBarsPadding()
+            .padding(16.dp)
+            .testTag("home_screen"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Header: App title + one-tap History & Settings
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            HeaderActionChip(
+                text = stringResource(R.string.home_nav_history),
+                tag = "home_open_history",
+                onClick = onOpenHistory,
+            )
+            HeaderActionChip(
+                text = stringResource(R.string.home_nav_settings),
+                tag = "home_open_settings",
+                showDot = backupReminderDue || availableUpdate != null,
+                onClick = onOpenSettings,
+            )
+        }
+
+        // Quick-access bar for Health & Equipment (always accessible even when gate is closed)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HomeUtilityChip(
+                text = stringResource(R.string.home_nav_health),
+                tag = "home_open_health",
+                onClick = { onOpenHealth(false) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+            HomeUtilityChip(
+                text = stringResource(R.string.home_nav_equipment),
+                tag = "home_open_equipment",
+                onClick = onOpenEquipment,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+        }
+
+        when {
+            gate == null -> Unit
+            gate != TrainingGate.Open -> {
+                ClosedGateCard(
+                    gate = gate,
+                    screening = screening,
+                    onConfirmClearance = onConfirmClearance,
+                    onOpenSpecialistLimits = { onOpenHealth(true) },
+                    onEditHealthAnswers = onOpenHealthQuestionnaire,
+                )
+            }
+            else -> {
+                if (activeSession != null) {
+                    InterruptedSessionCard(
+                        session = activeSession,
+                        timerState = timerState,
+                        nowProvider = nowProvider,
+                        onResume = onResumeSession,
+                        onFinishAsIs = onFinishActiveSession,
+                        finishErrorRes = finishErrorRes,
+                        onRetryFinish = onRetryFinish,
+                    )
+                }
+
+                if (preview != null) {
+                    if (preview.missedTrainingDate != null && preview.slots.isNotEmpty() && activeSession == null) {
+                        MissedDayCard(
+                            preview = preview,
+                            onStartFull = { onOpenPreview(SessionVariant.FULL) },
+                            onStartShort = { onOpenPreview(SessionVariant.SHORT) },
+                        )
+                    }
+
+                    if (preview.slots.isEmpty()) {
+                        AllFilteredCard(
+                            onOpenHealth = { onOpenHealth(false) },
+                            onOpenEquipment = onOpenEquipment,
+                        )
+                    } else {
+                        NextSessionCard(
+                            preview = preview,
+                            showFirstSessionHint = historyCount == 0 && activeSession == null,
+                            onOpenPreview = onOpenPreview,
+                        )
+                    }
+                }
+
+                // BAK-06: Backup reminder after 7 sessions since last backup
+                if (backupReminderDue) {
+                    BackupReminderCard(onOpenBackup = onOpenBackup)
+                }
+
+                // UPD-01: Small calm notice when a background check found a newer release
+                if (availableUpdate != null) {
+                    UpdateAvailableHomeNotice(
+                        versionName = availableUpdate.versionName,
+                        onOpenUpdates = onOpenUpdates,
+                    )
+                }
+
+                // Quiet training summary footer (history count + active style & dumbbell mode)
+                TrainingSummaryFooter(
+                    historyCount = historyCount,
+                    onboarding = onboarding,
+                    onClick = onOpenHistory,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderActionChip(
+    text: String,
+    tag: String,
+    onClick: () -> Unit,
+    showDot: Boolean = false,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .heightIn(min = 42.dp)
+            .testTag(tag),
+        shape = RoundedCornerShape(8.dp),
+        color = colors.bgElev,
+        border = BorderStroke(1.dp, colors.borderStrong),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.ink,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            if (showDot) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colors.accent),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupReminderCard(
+    onOpenBackup: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.warnBg)
+            .border(1.dp, colors.warnBorder, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("home_backup_reminder_card"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.home_backup_reminder_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.warnInk,
+            )
+            Text(
+                text = stringResource(R.string.home_backup_reminder_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.warnInk,
+            )
+        }
+        Surface(
+            onClick = onOpenBackup,
+            modifier = Modifier
+                .heightIn(min = 42.dp)
+                .testTag("home_open_backup_from_reminder"),
+            shape = RoundedCornerShape(8.dp),
+            color = colors.bgElev,
+            border = BorderStroke(1.dp, colors.warnBorder),
+        ) {
+            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.home_backup_reminder_action),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.warnInk,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateAvailableHomeNotice(
+    versionName: String,
+    onOpenUpdates: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.bgElev)
+            .border(1.dp, colors.accent, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("home_update_notice_card"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.home_update_available_title, toPersianDigits(versionName)),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.ink,
+            )
+            Text(
+                text = stringResource(R.string.home_update_available_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+            )
+        }
+        Surface(
+            onClick = onOpenUpdates,
+            modifier = Modifier
+                .heightIn(min = 42.dp)
+                .testTag("home_open_updates_from_notice"),
+            shape = RoundedCornerShape(8.dp),
+            color = colors.accentSoft,
+            border = BorderStroke(1.dp, colors.accent),
+        ) {
+            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.home_update_available_action),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.accent,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeUtilityChip(
+    text: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .heightIn(min = 46.dp)
+            .testTag(tag),
+        shape = RoundedCornerShape(10.dp),
+        color = colors.bgElev,
+        border = BorderStroke(1.dp, colors.border),
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.ink,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun InterruptedSessionCard(
+    session: ActiveSession,
+    timerState: TimerState,
+    nowProvider: () -> Instant,
+    onResume: () -> Unit,
+    onFinishAsIs: () -> Unit,
+    finishErrorRes: Int? = null,
+    onRetryFinish: () -> Unit = {},
+) {
+    val colors = BadansaziThemeTokens.colors
+    val loggedWorkSets = session.doneWorkSets
+    val currentExerciseName = session.currentSlot?.exercise?.nameFa
+    val remainingSeconds = if (timerState is TimerState.Running) {
+        val ms = Duration.between(nowProvider(), timerState.endsAt).toMillis()
+        if (ms <= 0L) 0 else ((ms + 999L) / 1000L).toInt()
+    } else null
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.accentSoft)
+            .border(1.5.dp, colors.accent, RoundedCornerShape(14.dp))
+            .padding(14.dp)
+            .testTag("resume_session_card"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(
+                    if (session.resumeConfirmationRequired) R.string.session_old_resume_title
+                    else R.string.home_resume_title,
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(colors.bgElev)
+                    .border(1.dp, colors.border, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.home_resume_sets_logged, formatPersianInt(loggedWorkSets)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.ink,
+                )
+            }
+        }
+
+        val sessionName = stringResource(session.preview.type.labelRes())
+        val detail = if (currentExerciseName != null) "$sessionName · $currentExerciseName" else sessionName
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.inkMuted,
+        )
+
+        if (session.resumeConfirmationRequired) {
+            Text(
+                text = stringResource(R.string.session_old_resume_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.ink,
+            )
+        }
+
+        if (remainingSeconds != null && remainingSeconds > 0) {
+            Text(
+                text = stringResource(R.string.home_resume_timer_running, formatDurationMmSs(remainingSeconds)),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.accent,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+
+        if (finishErrorRes != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.painBg)
+                    .border(1.dp, colors.painBorder, RoundedCornerShape(8.dp))
+                    .padding(10.dp)
+                    .testTag("home_finish_error_banner"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(finishErrorRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.painInk,
+                    modifier = Modifier.weight(1f),
+                )
+                Surface(
+                    onClick = onRetryFinish,
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .testTag("home_retry_finish_button"),
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.painSolidBg,
+                    contentColor = colors.painSolidInk,
+                ) {
+                    Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.session_retry_save),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.painSolidInk,
+                        )
+                    }
+                }
+            }
+        }
+
+        BadansaziPrimaryButton(
+            text = stringResource(R.string.resume),
+            onClick = onResume,
+            modifier = Modifier.testTag("home_resume_button"),
+        )
+        BadansaziSecondaryButton(
+            text = stringResource(R.string.home_finish_as_is),
+            onClick = onFinishAsIs,
+            modifier = Modifier.testTag("home_finish_active_button"),
+        )
+    }
+}
+
+@Composable
+private fun NextSessionCard(
+    preview: SessionPreview,
+    showFirstSessionHint: Boolean,
+    onOpenPreview: (SessionVariant) -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    val plannedWorkSets = preview.slots.sumOf { it.plannedSets }
+    val duration = formatDurationRange(preview.durationMinutes)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.bgElev)
+            .border(1.5.dp, colors.border, RoundedCornerShape(14.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.home_next_session_kicker),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.inkMuted,
+        )
+        Text(
+            text = stringResource(preview.type.labelRes()),
+            style = MaterialTheme.typography.headlineMedium,
+            color = colors.ink,
+        )
+        Text(
+            text = stringResource(
+                R.string.home_session_meta,
+                formatPersianInt(preview.slots.size),
+                formatPersianInt(plannedWorkSets),
+                duration,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.inkMuted,
+        )
+
+        if (showFirstSessionHint) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.bgSubtle)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.home_first_session_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.ink,
+                )
+            }
+        }
+
+        BadansaziPrimaryButton(
+            text = stringResource(R.string.home_start_preview),
+            onClick = { onOpenPreview(SessionVariant.FULL) },
+            modifier = Modifier.testTag("home_preview_button"),
+        )
+        BadansaziSecondaryButton(
+            text = stringResource(R.string.home_start_short),
+            onClick = { onOpenPreview(SessionVariant.SHORT) },
+            modifier = Modifier.testTag("home_short_button"),
+        )
+    }
+}
+
+/**
+ * Missed-day card grounded strictly in real planned sets & muscle counts from [preview].
+ * Makes the missed training tangible without shaming or invented numbers.
+ */
+@Composable
+private fun MissedDayCard(
+    preview: SessionPreview,
+    onStartFull: () -> Unit,
+    onStartShort: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    val plannedSets = preview.slots.sumOf { it.plannedSets }
+    val muscleBreakdown = preview.slots
+        .groupBy { it.exercise.primaryMuscle }
+        .entries
+        .sortedByDescending { entry -> entry.value.sumOf { it.plannedSets } }
+        .take(3)
+        .map { (muscle, slots) ->
+            val sets = slots.sumOf { it.plannedSets }
+            "${formatPersianInt(sets)} ست ${stringResource(muscle.labelRes())}"
+        }
+        .joinToString("، ")
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.warnBg)
+            .border(1.5.dp, colors.warnBorder, RoundedCornerShape(12.dp))
+            .padding(14.dp)
+            .testTag("home_missed_day_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.home_missed_day_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.warnInk,
+        )
+        Text(
+            text = stringResource(
+                R.string.home_missed_day_body,
+                stringResource(preview.type.labelRes()),
+                formatPersianInt(plannedSets),
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.warnInk,
+        )
+        if (muscleBreakdown.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.home_missed_day_muscles, muscleBreakdown),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.warnInk,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                onClick = onStartFull,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 52.dp)
+                    .testTag("missed_day_full_button"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.accent,
+            ) {
+                Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_missed_day_action_full),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.accentInk,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                    )
+                }
+            }
+            Surface(
+                onClick = onStartShort,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 52.dp)
+                    .testTag("missed_day_short_button"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgElev,
+                border = BorderStroke(1.dp, colors.warnBorder),
+            ) {
+                Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_missed_day_action_short),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ink,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AllFilteredCard(
+    onOpenHealth: () -> Unit,
+    onOpenEquipment: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.painBg)
+            .border(1.5.dp, colors.painBorder, RoundedCornerShape(14.dp))
+            .padding(16.dp)
+            .testTag("home_all_filtered_card"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.filtered),
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.painInk,
+        )
+        Text(
+            text = stringResource(R.string.home_all_filtered_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.painInk,
+        )
+        BadansaziPrimaryButton(
+            text = stringResource(R.string.home_open_equipment_btn),
+            onClick = onOpenEquipment,
+        )
+        BadansaziSecondaryButton(
+            text = stringResource(R.string.home_open_health_btn),
+            onClick = onOpenHealth,
+        )
+    }
+}
+
+@Composable
+private fun TrainingSummaryFooter(
+    historyCount: Int,
+    onboarding: OnboardingState,
+    onClick: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    val style = onboarding.style
+    val styleLabel = when {
+        style == null || (style.bodyweight && style.clusters) -> stringResource(R.string.home_style_both)
+        style.bodyweight -> stringResource(R.string.home_style_bw_only)
+        style.clusters -> stringResource(R.string.home_style_cluster_only)
+        else -> stringResource(R.string.home_style_standard)
+    }
+    val dumbbellLabel = stringResource(
+        if (onboarding.gym?.dumbbellMode == DumbbellEntryMode.BOTH_HANDS) {
+            R.string.load_both_hands
+        } else {
+            R.string.load_per_hand
+        },
+    )
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = colors.bgElev,
+        border = BorderStroke(1.dp, colors.border),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_history_count, formatPersianInt(historyCount)),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.ink,
+                )
+                Text(
+                    text = stringResource(R.string.home_offline_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.inkMuted,
+                )
+            }
+            Text(
+                text = stringResource(R.string.home_style_summary, styleLabel, dumbbellLabel),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+            )
+        }
+    }
+}

@@ -1,25 +1,532 @@
 package tech.levian.body.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.launch
 import tech.levian.body.R
 import tech.levian.body.contract.AppContainer
-import tech.levian.body.model.TrainingGate
+import tech.levian.body.contract.StorageAction
+import tech.levian.body.model.*
+import tech.levian.body.ui.backup.BackupScreen
+import tech.levian.body.ui.exercise.ExerciseDetailScreen
+import tech.levian.body.ui.format.errorMessageRes
+import tech.levian.body.ui.format.messageRes
+import tech.levian.body.ui.health.HealthManagementScreen
+import tech.levian.body.ui.health.HealthTab
+import tech.levian.body.ui.history.HistoryScreen
+import tech.levian.body.ui.onboarding.EquipmentEditorScreen
+import tech.levian.body.ui.onboarding.OnboardingWizardScreen
+import tech.levian.body.ui.session.*
+import tech.levian.body.ui.settings.SettingsScreen
+import tech.levian.body.ui.theme.BadansaziTheme
+import tech.levian.body.ui.theme.BadansaziThemeTokens
+import tech.levian.body.ui.updates.UpdateScreen
 
-/** Worker B replaces this composable with the application navigation graph. */
+private sealed interface AppScreen {
+    data object Home : AppScreen
+    data class Preview(val variant: SessionVariant) : AppScreen
+    data object Active : AppScreen
+    data class Summary(val summary: SessionSummary, val fromHistory: Boolean = false) : AppScreen
+    data class Health(val tab: HealthTab, val fromSpecialist: Boolean) : AppScreen
+    data object Equipment : AppScreen
+    data object History : AppScreen
+    data object Settings : AppScreen
+    data class Backup(val restoreOnly: Boolean = false) : AppScreen
+    data object Updates : AppScreen
+    data class ExerciseDetail(val exerciseId: String) : AppScreen
+}
+
+/**
+ * Root Compose UI wired against AppContainer.
+ * Home stays the centre with Settings and History one tap away; Back always navigates naturally
+ * and never loses a running session.
+ */
 @Composable
-fun AppRoot(dependencies: AppContainer) {
-    val active by dependencies.session.active.collectAsState(initial = null)
-    val preview by dependencies.plan.next.collectAsState(initial = null)
-    val gate by dependencies.health.gate.collectAsState(initial = null)
-    val title = when {
-        gate == null -> return
-        gate == TrainingGate.NeedsScreening -> R.string.first_run
-        gate != TrainingGate.Open -> R.string.gate_closed
-        active != null -> R.string.resume
-        preview?.slots?.isEmpty() == true -> R.string.filtered
-        else -> R.string.upper_a
+fun AppRoot(
+    dependencies: AppContainer,
+    darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
+    nowProvider: () -> Instant = Instant::now,
+    armingDelayMs: Long = 400L,
+    reduceMotion: Boolean? = null,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+) {
+    BadansaziTheme(darkTheme = darkTheme) {
+        AppRootContent(
+            dependencies = dependencies,
+            nowProvider = nowProvider,
+            armingDelayMs = armingDelayMs,
+            reduceMotion = reduceMotion,
+            zoneId = zoneId,
+        )
     }
-    Text(stringResource(title))
+}
+
+@Composable
+private fun AppRootContent(
+    dependencies: AppContainer,
+    nowProvider: () -> Instant,
+    armingDelayMs: Long,
+    reduceMotion: Boolean?,
+    zoneId: ZoneId,
+) {
+    val scope = rememberCoroutineScope()
+
+    val gate by dependencies.health.gate.collectAsState(initial = null)
+    val screening by dependencies.health.screening.collectAsState(initial = HealthScreening(HealthAnswers()))
+    val active by dependencies.session.active.collectAsState(initial = null)
+    val timerState by dependencies.timer.state.collectAsState(initial = TimerState.Idle)
+    val nextPreview by dependencies.plan.next.collectAsState(initial = null)
+    val equipment by dependencies.equipment.equipment.collectAsState(initial = emptyList())
+    val onboarding by dependencies.onboarding.state.collectAsState(initial = null)
+    val historySessions by dependencies.history.sessions.collectAsState(initial = emptyList())
+    val backupReminderDue by dependencies.backup.reminderDue.collectAsState(initial = false)
+    val latestUpdateCheck by dependencies.updates.latestCheck.collectAsState(initial = null)
+    val availableUpdate = (latestUpdateCheck as? UpdateCheck.Available)?.info
+
+    val today = remember(nowProvider, zoneId) {
+        nowProvider().atZone(zoneId).toLocalDate()
+    }
+
+    val currentOnboarding = onboarding ?: return
+    val dumbbellMode = currentOnboarding.gym?.dumbbellMode ?: DumbbellEntryMode.PER_HAND
+
+    var backStack by remember { mutableStateOf<List<AppScreen>>(listOf(AppScreen.Home)) }
+    val currentScreen = backStack.last()
+
+    fun push(dest: AppScreen) {
+        if (backStack.lastOrNull() != dest) {
+            backStack = backStack + dest
+        }
+    }
+
+    fun pop() {
+        if (backStack.size > 1) {
+            backStack = backStack.dropLast(1)
+        }
+    }
+
+    fun replaceTop(dest: AppScreen) {
+        backStack = if (backStack.size <= 1) {
+            listOf(AppScreen.Home, dest)
+        } else {
+            backStack.dropLast(1) + dest
+        }
+    }
+
+    var previewModel by remember { mutableStateOf<SessionPreview?>(null) }
+    var previewSwaps by remember { mutableStateOf<Map<Int, Exercise>>(emptyMap()) }
+    var previewSwapTarget by remember { mutableStateOf<Pair<PlannedSlot, List<Exercise>>?>(null) }
+    var previewErrorRes by remember { mutableStateOf<Int?>(null) }
+    var homeFinishErrorRes by remember { mutableStateOf<Int?>(null) }
+    var storageFailure by remember { mutableStateOf<StorageAction?>(null) }
+
+    LaunchedEffect(dependencies.storageFailures) {
+        dependencies.storageFailures.collect { action ->
+            storageFailure = action
+        }
+    }
+
+    // Keep preview synced whenever user switches variant or underlying plan updates
+    LaunchedEffect(currentScreen, nextPreview) {
+        if (currentScreen is AppScreen.Preview) {
+            previewModel = dependencies.plan.preview(currentScreen.variant) ?: nextPreview
+        }
+    }
+
+    // If an observed active session disappears (e.g. closed externally), remove Active from the stack.
+    // Never pop before a newly started Room session emits its first non-null ActiveSession!
+    var previousActive by remember { mutableStateOf<ActiveSession?>(null) }
+    LaunchedEffect(active) {
+        if (previousActive != null && active == null && backStack.any { it is AppScreen.Active }) {
+            backStack = backStack.filterNot { it is AppScreen.Active }.ifEmpty { listOf(AppScreen.Home) }
+        }
+        previousActive = active
+    }
+
+    // While onboarding is incomplete, show OnboardingWizard (unless user opened specialist limits from closed gate)
+    val inOnboarding = currentOnboarding.currentStep != OnboardingStep.COMPLETE
+
+    BackHandler(
+        enabled = backStack.size > 1,
+    ) {
+        if (previewSwapTarget != null) {
+            previewSwapTarget = null
+        } else {
+            pop()
+        }
+    }
+
+    val colors = BadansaziThemeTokens.colors
+
+    Surface(
+        color = colors.bg,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (inOnboarding && currentScreen !is AppScreen.Health && currentScreen !is AppScreen.Backup) {
+                OnboardingWizardScreen(
+                    state = currentOnboarding,
+                    gate = gate ?: TrainingGate.NeedsScreening,
+                    screening = screening,
+                    equipment = equipment,
+                    nowProvider = nowProvider,
+                    today = today,
+                    onSaveStep = { step ->
+                        scope.launch { dependencies.onboarding.save(step) }
+                    },
+                    onConfirmClearance = { date ->
+                        scope.launch { dependencies.health.confirmClearance(date) }
+                    },
+                    onRestoreBackup = { push(AppScreen.Backup(restoreOnly = true)) },
+                    onOpenSpecialistLimits = {
+                        push(AppScreen.Health(tab = HealthTab.LIMITS, fromSpecialist = true))
+                    },
+                )
+            } else {
+                when (currentScreen) {
+                    AppScreen.Home -> {
+                        val session = active
+                        var confirmFinish by remember(session?.id) { mutableStateOf(false) }
+                        val finishFromHome: () -> Unit = {
+                            scope.launch {
+                                val summary = dependencies.session.finish()
+                                if (summary != null) {
+                                    homeFinishErrorRes = null
+                                    push(AppScreen.Summary(summary, fromHistory = false))
+                                } else {
+                                    homeFinishErrorRes = R.string.session_finish_failed
+                                }
+                            }
+                        }
+                        HomeScreen(
+                            gate = gate,
+                            screening = screening,
+                            onboarding = currentOnboarding,
+                            activeSession = active,
+                            timerState = timerState,
+                            preview = nextPreview,
+                            historyCount = historySessions.size,
+                            nowProvider = nowProvider,
+                            onResumeSession = {
+                                homeFinishErrorRes = null
+                                push(AppScreen.Active)
+                            },
+                            onFinishActiveSession = {
+                                if (session?.hasUnfinishedWork == true) confirmFinish = true else finishFromHome()
+                            },
+                            finishErrorRes = homeFinishErrorRes,
+                            onRetryFinish = finishFromHome,
+                            onOpenPreview = { variant ->
+                                previewModel = null
+                                previewSwaps = emptyMap()
+                                previewErrorRes = null
+                                push(AppScreen.Preview(variant))
+                            },
+                            onConfirmClearance = {
+                                scope.launch { dependencies.health.confirmClearance(today) }
+                            },
+                            onOpenHealth = { fromSpecialist ->
+                                push(AppScreen.Health(tab = HealthTab.LIMITS, fromSpecialist = fromSpecialist))
+                            },
+                            onOpenHealthQuestionnaire = {
+                                push(AppScreen.Health(tab = HealthTab.QUESTIONNAIRE, fromSpecialist = false))
+                            },
+                            onOpenEquipment = { push(AppScreen.Equipment) },
+                            onOpenHistory = { push(AppScreen.History) },
+                            onOpenSettings = { push(AppScreen.Settings) },
+                            onOpenBackup = { push(AppScreen.Backup()) },
+                            onOpenUpdates = { push(AppScreen.Updates) },
+                            backupReminderDue = backupReminderDue,
+                            availableUpdate = availableUpdate,
+                        )
+                        if (confirmFinish && session != null) {
+                            FinishSessionConfirmSheet(session, onConfirm = {
+                                confirmFinish = false
+                                finishFromHome()
+                            }, onDismiss = { confirmFinish = false })
+                        }
+                    }
+
+                    is AppScreen.Health -> {
+                        HealthManagementScreen(
+                            gate = gate ?: TrainingGate.NeedsScreening,
+                            screening = screening,
+                            initialTab = currentScreen.tab,
+                            initialFromSpecialist = currentScreen.fromSpecialist,
+                            today = today,
+                            onUpdateAnswers = { updated ->
+                                scope.launch { dependencies.health.update(updated) }
+                            },
+                            onSaveMovementLimits = { tags, fromSpec, note ->
+                                scope.launch { dependencies.health.setMovementLimits(tags, fromSpec, note) }
+                            },
+                            onConfirmClearance = { date ->
+                                scope.launch { dependencies.health.confirmClearance(date) }
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.Equipment -> {
+                        EquipmentEditorScreen(
+                            initialItems = equipment,
+                            initialDumbbellMode = dumbbellMode,
+                            onSave = { updatedItems, updatedMode ->
+                                scope.launch {
+                                    updatedItems.forEach { item ->
+                                        dependencies.equipment.update(item)
+                                    }
+                                    dependencies.onboarding.save(OnboardingAnswer.Gym(updatedItems, updatedMode))
+                                    pop()
+                                }
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    is AppScreen.Preview -> {
+                        val preview = previewModel ?: nextPreview
+                        if (preview != null) {
+                            SessionPreviewScreen(
+                                preview = preview,
+                                swaps = previewSwaps,
+                                equipment = equipment,
+                                dumbbellMode = dumbbellMode,
+                                errorMessage = previewErrorRes?.let { stringResource(it) },
+                                exerciseName = { id -> dependencies.catalog.exercise(id)?.nameFa ?: id },
+                                equipmentName = { type -> equipment.firstOrNull { it.type == type }?.nameFa ?: type },
+                                onSelectVariant = { variant ->
+                                    previewSwaps = emptyMap()
+                                    previewErrorRes = null
+                                    replaceTop(AppScreen.Preview(variant))
+                                },
+                                onRequestSwap = { slot ->
+                                    scope.launch {
+                                        val subs = dependencies.plan.substitutes(preview.type, slot.order)
+                                        previewSwapTarget = slot to subs
+                                    }
+                                },
+                                onAnswerStillInPain = { exerciseId, yes ->
+                                    scope.launch {
+                                        dependencies.plan.answerStillInPain(exerciseId, yes)
+                                        previewModel = dependencies.plan.preview(currentScreen.variant) ?: nextPreview
+                                    }
+                                },
+                                onReactivateManually = { exerciseId ->
+                                    scope.launch {
+                                        dependencies.plan.reactivateManually(exerciseId)
+                                        previewModel = dependencies.plan.preview(currentScreen.variant) ?: nextPreview
+                                    }
+                                },
+                                onOpenExercise = { exerciseId -> push(AppScreen.ExerciseDetail(exerciseId)) },
+                                onStart = {
+                                    scope.launch {
+                                        val swapIds = previewSwaps.mapValues { it.value.id }
+                                        when (val result = dependencies.session.start(preview.variant, swapIds)) {
+                                            is StartResult.Started, is StartResult.AlreadyActive -> {
+                                                previewErrorRes = null
+                                                replaceTop(AppScreen.Active)
+                                            }
+                                            else -> {
+                                                previewErrorRes = result.errorMessageRes()
+                                            }
+                                        }
+                                    }
+                                },
+                                onBack = ::pop,
+                            )
+
+                            previewSwapTarget?.let { (slot, candidates) ->
+                                SubstitutePickerSheet(
+                                    originalExerciseName = slot.exercise.nameFa,
+                                    substitutes = candidates,
+                                    dumbbellMode = dumbbellMode,
+                                    allowSkipSlot = false,
+                                    onSelect = { chosen ->
+                                        previewSwaps = previewSwaps + (slot.order to chosen)
+                                        previewSwapTarget = null
+                                    },
+                                    onSkipSlot = { previewSwapTarget = null },
+                                    onDismiss = { previewSwapTarget = null },
+                                )
+                            }
+                        }
+                    }
+
+                    AppScreen.Active -> {
+                        val session = active
+                        if (session != null) {
+                            ActiveSessionScreen(
+                                dependencies = dependencies,
+                                active = session,
+                                timerState = timerState,
+                                equipment = equipment,
+                                dumbbellMode = dumbbellMode,
+                                nowProvider = nowProvider,
+                                armingDelayMs = armingDelayMs,
+                                reduceMotion = reduceMotion,
+                                onGoHome = ::pop,
+                                onOpenExercise = { exerciseId -> push(AppScreen.ExerciseDetail(exerciseId)) },
+                                onSessionFinished = { summary ->
+                                    replaceTop(AppScreen.Summary(summary, fromHistory = false))
+                                },
+                            )
+                        }
+                    }
+
+                    is AppScreen.Summary -> {
+                        SessionSummaryScreen(
+                            summary = currentScreen.summary,
+                            dumbbellMode = dumbbellMode,
+                            exerciseLookup = dependencies.catalog::exercise,
+                            equipmentLookup = { id -> equipment.firstOrNull { it.id == id } },
+                            backButtonTextRes = if (currentScreen.fromHistory) {
+                                R.string.summary_back_history
+                            } else {
+                                R.string.summary_back_home
+                            },
+                            onOpenExercise = { exerciseId -> push(AppScreen.ExerciseDetail(exerciseId)) },
+                            onBackHome = ::pop,
+                        )
+                    }
+
+                    AppScreen.History -> {
+                        HistoryScreen(
+                            sessions = historySessions,
+                            zoneId = zoneId,
+                            onOpenSession = { summary ->
+                                push(AppScreen.Summary(summary, fromHistory = true))
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.Settings -> {
+                        SettingsScreen(
+                            onboarding = currentOnboarding,
+                            restAlerts = dependencies.restAlerts,
+                            backupReminderDue = backupReminderDue,
+                            onSaveDumbbellMode = { mode ->
+                                scope.launch {
+                                    dependencies.onboarding.save(OnboardingAnswer.Gym(equipment, mode))
+                                }
+                            },
+                            onSaveStyle = { style ->
+                                scope.launch {
+                                    dependencies.onboarding.save(style)
+                                }
+                            },
+                            onSaveSchedule = { schedule ->
+                                scope.launch {
+                                    dependencies.onboarding.save(schedule)
+                                }
+                            },
+                            onOpenEquipment = { push(AppScreen.Equipment) },
+                            onOpenHealth = {
+                                push(AppScreen.Health(tab = HealthTab.LIMITS, fromSpecialist = false))
+                            },
+                            onOpenBackup = { push(AppScreen.Backup()) },
+                            onOpenUpdates = { push(AppScreen.Updates) },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    is AppScreen.Backup -> {
+                        BackupScreen(
+                            backup = dependencies.backup,
+                            restoreOnly = currentScreen.restoreOnly,
+                            onRestored = { if (currentScreen.restoreOnly) backStack = listOf(AppScreen.Home) },
+                            zoneId = zoneId,
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.Updates -> {
+                        UpdateScreen(
+                            updates = dependencies.updates,
+                            zoneId = zoneId,
+                            onBack = ::pop,
+                        )
+                    }
+
+                    is AppScreen.ExerciseDetail -> {
+                        val exerciseHistory by remember(currentScreen.exerciseId) {
+                            dependencies.history.exercise(currentScreen.exerciseId)
+                        }.collectAsState(initial = emptyList())
+                        ExerciseDetailScreen(
+                            exercise = dependencies.catalog.exercise(currentScreen.exerciseId),
+                            media = dependencies.catalog.media(currentScreen.exerciseId),
+                            history = exerciseHistory,
+                            equipment = equipment,
+                            dumbbellMode = dumbbellMode,
+                            reduceMotion = reduceMotion,
+                            zoneId = zoneId,
+                            onBack = ::pop,
+                        )
+                    }
+                }
+            }
+
+            // Calm storage failure overlay banner (never loses context, clearly explains what to do)
+            storageFailure?.let { action ->
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .displayCutoutPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.painBg)
+                        .border(1.5.dp, colors.painBorder, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .testTag("storage_failure_banner"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(action.messageRes()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.painInk,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Surface(
+                        onClick = { storageFailure = null },
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .testTag("dismiss_storage_failure_button"),
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.bgElev,
+                        border = BorderStroke(1.dp, colors.painBorder),
+                    ) {
+                        Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = stringResource(R.string.dismiss_banner),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.painInk,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
