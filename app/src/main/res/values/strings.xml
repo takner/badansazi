@@ -61,13 +61,18 @@
     <string name="load_per_hand">هر دست</string>
     <string name="load_both_hands">مجموع دو دست</string>
     <string name="load_single_dumbbell">وزن یک دمبل</string>
-    <string name="load_total">مجموع (با وزن میله)</string>
-    <string name="load_total_with_bar">مجموع (با میلهٔ %1$s کیلویی)</string>
+    <string name="load_total">مجموع با وزن میله</string>
+    <string name="load_total_with_bar">مجموع با میلهٔ %1$s کیلویی</string>
+    <string name="load_total_short">با میله</string>
     <string name="load_plates_added">صفحهٔ اضافه‌شده، بدون وزن دستگاه</string>
+    <string name="load_plates_added_short">صفحهٔ اضافه</string>
     <string name="load_machine_stack">عدد روی دستگاه</string>
+    <string name="load_machine_stack_short">دستگاه</string>
     <string name="load_bodyweight">وزن بدن</string>
     <string name="load_bodyweight_extra">وزنهٔ اضافه به وزن بدن</string>
+    <string name="load_bodyweight_extra_short">وزنهٔ اضافه</string>
     <string name="load_bodyweight_assist">کمک دستگاه یا کش</string>
+    <string name="load_bodyweight_assist_short">کمک دستگاه</string>
     <string name="unit_kg">کیلوگرم</string>
     <string name="unit_kg_short">کیلو</string>
     <string name="unit_reps">تکرار</string>
@@ -111,6 +116,8 @@
     <string name="reason_pain_suspension">به‌علت ثبت درد قبلی فعلاً متوقف است.</string>
     <string name="reason_bodyweight_disabled">حرکات وزن بدن غیرفعال شده‌اند.</string>
     <string name="reason_no_allowed_substitute">جایگزین مجازی پیدا نشد.</string>
+    <string name="reason_pain_return">بازگشت پس از درد: سبک‌تر و با حداقل تکرار شروع می‌کنیم.</string>
+    <string name="reason_pain_return_at_minimum">بازگشت پس از درد: روی کمترین وزنهٔ موجود است؛ تکرار کمتر هم قبول است.</string>
 
     <!-- Log results & failures -->
     <string name="log_already_logged">این ست قبلاً ثبت شده است؛ رکورد تکراری ساخته نشد.</string>
@@ -133,8 +140,20 @@
     <string name="start_fail_save">شروع جلسه ذخیره نشد؛ دوباره تلاش کن.</string>
 
     <!-- Health notices -->
-    <string name="notice_unreviewed_rules">توجه: جدول نگاشت سلامت هنوز توسط متخصص بازبینی نشده است.</string>
+    <string name="notice_unreviewed_rules">قوانین سلامت این اپ را هنوز متخصص تأیید نکرده است.</string>
     <string name="notice_discuss_fasting">تمرین ناشتا و فستینگ را با پزشکت هماهنگ کن.</string>
+
+    <!-- Warmup activities & pain follow-ups -->
+    <string name="warmup_activity_treadmill">پیاده‌روی روی تردمیل</string>
+    <string name="warmup_activity_bike">دوچرخهٔ ثابت</string>
+    <string name="warmup_activity_march">درجا زدن ایستاده</string>
+    <string name="warmup_cardio_plan_body">%1$s دقیقه %2$s + تحرک ایستادهٔ مفاصل.</string>
+    <string name="warmup_cardio_fallback_body">چند دقیقه تحرک سبک ایستاده (بدون تماس با زمین).</string>
+    <string name="warmup_preview_title">گرم‌کردن ایستاده پیش از شروع</string>
+    <string name="warmup_preview_ramp">%1$s ست پیشرونده برای «%2$s»</string>
+    <string name="pain_followup_title">پیگیری درد جلسه‌های قبل</string>
+    <string name="pain_followup_ask">در اجرای قبلی برای «%1$s» درد ثبت شد. هنوز درد داری؟ فعلاً جایگزین گذاشته شده است.</string>
+    <string name="pain_followup_clinician">برای «%1$s» چند بار درد ثبت شده و فعلاً متوقف است. اگر درد ادامه دارد با پزشک یا فیزیوتراپیست مشورت کن.</string>
 
     <!-- Home screen (simple shell for B4; B3 expands later) -->
     <string name="home_offline_badge">آفلاین · بدون زمین</string>
@@ -186,6 +205,7 @@
     <string name="session_media_placeholder_sub">راهنمای حرکتی پس از افزودن فایل رسانه نمایش داده می‌شود.</string>
     <string name="session_media_temp_badge">انیمیشن موقت آزمایشی</string>
     <string name="session_last_record">دفعهٔ قبل: %1$s × %2$s · %3$s</string>
+    <string name="session_media_still_badge">نمایش ثابت (انیمیشن خاموش)</string>
     <string name="session_first_log_title">اولین ثبت این حرکت</string>
     <string name="session_weight_header">وزنه</string>
     <string name="session_reps_header">تکرار</string>
@@ -199,7 +219,6 @@
     <string name="session_warmup_done">زدم (گرم‌کردن)</string>
     <string name="session_warmup_hint">ست گرم‌کردن در حجم و پیشرفت شمرده نمی‌شود.</string>
     <string name="session_warmup_cardio_title">گرم‌کردن ایستاده (بدون تماس با زمین)</string>
-    <string name="session_warmup_cardio_body">۵ دقیقه تردمیل یا دوچرخه + چرخش شانه و بازشدن قفسهٔ سینه ایستاده.</string>
     <string name="session_warmup_cardio_skip">رد کردن هوازی</string>
     <string name="session_retry_save">تلاش مجدد</string>
     <string name="session_all_done_title">همهٔ حرکات این جلسه تمام شد</string>
@@ -272,8 +291,8 @@
     <string name="summary_partial_cluster_title">خوشهٔ نیمه‌تمام</string>
     <string name="summary_partial_cluster_body">%1$s — %2$s کیلو × %3$s (به‌عنوان ست کاری کامل شمرده نشد)</string>
     <string name="summary_details_title">جزئیات حرکات</string>
-    <string name="summary_set_chip_done">%1$s (%2$s) × %3$s · %4$s</string>
-    <string name="summary_set_chip_warmup">گرم‌کردن: %1$s × %2$s</string>
+    <string name="summary_set_chip_done">%1$s · %2$s × %3$s · %4$s</string>
+    <string name="summary_set_chip_warmup">گرم‌کردن: %1$s · %2$s × %3$s</string>
     <string name="summary_set_chip_skipped">ردشده</string>
     <string name="summary_set_chip_pain">توقف به‌علت درد</string>
     <string name="summary_back_home">بازگشت به خانه</string>

@@ -72,6 +72,7 @@ fun ActiveSessionScreen(
     modifier: Modifier = Modifier,
     armingDelayMs: Long = 400L,
     notificationsDisabled: Boolean = false,
+    reduceMotion: Boolean? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
     val context = LocalContext.current
@@ -132,13 +133,18 @@ fun ActiveSessionScreen(
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsState(initial = emptyList())
 
-    val lastComparableSet = remember(exerciseHistory, active.id, slot?.equipmentId) {
-        exerciseHistory.firstOrNull {
+    val lastComparableSet = remember(exerciseHistory, active.id, slot?.equipmentId, renderedPosition) {
+        val priorSets = exerciseHistory.filter {
             it.position.sessionId != active.id &&
                 it.equipmentId == slot?.equipmentId &&
                 !it.position.isWarmup &&
                 it.status == SetStatus.DONE
         }
+        val latestSessionId = priorSets.firstOrNull()?.position?.sessionId ?: return@remember null
+        val latestSessionSets = priorSets.filter { it.position.sessionId == latestSessionId }
+        val desiredSetIndex = if (renderedPosition?.isWarmup == true) 0 else renderedPosition?.setIndex ?: 0
+        latestSessionSets.firstOrNull { it.position.setIndex == desiredSetIndex }
+            ?: latestSessionSets.firstOrNull()
     }
 
     val lastEditableWorkRecord = remember(active.records) {
@@ -528,8 +534,19 @@ fun ActiveSessionScreen(
                             )
                         }
 
-                        // Standing warm-up cardio card on warmup set 0 (CAT-04, dismissible)
+                        // Standing warm-up cardio card on warmup set 0 (driven by WarmupPlan, never hardcoded)
                         if (renderedPosition.isWarmup && renderedPosition.setIndex == 0 && !cardioDismissed) {
+                            val warmupPlan = active.preview.warmup
+                            val activityLabels = warmupPlan?.activities.orEmpty().map { stringResource(it.labelRes()) }
+                            val cardioText = if (warmupPlan != null && activityLabels.isNotEmpty()) {
+                                stringResource(
+                                    R.string.warmup_cardio_plan_body,
+                                    formatPersianInt(warmupPlan.cardioMinutes),
+                                    activityLabels.joinToString(" یا "),
+                                )
+                            } else {
+                                stringResource(R.string.warmup_cardio_fallback_body)
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -548,7 +565,7 @@ fun ActiveSessionScreen(
                                         color = colors.ink,
                                     )
                                     Text(
-                                        text = stringResource(R.string.session_warmup_cardio_body),
+                                        text = cardioText,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.inkMuted,
                                     )
@@ -576,6 +593,7 @@ fun ActiveSessionScreen(
                             exercise = slot.exercise,
                             media = dependencies.catalog.media(slot.exercise.id),
                             onOpenYoutube = ::openYoutube,
+                            reduceMotion = reduceMotion,
                         )
 
                         // Last comparable set & typed Reason strip (SES-01, SES-02)
@@ -583,7 +601,6 @@ fun ActiveSessionScreen(
                             lastRecord = lastComparableSet,
                             reason = target?.reason,
                             exercise = slot.exercise,
-                            barWeightGrams = gear?.barWeightGrams,
                             dumbbellMode = dumbbellMode,
                             exerciseName = { id -> dependencies.catalog.exercise(id)?.nameFa ?: id },
                             equipmentName = { type -> equipment.firstOrNull { it.type == type }?.nameFa ?: type },
@@ -989,7 +1006,6 @@ private fun LastRecordAndReasonStrip(
     lastRecord: SetRecord?,
     reason: Reason?,
     exercise: Exercise,
-    barWeightGrams: Int?,
     dumbbellMode: DumbbellEntryMode,
     exerciseName: (String) -> String,
     equipmentName: (String) -> String,
@@ -1001,7 +1017,8 @@ private fun LastRecordAndReasonStrip(
             .clip(RoundedCornerShape(10.dp))
             .background(colors.bgElev)
             .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-            .height(IntrinsicSize.Min),
+            .height(IntrinsicSize.Min)
+            .testTag("last_record_strip"),
     ) {
         Box(
             modifier = Modifier
@@ -1012,26 +1029,25 @@ private fun LastRecordAndReasonStrip(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (lastRecord != null) {
-                val loadText = lastRecord.loadGrams?.let { g ->
+                val loadWithShortMeaning = lastRecord.loadGrams?.let { g ->
+                    val meaning = shortLoadTypeLabel(
+                        loadType = exercise.loadType,
+                        grams = g,
+                        implementCount = exercise.implementCount,
+                        dumbbellMode = dumbbellMode,
+                    )
                     if (exercise.loadType == LoadType.BODYWEIGHT) {
-                        if (g == 0) stringResource(R.string.load_bodyweight)
-                        else "${formatWeightKg(g, showPlusSign = true)} ${stringResource(R.string.unit_kg_short)}"
+                        if (g == 0) meaning
+                        else "${formatWeightKg(g, showPlusSign = true)} ${stringResource(R.string.unit_kg_short)} $meaning"
                     } else {
                         val shown = displayGramsForMode(g, exercise.loadType, exercise.implementCount, dumbbellMode)
-                        "${formatWeightKg(shown)} ${stringResource(R.string.unit_kg_short)}"
+                        "${formatWeightKg(shown)} ${stringResource(R.string.unit_kg_short)} $meaning"
                     }
                 } ?: stringResource(R.string.load_empty_dash)
-                val meaning = loadTypeLabel(
-                    loadType = exercise.loadType,
-                    grams = lastRecord.loadGrams,
-                    implementCount = exercise.implementCount,
-                    dumbbellMode = dumbbellMode,
-                    barWeightGrams = barWeightGrams,
-                )
                 val repsText = if (lastRecord.reps.size > 1) {
                     formatClusterReps(lastRecord.reps)
                 } else {
@@ -1039,22 +1055,30 @@ private fun LastRecordAndReasonStrip(
                 }
                 val ratingText = lastRecord.rating?.let { stringResource(it.labelRes()) } ?: ""
                 Text(
-                    text = stringResource(R.string.session_last_record, "$loadText ($meaning)", repsText, ratingText),
-                    style = MaterialTheme.typography.titleSmall,
+                    text = stringResource(R.string.session_last_record, loadWithShortMeaning, repsText, ratingText),
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.ink,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("last_record_line"),
                 )
             } else {
                 Text(
                     text = stringResource(R.string.session_first_log_title),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.accent,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
                 )
             }
             reason?.let {
                 Text(
                     text = formatReason(it, exerciseName, equipmentName),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

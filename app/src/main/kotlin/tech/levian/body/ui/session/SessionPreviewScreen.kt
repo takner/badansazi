@@ -174,6 +174,82 @@ fun SessionPreviewScreen(
                 }
             }
 
+            // Pain follow-ups from previous sessions
+            if (preview.painFollowUps.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.painBg)
+                        .border(1.5.dp, colors.painBorder, RoundedCornerShape(10.dp))
+                        .padding(12.dp)
+                        .testTag("preview_pain_followups"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.pain_followup_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.painInk,
+                    )
+                    preview.painFollowUps.forEach { followUp ->
+                        val name = exerciseName(followUp.exerciseId)
+                        val text = when (followUp.kind) {
+                            PainFollowUpKind.ASK_IF_STILL_IN_PAIN ->
+                                stringResource(R.string.pain_followup_ask, name)
+                            PainFollowUpKind.DISCUSS_REPEATED_PAIN_WITH_CLINICIAN ->
+                                stringResource(R.string.pain_followup_clinician, name)
+                        }
+                        Text("• $text", style = MaterialTheme.typography.bodySmall, color = colors.painInk)
+                    }
+                }
+            }
+
+            // Dynamic WarmupPlan card (filtered by health & equipment)
+            preview.warmup?.let { warmupPlan ->
+                val activityLabels = warmupPlan.activities.map { stringResource(it.labelRes()) }
+                val cardioLine = if (activityLabels.isNotEmpty()) {
+                    stringResource(
+                        R.string.warmup_cardio_plan_body,
+                        formatPersianInt(warmupPlan.cardioMinutes),
+                        activityLabels.joinToString(" یا "),
+                    )
+                } else {
+                    stringResource(R.string.warmup_cardio_fallback_body)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.accentSoft)
+                        .border(1.dp, colors.accent, RoundedCornerShape(10.dp))
+                        .padding(12.dp)
+                        .testTag("preview_warmup_card"),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.warmup_preview_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.ink,
+                    )
+                    Text(
+                        text = cardioLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkMuted,
+                    )
+                    if (warmupPlan.ramp.isNotEmpty()) {
+                        Text(
+                            text = stringResource(
+                                R.string.warmup_preview_ramp,
+                                formatPersianInt(warmupPlan.ramp.size),
+                                warmupPlan.slot.exercise.nameFa,
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent,
+                        )
+                    }
+                }
+            }
+
             if (equipmentNames.isNotEmpty()) {
                 Text(
                     text = stringResource(R.string.preview_equipment_summary, equipmentNames),

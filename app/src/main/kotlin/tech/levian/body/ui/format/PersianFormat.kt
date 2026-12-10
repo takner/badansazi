@@ -188,6 +188,35 @@ fun loadTypeLabel(
     }
 }
 
+@Composable
+fun shortLoadTypeLabel(
+    loadType: LoadType,
+    grams: Int? = null,
+    implementCount: Int = 2,
+    dumbbellMode: DumbbellEntryMode = DumbbellEntryMode.PER_HAND,
+): String = when (loadType) {
+    LoadType.PER_HAND -> when {
+        implementCount == 1 -> stringResource(R.string.load_single_dumbbell)
+        dumbbellMode == DumbbellEntryMode.BOTH_HANDS -> stringResource(R.string.load_both_hands)
+        else -> stringResource(R.string.load_per_hand)
+    }
+    LoadType.TOTAL -> stringResource(R.string.load_total_short)
+    LoadType.PLATES_ADDED -> stringResource(R.string.load_plates_added_short)
+    LoadType.MACHINE_STACK -> stringResource(R.string.load_machine_stack_short)
+    LoadType.BODYWEIGHT -> when {
+        grams == null || grams == 0 -> stringResource(R.string.load_bodyweight)
+        grams > 0 -> stringResource(R.string.load_bodyweight_extra_short)
+        else -> stringResource(R.string.load_bodyweight_assist_short)
+    }
+}
+
+@StringRes
+fun WarmupActivity.labelRes(): Int = when (this) {
+    WarmupActivity.TREADMILL_WALK -> R.string.warmup_activity_treadmill
+    WarmupActivity.STATIONARY_BIKE -> R.string.warmup_activity_bike
+    WarmupActivity.STANDING_MARCH -> R.string.warmup_activity_march
+}
+
 @StringRes
 fun SessionType.labelRes(): Int = when (this) {
     SessionType.UPPER_A -> R.string.session_type_upper_a
@@ -323,6 +352,8 @@ fun formatReason(
     ReasonCode.PAIN_SUSPENSION -> stringResource(R.string.reason_pain_suspension)
     ReasonCode.BODYWEIGHT_DISABLED -> stringResource(R.string.reason_bodyweight_disabled)
     ReasonCode.NO_ALLOWED_SUBSTITUTE -> stringResource(R.string.reason_no_allowed_substitute)
+    ReasonCode.PAIN_RETURN -> stringResource(R.string.reason_pain_return)
+    ReasonCode.PAIN_RETURN_AT_MINIMUM -> stringResource(R.string.reason_pain_return_at_minimum)
 }
 
 fun formatDurationRange(range: IntRange, context: Context): String {

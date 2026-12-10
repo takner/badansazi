@@ -327,7 +327,7 @@ fun WeightStepperRow(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 68.dp)
+                    .heightIn(min = 60.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.bgElev)
                     .border(
@@ -337,7 +337,7 @@ fun WeightStepperRow(
                     )
                     .clickable(enabled = !locked, role = Role.Button, onClick = onOpenKeypad)
                     .testTag("weight_display")
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -416,12 +416,12 @@ fun RepsStepperRow(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 66.dp)
+                    .heightIn(min = 58.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.bgElev)
                     .border(1.5.dp, colors.border, RoundedCornerShape(10.dp))
                     .testTag("reps_display")
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -465,8 +465,8 @@ private fun StepperSquareButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
-            .width(64.dp)
-            .heightIn(min = 66.dp)
+            .width(62.dp)
+            .heightIn(min = 60.dp)
             .alpha(if (enabled) 1f else 0.35f)
             .semantics { contentDescription = cd }
             .testTag(tag),

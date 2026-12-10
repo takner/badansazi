@@ -52,16 +52,14 @@ val BadansaziTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = VazirmatnFontFamily,
         fontWeight = FontWeight.Black,
-        fontSize = 40.sp,
+        fontSize = 42.sp,
         lineHeight = 46.sp,
-        fontFeatureSettings = "tnum",
     ),
     displayMedium = TextStyle(
         fontFamily = VazirmatnFontFamily,
         fontWeight = FontWeight.Black,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        fontFeatureSettings = "tnum",
+        fontSize = 36.sp,
+        lineHeight = 40.sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = VazirmatnFontFamily,

@@ -3,7 +3,9 @@ package tech.levian.body.ui
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -16,9 +18,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tech.levian.body.contract.AppContainer
+import tech.levian.body.contract.CatalogRepository
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
+import tech.levian.body.ui.session.SessionPreviewScreen
 import tech.levian.body.ui.session.SessionSummaryScreen
 import tech.levian.body.ui.theme.BadansaziTheme
 
@@ -431,5 +435,81 @@ class SessionScreenshotsTest {
             }
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-summary-light-130-360x800.png")
+    }
+
+    // --- Real Animated WebP Centerpiece (480x360) + WarmupPlan/PainFollowUp ---
+    @Test fun normalSetAnimatedWebpLight360() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val webp = SyntheticWebpHelper.createTwoFrameAnimatedWebp(File(context.cacheDir, "shot_light.webp"))
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(base)
+        val container = base.copy(
+            catalog = object : CatalogRepository by base.catalog {
+                override fun media(id: String) = ExerciseMedia.Animated(webp.absolutePath, "synthetic", true)
+            },
+        )
+        compose.setContent {
+            AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-animated-webp-light-360x800.png")
+    }
+
+    @Test fun normalSetAnimatedWebpDark360() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val webp = SyntheticWebpHelper.createTwoFrameAnimatedWebp(File(context.cacheDir, "shot_dark.webp"))
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(base)
+        val container = base.copy(
+            catalog = object : CatalogRepository by base.catalog {
+                override fun media(id: String) = ExerciseMedia.Animated(webp.absolutePath, "synthetic", true)
+            },
+        )
+        compose.setContent {
+            AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-animated-webp-dark-360x800.png")
+    }
+
+    @Test fun previewWithWarmupAndPainFollowUpLight360() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val raw = runBlocking { requireNotNull(base.plan.next.first()) }
+        val equipment = runBlocking { base.equipment.equipment.first() }
+        val preview = raw.copy(
+            warmup = WarmupPlan(
+                slot = raw.slots.first(),
+                activities = listOf(WarmupActivity.TREADMILL_WALK, WarmupActivity.STANDING_MARCH),
+                cardioMinutes = 5,
+                ramp = listOf(
+                    SetTarget(20_000, 8, null, Reason(ReasonCode.WARMUP)),
+                    SetTarget(30_000, 5, null, Reason(ReasonCode.WARMUP)),
+                    SetTarget(40_000, 3, null, Reason(ReasonCode.WARMUP)),
+                ),
+            ),
+            painFollowUps = listOf(
+                PainFollowUp(2, "seated_dumbbell_shoulder_press", PainFollowUpKind.ASK_IF_STILL_IN_PAIN),
+            ),
+        )
+        compose.setContent {
+            BadansaziTheme(darkTheme = false) {
+                SessionPreviewScreen(
+                    preview = preview,
+                    swaps = emptyMap(),
+                    equipment = equipment,
+                    dumbbellMode = DumbbellEntryMode.PER_HAND,
+                    errorMessage = null,
+                    exerciseName = { id -> base.catalog.exercise(id)?.nameFa ?: id },
+                    equipmentName = { type -> equipment.firstOrNull { it.type == type }?.nameFa ?: type },
+                    onSelectVariant = {},
+                    onRequestSwap = {},
+                    onStart = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-preview-warmup-pain-light-360x800.png")
     }
 }

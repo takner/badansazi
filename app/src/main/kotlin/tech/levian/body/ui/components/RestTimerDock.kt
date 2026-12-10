@@ -71,10 +71,13 @@ fun RestTimerDock(
             Spacer(Modifier.width(12.dp))
             Text(
                 text = formatDurationMmSs(remainingSeconds),
-                style = MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.displayLarge,
                 color = colors.timerInk,
                 maxLines = 1,
-                modifier = Modifier.testTag("timer_countdown"),
+                textAlign = TextAlign.End,
+                modifier = Modifier
+                    .widthIn(min = 122.dp)
+                    .testTag("timer_countdown"),
             )
         }
 

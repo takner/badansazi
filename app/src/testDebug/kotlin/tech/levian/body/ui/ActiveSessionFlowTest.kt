@@ -1,11 +1,15 @@
 package tech.levian.body.ui
 
+import android.graphics.drawable.BitmapDrawable
 import androidx.compose.ui.test.*
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -15,12 +19,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tech.levian.body.contract.AppContainer
+import tech.levian.body.contract.CatalogRepository
+import tech.levian.body.contract.HistoryRepository
 import tech.levian.body.contract.SessionController
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
+import tech.levian.body.ui.components.loadMediaDrawableSafely
 import tech.levian.body.ui.format.errorMessageRes
 import tech.levian.body.ui.format.messageRes
+import tech.levian.body.ui.session.SessionPreviewScreen
+import tech.levian.body.ui.theme.BadansaziTheme
 
 /**
  * Functional Compose UI tests for B4 active session behaviors:
@@ -291,5 +300,164 @@ class ActiveSessionFlowTest {
         assertNull(LogResult.Saved(pos).errorMessageRes())
         assertTrue(context.getString(requireNotNull(LogResult.AlreadyLogged(pos).errorMessageRes())).isNotBlank())
         assertTrue(context.getString(requireNotNull(LogResult.StalePosition(pos).errorMessageRes())).isNotBlank())
+    }
+
+    @Test fun animatedWebpNormalSetFitsWithoutScrollingAt360x800() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val webpFile = SyntheticWebpHelper.createTwoFrameAnimatedWebp(File(context.cacheDir, "synth_anim.webp"))
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtNormalSlot(base)
+        val container = base.copy(
+            catalog = object : CatalogRepository by base.catalog {
+                override fun media(id: String) = ExerciseMedia.Animated(webpFile.absolutePath, "synthetic", true)
+            },
+        )
+
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+
+        // Media hero + Weight + Reps + all 3 Rating buttons must be visible without scrolling at 360x800
+        compose.onNodeWithTag("exercise_media_animated").assertIsDisplayed()
+        compose.onNodeWithTag("weight_display").assertIsDisplayed()
+        compose.onNodeWithTag("reps_display").assertIsDisplayed()
+        compose.onNodeWithTag("rate_easy").assertIsDisplayed()
+        compose.onNodeWithTag("rate_ok").assertIsDisplayed()
+        compose.onNodeWithTag("rate_hard").assertIsDisplayed()
+    }
+
+    @Test fun removeAnimationsRendersStillFrameForAnimatedWebp() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val webpFile = SyntheticWebpHelper.createTwoFrameAnimatedWebp(File(context.cacheDir, "synth_still.webp"))
+        val stillDrawable = loadMediaDrawableSafely(context, webpFile.absolutePath, stillOnly = true)
+        assertTrue("Expected still BitmapDrawable when remove animations is on", stillDrawable is BitmapDrawable)
+
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtNormalSlot(base)
+        val container = base.copy(
+            catalog = object : CatalogRepository by base.catalog {
+                override fun media(id: String) = ExerciseMedia.Animated(webpFile.absolutePath, "synthetic", true)
+            },
+        )
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = true)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("exercise_media_animated").assertIsDisplayed()
+        compose.onNodeWithText("نمایش ثابت (انیمیشن خاموش)").assertIsDisplayed()
+    }
+
+    @Test fun previewRendersDynamicWarmupActivitiesAndPainFollowUps() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val rawPreview = runBlocking { requireNotNull(base.plan.next.first()) }
+        val equipment = runBlocking { base.equipment.equipment.first() }
+        val preview = rawPreview.copy(
+            warmup = WarmupPlan(
+                slot = rawPreview.slots.first(),
+                activities = listOf(WarmupActivity.STANDING_MARCH),
+                cardioMinutes = 5,
+                ramp = listOf(SetTarget(20_000, 8, null, Reason(ReasonCode.WARMUP))),
+            ),
+            painFollowUps = listOf(
+                PainFollowUp(1, "chest_supported_row", PainFollowUpKind.ASK_IF_STILL_IN_PAIN),
+            ),
+        )
+
+        compose.setContent {
+            BadansaziTheme {
+                SessionPreviewScreen(
+                    preview = preview,
+                    swaps = emptyMap(),
+                    equipment = equipment,
+                    dumbbellMode = DumbbellEntryMode.PER_HAND,
+                    errorMessage = null,
+                    exerciseName = { id -> base.catalog.exercise(id)?.nameFa ?: id },
+                    equipmentName = { type -> equipment.firstOrNull { it.type == type }?.nameFa ?: type },
+                    onSelectVariant = {},
+                    onRequestSwap = {},
+                    onStart = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        compose.onNodeWithTag("preview_warmup_card").assertIsDisplayed()
+        compose.onNodeWithText("درجا زدن ایستاده", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("تردمیل", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("preview_pain_followups").assertIsDisplayed()
+    }
+
+    @Test fun lastTimeStripMatchesCurrentSetIndexNotNewestSet() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtNormalSlot(base)
+        // Log set 0 so active session moves to setIndex = 1 on chest_supported_row
+        runBlocking {
+            val active = requireNotNull(base.session.active.first())
+            base.session.logSet(requireNotNull(active.position), 12_500, 8, SetRating.OK)
+            base.timer.skip()
+        }
+
+        val pastRecordsDescending = listOf(
+            SetRecord(
+                id = 503L,
+                position = SetPosition(99L, 1, false, 2, null),
+                exerciseId = "chest_supported_row",
+                equipmentId = "dumbbell",
+                loadType = LoadType.PER_HAND,
+                loadGrams = 20_000,
+                reps = listOf(6),
+                rating = SetRating.HARD,
+                estimatedRir = 1,
+                status = SetStatus.DONE,
+                loggedAt = fixedInstant.minusSeconds(100),
+            ),
+            SetRecord(
+                id = 502L,
+                position = SetPosition(99L, 1, false, 1, null),
+                exerciseId = "chest_supported_row",
+                equipmentId = "dumbbell",
+                loadType = LoadType.PER_HAND,
+                loadGrams = 15_000,
+                reps = listOf(9),
+                rating = SetRating.EASY,
+                estimatedRir = 4,
+                status = SetStatus.DONE,
+                loggedAt = fixedInstant.minusSeconds(200),
+            ),
+            SetRecord(
+                id = 501L,
+                position = SetPosition(99L, 1, false, 0, null),
+                exerciseId = "chest_supported_row",
+                equipmentId = "dumbbell",
+                loadType = LoadType.PER_HAND,
+                loadGrams = 10_000,
+                reps = listOf(12),
+                rating = SetRating.OK,
+                estimatedRir = 2,
+                status = SetStatus.DONE,
+                loggedAt = fixedInstant.minusSeconds(300),
+            ),
+        )
+        val container = base.copy(
+            history = object : HistoryRepository by base.history {
+                override fun exercise(id: String): Flow<List<SetRecord>> = flowOf(pastRecordsDescending)
+            },
+        )
+
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+
+        // Current set is setIndex = 1, so "دفعهٔ قبل" must show set 1 (15 kg x 9 EASY), NOT newest set 2 (20 kg)
+        compose.onNodeWithTag("last_record_line")
+            .assertTextContains("۱۵ کیلو", substring = true)
+            .assertTextContains("۹", substring = true)
+            .assertTextContains("آسان", substring = true)
     }
 }

@@ -31,12 +31,14 @@ fun AppRoot(
     darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
     nowProvider: () -> Instant = Instant::now,
     armingDelayMs: Long = 400L,
+    reduceMotion: Boolean? = null,
 ) {
     BadansaziTheme(darkTheme = darkTheme) {
         AppRootContent(
             dependencies = dependencies,
             nowProvider = nowProvider,
             armingDelayMs = armingDelayMs,
+            reduceMotion = reduceMotion,
         )
     }
 }
@@ -46,6 +48,7 @@ private fun AppRootContent(
     dependencies: AppContainer,
     nowProvider: () -> Instant,
     armingDelayMs: Long,
+    reduceMotion: Boolean?,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -172,6 +175,7 @@ private fun AppRootContent(
                         dumbbellMode = dumbbellMode,
                         nowProvider = nowProvider,
                         armingDelayMs = armingDelayMs,
+                        reduceMotion = reduceMotion,
                         onGoHome = { screen = AppScreen.Home },
                         onSessionFinished = { summary -> screen = AppScreen.Summary(summary) },
                     )

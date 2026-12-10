@@ -1,12 +1,13 @@
 package tech.levian.body.ui.components
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.provider.Settings
 import android.widget.ImageView
-import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -32,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.drawable.toDrawable
+import java.io.File
 import tech.levian.body.R
 import tech.levian.body.model.BodyPosition
 import tech.levian.body.model.Exercise
@@ -40,9 +43,18 @@ import tech.levian.body.model.YoutubeLink
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
 /**
- * Occupies the central area of Direction A for the exercise animation (CAT-05)
- * alongside execution cues and a direct YouTube button (CAT-07).
- * Falls back cleanly to a tidy placeholder if the media is Placeholder or missing on disk.
+ * Checks the Android system "Remove animations" accessibility setting.
+ */
+fun isSystemAnimationsRemoved(context: Context): Boolean = runCatching {
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+}.getOrDefault(false)
+
+/**
+ * Central exercise animation card in Direction A (CAT-05, CAT-07).
+ * - When real animated media exists, it becomes the visual centre: full card width and 180dp high,
+ *   with compact cues and YouTube action below.
+ * - Respects the system "Remove animations" setting by rendering a crisp still frame instead of looping.
+ * - Falls back cleanly to a tidy offline placeholder if media is Placeholder or missing on disk.
  */
 @Composable
 fun ExerciseMediaStage(
@@ -50,17 +62,20 @@ fun ExerciseMediaStage(
     media: ExerciseMedia,
     onOpenYoutube: (YoutubeLink) -> Unit,
     modifier: Modifier = Modifier,
+    reduceMotion: Boolean? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
     val context = LocalContext.current
+    val stillOnly = reduceMotion ?: remember(context) { isSystemAnimationsRemoved(context) }
 
-    val decodedDrawable: Drawable? = remember(media) {
+    val decodedDrawable: Drawable? = remember(media, stillOnly) {
         if (media is ExerciseMedia.Animated) {
-            loadAssetDrawableSafely(context, media.path)
+            loadMediaDrawableSafely(context, media.path, stillOnly = stillOnly)
         } else {
             null
         }
     }
+    val hasRealMedia = decodedDrawable != null
 
     Column(
         modifier = modifier
@@ -68,21 +83,22 @@ fun ExerciseMediaStage(
             .clip(RoundedCornerShape(12.dp))
             .background(colors.bgElev)
             .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(10.dp)
+            .padding(if (hasRealMedia) 6.dp else 8.dp)
             .testTag("exercise_media_stage"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (hasRealMedia) 6.dp else 6.dp),
     ) {
-        // Animation viewport (or tidy schematic placeholder)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 88.dp, max = 104.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(colors.bgSubtle)
-                .border(1.dp, colors.border, RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (decodedDrawable != null) {
+        if (hasRealMedia) {
+            // Full-width visual centrepiece (~180dp high at 360x800, suited for 480px ~4:3 animated WebP)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.bgSubtle)
+                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                    .testTag("exercise_media_animated"),
+                contentAlignment = Alignment.Center,
+            ) {
                 AndroidView(
                     factory = { ctx ->
                         ImageView(ctx).apply {
@@ -93,15 +109,24 @@ fun ExerciseMediaStage(
                     update = { view ->
                         view.setImageDrawable(decodedDrawable)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && decodedDrawable is AnimatedImageDrawable) {
-                            decodedDrawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                            decodedDrawable.start()
+                            if (stillOnly) {
+                                decodedDrawable.stop()
+                            } else {
+                                decodedDrawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                                decodedDrawable.start()
+                            }
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(6.dp),
+                    modifier = Modifier.fillMaxSize(),
                 )
-                if (media is ExerciseMedia.Animated && !media.releaseReady) {
+
+                val badgeText = when {
+                    stillOnly -> stringResource(R.string.session_media_still_badge)
+                    media is ExerciseMedia.Animated && !media.releaseReady ->
+                        stringResource(R.string.session_media_temp_badge)
+                    else -> null
+                }
+                if (badgeText != null) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -112,20 +137,31 @@ fun ExerciseMediaStage(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.session_media_temp_badge),
+                            text = badgeText,
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.inkMuted,
                         )
                     }
                 }
-            } else {
-                // Tidy offline placeholder (CAT-05)
+            }
+        } else {
+            // Tidy offline placeholder (CAT-05)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 84.dp, max = 96.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.bgSubtle)
+                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                    .testTag("exercise_media_placeholder"),
+                contentAlignment = Alignment.Center,
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     MovementSchematicCanvas(
                         position = exercise.bodyPosition,
@@ -133,7 +169,7 @@ fun ExerciseMediaStage(
                         accentColor = colors.accent,
                         trackColor = colors.border,
                         modifier = Modifier
-                            .size(width = 64.dp, height = 64.dp)
+                            .size(62.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(colors.bgElev)
                             .border(1.dp, colors.border, RoundedCornerShape(8.dp))
@@ -141,7 +177,7 @@ fun ExerciseMediaStage(
                     )
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.session_media_placeholder_title),
@@ -169,22 +205,24 @@ fun ExerciseMediaStage(
             }
         }
 
-        // Execution cues + YouTube link row
+        // Compact execution cues + YouTube link row
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 exercise.cuesFa.take(2).forEach { cue ->
                     Text(
                         text = "• $cue",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.inkMuted,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -213,7 +251,7 @@ fun YoutubeLinkButton(
     Surface(
         onClick = onClick,
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 38.dp)
             .semantics { contentDescription = cd }
             .testTag("youtube_button"),
         shape = RoundedCornerShape(8.dp),
@@ -222,7 +260,7 @@ fun YoutubeLinkButton(
         border = BorderStroke(1.dp, colors.borderStrong),
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -253,7 +291,6 @@ private fun MovementSchematicCanvas(
 
         when (position) {
             BodyPosition.LYING_ON_BENCH, BodyPosition.LYING_ON_MACHINE -> {
-                // Bench + vertical press path
                 drawLine(inkColor, Offset(w * 0.14f, h * 0.70f), Offset(w * 0.86f, h * 0.70f), stroke, StrokeCap.Round)
                 drawLine(inkColor, Offset(w * 0.25f, h * 0.70f), Offset(w * 0.25f, h * 0.88f), thin, StrokeCap.Round)
                 drawLine(inkColor, Offset(w * 0.75f, h * 0.70f), Offset(w * 0.75f, h * 0.88f), thin, StrokeCap.Round)
@@ -262,7 +299,6 @@ private fun MovementSchematicCanvas(
                 drawCircle(accentColor, radius = 4.dp.toPx(), center = Offset(w * 0.50f, h * 0.16f))
             }
             BodyPosition.HANGING -> {
-                // Overhead pull-up bar + vertical pull path
                 drawLine(inkColor, Offset(w * 0.12f, h * 0.18f), Offset(w * 0.88f, h * 0.18f), stroke, StrokeCap.Round)
                 drawLine(trackColor, Offset(w * 0.50f, h * 0.82f), Offset(w * 0.50f, h * 0.30f), thin, StrokeCap.Round)
                 drawCircle(accentColor, radius = 6.dp.toPx(), center = Offset(w * 0.50f, h * 0.42f))
@@ -270,20 +306,17 @@ private fun MovementSchematicCanvas(
                 drawLine(inkColor, Offset(w * 0.66f, h * 0.20f), Offset(w * 0.54f, h * 0.38f), thin, StrokeCap.Round)
             }
             BodyPosition.SUPPORTED -> {
-                // Incline bench support + rowing arrow
                 drawLine(inkColor, Offset(w * 0.16f, h * 0.78f), Offset(w * 0.68f, h * 0.32f), stroke, StrokeCap.Round)
                 drawLine(trackColor, Offset(w * 0.76f, h * 0.78f), Offset(w * 0.76f, h * 0.26f), thin, StrokeCap.Round)
                 drawCircle(accentColor, radius = 5.5.dp.toPx(), center = Offset(w * 0.52f, h * 0.58f))
             }
             BodyPosition.SEATED -> {
-                // Seat + upright press/pull axis
                 drawLine(inkColor, Offset(w * 0.24f, h * 0.74f), Offset(w * 0.76f, h * 0.74f), stroke, StrokeCap.Round)
                 drawLine(inkColor, Offset(w * 0.28f, h * 0.74f), Offset(w * 0.28f, h * 0.34f), thin, StrokeCap.Round)
                 drawLine(accentColor, Offset(w * 0.58f, h * 0.60f), Offset(w * 0.58f, h * 0.20f), stroke, StrokeCap.Round)
                 drawCircle(accentColor, radius = 4.5.dp.toPx(), center = Offset(w * 0.58f, h * 0.20f))
             }
             BodyPosition.STANDING -> {
-                // Upright stance + range arc
                 drawLine(inkColor, Offset(w * 0.24f, h * 0.86f), Offset(w * 0.76f, h * 0.86f), thin, StrokeCap.Round)
                 drawLine(inkColor, Offset(w * 0.40f, h * 0.84f), Offset(w * 0.40f, h * 0.24f), stroke, StrokeCap.Round)
                 drawLine(accentColor, Offset(w * 0.64f, h * 0.72f), Offset(w * 0.64f, h * 0.24f), stroke, StrokeCap.Round)
@@ -293,17 +326,37 @@ private fun MovementSchematicCanvas(
     }
 }
 
-private fun loadAssetDrawableSafely(context: android.content.Context, assetPath: String): Drawable? {
-    val cleanPath = assetPath.removePrefix("assets/").removePrefix("/")
-    return runCatching {
+/**
+ * Loads an animated or static media drawable from either a local file path (e.g. user replacement
+ * or test fixture) or Android assets. When [stillOnly] is true (system "Remove animations"),
+ * decodes a still bitmap frame instead of an animated drawable.
+ */
+internal fun loadMediaDrawableSafely(
+    context: Context,
+    path: String,
+    stillOnly: Boolean,
+): Drawable? = runCatching {
+    val localFile = File(path.removePrefix("file://"))
+    if (localFile.isFile) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val source = ImageDecoder.createSource(context.assets, cleanPath)
-            ImageDecoder.decodeDrawable(source)
+            val source = ImageDecoder.createSource(localFile)
+            if (stillOnly) ImageDecoder.decodeBitmap(source).toDrawable(context.resources)
+            else ImageDecoder.decodeDrawable(source)
         } else {
-            context.assets.open(cleanPath).use { stream ->
+            val bmp = BitmapFactory.decodeFile(localFile.absolutePath) ?: return null
+            bmp.toDrawable(context.resources)
+        }
+    } else {
+        val cleanAsset = path.removePrefix("assets/").removePrefix("/")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val source = ImageDecoder.createSource(context.assets, cleanAsset)
+            if (stillOnly) ImageDecoder.decodeBitmap(source).toDrawable(context.resources)
+            else ImageDecoder.decodeDrawable(source)
+        } else {
+            context.assets.open(cleanAsset).use { stream ->
                 val bmp = BitmapFactory.decodeStream(stream) ?: return null
                 bmp.toDrawable(context.resources)
             }
         }
-    }.getOrNull()
-}
+    }
+}.getOrNull()

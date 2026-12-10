@@ -349,7 +349,7 @@ private fun SummarySetChip(
                 formatPersianInt(record.reps.firstOrNull() ?: 0)
             }
             if (record.position.isWarmup) {
-                stringResource(R.string.summary_set_chip_warmup, "$loadStr ($meaning)", repsStr)
+                stringResource(R.string.summary_set_chip_warmup, loadStr, meaning, repsStr)
             } else {
                 val ratingStr = record.rating?.let { stringResource(it.labelRes()) } ?: ""
                 stringResource(R.string.summary_set_chip_done, loadStr, meaning, repsStr, ratingStr)
