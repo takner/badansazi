@@ -1,0 +1,37 @@
+package tech.levian.body.model
+
+import java.time.Instant
+
+enum class BackupFailure { WRONG_PASSWORD, CORRUPT, NEWER_SCHEMA, NO_SPACE, FILE_UNAVAILABLE, EMPTY_PASSWORD }
+data class BackupInfo(
+    val createdAt: Instant, val sessionCount: Int, val setCount: Int, val photoCount: Int,
+    val schemaVersion: Int, val appVersionCode: Int,
+)
+sealed interface BackupResult {
+    data class Exported(val info: BackupInfo) : BackupResult
+    data class Failed(val cause: BackupFailure) : BackupResult
+}
+sealed interface InspectResult {
+    data class Valid(val info: BackupInfo) : InspectResult
+    data class Failed(val cause: BackupFailure) : InspectResult
+}
+sealed interface RestoreResult {
+    data class Restored(val info: BackupInfo) : RestoreResult
+    data class Failed(val cause: BackupFailure) : RestoreResult
+}
+data class UpdateInfo(
+    val versionCode: Int, val versionName: String, val apkUrl: String, val sha256: String,
+    val sizeBytes: Long, val minSdk: Int, val notesFa: String, val releasedAt: Instant,
+)
+enum class UpdateFailure { NETWORK, INVALID_MANIFEST, UNTRUSTED_URL, INSUFFICIENT_SPACE, INCOMPLETE_DOWNLOAD }
+sealed interface UpdateCheck {
+    data object UpToDate : UpdateCheck
+    data class Available(val info: UpdateInfo) : UpdateCheck
+    data object Offline : UpdateCheck
+    data class Failed(val cause: UpdateFailure) : UpdateCheck
+}
+sealed interface DownloadResult {
+    data class Verified(val path: String) : DownloadResult
+    data object HashMismatch : DownloadResult
+    data class Failed(val cause: UpdateFailure) : DownloadResult
+}

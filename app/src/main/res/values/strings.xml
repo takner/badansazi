@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">بدن‌سازی</string>
+    <string name="choose_fixture">انتخاب وضعیت آزمایشی</string>
+    <string name="upper_a">بالاتنه الف</string>
+    <string name="first_run">راه‌اندازی اولیه</string>
+    <string name="no_history">بدون سابقه</string>
+    <string name="interrupted">جلسهٔ نیمه‌تمام</string>
+    <string name="missed_day">روز تمرین ازدست‌رفته</string>
+    <string name="filtered">همهٔ حرکت‌ها حذف شده‌اند</string>
+    <string name="gate_closed">تمرین نیاز به ارزیابی دارد</string>
+    <string name="save_failure">خطای ثبت ست</string>
+    <string name="fixture_selected">وضعیت آزمایشی فعلی: %1$s</string>
+    <string name="resume">ادامهٔ جلسه</string>
+</resources>

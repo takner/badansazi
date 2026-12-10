@@ -1,0 +1,88 @@
+package tech.levian.body.model
+
+enum class SessionType { UPPER_A, LOWER_A, UPPER_B, LOWER_B }
+enum class SessionVariant { FULL, SHORT }
+enum class SessionStatus { ACTIVE, COMPLETED, INCOMPLETE }
+enum class SetStatus { DONE, SKIPPED, SKIPPED_PAIN }
+enum class LoadType { PER_HAND, TOTAL, PLATES_ADDED, MACHINE_STACK, BODYWEIGHT }
+enum class SetRating { EASY, OK, HARD }            // estimated RIR lives in EngineConfig
+enum class TimerKind { REST, CLUSTER_INTRA, CLUSTER_INTER }
+enum class Muscle { CHEST, BACK, SHOULDERS, BICEPS, TRICEPS, QUADS, HAMSTRINGS, GLUTES, CALVES, CORE }
+enum class BodyPosition { STANDING, SEATED, LYING_ON_BENCH, LYING_ON_MACHINE, HANGING, SUPPORTED }
+enum class BodyArea { NECK, SHOULDER, ELBOW, WRIST, CHEST, UPPER_BACK, LOWER_BACK, HIP, KNEE, ANKLE, OTHER }
+enum class BioTag { AXIAL, OVERHEAD, DEEP_KNEE, HIP_HINGE, GRIP, SHOULDER_EXTENSION, HIGH_BRACING, SPINAL_FLEXION, FLOOR_CONTACT }
+enum class HealthAnswer { YES, NO, UNKNOWN }      // UNKNOWN is stored and shown as such
+data class Reason(val code: ReasonCode, val args: List<ReasonArg> = emptyList())
+
+data class Exercise(
+    val id: String, val nameFa: String, val nameEn: String,
+    val primaryMuscle: Muscle, val bodyPosition: BodyPosition,
+    val loadType: LoadType, val equipmentType: String,
+    val repMin: Int, val repMax: Int, val clusterEligible: Boolean, val autoLoad: Boolean,
+    val implementCount: Int,                        // dumbbells held: 1 or 2
+    val tags: Set<BioTag>, val substitutes: List<String>, val cuesFa: List<String>,
+    val youtube: YoutubeLink,                       // Verified(videoId) or Search(url)
+    val requiredEquipmentTypes: Set<String> = setOf(equipmentType),
+)
+
+data class SetTarget(
+    val loadGrams: Int?,                            // null = calibration, the owner enters it
+    val reps: Int, val clusterPattern: List<Int>?,  // [2,2,2], or null for a normal set
+    val reason: Reason,
+)
+
+data class SessionPreview(
+    val type: SessionType, val variant: SessionVariant,
+    val slots: List<PlannedSlot>, val removed: List<RemovedSlot>, // each with a Reason
+    val healthNotices: List<HealthNotice>,
+    val durationMinutes: IntRange,
+    val missedTrainingDate: java.time.LocalDate? = null,
+)
+
+enum class HealthTag {
+    LOWER_BACK, NECK, SHOULDER, KNEE, WRIST_ELBOW, HIGH_BP, HERNIA,
+    PREGNANCY, KIDNEY, DIABETES, GLUCOSE_LOWERING_MED, EATING_DISORDER
+}
+enum class RedFlag {
+    EXERTIONAL_CHEST_PAIN, EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS,
+    BREATHLESSNESS_WITH_LIGHT_ACTIVITY, HEART_DISEASE_WITHOUT_CLEARANCE,
+    ADVISED_AGAINST_EXERCISE, RECENT_SURGERY_WITHOUT_CLEARANCE
+}
+
+/** P1 reasons. SUBSTITUTED takes ExerciseId(original), MOVEMENT_LIMIT takes Limit(tag),
+ * MISSING_EQUIPMENT takes EquipmentType(id). Other codes have no arguments. */
+enum class ReasonCode {
+    PLANNED, SHORT_SESSION, SUBSTITUTED, FIRST_LOG, LAST_COMPARABLE_SET,
+    WARMUP, LIGHT_WARMUP, MISSING_EQUIPMENT, MOVEMENT_LIMIT, FLOOR_CONTACT,
+    PAIN_SUSPENSION, BODYWEIGHT_DISABLED, NO_ALLOWED_SUBSTITUTE
+}
+
+sealed interface ReasonArg {
+    data class ExerciseId(val id: String) : ReasonArg
+    data class EquipmentType(val id: String) : ReasonArg
+    data class Limit(val tag: BioTag) : ReasonArg
+}
+
+enum class HealthNotice { UNREVIEWED_RULES, DISCUSS_FASTING_WITH_CLINICIAN }
+sealed interface YoutubeLink {
+    data class Verified(val videoId: String) : YoutubeLink
+    data class Search(val url: String) : YoutubeLink
+}
+sealed interface ExerciseMedia {
+    data class Animated(val path: String, val sourceNote: String, val releaseReady: Boolean) : ExerciseMedia
+    data object Placeholder : ExerciseMedia
+}
+
+/** order is zero-based and stable even when earlier slots are removed. */
+data class PlannedSlot(
+    val order: Int, val exercise: Exercise, val equipmentId: String,
+    val plannedSets: Int, val clusterPattern: List<Int>?, val restSeconds: Int,
+    val intraClusterSeconds: Int?, val reason: Reason,
+)
+data class RemovedSlot(val order: Int, val exerciseId: String, val reason: Reason)
+
+data class Equipment(
+    val id: String, val type: String, val nameFa: String, val available: Boolean,
+    val stepGrams: Int, val minGrams: Int, val maxGrams: Int,
+    val barWeightGrams: Int? = null, val extraLoadsGrams: List<Int> = emptyList(),
+)
