@@ -1,0 +1,47 @@
+[
+  {
+    "exerciseId": "barbell_bench_press",
+    "file": "barbell_bench_press.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "e0839dc007da7aeadda76d197c98ba80a246bc4e5f9375be1e795515e1cfe2c0"
+  },
+  {
+    "exerciseId": "chest_supported_row",
+    "file": "chest_supported_row.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "88af77320eebf8f83aaef48b3a9a72efe59dcb257caf15ca543b5f6d36d92e92"
+  },
+  {
+    "exerciseId": "hanging_knee_raise",
+    "file": "hanging_knee_raise.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "3032fa4dbd6fbeff7eb4f584c22f7aa5e621443ca193bfeba70e394b134da3f6"
+  }
+]

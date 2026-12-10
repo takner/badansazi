@@ -1,0 +1,36 @@
+{
+  "id": "hanging_knee_raise",
+  "muscle": "CORE",
+  "size": [384, 412],
+  "durationMs": 3600,
+  "turn": 0.4625,
+  "camera": {
+    "direction": [1.64, 0.17, 1.5],
+    "target": [0.055, 1.19, 0.03],
+    "height": 2.62
+  },
+  "trunk": {
+    "pelvis": [0, 1.16, 0],
+    "pitch": [0, -9]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.258, 2.279, 0.026],
+      [0.258, 2.279, 0.026]
+    ],
+    "pole": [0.7, 0, -1]
+  },
+  "legs": {
+    "mode": "curl",
+    "thigh": [2, 105],
+    "flexion": [9, 104],
+    "toeOut": 2
+  },
+  "apparatus": {
+    "kind": "overhead",
+    "barY": 2.279,
+    "barZ": 0.026,
+    "barHalf": 1.04
+  }
+}
