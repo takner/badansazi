@@ -1,0 +1,152 @@
+# Contracts between workers (P1)
+
+Owner of this file: Lead. Task A1 turns it into code in `:core:model`
+(`tech.levian.body.model` and `tech.levian.body.contract`). After that the code is the
+source of truth for syntax and this file for intent. Propose changes in a PR under
+**Needs from others**. The sketches below have not been compiled; A1 may fix syntax and
+naming slips, but must list every change in meaning.
+
+## Module graph
+
+```
+:core:model    pure Kotlin. Types and contracts. kotlinx-coroutines-core is allowed for Flow.
+:core:engine   pure Kotlin -> :core:model
+:core:data     Android     -> :core:model, :core:engine   (implements the contracts)
+:core:testing  pure Kotlin -> :core:model                 (fakes, synthetic fixtures)
+:app           Android     -> all; the UI imports only model + contract packages
+```
+
+`app/di/` is the only place that chooses between fakes and real implementations. Debug
+builds have a switch, so Worker B can run every screen before the data layer exists.
+
+## Conventions
+
+- Load: `Int` grams. Assistance on bodyweight lifts is negative. Never format a load
+  without its `LoadType` label.
+- Timer deadlines: wall-clock `Instant`, so they survive process death.
+- Engine output never contains Persian text. It returns a `Reason` with typed arguments;
+  the UI maps each code to one string resource.
+- Contracts expose `Flow` for state and `suspend` functions for actions. Expected failures
+  are returned as values, not thrown.
+
+## Model types
+
+```kotlin
+enum class SessionType { UPPER_A, LOWER_A, UPPER_B, LOWER_B }
+enum class SessionVariant { FULL, SHORT }
+enum class SessionStatus { ACTIVE, COMPLETED, INCOMPLETE }
+enum class SetStatus { DONE, SKIPPED, SKIPPED_PAIN }
+enum class LoadType { PER_HAND, TOTAL, PLATES_ADDED, MACHINE_STACK, BODYWEIGHT }
+enum class SetRating { EASY, OK, HARD }            // estimated RIR lives in EngineConfig
+enum class TimerKind { REST, CLUSTER_INTRA, CLUSTER_INTER }
+enum class Muscle { CHEST, BACK, SHOULDERS, BICEPS, TRICEPS, QUADS, HAMSTRINGS, GLUTES, CALVES, CORE }
+enum class BodyArea { NECK, SHOULDER, ELBOW, WRIST, CHEST, UPPER_BACK, LOWER_BACK, HIP, KNEE, ANKLE, OTHER }
+enum class BioTag { AXIAL, OVERHEAD, DEEP_KNEE, HIP_HINGE, GRIP, SHOULDER_EXTENSION, HIGH_BRACING, SPINAL_FLEXION, FLOOR_CONTACT }
+// HealthTag and RedFlag: exactly the rows of PRD 9.7 and HLT-06
+
+data class Reason(val code: ReasonCode, val args: List<ReasonArg> = emptyList())
+
+data class Exercise(
+    val id: String, val nameFa: String, val nameEn: String,
+    val primaryMuscle: Muscle, val loadType: LoadType, val equipmentType: String,
+    val repMin: Int, val repMax: Int, val clusterEligible: Boolean, val autoLoad: Boolean,
+    val tags: Set<BioTag>, val substitutes: List<String>, val cuesFa: List<String>,
+    val youtube: YoutubeLink,                       // Verified(videoId) or Search(url)
+)
+
+data class SetTarget(
+    val loadGrams: Int?,                            // null = calibration, the owner enters it
+    val reps: Int, val clusterPattern: List<Int>?,  // [2,2,2], or null for a normal set
+    val reason: Reason,
+)
+
+data class SessionPreview(
+    val type: SessionType, val variant: SessionVariant,
+    val slots: List<PlannedSlot>, val removed: List<RemovedSlot>, // each with a Reason
+    val healthNotices: List<HealthNotice>,
+)
+```
+
+## Contracts used by the UI
+
+```kotlin
+interface OnboardingRepository {
+    val state: Flow<OnboardingState>                // current step + all saved answers
+    suspend fun save(step: OnboardingAnswer)        // saved at each step (ONB-01)
+}
+
+interface HealthRepository {
+    val gate: Flow<TrainingGate>                    // Open | NeedsScreening | Blocked(redFlags)
+    suspend fun update(answers: HealthAnswers)
+    suspend fun confirmClearance(date: LocalDate)
+}
+
+interface EquipmentRepository {
+    val equipment: Flow<List<Equipment>>
+    suspend fun update(item: Equipment)
+    fun loadStep(equipmentId: String, fromGrams: Int, up: Boolean): Int? // next available, or null
+}
+
+interface PlanRepository {
+    val next: Flow<SessionPreview?>                 // null while the gate is not Open
+    suspend fun preview(variant: SessionVariant): SessionPreview?
+    suspend fun substitutes(type: SessionType, slotOrder: Int): List<Exercise>
+}
+
+interface SessionController {
+    val active: Flow<ActiveSession?>                // everything the session screen renders
+    suspend fun start(variant: SessionVariant, swaps: Map<Int, String>): StartResult
+    suspend fun logSet(loadGrams: Int, reps: Int, rating: SetRating): LogResult
+    suspend fun logClusterPart(loadGrams: Int, reps: Int): LogResult   // parts 1..3 («زدم»)
+    suspend fun rateCluster(rating: SetRating): LogResult              // after part 3
+    suspend fun undoLast(): LogResult
+    suspend fun editSet(setId: Long, loadGrams: Int, reps: List<Int>, rating: SetRating): LogResult
+    suspend fun deleteSet(setId: Long): LogResult
+    suspend fun reportPain(area: BodyArea): List<Exercise>             // allowed substitutes
+    suspend fun swapCurrent(exerciseId: String): LogResult
+    suspend fun skipSlot(): LogResult
+    suspend fun finish(): SessionSummary
+}
+
+interface RestTimer {
+    val state: Flow<TimerState>                     // Idle | Running(kind, endsAt) | Finished(kind)
+    suspend fun adjust(seconds: Int)
+    suspend fun skip()
+}
+
+interface HistoryRepository {
+    val sessions: Flow<List<SessionSummary>>
+    fun exercise(id: String): Flow<List<SetRecord>>
+}
+
+interface CatalogRepository {
+    fun exercise(id: String): Exercise?
+    fun media(id: String): ExerciseMedia            // Animated(path, sourceNote) | Placeholder
+}
+
+interface BackupService {
+    suspend fun export(target: String, password: CharArray, includePhotos: Boolean): BackupResult
+    suspend fun inspect(source: String, password: CharArray): InspectResult
+    suspend fun restore(source: String, password: CharArray): RestoreResult
+}
+
+interface UpdateService {
+    suspend fun check(): UpdateCheck                // UpToDate | Available(info) | Offline | Failed
+    suspend fun download(info: UpdateInfo): DownloadResult  // Verified(path) | HashMismatch | Failed
+}
+```
+
+## Guarantees the implementation must give
+
+1. A `LogResult.Saved` is returned only after the Room transaction commits. The UI shows a
+   set as logged only then.
+2. Logging a set and the new position and timer deadline are written in one transaction.
+3. `logSet`, `logClusterPart` and `rateCluster` ignore a duplicate call for a position that
+   is already logged, so a double tap cannot create two sets.
+4. `substitutes`, `reportPain` and `PlanRepository` never return an exercise excluded by a
+   health tag, `FLOOR_CONTACT`, missing equipment or pain suspension.
+5. `start` re-checks the health gate and refuses when it is not `Open`.
+6. `restore` changes nothing unless the whole file has been validated.
+
+Contracts for P2 (goal, photos, streak, notifications) and P3 (nutrition) are added by the
+lead before those phases start.

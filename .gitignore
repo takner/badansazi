@@ -1,0 +1,26 @@
+# Build
+.gradle/
+build/
+.kotlin/
+*.apk
+*.aab
+
+# Local machine
+local.properties
+.idea/
+*.iml
+.DS_Store
+.claude/
+
+# Secrets: never commit
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# Personal data: never commit
+*.bsbak
+# Synthetic restore fixtures (PRD BAK-04) are the only exception
+!core/data/src/**/fixtures/*.bsbak
+/private/

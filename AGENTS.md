@@ -1,0 +1,87 @@
+# Team rules
+
+Personal, offline-first Android gym app (Kotlin, Jetpack Compose, Persian RTL).
+Read in this order: this file, `docs/PRD.md`, `docs/CONTRACTS.md`, `docs/TASKS.md`.
+
+If they disagree: PRD decides *what* the product does, CONTRACTS decides the
+*interfaces between workers*, TASKS decides *who does what and when*.
+
+## Roles
+
+| Role | Who | Owns |
+|---|---|---|
+| Owner | The human, speaks Persian | Product decisions, gym testing, secrets, signing key, merging |
+| Lead | Claude | `AGENTS.md`, `docs/**`, reviews, deployment files |
+| Worker A | Codex | Gradle root files, `core/**`, `tools/**`, `.github/**`, `app/src/**/platform/**`, `app/src/**/di/**` |
+| Worker B | Antigravity | `app/src/**/ui/**`, `app/src/main/res/**`, `design/**`, `web/**` |
+
+Change only paths you own. If you need something elsewhere, say so in your PR
+under **Needs from others** and use a fake until it lands. `AndroidManifest.xml`
+and `app/build.gradle.kts` belong to Worker A; Worker B requests changes there.
+
+## Workflow
+
+1. Work in your own clone, never in another worker's folder.
+2. Take the next task assigned to you in `docs/TASKS.md` whose dependencies are merged.
+3. Branch from fresh `main`: `codex/<task-id>-<slug>` or `antigravity/<task-id>-<slug>`.
+4. One task, one PR. No direct pushes to `main`, no force-push to shared branches.
+5. Open the PR with the template below, then stop. The lead reviews it and the owner merges it.
+6. Do not edit `docs/TASKS.md`; the lead updates status.
+
+PR description:
+
+```
+Task: <id>
+PRD requirements covered: <ids>
+What changed:
+How I verified it: <exact commands and their real result>
+Not done / not verified:
+Needs from others:
+```
+
+Never write that something works unless you ran it. "Could not test on a device"
+is a fine answer; a guess presented as a result is not.
+
+## Product rules that must not be broken
+
+- No exercise, warm-up or substitute may need contact with the gym floor. Benches are fine.
+- Health filters are hard filters and apply to substitutes too. Never weaken or bypass
+  one to make a plan fit. If nothing is left, show an honest empty state.
+- Pain is never recorded as "heavy".
+- Core training works in airplane mode and survives process death.
+- No AI API, analytics, ads, account or cloud storage in v1. Photos and health data
+  never leave the phone. `body.levian.tech` serves downloads only.
+- Never claim muscle gain from a photo, and never shame the owner's body or food.
+- Do not invent YouTube ids, licenses, citations or test results. An exercise without a
+  checked video uses the search link.
+- Exercise media comes only from sources the PRD allows, with a source record for each file.
+
+## Engineering rules
+
+- `core/model` and `core/engine` are pure Kotlin with no Android imports.
+- The engine is deterministic: pass the clock in, no randomness, no I/O.
+- Tunable training numbers live in one config object, not scattered through code.
+- The UI holds no training logic. It renders state and sends actions.
+- All user-facing text is Persian, in `strings.xml` or returned as a typed reason that the
+  UI translates. Weights are stored as integer grams, times as UTC instants.
+- Every Room schema change needs a migration and a migration test. Destructive
+  migration is forbidden.
+- Versions live in `gradle/libs.versions.toml`. Use current stable releases and check
+  them against official sources rather than memory.
+- Keep dependencies few. Explain each new one in the PR.
+
+## Security and privacy
+
+- Never commit keystores, passwords, tokens, server credentials or `local.properties`.
+- Never commit the owner's weight, height, health data or photos. Fixtures are synthetic.
+- Do not connect to the server. Deployment is done by the lead with the owner.
+- Ask the owner before installing system tools or downloading large SDKs.
+
+## Definition of done
+
+- Acceptance criteria of the listed PRD ids are met.
+- `./gradlew test lint assembleDebug` passes, once the Gradle project exists.
+- New engine rules have unit tests, including the edge cases in the PRD.
+- UI was checked in RTL, light and dark theme, and 130% font size, with screenshots in the PR.
+
+Write code, commits and PRs in English. Talk to the owner in simple Persian.
