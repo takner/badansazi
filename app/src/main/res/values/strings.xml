@@ -492,6 +492,9 @@
     <string name="home_backup_reminder_title">یادآوری پشتیبان‌گیری</string>
     <string name="home_backup_reminder_body">مدتی از آخرین نسخهٔ پشتیبان گذشته است. بهتر است یک نسخهٔ رمزشده روی گوشی یا درایو ذخیره کنی.</string>
     <string name="home_backup_reminder_action">پشتیبان‌گیری</string>
+    <string name="home_update_available_title">نسخهٔ جدید آماده است: %1$s</string>
+    <string name="home_update_available_body">می‌توانی در بخش به‌روزرسانی توضیحات نسخه را ببینی و در صورت تمایل نصب کنی.</string>
+    <string name="home_update_available_action">مشاهده</string>
 
     <!-- B5: Exercise Detail screen -->
     <string name="exercise_detail_title">جزئیات حرکت</string>
@@ -499,8 +502,8 @@
     <string name="exercise_detail_muscle_rep">%1$s · بازهٔ %2$s تا %3$s تکرار</string>
     <string name="exercise_detail_cues_title">نکات اجرای صحیح</string>
     <string name="exercise_detail_media_source_title">منبع انیمیشن</string>
-    <string name="exercise_detail_media_source_ready">منبع: %1$s (بررسی‌شده)</string>
-    <string name="exercise_detail_media_source_draft">منبع: %1$s (در انتظار بازبینی نهایی)</string>
+    <string name="exercise_detail_media_source_ready">ساخته‌شده برای همین اپ؛ فرم حرکت را هوش مصنوعی بررسی کرده، نه مربی.</string>
+    <string name="exercise_detail_media_source_draft">ساخته‌شده برای همین اپ؛ هنوز در انتظار بازبینی است.</string>
     <string name="exercise_detail_media_placeholder">هنوز انیمیشن این حرکت آماده نشده است؛ فعلاً از نکات اجرا و لینک یوتیوب استفاده کن.</string>
     <string name="exercise_detail_youtube_btn">جستجو و مشاهده در یوتیوب</string>
     <string name="exercise_detail_tags_title">الزامات حرکتی</string>
@@ -590,6 +593,8 @@
     <!-- B5: Update screen (UPD-01..UPD-03) -->
     <string name="update_screen_title">بررسی نسخهٔ جدید</string>
     <string name="update_privacy_note">فقط آدرس امن body.levian.tech بررسی می‌شود و هیچ اطلاعات شخصی، شناسه یا دادهٔ سلامت ارسال نمی‌شود.</string>
+    <string name="update_auto_check_title">بررسی خودکار هنگام باز کردن اپ</string>
+    <string name="update_auto_check_desc">حداکثر روزی یک بار و بی‌سروصدا بررسی می‌کند آیا نسخهٔ جدیدی منتشر شده است.</string>
     <string name="update_check_button">بررسی نسخهٔ جدید</string>
     <string name="update_checking">در حال بررسی نسخهٔ جدید…</string>
     <string name="update_uptodate_title">اپ به‌روز است</string>
@@ -597,21 +602,32 @@
     <string name="update_available_title">نسخهٔ جدید آماده است: %1$s</string>
     <string name="update_available_meta">کد نسخه: %1$s · حجم: %2$s · تاریخ انتشار: %3$s</string>
     <string name="update_available_notes_label">تغییرات این نسخه</string>
-    <string name="update_available_sha_label">اثر انگشت SHA-256: %1$s</string>
-    <string name="update_download_button">دانلود و بررسی امن فایل نصب</string>
-    <string name="update_downloading">در حال دانلود و تطبیق SHA-256…</string>
+    <string name="update_download_button">دانلود نسخهٔ جدید</string>
+    <string name="update_downloading">در حال دانلود و بررسی سلامت فایل…</string>
     <string name="update_offline_title">اتصال اینترنت برقرار نیست</string>
     <string name="update_offline_body">اپ به‌صورت آفلاین بدون مشکل کار می‌کند. هر زمان به اینترنت وصل شدی می‌توانی دوباره بررسی کنی.</string>
-    <string name="update_verified_title">فایل نصب دانلود و تأیید شد</string>
-    <string name="update_verified_body">اثر انگشت SHA-256 فایل کاملاً مطابقت دارد. فایل آمادهٔ نصب در مسیر زیر ذخیره شد:\n%1$s</string>
-    <string name="update_hash_mismatch_title">تطابق امنیتی فایل رد شد</string>
-    <string name="update_hash_mismatch_body">اثر انگشت SHA-256 فایل دانلودشده با مقدار اعلام‌شده یکی نبود؛ فایل حذف شد و نصب انجام نشد.</string>
+    <string name="update_verified_title">فایل نصب آماده است</string>
+    <string name="update_verified_body">فایل دانلود شد و سلامت آن تأیید شد. برای ادامه دکمهٔ نصب را بزن.</string>
+    <string name="update_install_button">نصب نسخهٔ جدید</string>
+    <string name="update_installing">در حال باز کردن نصب‌کننده…</string>
+    <string name="update_permission_required_title">اجازهٔ نصب از این اپ لازم است</string>
+    <string name="update_permission_required_body">در تنظیمات اندروید اجازهٔ نصب از این برنامه را روشن کن و سپس به همین صفحه برگرد.</string>
+    <string name="update_open_install_settings">باز کردن تنظیمات اجازهٔ نصب</string>
+    <string name="update_open_settings_failed">باز کردن صفحهٔ تنظیمات روی این گوشی ممکن نبود. از تنظیمات گوشی اجازهٔ نصب را فعال کن.</string>
+    <string name="update_installer_opened">نصب‌کنندهٔ گوشی باز شد؛ برای تکمیل، تأیید نهایی را بزن.</string>
+    <string name="update_installer_permission_required">ابتدا باید در تنظیمات گوشی اجازهٔ نصب از این اپ را فعال کنی.</string>
+    <string name="update_installer_invalid_apk">فایل نصب معتبر نبود و حذف شد. لطفاً دوباره دانلود کن.</string>
+    <string name="update_installer_unavailable">باز کردن نصب‌کننده در این گوشی ممکن نبود.</string>
+    <string name="update_hash_mismatch_title">سلامت فایل تأیید نشد</string>
+    <string name="update_hash_mismatch_body">فایل دانلودشده با نسخهٔ اصلی مطابقت نداشت؛ فایل حذف شد و نصب انجام نشد.</string>
 
-    <!-- UpdateFailure messages (all 6 enum values) -->
+    <!-- UpdateFailure messages (all 8 enum values) -->
     <string name="update_fail_network">خطا در ارتباط با سرور. اتصال اینترنت را بررسی کن و دوباره تلاش کن.</string>
     <string name="update_fail_invalid_manifest">اطلاعات نسخهٔ دریافت‌شده معتبر نبود. کمی بعد دوباره بررسی کن.</string>
     <string name="update_fail_untrusted_url">نشانی فایل از دامنهٔ مجاز نبود و به‌دلیل امنیت متوقف شد.</string>
     <string name="update_fail_insufficient_space">فضای خالی گوشی برای دانلود فایل نصب کافی نیست.</string>
     <string name="update_fail_incomplete_download">دانلود فایل نیمه‌کاره ماند. دوباره دکمهٔ دانلود را بزن.</string>
-    <string name="update_fail_unavailable">به‌روزرسانی خودکار هنوز روی این نسخه فعال نشده است.</string>
+    <string name="update_fail_unavailable">به‌روزرسانی خودکار در حال حاضر در دسترس نیست.</string>
+    <string name="update_fail_invalid_apk">فایل نصب دریافت‌شده معتبر نیست یا با نسخهٔ فعلی همخوانی ندارد.</string>
+    <string name="update_fail_incompatible_sdk">این نسخه به اندروید جدیدتری نیاز دارد و روی گوشی تو قابل نصب نیست.</string>
 </resources>

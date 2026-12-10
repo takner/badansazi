@@ -325,7 +325,9 @@ class ActiveSessionFlowTest {
             AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
         }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        compose.waitUntil(5_000L) {
+            compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Media hero + Weight + Reps + all 3 Rating buttons must be visible without scrolling at 360x800
         compose.onNodeWithTag("exercise_media_animated").assertIsDisplayed()
@@ -353,10 +355,42 @@ class ActiveSessionFlowTest {
             AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = true)
         }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        compose.waitUntil(5_000L) {
+            compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+        }
 
         compose.onNodeWithTag("exercise_media_animated").assertIsDisplayed()
         compose.onNodeWithText("نمایش ثابت (انیمیشن خاموش)").assertIsDisplayed()
+    }
+
+    @Test fun api26FallbackDecodesRealBundledWebpStillFramesAndCorruptFallsBackToPlaceholder() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // API 26/27 code path (no ImageDecoder) must return crisp still frames for both 448x328 and 384x412 assets
+        val wide = loadMediaDrawableSafely(context, "media/barbell_bench_press.webp", stillOnly = false, apiLevel = 26)
+        assertTrue("Expected BitmapDrawable still frame on API 26 for 448x328 asset", wide is BitmapDrawable)
+        val tall = loadMediaDrawableSafely(context, "media/hanging_knee_raise.webp", stillOnly = false, apiLevel = 27)
+        assertTrue("Expected BitmapDrawable still frame on API 27 for 384x412 asset", tall is BitmapDrawable)
+
+        // Corrupt bytes must never crash and must fall back to the placeholder in UI
+        val corruptFile = File(context.cacheDir, "corrupt_anim.webp").apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
+        assertNull(loadMediaDrawableSafely(context, corruptFile.absolutePath, stillOnly = false, apiLevel = 26))
+        assertNull(loadMediaDrawableSafely(context, corruptFile.absolutePath, stillOnly = false))
+
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtNormalSlot(base)
+        val container = base.copy(
+            catalog = object : CatalogRepository by base.catalog {
+                override fun media(id: String) = ExerciseMedia.Animated(corruptFile.absolutePath, "corrupt", true)
+            },
+        )
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitUntil(5_000L) {
+            compose.onAllNodesWithTag("exercise_media_placeholder").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("exercise_media_placeholder").assertIsDisplayed()
     }
 
     @Test fun previewRendersDynamicWarmupActivitiesAndPainFollowUps() {

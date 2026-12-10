@@ -97,6 +97,8 @@ private fun AppRootContent(
     val onboarding by dependencies.onboarding.state.collectAsState(initial = null)
     val historySessions by dependencies.history.sessions.collectAsState(initial = emptyList())
     val backupReminderDue by dependencies.backup.reminderDue.collectAsState(initial = false)
+    val latestUpdateCheck by dependencies.updates.latestCheck.collectAsState(initial = null)
+    val availableUpdate = (latestUpdateCheck as? UpdateCheck.Available)?.info
 
     val today = remember(nowProvider, zoneId) {
         nowProvider().atZone(zoneId).toLocalDate()
@@ -227,6 +229,7 @@ private fun AppRootContent(
                             finishErrorRes = homeFinishErrorRes,
                             onRetryFinish = finishFromHome,
                             onOpenPreview = { variant ->
+                                previewModel = null
                                 previewSwaps = emptyMap()
                                 previewErrorRes = null
                                 push(AppScreen.Preview(variant))
@@ -244,7 +247,9 @@ private fun AppRootContent(
                             onOpenHistory = { push(AppScreen.History) },
                             onOpenSettings = { push(AppScreen.Settings) },
                             onOpenBackup = { push(AppScreen.Backup) },
+                            onOpenUpdates = { push(AppScreen.Updates) },
                             backupReminderDue = backupReminderDue,
+                            availableUpdate = availableUpdate,
                         )
                     }
 

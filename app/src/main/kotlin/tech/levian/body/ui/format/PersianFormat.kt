@@ -580,5 +580,15 @@ fun UpdateFailure.messageRes(): Int = when (this) {
     UpdateFailure.INSUFFICIENT_SPACE -> R.string.update_fail_insufficient_space
     UpdateFailure.INCOMPLETE_DOWNLOAD -> R.string.update_fail_incomplete_download
     UpdateFailure.UNAVAILABLE -> R.string.update_fail_unavailable
+    UpdateFailure.INVALID_APK -> R.string.update_fail_invalid_apk
+    UpdateFailure.INCOMPATIBLE_SDK -> R.string.update_fail_incompatible_sdk
+}
+
+@StringRes
+fun InstallerResult.messageRes(): Int = when (this) {
+    InstallerResult.OPENED -> R.string.update_installer_opened
+    InstallerResult.PERMISSION_REQUIRED -> R.string.update_installer_permission_required
+    InstallerResult.INVALID_APK -> R.string.update_installer_invalid_apk
+    InstallerResult.UNAVAILABLE -> R.string.update_installer_unavailable
 }
 

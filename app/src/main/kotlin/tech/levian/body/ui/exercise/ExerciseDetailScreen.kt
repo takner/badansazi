@@ -230,7 +230,6 @@ fun ExerciseDetailScreen(
                     is ExerciseMedia.Animated -> stringResource(
                         if (media.releaseReady) R.string.exercise_detail_media_source_ready
                         else R.string.exercise_detail_media_source_draft,
-                        media.sourceNote,
                     )
                     ExerciseMedia.Placeholder -> stringResource(R.string.exercise_detail_media_placeholder)
                 }

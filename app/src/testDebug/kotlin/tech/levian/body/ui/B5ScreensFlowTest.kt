@@ -3,9 +3,13 @@ package tech.levian.body.ui
 import android.content.Context
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
-import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -25,6 +29,7 @@ import tech.levian.body.contract.*
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
+import tech.levian.body.ui.BundledCatalogHelper.withRealBundledMedia
 import tech.levian.body.ui.backup.BackupScreen
 import tech.levian.body.ui.format.messageRes
 import tech.levian.body.ui.theme.BadansaziTheme
@@ -51,14 +56,7 @@ class B5ScreensFlowTest {
     private val fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
 
     @Test fun exerciseDetailShowsAnimationCuesMediaSourceAndHistory() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val webp = SyntheticWebpHelper.createTwoFrameAnimatedWebp(File(context.cacheDir, "b5_ex_detail.webp"))
-        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        val container = base.copy(
-            catalog = object : CatalogRepository by base.catalog {
-                override fun media(id: String) = ExerciseMedia.Animated(webp.absolutePath, "انیمیشن اختصاصی بدن‌سازی", true)
-            },
-        )
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
 
         compose.setContent {
             AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false, zoneId = ZoneOffset.UTC)
@@ -68,13 +66,15 @@ class B5ScreensFlowTest {
 
         // Tap first exercise in preview -> ExerciseDetailScreen
         compose.onNodeWithTag("preview_exercise_barbell_bench_press").performScrollTo().performClick()
-        compose.waitForIdle()
+        compose.waitUntil(5_000L) {
+            compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+        }
 
         compose.onNodeWithTag("exercise_detail_screen").assertIsDisplayed()
         compose.onNodeWithTag("exercise_media_animated").assertIsDisplayed()
         compose.onNodeWithTag("exercise_cues_card").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("exercise_media_source_card").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("انیمیشن اختصاصی بدن‌سازی", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("ساخته‌شده برای همین اپ؛ فرم حرکت را هوش مصنوعی بررسی کرده، نه مربی.").assertIsDisplayed()
         compose.onNodeWithTag("exercise_history_section").performScrollTo().assertIsDisplayed()
 
         // Back returns cleanly to preview
@@ -313,7 +313,7 @@ class B5ScreensFlowTest {
         }
     }
 
-    @Test fun updateScreenRendersEveryCheckAndDownloadState() {
+    @Test fun updateScreenRendersEveryCheckDownloadAndInstallerStateWithA7Contract() {
         val sampleInfo = UpdateInfo(
             versionCode = 2,
             versionName = "0.2",
@@ -324,18 +324,49 @@ class B5ScreensFlowTest {
             notesFa = "بهبود تایمر استراحت و افزودن انیمیشن‌های جدید",
             releasedAt = fixedInstant,
         )
+        val autoChecksFlow = MutableStateFlow(true)
+        val latestCheckFlow = MutableStateFlow<UpdateCheck?>(null)
         var nextCheck: UpdateCheck = UpdateCheck.UpToDate
         var nextDownload: DownloadResult = DownloadResult.HashMismatch
+        var nextInstaller: InstallerResult = InstallerResult.PERMISSION_REQUIRED
+        var currentPermission: InstallPermission = InstallPermission.REQUIRED
+        var openSettingsCalls = 0
+        var permissionReads = 0
+
         val fakeUpdates = object : UpdateService {
-            override suspend fun check(): UpdateCheck = nextCheck
+            override val automaticChecks: Flow<Boolean> = autoChecksFlow
+            override suspend fun setAutomaticChecks(enabled: Boolean) { autoChecksFlow.value = enabled }
+            override val latestCheck: Flow<UpdateCheck?> = latestCheckFlow
+            override fun installPermission(): InstallPermission {
+                permissionReads++
+                return currentPermission
+            }
+            override fun openInstallSettings(): Boolean {
+                openSettingsCalls++
+                return true
+            }
+            override suspend fun install(info: UpdateInfo): InstallerResult = nextInstaller
+            override suspend fun check(): UpdateCheck = nextCheck.also { latestCheckFlow.value = it }
             override suspend fun download(info: UpdateInfo): DownloadResult = nextDownload
         }
 
+        val lifecycleOwner = object : LifecycleOwner {
+            val registry = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+
         compose.setContent {
-            BadansaziTheme {
-                UpdateScreen(updates = fakeUpdates, onBack = {}, zoneId = ZoneOffset.UTC)
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                BadansaziTheme {
+                    UpdateScreen(updates = fakeUpdates, onBack = {}, zoneId = ZoneOffset.UTC)
+                }
             }
         }
+
+        // Toggle automaticChecks switch
+        compose.onNodeWithTag("update_auto_check_toggle").performClick()
+        compose.waitForIdle()
+        assertFalse(autoChecksFlow.value)
 
         // 1. UpToDate
         compose.onNodeWithTag("update_check_button").performClick()
@@ -348,23 +379,24 @@ class B5ScreensFlowTest {
         compose.waitForIdle()
         compose.onNodeWithTag("update_status_offline").assertIsDisplayed()
 
-        // 3. Check Failed
-        nextCheck = UpdateCheck.Failed(UpdateFailure.UNTRUSTED_URL)
+        // 3. Check Failed (new INCOMPATIBLE_SDK failure)
+        nextCheck = UpdateCheck.Failed(UpdateFailure.INCOMPATIBLE_SDK)
         compose.onNodeWithTag("update_check_button").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("update_status_failed").assertIsDisplayed()
 
-        // 4. Available -> Download HashMismatch -> Download Failed -> Download Verified
+        // 4. Available -> no SHA-256 hash exposed -> HashMismatch -> Failed -> Verified (no file path exposed)
         nextCheck = UpdateCheck.Available(sampleInfo)
         compose.onNodeWithTag("update_check_button").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("update_status_available").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("abcdef01", substring = true).assertDoesNotExist()
 
         compose.onNodeWithTag("update_download_button").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("update_download_hash_mismatch").performScrollTo().assertIsDisplayed()
 
-        nextDownload = DownloadResult.Failed(UpdateFailure.INSUFFICIENT_SPACE)
+        nextDownload = DownloadResult.Failed(UpdateFailure.INVALID_APK)
         compose.onNodeWithTag("update_download_button").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("update_download_failed").performScrollTo().assertIsDisplayed()
@@ -373,11 +405,81 @@ class B5ScreensFlowTest {
         compose.onNodeWithTag("update_download_button").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("update_download_verified").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("/cache/badansazi-0.2.apk", substring = true).assertDoesNotExist()
 
-        // Verify all 6 UpdateFailure values map to non-blank Persian strings
+        // Permission required -> openInstallSettings() -> ON_RESUME re-reads installPermission()
+        compose.onNodeWithTag("update_permission_card").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("update_open_settings_button").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(1, openSettingsCalls)
+
+        val readsBeforeResume = permissionReads
+        currentPermission = InstallPermission.ALLOWED
+        compose.runOnUiThread {
+            lifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            lifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+        compose.waitForIdle()
+        assertTrue("Expected installPermission() re-read on ON_RESUME", permissionReads > readsBeforeResume)
+        compose.onNodeWithTag("update_permission_card").assertDoesNotExist()
+
+        // Exercise every InstallerResult: PERMISSION_REQUIRED, UNAVAILABLE, OPENED, INVALID_APK
+        nextInstaller = InstallerResult.PERMISSION_REQUIRED
+        compose.onNodeWithTag("update_install_button").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("update_installer_result_PERMISSION_REQUIRED").performScrollTo().assertIsDisplayed()
+
+        nextInstaller = InstallerResult.UNAVAILABLE
+        compose.onNodeWithTag("update_install_button").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("update_installer_result_UNAVAILABLE").performScrollTo().assertIsDisplayed()
+
+        nextInstaller = InstallerResult.OPENED
+        compose.onNodeWithTag("update_install_button").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("update_installer_result_OPENED").performScrollTo().assertIsDisplayed()
+
+        nextInstaller = InstallerResult.INVALID_APK
+        compose.onNodeWithTag("update_install_button").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("update_installer_result_INVALID_APK").performScrollTo().assertIsDisplayed()
+
+        // Verify all 8 UpdateFailure and 4 InstallerResult values map to non-blank Persian strings
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         for (failure in UpdateFailure.entries) {
             assertTrue("Missing Persian string for $failure", ctx.getString(failure.messageRes()).isNotBlank())
         }
+        for (res in InstallerResult.entries) {
+            assertTrue("Missing Persian string for $res", ctx.getString(res.messageRes()).isNotBlank())
+        }
+    }
+
+    @Test fun homeShowsUpdateAvailableNoticeFromLatestCheckAndOpensUpdates() {
+        val sampleInfo = UpdateInfo(
+            versionCode = 2,
+            versionName = "0.2",
+            apkUrl = "https://body.levian.tech/badansazi-0.2.apk",
+            sha256 = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+            sizeBytes = 14L * 1024 * 1024,
+            minSdk = 26,
+            notesFa = "تغییرات نسخه جدید",
+            releasedAt = fixedInstant,
+        )
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = base.copy(
+            updates = object : UpdateService {
+                override val latestCheck: Flow<UpdateCheck?> = flowOf(UpdateCheck.Available(sampleInfo))
+                override suspend fun check() = UpdateCheck.Available(sampleInfo)
+                override suspend fun download(info: UpdateInfo) = DownloadResult.Failed(UpdateFailure.UNAVAILABLE)
+            },
+        )
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, zoneId = ZoneOffset.UTC)
+        }
+        compose.onNodeWithTag("home_update_notice_card").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("home_open_updates_from_notice").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("update_screen").assertIsDisplayed()
+        compose.onNodeWithTag("update_status_available").performScrollTo().assertIsDisplayed()
     }
 }

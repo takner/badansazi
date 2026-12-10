@@ -1,11 +1,10 @@
 package tech.levian.body.ui
 
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -18,10 +17,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tech.levian.body.contract.AppContainer
-import tech.levian.body.contract.CatalogRepository
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
+import tech.levian.body.ui.BundledCatalogHelper.withRealBundledMedia
 import tech.levian.body.ui.session.SessionPreviewScreen
 import tech.levian.body.ui.session.SessionSummaryScreen
 import tech.levian.body.ui.theme.BadansaziTheme
@@ -40,6 +39,13 @@ class SessionScreenshotsTest {
 
     private val fixedInstant = Instant.parse("2026-12-10T18:00:00Z")
     private val fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
+
+    private fun awaitRealMedia() {
+        compose.waitUntil(5_000L) {
+            compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+    }
 
     private fun seedNormalSet(container: AppContainer) = runBlocking {
         container.session.start(SessionVariant.FULL, emptyMap())
@@ -161,87 +167,87 @@ class SessionScreenshotsTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-warmup-dark-360x800.png")
     }
 
-    // --- Normal Set (360x800, 412x915, Light, Dark, 130% Font Scale) ---
+    // --- Normal Set (real bundled media, 360x800, 412x915, Light, Dark, 130% Font Scale) ---
     @Test fun normalSetLight360() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedNormalSet(container)
-        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-light-360x800.png")
     }
 
     @Test fun normalSetDark360() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedNormalSet(container)
-        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-dark-360x800.png")
     }
 
     @Test
     @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
     fun normalSetLight412() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedNormalSet(container)
-        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-light-412x915.png")
     }
 
     @Test
     @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
     fun normalSetDark412() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedNormalSet(container)
-        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-dark-412x915.png")
     }
 
     @Test
     @Config(fontScale = 1.3f)
     fun normalSetLight130() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedNormalSet(container)
-        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-light-130-360x800.png")
     }
 
     @Test
     @Config(fontScale = 1.3f)
     fun normalSetDark130() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedNormalSet(container)
-        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-dark-130-360x800.png")
     }
 
-    // --- 2+2+2 Cluster Part 3 ---
+    // --- 2+2+2 Cluster Part 3 (real bundled 448x328 barbell_bench_press.webp, Light & Dark) ---
     @Test fun clusterPart3Light360() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedClusterPart3(container)
-        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-cluster-part3-light-360x800.png")
     }
 
     @Test
     @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
     fun clusterPart3Dark412() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedClusterPart3(container)
-        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-cluster-part3-dark-412x915.png")
     }
 
@@ -324,22 +330,22 @@ class SessionScreenshotsTest {
     }
 
     @Test fun substituteSheetLight360() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedNormalSet(container)
-        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onNodeWithTag("session_swap_button").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-substitute-light-360x800.png")
     }
 
     @Test fun substituteSheetDark360() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedNormalSet(container)
-        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onNodeWithTag("session_swap_button").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-substitute-dark-360x800.png")
@@ -437,40 +443,26 @@ class SessionScreenshotsTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-summary-light-130-360x800.png")
     }
 
-    // --- Real Animated WebP Centerpiece (480x360) + WarmupPlan/PainFollowUp ---
+    // --- Real Bundled Animated WebP Centerpiece (416x324 chest_supported_row.webp) + WarmupPlan/PainFollowUp ---
     @Test fun normalSetAnimatedWebpLight360() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val webp = SyntheticWebpHelper.createTwoFrameAnimatedWebp(File(context.cacheDir, "shot_light.webp"))
-        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        seedNormalSet(base)
-        val container = base.copy(
-            catalog = object : CatalogRepository by base.catalog {
-                override fun media(id: String) = ExerciseMedia.Animated(webp.absolutePath, "synthetic", true)
-            },
-        )
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
+        seedNormalSet(container)
         compose.setContent {
             AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
         }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-animated-webp-light-360x800.png")
     }
 
     @Test fun normalSetAnimatedWebpDark360() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val webp = SyntheticWebpHelper.createTwoFrameAnimatedWebp(File(context.cacheDir, "shot_dark.webp"))
-        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        seedNormalSet(base)
-        val container = base.copy(
-            catalog = object : CatalogRepository by base.catalog {
-                override fun media(id: String) = ExerciseMedia.Animated(webp.absolutePath, "synthetic", true)
-            },
-        )
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
+        seedNormalSet(container)
         compose.setContent {
             AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
         }
         compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitForIdle()
+        awaitRealMedia()
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-animated-webp-dark-360x800.png")
     }
 

@@ -58,7 +58,9 @@ fun HomeScreen(
     onOpenHistory: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
+    onOpenUpdates: () -> Unit = {},
     backupReminderDue: Boolean = false,
+    availableUpdate: UpdateInfo? = null,
     finishErrorRes: Int? = null,
     onRetryFinish: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -98,7 +100,7 @@ fun HomeScreen(
             HeaderActionChip(
                 text = stringResource(R.string.home_nav_settings),
                 tag = "home_open_settings",
-                showDot = backupReminderDue,
+                showDot = backupReminderDue || availableUpdate != null,
                 onClick = onOpenSettings,
             )
         }
@@ -178,6 +180,14 @@ fun HomeScreen(
                 // BAK-06: Backup reminder after 7 sessions since last backup
                 if (backupReminderDue) {
                     BackupReminderCard(onOpenBackup = onOpenBackup)
+                }
+
+                // UPD-01: Small calm notice when a background check found a newer release
+                if (availableUpdate != null) {
+                    UpdateAvailableHomeNotice(
+                        versionName = availableUpdate.versionName,
+                        onOpenUpdates = onOpenUpdates,
+                    )
                 }
 
                 // Quiet training summary footer (history count + active style & dumbbell mode)
@@ -274,6 +284,56 @@ private fun BackupReminderCard(
                     text = stringResource(R.string.home_backup_reminder_action),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.warnInk,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateAvailableHomeNotice(
+    versionName: String,
+    onOpenUpdates: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.bgElev)
+            .border(1.dp, colors.accent, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("home_update_notice_card"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.home_update_available_title, toPersianDigits(versionName)),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.ink,
+            )
+            Text(
+                text = stringResource(R.string.home_update_available_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+            )
+        }
+        Surface(
+            onClick = onOpenUpdates,
+            modifier = Modifier
+                .heightIn(min = 42.dp)
+                .testTag("home_open_updates_from_notice"),
+            shape = RoundedCornerShape(8.dp),
+            color = colors.accentSoft,
+            border = BorderStroke(1.dp, colors.accent),
+        ) {
+            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.home_update_available_action),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.accent,
                     fontWeight = FontWeight.Bold,
                 )
             }
