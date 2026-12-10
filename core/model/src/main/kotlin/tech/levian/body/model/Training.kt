@@ -1,4 +1,8 @@
+@file:kotlinx.serialization.UseSerializers(InstantText::class, DateText::class, TimeText::class, RangeText::class)
+
 package tech.levian.body.model
+
+import kotlinx.serialization.Serializable
 
 enum class SessionType { UPPER_A, LOWER_A, UPPER_B, LOWER_B }
 enum class SessionVariant { FULL, SHORT }
@@ -12,8 +16,10 @@ enum class BodyPosition { STANDING, SEATED, LYING_ON_BENCH, LYING_ON_MACHINE, HA
 enum class BodyArea { NECK, SHOULDER, ELBOW, WRIST, CHEST, UPPER_BACK, LOWER_BACK, HIP, KNEE, ANKLE, OTHER }
 enum class BioTag { AXIAL, OVERHEAD, DEEP_KNEE, HIP_HINGE, GRIP, SHOULDER_EXTENSION, HIGH_BRACING, SPINAL_FLEXION, FLOOR_CONTACT }
 enum class HealthAnswer { YES, NO, UNKNOWN }      // UNKNOWN is stored and shown as such
+@Serializable
 data class Reason(val code: ReasonCode, val args: List<ReasonArg> = emptyList())
 
+@Serializable
 data class Exercise(
     val id: String, val nameFa: String, val nameEn: String,
     val primaryMuscle: Muscle, val bodyPosition: BodyPosition,
@@ -25,12 +31,14 @@ data class Exercise(
     val requiredEquipmentTypes: Set<String> = setOf(equipmentType),
 )
 
+@Serializable
 data class SetTarget(
     val loadGrams: Int?,                            // null = calibration, the owner enters it
     val reps: Int, val clusterPattern: List<Int>?,  // [2,2,2], or null for a normal set
     val reason: Reason,
 )
 
+@Serializable
 data class SessionPreview(
     val type: SessionType, val variant: SessionVariant,
     val slots: List<PlannedSlot>, val removed: List<RemovedSlot>, // each with a Reason
@@ -42,11 +50,13 @@ data class SessionPreview(
 )
 
 enum class PainFollowUpKind { ASK_IF_STILL_IN_PAIN, DISCUSS_REPEATED_PAIN_WITH_CLINICIAN }
+@Serializable
 data class PainFollowUp(val slotOrder: Int, val exerciseId: String, val kind: PainFollowUpKind)
 
 enum class WarmupActivity { TREADMILL_WALK, STATIONARY_BIKE, STANDING_MARCH }
 
 /** The first surviving work slot owns the ramp sets. Cardio choices and standing movement are skippable. */
+@Serializable
 data class WarmupPlan(
     val slot: PlannedSlot, val activities: List<WarmupActivity>, val cardioMinutes: Int, val ramp: List<SetTarget>,
 )
@@ -69,15 +79,22 @@ enum class ReasonCode {
     PAIN_SUSPENSION, BODYWEIGHT_DISABLED, NO_ALLOWED_SUBSTITUTE, PAIN_RETURN, PAIN_RETURN_AT_MINIMUM
 }
 
+@Serializable
 sealed interface ReasonArg {
+    @Serializable
     data class ExerciseId(val id: String) : ReasonArg
+    @Serializable
     data class EquipmentType(val id: String) : ReasonArg
+    @Serializable
     data class Limit(val tag: BioTag) : ReasonArg
 }
 
 enum class HealthNotice { UNREVIEWED_RULES, DISCUSS_FASTING_WITH_CLINICIAN }
+@Serializable
 sealed interface YoutubeLink {
+    @Serializable
     data class Verified(val videoId: String) : YoutubeLink
+    @Serializable
     data class Search(val url: String) : YoutubeLink
 }
 sealed interface ExerciseMedia {
@@ -86,13 +103,16 @@ sealed interface ExerciseMedia {
 }
 
 /** order is zero-based and stable even when earlier slots are removed. */
+@Serializable
 data class PlannedSlot(
     val order: Int, val exercise: Exercise, val equipmentId: String,
     val plannedSets: Int, val clusterPattern: List<Int>?, val restSeconds: Int,
     val intraClusterSeconds: Int?, val reason: Reason,
 )
+@Serializable
 data class RemovedSlot(val order: Int, val exerciseId: String, val reason: Reason)
 
+@Serializable
 data class Equipment(
     val id: String, val type: String, val nameFa: String, val available: Boolean,
     val stepGrams: Int, val minGrams: Int, val maxGrams: Int,

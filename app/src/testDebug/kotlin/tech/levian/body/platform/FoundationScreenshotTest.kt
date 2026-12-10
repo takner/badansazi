@@ -1,6 +1,7 @@
 package tech.levian.body.platform
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
@@ -20,6 +21,9 @@ class FoundationScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun foundationInPersian() {
+        compose.waitUntil { compose.onAllNodes(androidx.compose.ui.test.hasText("راه‌اندازی اولیه")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("انتخاب وضعیت آزمایشی").performClick()
+        compose.onNodeWithText("بالاتنه الف").performClick()
         compose.onNodeWithText("بالاتنه الف").assertExists()
         compose.onRoot().captureRoboImage("src/test/screenshots/foundation.png")
     }
@@ -27,7 +31,8 @@ class FoundationScreenshotTest {
     @Test
     @Config(qualifiers = "+night", fontScale = 1.3f)
     fun interruptedSessionAtLargeFont() {
-        compose.onNodeWithText("انتخاب وضعیت آزمایشی").performClick()
+        compose.waitUntil { compose.onAllNodes(androidx.compose.ui.test.hasText("راه‌اندازی اولیه")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("انتخاب وضعیت آزمایشی").performClick()
         compose.onNodeWithText("جلسهٔ نیمه‌تمام").performClick()
         compose.onNodeWithText("ادامهٔ جلسه").assertExists()
         compose.onRoot().captureRoboImage("src/test/screenshots/interrupted-dark-large.png")

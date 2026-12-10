@@ -1,0 +1,276 @@
+package tech.levian.body.data
+
+import android.net.Uri
+import androidx.room.withTransaction
+import java.io.*
+import java.time.*
+import java.util.zip.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import tech.levian.body.model.*
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class GymBackupTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val clock = Clock.fixed(Instant.parse("2025-05-01T10:00:00Z"), ZoneOffset.UTC)
+    private val name = "backup-test.db"
+    private val uri = Uri.parse("content://test.documents/document/backup.bsbak")
+    private val password get() = "synthetic-fixture".toCharArray()
+    private var bytes = ByteArray(0)
+    private lateinit var db: GymDatabase
+    private lateinit var gym: GymRepositories
+    private lateinit var backup: GymBackup
+
+    private fun open() {
+        db = GymDatabase.open(context, name)
+        gym = GymRepositories(db, TrainingData.load(context.assets), clock)
+        backup = gym.backup(context, 15)
+    }
+    @Before fun setup() {
+        context.deleteDatabase(name)
+        open()
+        val resolver = shadowOf(context.contentResolver)
+        resolver.registerInputStreamSupplier(uri) { bytes.inputStream() }
+        resolver.registerOutputStreamSupplier(uri) {
+            object : ByteArrayOutputStream() {
+                override fun close() { bytes = toByteArray() }
+            }
+        }
+    }
+    @After fun close() { db.close() }
+
+    private suspend fun start() {
+        gym.save(OnboardingAnswer.Disclaimer(clock.instant()))
+        gym.save(OnboardingAnswer.Profile(GoalType.PERFORMANCE, 28, Experience.INTERMEDIATE, 55))
+        gym.update(HealthAnswers(HealthTag.entries.associateWith { HealthAnswer.NO },
+            RedFlag.entries.associateWith { HealthAnswer.NO }, HealthAnswer.NO, HealthAnswer.NO))
+        gym.save(OnboardingAnswer.Gym(defaultGear(context, TrainingData.load(context.assets)), DumbbellEntryMode.PER_HAND))
+        gym.save(OnboardingAnswer.TrainingStyle(true, true))
+        gym.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.THURSDAY), LocalTime.NOON, true))
+        assertTrue(gym.start(SessionVariant.FULL, emptyMap()) is StartResult.Started)
+    }
+    private suspend fun active() = requireNotNull(gym.active.first())
+
+    private suspend fun photo(parts: Int) = db.withTransaction {
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL("INSERT INTO Photo VALUES(11,?,'FRONT','synthetic.jpg',NULL)", arrayOf(clock.instant().toString()))
+        val random = java.util.Random(123L)
+        repeat(parts) { i ->
+            val data = ByteArray(if (i == parts - 1) 321 else photoPartSize).also(random::nextBytes)
+            sql.execSQL("INSERT INTO PhotoPart VALUES(11,?,?)", arrayOf<Any>(i, data))
+        }
+    }
+
+    private suspend fun export(photos: Boolean = false): BackupInfo {
+        val result = backup.export(uri.toString(), password, photos)
+        assertTrue(result.toString(), result is BackupResult.Exported)
+        return (result as BackupResult.Exported).info
+    }
+
+    /** Compare every application column, including hidden receipts, typed JSON and photo bytes. */
+    private suspend fun contents() = db.withTransaction {
+        backupTables.associateWith { table ->
+            db.openHelper.readableDatabase.query("SELECT * FROM $table ORDER BY rowid").use { rows ->
+                buildList {
+                    while (rows.moveToNext()) add(rows.columnNames.indices.map { i ->
+                        if (rows.getType(i) == android.database.Cursor.FIELD_TYPE_BLOB) sha256().digest(rows.getBlob(i)).hex()
+                        else rows.getString(i)
+                    })
+                }
+            }
+        }
+    }
+
+    @Test fun safRoundTripToFreshInstallRestoresEveryTableAndActiveCluster() = runBlocking {
+        start()
+        gym.setMovementLimits(setOf(BioTag.OVERHEAD), false, null)
+        gym.skipSlot(active().position!!)
+        gym.reportPain(active().position!!, BodyArea.OTHER, null)
+        gym.finish()
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap()) is StartResult.Started)
+        while (active().position?.isWarmup == true) {
+            val point = active().position!!
+            assertEquals(LogResult.Saved(point), gym.logWarmup(point, 12_500, 8))
+            gym.timer.skip()
+        }
+        val logged = requireNotNull(active().position)
+        assertEquals(LogResult.Saved(logged), gym.logClusterPart(logged, 22_500, 2))
+        val session = active()
+        val timer = gym.timer.state.first()
+        photo(4)
+        val info = export(true)
+        assertEquals(2, info.sessionCount)
+        assertEquals(1, info.photoCount)
+        val expected = contents()
+        db.close()
+        context.deleteDatabase(name)
+        open()
+        val fresh = contents()
+        assertEquals(InspectResult.Valid(info), backup.inspect(uri.toString(), password))
+        assertEquals(fresh, contents())
+        assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
+        assertEquals(expected, contents())
+        assertEquals(22_500, gym.loadStep("barbell", 20_000, true))
+        db.close()
+        open()
+        assertEquals(session, active())
+        assertEquals(timer, gym.timer.state.first())
+        assertEquals(LogResult.AlreadyLogged(logged), gym.logClusterPart(logged, 22_500, 2))
+        assertEquals(LogResult.Saved(logged), gym.undo(logged))
+    }
+
+    @Test fun wrongPasswordTruncationAndChangedBytesPreserveEveryRow() = runBlocking {
+        start()
+        export()
+        gym.finish()
+        val before = contents()
+        val original = bytes
+        suspend fun reject(cause: BackupFailure, pass: CharArray) {
+            assertEquals(InspectResult.Failed(cause), backup.inspect(uri.toString(), pass))
+            assertEquals(RestoreResult.Failed(cause), backup.restore(uri.toString(), pass))
+            assertEquals(before, contents())
+        }
+        reject(BackupFailure.WRONG_PASSWORD, "different".toCharArray())
+        bytes = original.copyOf(original.size - 10)
+        reject(BackupFailure.CORRUPT, password)
+        bytes = original.copyOf().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() }
+        reject(BackupFailure.CORRUPT, password)
+        bytes = original.copyOf().also { it[20] = (it[20].toInt() xor 1).toByte() }
+        reject(BackupFailure.CORRUPT, password)
+    }
+
+    private fun fixture(version: Int) = javaClass.getResourceAsStream("/fixtures/v$version.bsbak")!!.use { it.readBytes() }
+
+    @Test fun independentlyEncodedFixturesFromEverySchemaRestoreAfterPreviewOnly() = runBlocking {
+        for (version in 1..GYM_VERSION) {
+            bytes = fixture(version)
+            assertEquals(RestoreResult.Failed(BackupFailure.PREVIEW_REQUIRED), backup.restore(uri.toString(), password))
+            val result = backup.inspect(uri.toString(), password)
+            assertTrue(result.toString(), result is InspectResult.Valid)
+            val info = (result as InspectResult.Valid).info
+            assertEquals(version, info.schemaVersion)
+            assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
+            assertEquals(HealthAnswer.UNKNOWN, gym.screening.first().answers.currentPain)
+            assertEquals(22_500, gym.loadStep("fixture", 20_000, true))
+        }
+    }
+
+    private fun rewriteArchive(change: (String, ByteArray) -> ByteArray) {
+        val input = File.createTempFile("input", ".zip", context.cacheDir)
+        val output = File.createTempFile("output", ".zip", context.cacheDir)
+        try {
+            BackupCrypto.decrypt(bytes.inputStream(), input, password)
+            ZipFile(input).use { src ->
+                ZipOutputStream(output.outputStream()).use { dst ->
+                    for (entry in src.entries()) {
+                        dst.putNextEntry(ZipEntry(entry.name))
+                        dst.write(change(entry.name, src.getInputStream(entry).use { it.readBytes() }))
+                        dst.closeEntry()
+                    }
+                }
+            }
+            val encrypted = ByteArrayOutputStream()
+            BackupCrypto.encrypt(output, encrypted, password)
+            bytes = encrypted.toByteArray()
+        } finally { input.delete(); output.delete() }
+    }
+
+    @Test fun newerSchemaDamagedManifestAndDifferentValidDocumentCannotReplaceData() = runBlocking {
+        start()
+        val before = contents()
+        bytes = fixture(1)
+        assertTrue(backup.inspect(uri.toString(), password) is InspectResult.Valid)
+        bytes = fixture(2)
+        assertEquals(RestoreResult.Failed(BackupFailure.PREVIEW_REQUIRED), backup.restore(uri.toString(), password))
+        rewriteArchive { name, data ->
+            if (name == "manifest.json") data.decodeToString().replace("\"schemaVersion\": 2", "\"schemaVersion\": 999").toByteArray()
+            else data
+        }
+        assertEquals(RestoreResult.Failed(BackupFailure.NEWER_SCHEMA), backup.restore(uri.toString(), password))
+        bytes = fixture(1)
+        rewriteArchive { name, data ->
+            if (name == "data/AnswerRow.json") data.decodeToString().replace("currentPain", "replacement").toByteArray() else data
+        }
+        assertEquals(RestoreResult.Failed(BackupFailure.CORRUPT), backup.restore(uri.toString(), password))
+        assertEquals(before, contents())
+    }
+
+    @Test fun validEncryptionAndMatchingManifestCannotHideInvalidNestedData() = runBlocking {
+        start()
+        val before = contents()
+        bytes = fixture(1)
+        val entryName = "data/EquipmentRow.json"
+        // Change the equipment payload while keeping its row, SQL types and manifest hash consistent.
+        val row = """[["id","item"],["fixture","{}"]]""".toByteArray()
+        rewriteArchive { name, data ->
+            when (name) {
+                entryName -> row
+                "manifest.json" -> org.json.JSONObject(data.decodeToString()).apply {
+                    getJSONObject("sha256").put(entryName, sha256().digest(row).hex())
+                }.toString().toByteArray()
+                else -> data
+            }
+        }
+        assertEquals(InspectResult.Failed(BackupFailure.CORRUPT), backup.inspect(uri.toString(), password))
+        assertEquals(RestoreResult.Failed(BackupFailure.CORRUPT), backup.restore(uri.toString(), password))
+        assertEquals(before, contents())
+    }
+
+    @Test fun noSpaceDuringReplacementRollsBackAndTheSamePreviewCanBeRetried() = runBlocking {
+        start()
+        photo(24)
+        val info = export(true)
+        db.close()
+        context.deleteDatabase(name)
+        open()
+        gym.save(OnboardingAnswer.TrainingStyle(false, false))
+        val before = contents()
+        assertEquals(InspectResult.Valid(info), backup.inspect(uri.toString(), password))
+        val sql = db.openHelper.writableDatabase
+        val pages = sql.query("PRAGMA page_count").use { it.moveToFirst(); it.getLong(0) }
+        db.withTransaction {
+            sql.query("PRAGMA max_page_count=$pages").use { it.moveToFirst(); assertEquals(pages, it.getLong(0)) }
+        }
+        assertEquals(RestoreResult.Failed(BackupFailure.NO_SPACE), backup.restore(uri.toString(), password))
+        assertEquals(before, contents())
+        db.withTransaction { sql.query("PRAGMA max_page_count=1073741823").use { it.moveToFirst() } }
+        assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
+    }
+
+    @Test fun noSpaceOnExportDeletesPartialDocumentAndKeepsReminder() = runBlocking {
+        start()
+        repeat(7) {
+            gym.finish()
+            gym.start(SessionVariant.SHORT, emptyMap())
+        }
+        assertTrue(backup.reminderDue.first())
+        var deleted = false
+        val failing = gym.backup(context, 1, object : BackupFiles {
+            override fun read(name: String): InputStream = error("unexpected read")
+            override fun write(name: String) = object : OutputStream() {
+                override fun write(b: Int) { throw IOException("ENOSPC") }
+            }
+            override fun delete(name: String) { deleted = true }
+        })
+        assertEquals(BackupResult.Failed(BackupFailure.NO_SPACE), failing.export(uri.toString(), password, true))
+        assertTrue(deleted)
+        assertTrue(backup.reminderDue.first())
+        photo(2)
+        val info = export(false)
+        assertEquals(0, info.photoCount)
+        assertFalse(backup.reminderDue.first())
+        assertEquals(InspectResult.Valid(info), backup.inspect(uri.toString(), password))
+        assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
+        assertTrue(contents().getValue("PhotoPart").isEmpty())
+    }
+}

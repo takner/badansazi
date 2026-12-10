@@ -8,9 +8,10 @@ enum class PainStatus { ACTIVE, NEEDS_CHECK, SUSPENDED, RETURNING }
 /** Persist per exercise, independently of the apparatus. Time alone cannot lift a suspension. */
 data class PainState(val status: PainStatus = PainStatus.ACTIVE, val lastEvent: Instant? = null) {
     fun report(at: Instant): PainState {
-        require(lastEvent == null || at >= lastEvent)
-        val repeated = lastEvent != null && Duration.between(lastEvent, at) <= EngineConfig.painRepeatWindow
-        return PainState(if (repeated || status == PainStatus.SUSPENDED) PainStatus.SUSPENDED else PainStatus.NEEDS_CHECK, at)
+        // The phone clock can move backwards between two actual reports.
+        val effective = maxOf(lastEvent ?: at, at)
+        val repeated = lastEvent != null && Duration.between(lastEvent, effective) <= EngineConfig.painRepeatWindow
+        return PainState(if (repeated || status == PainStatus.SUSPENDED) PainStatus.SUSPENDED else PainStatus.NEEDS_CHECK, effective)
     }
 
     fun answerStillInPain(yes: Boolean): PainState =

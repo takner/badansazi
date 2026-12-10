@@ -31,6 +31,7 @@ android {
         }
         buildTypes.getByName("release").signingConfig = signingConfigs.getByName("external")
     }
+    sourceSets["main"].res.srcDir("src/main/platform/res")
     buildFeatures {
         compose = true
         buildConfig = true
@@ -46,7 +47,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:engine"))
     implementation(project(":core:data"))
-    implementation(project(":core:testing"))
+    debugImplementation(project(":core:testing"))
     implementation(platform(libs.compose.bom))
     implementation(libs.activity)
     implementation(libs.compose.material)

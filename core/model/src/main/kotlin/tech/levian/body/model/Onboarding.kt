@@ -1,4 +1,8 @@
+@file:kotlinx.serialization.UseSerializers(InstantText::class, DateText::class, TimeText::class, RangeText::class)
+
 package tech.levian.body.model
+
+import kotlinx.serialization.Serializable
 
 import java.time.DayOfWeek
 import java.time.Instant
@@ -11,14 +15,18 @@ enum class Experience { BEGINNER, INTERMEDIATE, ADVANCED }
 enum class OnboardingStep { DISCLAIMER, PROFILE, HEALTH, EQUIPMENT, TRAINING_STYLE, SCHEDULE, COMPLETE }
 
 sealed interface OnboardingAnswer {
+    @Serializable
     data class Disclaimer(val acceptedAt: Instant) : OnboardingAnswer
+    @Serializable
     data class Profile(
         val goal: GoalType, val ageYears: Int, val experience: Experience, val durationMinutes: Int,
         val bodyWeightGrams: Int? = null, val focus: Muscle? = null,
     ) : OnboardingAnswer
     data class Health(val answers: HealthAnswers) : OnboardingAnswer
     data class Gym(val items: List<Equipment>, val dumbbellMode: DumbbellEntryMode) : OnboardingAnswer
+    @Serializable
     data class TrainingStyle(val bodyweight: Boolean, val clusters: Boolean) : OnboardingAnswer
+    @Serializable
     data class Schedule(val days: Set<DayOfWeek>, val time: LocalTime, val canReschedule: Boolean) : OnboardingAnswer
 }
 
@@ -39,6 +47,7 @@ data class OnboardingState(
 }
 
 /** Missing keys mean unanswered. UNKNOWN is an explicit saved answer. */
+@Serializable
 data class HealthAnswers(
     val conditions: Map<HealthTag, HealthAnswer> = emptyMap(),
     val redFlags: Map<RedFlag, HealthAnswer> = emptyMap(),
@@ -48,7 +57,9 @@ data class HealthAnswers(
         redFlags.keys.containsAll(RedFlag.entries) && relatedSurgery != null && currentPain != null
 }
 
+@Serializable
 data class MovementLimits(val tags: Set<BioTag>, val fromSpecialist: Boolean, val noteFa: String?)
+@Serializable
 data class HealthScreening(
     val answers: HealthAnswers, val limits: List<MovementLimits> = emptyList(),
     val clearanceDate: LocalDate? = null, val rulesReviewed: Boolean = false,
@@ -60,5 +71,7 @@ sealed interface TrainingGate {
     data object NeedsScreening : TrainingGate
     /** Pregnancy also requires clearance. It remains a HealthTag in the questionnaire. */
     data class Blocked(val redFlags: Set<RedFlag>, val pregnancy: Boolean = false) : TrainingGate
-    data class NeedsSpecialistLimits(val tags: Set<HealthTag>) : TrainingGate
+    data class NeedsSpecialistLimits(
+        val tags: Set<HealthTag>, val currentPain: Boolean = false, val relatedSurgery: Boolean = false,
+    ) : TrainingGate
 }

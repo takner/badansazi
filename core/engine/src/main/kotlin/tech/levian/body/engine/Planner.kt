@@ -95,6 +95,17 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
             slots.firstOrNull()?.let { warmup(it, filters, history) }, followUps)
     }
 
+    /** Restored live slots can still drive actions, including substitutions indexed by template order. */
+    fun recognizesSlot(type: SessionType, slot: PlannedSlot): Boolean =
+        slot.order in templates.getValue(type).indices && byId[slot.exercise.id] == slot.exercise
+
+    fun canPerform(slot: PlannedSlot, inputs: PlanInputs): Boolean {
+        val filters = openFilters(inputs) ?: return false
+        return filters.exclude(slot.exercise) == null &&
+            inputs.equipment.any { it.id == slot.equipmentId && it.available && it.type == slot.exercise.equipmentType } &&
+            (slot.clusterPattern == null || (inputs.clusters && filters.health.allowClustersAndLoadIncrease))
+    }
+
     fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
         val filters = openFilters(inputs) ?: return emptyList()
         return alternatives(plan, order, filters)
