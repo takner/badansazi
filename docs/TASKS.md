@@ -82,7 +82,8 @@ Do not add server or Traefik configuration.
    is decided after the first gym test.
    The defaults apply until answered.
 2. A specialist to review the health content (Q5, task L0). Building continues without it, but
-   the first real gym test does not start until it is done.
+   the first real gym test does not start until it is done. The sheet to hand over is
+   `docs/review/health-review-fa.pdf`. Its last page is personal: never commit a filled copy.
 3. The Dana font files and a license that allows bundling them in the app.
 4. How apps are deployed on the server, needed for L1 only.
 
