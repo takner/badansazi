@@ -2,7 +2,7 @@
   "id": "romanian_deadlift",
   "rig": "articulated",
   "muscle": "HAMSTRINGS",
-  "size": [400, 350],
+  "size": [328, 288],
   "durationMs": 3520,
   "turn": 0.5,
   "camera": {
@@ -39,5 +39,6 @@
     "load": "bar",
     "half": 0.88,
     "plate": 0.16
-  }
+  },
+  "framesPerRep": 56
 }

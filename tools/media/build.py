@@ -145,7 +145,7 @@ def main():
             raw = frames_for(spec,8)
             sheet(raw).save(args.preview/(key+'.png'))
         else:
-            raw = frames_for(spec,FRAMES_PER_REP)
+            raw = frames_for(spec,spec.get('framesPerRep',FRAMES_PER_REP))
             encode(raw,spec,MEDIA)
     if not args.check:
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:

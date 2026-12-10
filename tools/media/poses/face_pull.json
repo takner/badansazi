@@ -1,0 +1,45 @@
+{
+  "id": "face_pull",
+  "rig": "articulated",
+  "muscle": "SHOULDERS",
+  "size": [400, 350],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.5, 0.67, 2.25],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.111, 1.52, 0.592],
+      [0.234, 1.584, 0.052]
+    ],
+    "pole": [1, -0.43, -0.5],
+    "space": "world"
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.179, 0.092, -0.015],
+      [0.179, 0.092, -0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "cable": {
+      "outlet": [0, 1.6, 1.03],
+      "stack": [-0.44, 1.16],
+      "height": 1.87,
+      "rope": 0.325,
+      "preload": 0.05
+    }
+  }
+}

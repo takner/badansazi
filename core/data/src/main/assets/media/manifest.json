@@ -30,6 +30,36 @@
     "sha256": "25d2bcf630ac44b96a6d5049227938914c03d966f780d62b52b5b39f7fac5605"
   },
   {
+    "exerciseId": "incline_dumbbell_press",
+    "file": "incline_dumbbell_press.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "857e43915fb25700390a296a03818386daca569f9e1022725d87364e67f7996e"
+  },
+  {
+    "exerciseId": "dip",
+    "file": "dip.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "65382e0f7acc1a6ed72457830ce06ba3febed679c61cfbf92f11ec442c0a5ca3"
+  },
+  {
     "exerciseId": "seated_dumbbell_shoulder_press",
     "file": "seated_dumbbell_shoulder_press.webp",
     "source": "BUNDLED",
@@ -60,6 +90,36 @@
     "sha256": "e320d0b8838509fcf3e5517573cf15a0666a9535420abba4cda25484d997f0f0"
   },
   {
+    "exerciseId": "dumbbell_lateral_raise",
+    "file": "dumbbell_lateral_raise.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "a46defd2cf64c5469e33659b9989d583d6863280971cbf583ec4e9ebe3a027a3"
+  },
+  {
+    "exerciseId": "face_pull",
+    "file": "face_pull.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "19650719409f16e0fb4ddd0784e6f67397153f2a1869f1609814f85ade3ff086"
+  },
+  {
     "exerciseId": "chest_supported_row",
     "file": "chest_supported_row.webp",
     "source": "BUNDLED",
@@ -73,6 +133,21 @@
     "releaseReady": false,
     "retrievedAt": null,
     "sha256": "9c58511e4b0eff5d289149d8389c1be68da48a9865f0635b7aa03556686aa885"
+  },
+  {
+    "exerciseId": "seated_cable_row",
+    "file": "seated_cable_row.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "6579b89bea00e43073c66a7331cc9ae119ab9a935c5e0306f28fb42f83629815"
   },
   {
     "exerciseId": "one_arm_dumbbell_row",
@@ -195,6 +270,21 @@
     "sha256": "bd1eeb53c0df829f419b2f6217be3d18c103eec0a2adcc7ef481a35ecc96904f"
   },
   {
+    "exerciseId": "hanging_leg_raise",
+    "file": "hanging_leg_raise.webp",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "1338108e7d6051b8ac32d6c4c4bd6b25cb33033cf4e92c10ea5f920444bd898e"
+  },
+  {
     "exerciseId": "captains_chair_knee_raise",
     "file": "captains_chair_knee_raise.webp",
     "source": "BUNDLED",
@@ -237,7 +327,7 @@
     "reviewedAt": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "9dd89e3bd294320ad283f3131c2962d872908a2af6274c77dd3cd511daf0d07a"
+    "sha256": "6bc208768a815f510903882de75da3f7554c873eba5a30cf78a040c07714ef30"
   },
   {
     "exerciseId": "leg_press",
@@ -282,7 +372,7 @@
     "reviewedAt": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "96765cc6b5d41a75335c86471002cf71ee6d3ca225804449e949b34fe33028e9"
+    "sha256": "60c588d97f21796c11d32db95f0c5e94dbb35b3ca57fbf8d39a83c1e7458abee"
   },
   {
     "exerciseId": "standing_calf_raise",

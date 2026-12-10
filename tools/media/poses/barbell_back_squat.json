@@ -2,7 +2,7 @@
   "id": "barbell_back_squat",
   "rig": "articulated",
   "muscle": "QUADS",
-  "size": [400, 350],
+  "size": [328, 288],
   "durationMs": 3520,
   "turn": 0.5,
   "camera": {
@@ -42,5 +42,6 @@
     "rack": [0.54, 1.56, -0.63],
     "half": 0.92,
     "plate": 0.175
-  }
+  },
+  "framesPerRep": 56
 }

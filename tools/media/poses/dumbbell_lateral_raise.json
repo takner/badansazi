@@ -1,0 +1,38 @@
+{
+  "id": "dumbbell_lateral_raise",
+  "rig": "articulated",
+  "muscle": "SHOULDERS",
+  "size": [400, 350],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [0.43, 0.49, 2.8],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [4, 10],
+    "lower": [15, 31],
+    "flare": [8, 79],
+    "lowerFlare": [11, 72]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bells",
+    "gripAxis": "z"
+  }
+}
