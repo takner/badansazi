@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,12 +27,17 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.launch
 import tech.levian.body.R
 import tech.levian.body.model.*
 import tech.levian.body.ui.components.BadansaziPrimaryButton
+import tech.levian.body.ui.components.BadansaziSecondaryButton
 import tech.levian.body.ui.format.*
 import tech.levian.body.ui.health.ClosedGateCard
 import tech.levian.body.ui.health.HealthQuestionnaireForm
+import tech.levian.body.ui.health.allHealthQuestionKeys
+import tech.levian.body.ui.health.firstUnansweredKey
+import tech.levian.body.ui.health.remainingUnansweredCount
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
 private val DEFAULT_DAYS = setOf(
@@ -126,8 +132,13 @@ fun OnboardingWizardScreen(
     var canReschedule by remember(state.schedule) { mutableStateOf(state.schedule?.canReschedule ?: true) }
 
     val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val healthRequesters = remember { allHealthQuestionKeys().associateWith { BringIntoViewRequester() } }
+    var highlightedHealthKey by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(effectiveStep, healthSavedAndBlocked) {
         scrollState.scrollTo(0)
+        highlightedHealthKey = null
     }
 
     Column(
@@ -464,8 +475,15 @@ fun OnboardingWizardScreen(
                         )
                         HealthQuestionnaireForm(
                             answers = healthAnswers,
-                            onAnswersChange = { healthAnswers = it },
+                            onAnswersChange = { updated ->
+                                healthAnswers = updated
+                                if (highlightedHealthKey != null && updated.firstUnansweredKey() != highlightedHealthKey) {
+                                    highlightedHealthKey = null
+                                }
+                            },
                             showUnreviewedNotice = !screening.rulesReviewed,
+                            requesters = healthRequesters,
+                            highlightedKey = highlightedHealthKey,
                         )
                     }
 
@@ -654,15 +672,32 @@ fun OnboardingWizardScreen(
                         )
                     }
                     OnboardingStep.HEALTH -> {
-                        BadansaziPrimaryButton(
-                            text = stringResource(R.string.onb_health_save_continue),
-                            enabled = healthAnswers.complete,
-                            onClick = {
-                                onSaveStep(OnboardingAnswer.Health(healthAnswers))
-                                viewedStep = OnboardingStep.EQUIPMENT
-                            },
-                            modifier = Modifier.testTag("onb_continue_button"),
-                        )
+                        val remaining = healthAnswers.remainingUnansweredCount()
+                        if (healthAnswers.complete) {
+                            BadansaziPrimaryButton(
+                                text = stringResource(R.string.onb_health_save_continue),
+                                onClick = {
+                                    onSaveStep(OnboardingAnswer.Health(healthAnswers))
+                                    viewedStep = OnboardingStep.EQUIPMENT
+                                },
+                                modifier = Modifier.testTag("onb_continue_button"),
+                            )
+                        } else {
+                            BadansaziSecondaryButton(
+                                text = stringResource(
+                                    R.string.onb_health_remaining_button,
+                                    formatPersianInt(remaining),
+                                ),
+                                onClick = {
+                                    val firstOpen = healthAnswers.firstUnansweredKey()
+                                    highlightedHealthKey = firstOpen
+                                    if (firstOpen != null) {
+                                        scope.launch { healthRequesters[firstOpen]?.bringIntoView() }
+                                    }
+                                },
+                                modifier = Modifier.testTag("onb_continue_button"),
+                            )
+                        }
                     }
                     OnboardingStep.EQUIPMENT -> {
                         BadansaziPrimaryButton(

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,12 +22,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 import tech.levian.body.R
 import tech.levian.body.model.*
 import tech.levian.body.ui.components.BadansaziPrimaryButton
 import tech.levian.body.ui.components.BadansaziSecondaryButton
 import tech.levian.body.ui.format.SELECTABLE_MOVEMENT_LIMITS
 import tech.levian.body.ui.format.exampleRes
+import tech.levian.body.ui.format.formatPersianInt
 import tech.levian.body.ui.format.labelRes
 import tech.levian.body.ui.format.toPersianDigits
 import tech.levian.body.ui.theme.BadansaziThemeTokens
@@ -255,6 +258,9 @@ fun HealthManagementScreen(
     var savedBanner by remember { mutableStateOf(false) }
 
     var draftAnswers by remember(screening.answers) { mutableStateOf(screening.answers) }
+    val scope = rememberCoroutineScope()
+    val healthRequesters = remember { allHealthQuestionKeys().associateWith { BringIntoViewRequester() } }
+    var highlightedHealthKey by remember { mutableStateOf<String?>(null) }
 
     val fastingWarning = screening.answers.conditions[HealthTag.DIABETES]?.let { it != HealthAnswer.NO } == true ||
         screening.answers.conditions[HealthTag.GLUCOSE_LOWERING_MED]?.let { it != HealthAnswer.NO } == true
@@ -542,8 +548,15 @@ fun HealthManagementScreen(
                 HealthTab.QUESTIONNAIRE -> {
                     HealthQuestionnaireForm(
                         answers = draftAnswers,
-                        onAnswersChange = { draftAnswers = it },
+                        onAnswersChange = { updated ->
+                            draftAnswers = updated
+                            if (highlightedHealthKey != null && updated.firstUnansweredKey() != highlightedHealthKey) {
+                                highlightedHealthKey = null
+                            }
+                        },
                         showUnreviewedNotice = false,
+                        requesters = healthRequesters,
+                        highlightedKey = highlightedHealthKey,
                     )
                     Spacer(Modifier.height(4.dp))
                 }
@@ -576,15 +589,32 @@ fun HealthManagementScreen(
                     )
                 }
                 HealthTab.QUESTIONNAIRE -> {
-                    BadansaziPrimaryButton(
-                        text = stringResource(R.string.onb_health_save_continue),
-                        enabled = draftAnswers.complete,
-                        onClick = {
-                            onUpdateAnswers(draftAnswers)
-                            activeTab = HealthTab.LIMITS
-                        },
-                        modifier = Modifier.testTag("health_save_answers_button"),
-                    )
+                    val remaining = draftAnswers.remainingUnansweredCount()
+                    if (draftAnswers.complete) {
+                        BadansaziPrimaryButton(
+                            text = stringResource(R.string.onb_health_save_continue),
+                            onClick = {
+                                onUpdateAnswers(draftAnswers)
+                                activeTab = HealthTab.LIMITS
+                            },
+                            modifier = Modifier.testTag("health_save_answers_button"),
+                        )
+                    } else {
+                        BadansaziSecondaryButton(
+                            text = stringResource(
+                                R.string.onb_health_remaining_button,
+                                formatPersianInt(remaining),
+                            ),
+                            onClick = {
+                                val firstOpen = draftAnswers.firstUnansweredKey()
+                                highlightedHealthKey = firstOpen
+                                if (firstOpen != null) {
+                                    scope.launch { healthRequesters[firstOpen]?.bringIntoView() }
+                                }
+                            },
+                            modifier = Modifier.testTag("health_save_answers_button"),
+                        )
+                    }
                 }
             }
         }

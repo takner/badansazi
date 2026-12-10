@@ -58,10 +58,13 @@ class OnboardingAndGateFlowTest {
         compose.waitForIdle()
         assertEquals(OnboardingStep.HEALTH, runBlocking { container.onboarding.state.first().currentStep })
 
-        // Step 3: Health — 0 of 20 preselected (no preselection), button disabled until all answered
+        // Step 3: Health — 0 of 20 preselected (no preselection), button shows remaining count and does not advance until all answered
         compose.onNodeWithTag("onb_step_counter").assertTextContains("۳ از ۶", substring = true)
         compose.onNodeWithTag("health_answered_count").assertTextContains("۰ از ۲۰", substring = true)
-        compose.onNodeWithTag("onb_continue_button").assertIsNotEnabled()
+        compose.onNodeWithTag("onb_continue_button").assertTextContains("۲۰ پرسش بی‌پاسخ", substring = true)
+        compose.onNodeWithTag("onb_continue_button").performClick()
+        compose.waitForIdle()
+        assertEquals(OnboardingStep.HEALTH, runBlocking { container.onboarding.state.first().currentStep })
 
         compose.onNodeWithTag("health_redflags_none_remaining").performScrollTo().performClick()
         compose.onNodeWithTag("health_current_pain_NO").performScrollTo().performClick()
@@ -228,5 +231,43 @@ class OnboardingAndGateFlowTest {
         compose.onNodeWithTag("missed_day_short_button").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("preview_screen").assertIsDisplayed()
+    }
+
+    @Test fun onboardingHealthShowsRemainingCountAndScrollsToFirstOpenQuestion() {
+        val container = fakeApp(FakeScenario.FIRST_RUN, fixedClock)
+        runBlocking {
+            container.onboarding.save(OnboardingAnswer.Disclaimer(fixedInstant))
+            container.onboarding.save(OnboardingAnswer.Profile(GoalType.PERFORMANCE, 30, Experience.INTERMEDIATE, 60))
+        }
+
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+        }
+        compose.onNodeWithTag("onb_step_counter").assertTextContains("۳ از ۶", substring = true)
+
+        // Tap both section quick-fill buttons ("هیچ‌کدام را ندارم"), leaving current pain & related surgery open
+        compose.onNodeWithTag("health_redflags_none_remaining").performScrollTo().performClick()
+        compose.onNodeWithTag("health_conditions_none_remaining").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        // Bottom button states exact remaining count (2) and tapping it scrolls to the first open question (current pain)
+        compose.onNodeWithTag("onb_continue_button")
+            .assertTextContains("۲ پرسش بی‌پاسخ", substring = true)
+            .performClick()
+        compose.waitForIdle()
+
+        assertEquals(OnboardingStep.HEALTH, runBlocking { container.onboarding.state.first().currentStep })
+        compose.onNodeWithTag("health_current_pain_NO").assertIsDisplayed()
+
+        // Answering both remaining questions unlocks save & continue
+        compose.onNodeWithTag("health_current_pain_NO").performClick()
+        compose.onNodeWithTag("health_related_surgery_NO").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("onb_continue_button")
+            .assertTextContains("ذخیرهٔ پاسخ‌ها و ادامه", substring = true)
+            .performClick()
+        compose.waitForIdle()
+        assertEquals(OnboardingStep.EQUIPMENT, runBlocking { container.onboarding.state.first().currentStep })
     }
 }

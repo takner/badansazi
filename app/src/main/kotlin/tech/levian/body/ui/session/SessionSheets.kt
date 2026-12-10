@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -34,30 +37,40 @@ import tech.levian.body.ui.components.LoadMeaningText
 import tech.levian.body.ui.format.*
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
-/** Reusable in-hierarchy bottom sheet overlay that renders cleanly on device and in Roborazzi. */
+/**
+ * Reusable in-hierarchy bottom sheet overlay that renders cleanly on device and in Roborazzi.
+ * Always keeps its [footer] (primary actions) fixed ABOVE the system navigation bar and IME,
+ * outside the scrolling body, so no interactive control can ever sit under 3-button or gesture nav.
+ */
 @Composable
 fun BadansaziBottomSheetOverlay(
     title: String,
     onDismiss: () -> Unit,
     sheetTag: String,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.56f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        // Dimmed backdrop as an independent sibling so sheet text children are never merged into it
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.56f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 680.dp)
+                .statusBarsPadding()
+                .padding(top = 16.dp)
                 .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
                 .background(colors.bg)
                 .border(
@@ -65,17 +78,14 @@ fun BadansaziBottomSheetOverlay(
                     color = colors.borderStrong,
                     shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
                 )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                )
+                .pointerInput(Unit) { detectTapGestures { } }
                 .testTag(sheetTag),
         ) {
+            // Fixed header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -107,16 +117,40 @@ fun BadansaziBottomSheetOverlay(
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+
+            // Scrollable body
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 content = content,
             )
+
+            // Fixed footer above system navigation bar and keyboard
+            if (footer != null) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.bgDock)
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .testTag("${sheetTag}_footer"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = footer,
+                )
+            } else {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding(),
+                )
+            }
         }
     }
 }
@@ -127,7 +161,23 @@ internal fun computeAvailableLoads(gear: Equipment?): List<Int> {
     return ((gear.minGrams..gear.maxGrams step gear.stepGrams) + gear.extraLoadsGrams).distinct().sorted()
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Selects quick-pick loads:
+ * - Without history ([initialStoredGrams] == null): starts at the lightest loads (e.g. empty bar first).
+ * - With history: centres around [initialStoredGrams].
+ */
+internal fun selectQuickPickLoads(
+    allAvailableStored: List<Int>,
+    initialStoredGrams: Int?,
+    count: Int = 9,
+): List<Int> {
+    if (allAvailableStored.size <= count) return allAvailableStored
+    if (initialStoredGrams == null) return allAvailableStored.take(count)
+    val nearestIdx = allAvailableStored.indices.minByOrNull { abs(allAvailableStored[it] - initialStoredGrams) } ?: 0
+    val start = (nearestIdx - count / 2).coerceIn(0, (allAvailableStored.size - count).coerceAtLeast(0))
+    return allAvailableStored.subList(start, (start + count).coerceAtMost(allAvailableStored.size))
+}
+
 @Composable
 fun WeightKeypadSheet(
     initialStoredGrams: Int?,
@@ -155,39 +205,62 @@ fun WeightKeypadSheet(
         mutableStateOf(initialText)
     }
 
+    // One-time sanity confirmation when a typed weight exceeds equipment.maxGrams (real value always allowed)
+    var awaitingHighWeightGrams by remember(rawText) { mutableStateOf<Int?>(null) }
+
     val parsedDisplayGrams = parseWeightInputToGrams(rawText, allowNegative = allowNegative)
     val parsedStoredGrams = parsedDisplayGrams?.let {
         storageGramsFromDisplay(it, loadType, implementCount, dumbbellMode)
     }
     val allAvailableStored = remember(equipment) { computeAvailableLoads(equipment) }
     val quickChipsStored = remember(allAvailableStored, initialStoredGrams) {
-        if (allAvailableStored.size <= 7) {
-            allAvailableStored
-        } else {
-            val pivot = initialStoredGrams ?: allAvailableStored[allAvailableStored.size / 3]
-            val idx = allAvailableStored.indexOfFirst { it >= pivot }.let { if (it < 0) allAvailableStored.lastIndex else it }
-            val start = (idx - 3).coerceIn(0, (allAvailableStored.size - 7).coerceAtLeast(0))
-            allAvailableStored.subList(start, (start + 7).coerceAtMost(allAvailableStored.size))
-        }
+        selectQuickPickLoads(allAvailableStored, initialStoredGrams, count = 9)
     }
-    val nearestAvailableStored = remember(parsedStoredGrams, allAvailableStored) {
-        if (parsedStoredGrams == null || allAvailableStored.isEmpty() || parsedStoredGrams in allAvailableStored) null
+    val exceedsEquipmentMax = equipment != null && equipment.maxGrams > 0 &&
+        parsedStoredGrams != null && parsedStoredGrams > equipment.maxGrams
+    val nearestAvailableStored = remember(parsedStoredGrams, allAvailableStored, exceedsEquipmentMax) {
+        if (exceedsEquipmentMax || parsedStoredGrams == null || allAvailableStored.isEmpty() || parsedStoredGrams in allAvailableStored) null
         else allAvailableStored.minByOrNull { abs(it - parsedStoredGrams) }
     }
+    val displayFormatted = parsedDisplayGrams?.let { formatWeightKg(it, showPlusSign = allowNegative) }
 
     BadansaziBottomSheetOverlay(
         title = stringResource(R.string.keypad_title, meaning),
         onDismiss = onDismiss,
         sheetTag = "weight_keypad_sheet",
+        footer = {
+            val confirmLabel = if (awaitingHighWeightGrams != null && awaitingHighWeightGrams == parsedStoredGrams && displayFormatted != null) {
+                stringResource(R.string.keypad_high_weight_confirm_btn, displayFormatted)
+            } else {
+                stringResource(R.string.keypad_confirm)
+            }
+            BadansaziPrimaryButton(
+                text = confirmLabel,
+                enabled = parsedStoredGrams != null,
+                onClick = {
+                    val grams = parsedStoredGrams ?: return@BadansaziPrimaryButton
+                    if (exceedsEquipmentMax && awaitingHighWeightGrams != grams) {
+                        awaitingHighWeightGrams = grams
+                    } else {
+                        onConfirmStoredGrams(grams)
+                    }
+                },
+                modifier = Modifier.testTag("keypad_confirm_button"),
+            )
+        },
     ) {
-        // Big display box
+        // Single big value display (no duplicate text field taking extra vertical space)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
                 .background(colors.bgElev)
-                .border(2.dp, colors.borderStrong, RoundedCornerShape(10.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .border(
+                    width = 2.dp,
+                    color = if (awaitingHighWeightGrams != null) colors.warnBorder else colors.borderStrong,
+                    shape = RoundedCornerShape(10.dp),
+                )
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -204,26 +277,26 @@ fun WeightKeypadSheet(
             )
         }
 
-        // Direct text field supporting both Persian and Latin keyboard input
-        OutlinedTextField(
-            value = rawText,
-            onValueChange = { rawText = it },
-            singleLine = true,
-            placeholder = {
+        // High-weight confirmation prompt (shown once when typed load > equipment.maxGrams)
+        if (awaitingHighWeightGrams != null && awaitingHighWeightGrams == parsedStoredGrams && displayFormatted != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.warnBg)
+                    .border(1.5.dp, colors.warnBorder, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
                 Text(
-                    text = stringResource(R.string.keypad_input_placeholder),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkFaint,
+                    text = stringResource(R.string.keypad_high_weight_confirm, displayFormatted),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.warnInk,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.testTag("keypad_high_weight_confirm"),
                 )
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("keypad_text_input"),
-            shape = RoundedCornerShape(8.dp),
-        )
-
-        // Nearest available load hint when user enters an off-step real weight (SES-03)
-        if (nearestAvailableStored != null) {
+            }
+        } else if (nearestAvailableStored != null) {
+            // Nearest available load hint when user enters an off-step real weight (SES-03)
             val nearestDisplay = displayGramsForMode(nearestAvailableStored, loadType, implementCount, dumbbellMode)
             val nearestFormatted = formatWeightKg(nearestDisplay)
             Row(
@@ -232,7 +305,7 @@ fun WeightKeypadSheet(
                     .clip(RoundedCornerShape(8.dp))
                     .background(colors.warnBg)
                     .border(1.dp, colors.warnBorder, RoundedCornerShape(8.dp))
-                    .padding(10.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -260,46 +333,53 @@ fun WeightKeypadSheet(
             }
         }
 
-        // Equipment quick-select chips
+        // Equipment quick-select chips on ONE horizontally scrolling row
         if (quickChipsStored.isNotEmpty() && equipment != null) {
             val stepDisplay = displayGramsForMode(equipment.stepGrams, loadType, implementCount, dumbbellMode)
-            Text(
-                text = stringResource(
-                    R.string.keypad_available_header,
-                    equipment.nameFa,
-                    formatWeightKg(stepDisplay),
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.inkMuted,
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                quickChipsStored.forEach { storedChip ->
-                    val displayChip = displayGramsForMode(storedChip, loadType, implementCount, dumbbellMode)
-                    val selected = parsedStoredGrams == storedChip
-                    val chipLabel = formatWeightKg(displayChip, showPlusSign = allowNegative)
-                    Surface(
-                        onClick = {
-                            rawText = toLatinDigits(formatWeightKg(displayChip))
-                                .replace("\u2066", "")
-                                .replace("\u2069", "")
-                        },
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .testTag("quick_load_$storedChip"),
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (selected) colors.accent else colors.bgElev,
-                        contentColor = if (selected) colors.accentInk else colors.ink,
-                        border = BorderStroke(1.5.dp, if (selected) colors.accent else colors.border),
-                    ) {
-                        Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = chipLabel,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (selected) colors.accentInk else colors.ink,
-                            )
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    text = stringResource(
+                        R.string.keypad_available_header,
+                        equipment.nameFa,
+                        formatWeightKg(stepDisplay),
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("keypad_quick_chips_row"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    quickChipsStored.forEach { storedChip ->
+                        val displayChip = displayGramsForMode(storedChip, loadType, implementCount, dumbbellMode)
+                        val selected = parsedStoredGrams == storedChip
+                        val chipLabel = formatWeightKg(displayChip, showPlusSign = allowNegative)
+                        Surface(
+                            onClick = {
+                                rawText = toLatinDigits(formatWeightKg(displayChip))
+                                    .replace("\u2066", "")
+                                    .replace("\u2069", "")
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 42.dp)
+                                .testTag("quick_load_$storedChip"),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) colors.accent else colors.bgElev,
+                            contentColor = if (selected) colors.accentInk else colors.ink,
+                            border = BorderStroke(1.5.dp, if (selected) colors.accent else colors.border),
+                        ) {
+                            Box(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = chipLabel,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (selected) colors.accentInk else colors.ink,
+                                )
+                            }
                         }
                     }
                 }
@@ -325,11 +405,11 @@ fun WeightKeypadSheet(
                 listOf("7", "8", "9"),
                 listOf(".", "0", "BACK"),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 rows.forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         row.forEach { key ->
                             val label = when (key) {
@@ -349,7 +429,7 @@ fun WeightKeypadSheet(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 52.dp)
+                                    .heightIn(min = 50.dp)
                                     .semantics {
                                         if (key == "BACK") contentDescription = backspaceCd
                                     }
@@ -371,13 +451,6 @@ fun WeightKeypadSheet(
                 }
             }
         }
-
-        BadansaziPrimaryButton(
-            text = stringResource(R.string.keypad_confirm),
-            enabled = parsedStoredGrams != null,
-            onClick = { parsedStoredGrams?.let(onConfirmStoredGrams) },
-            modifier = Modifier.testTag("keypad_confirm_button"),
-        )
     }
 }
 
@@ -395,6 +468,23 @@ fun PainReportSheet(
         title = stringResource(R.string.pain_sheet_title, exerciseName),
         onDismiss = onDismiss,
         sheetTag = "pain_sheet",
+        footer = {
+            BadansaziPrimaryButton(
+                text = stringResource(R.string.pain_sheet_submit),
+                enabled = selectedArea != null,
+                containerColor = colors.painSolidBg,
+                contentColor = colors.painSolidInk,
+                onClick = { selectedArea?.let { onSubmit(it, note.trim().ifEmpty { null }) } },
+                modifier = Modifier.testTag("pain_submit_button"),
+            )
+            Text(
+                text = stringResource(R.string.pain_sheet_footer),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.inkMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
     ) {
         // Explicit product rule: pain is never recorded as "heavy"
         Column(
@@ -487,23 +577,6 @@ fun PainReportSheet(
                 shape = RoundedCornerShape(8.dp),
             )
         }
-
-        BadansaziPrimaryButton(
-            text = stringResource(R.string.pain_sheet_submit),
-            enabled = selectedArea != null,
-            containerColor = colors.painSolidBg,
-            contentColor = colors.painSolidInk,
-            onClick = { selectedArea?.let { onSubmit(it, note.trim().ifEmpty { null }) } },
-            modifier = Modifier.testTag("pain_submit_button"),
-        )
-
-        Text(
-            text = stringResource(R.string.pain_sheet_footer),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.inkMuted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
@@ -522,6 +595,15 @@ fun SubstitutePickerSheet(
         title = stringResource(R.string.sub_sheet_title, originalExerciseName),
         onDismiss = onDismiss,
         sheetTag = "substitute_sheet",
+        footer = if (allowSkipSlot) {
+            {
+                BadansaziSecondaryButton(
+                    text = stringResource(R.string.sub_sheet_skip_slot),
+                    onClick = onSkipSlot,
+                    modifier = Modifier.testTag("sub_skip_slot_button"),
+                )
+            }
+        } else null,
     ) {
         Text(
             text = stringResource(R.string.sub_sheet_subtitle),
@@ -594,14 +676,6 @@ fun SubstitutePickerSheet(
                 }
             }
         }
-
-        if (allowSkipSlot) {
-            BadansaziSecondaryButton(
-                text = stringResource(R.string.sub_sheet_skip_slot),
-                onClick = onSkipSlot,
-                modifier = Modifier.testTag("sub_skip_slot_button"),
-            )
-        }
     }
 }
 
@@ -621,6 +695,13 @@ fun LoggedSetsSheet(
         title = stringResource(R.string.edit_list_title),
         onDismiss = onDismiss,
         sheetTag = "logged_sets_sheet",
+        footer = {
+            BadansaziSecondaryButton(
+                text = stringResource(R.string.keypad_close),
+                onClick = onDismiss,
+                modifier = Modifier.testTag("logged_sets_done_button"),
+            )
+        },
     ) {
         if (workRecords.isEmpty()) {
             Text(
@@ -718,6 +799,18 @@ fun EditSetSheet(
         title = stringResource(R.string.edit_set_title, exercise?.nameFa ?: record.exerciseId),
         onDismiss = onDismiss,
         sheetTag = "edit_set_sheet",
+        footer = {
+            BadansaziPrimaryButton(
+                text = stringResource(R.string.edit_set_save),
+                onClick = { onSave(loadGrams, reps, rating) },
+                modifier = Modifier.testTag("edit_save_button"),
+            )
+            BadansaziSecondaryButton(
+                text = stringResource(R.string.edit_set_delete),
+                onClick = onDelete,
+                modifier = Modifier.testTag("edit_delete_button"),
+            )
+        },
     ) {
         // Load editor with mandatory SES-06 label
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -875,17 +968,6 @@ fun EditSetSheet(
                 }
             }
         }
-
-        BadansaziPrimaryButton(
-            text = stringResource(R.string.edit_set_save),
-            onClick = { onSave(loadGrams, reps, rating) },
-            modifier = Modifier.testTag("edit_save_button"),
-        )
-        BadansaziSecondaryButton(
-            text = stringResource(R.string.edit_set_delete),
-            onClick = onDelete,
-            modifier = Modifier.testTag("edit_delete_button"),
-        )
     }
 }
 
@@ -900,28 +982,30 @@ fun SkipSlotConfirmSheet(
         title = stringResource(R.string.skip_slot_confirm_title),
         onDismiss = onDismiss,
         sheetTag = "skip_slot_sheet",
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BadansaziPrimaryButton(
+                    text = stringResource(R.string.skip_slot_confirm_yes),
+                    onClick = onConfirmSkip,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("skip_slot_confirm_button"),
+                )
+                BadansaziSecondaryButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        },
     ) {
         Text(
             text = stringResource(R.string.skip_slot_confirm_body, exerciseName),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.inkMuted,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            BadansaziPrimaryButton(
-                text = stringResource(R.string.skip_slot_confirm_yes),
-                onClick = onConfirmSkip,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("skip_slot_confirm_button"),
-            )
-            BadansaziSecondaryButton(
-                text = stringResource(R.string.cancel),
-                onClick = onDismiss,
-                modifier = Modifier.weight(1f),
-            )
-        }
     }
 }

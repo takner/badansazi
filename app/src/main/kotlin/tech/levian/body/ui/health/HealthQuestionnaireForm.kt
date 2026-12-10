@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +29,33 @@ import tech.levian.body.ui.format.formatPersianInt
 import tech.levian.body.ui.format.labelRes
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
+/** All health question keys in exact visual order. */
+internal fun allHealthQuestionKeys(): List<String> = buildList {
+    RedFlag.entries.forEach { add("redflag_${it.name}") }
+    add("health_current_pain")
+    add("health_related_surgery")
+    HealthTag.entries.forEach { add("condition_${it.name}") }
+}
+
+/** Number of remaining unanswered health questions. */
+fun HealthAnswers.remainingUnansweredCount(): Int {
+    val total = RedFlag.entries.size + HealthTag.entries.size + 2
+    val answered = redFlags.size +
+        conditions.size +
+        (if (currentPain != null) 1 else 0) +
+        (if (relatedSurgery != null) 1 else 0)
+    return (total - answered).coerceAtLeast(0)
+}
+
+/** Key of the first unanswered question in visual order, or null when complete. */
+fun HealthAnswers.firstUnansweredKey(): String? {
+    RedFlag.entries.firstOrNull { it !in redFlags }?.let { return "redflag_${it.name}" }
+    if (currentPain == null) return "health_current_pain"
+    if (relatedSurgery == null) return "health_related_surgery"
+    HealthTag.entries.firstOrNull { it !in conditions }?.let { return "condition_${it.name}" }
+    return null
+}
+
 /**
  * Structured three-state health questionnaire (HLT-01, HLT-08).
  * - Never preselects answers; missing keys remain unanswered until tapped.
@@ -39,6 +68,8 @@ fun HealthQuestionnaireForm(
     onAnswersChange: (HealthAnswers) -> Unit,
     showUnreviewedNotice: Boolean,
     modifier: Modifier = Modifier,
+    requesters: Map<String, BringIntoViewRequester> = emptyMap(),
+    highlightedKey: String? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
     val totalCount = RedFlag.entries.size + HealthTag.entries.size + 2
@@ -102,11 +133,14 @@ fun HealthQuestionnaireForm(
             },
         )
         RedFlag.entries.forEach { flag ->
+            val key = "redflag_${flag.name}"
             ThreeStateQuestionRow(
                 label = stringResource(flag.labelRes()),
                 selected = answers.redFlags[flag],
-                keyPrefix = "redflag_${flag.name}",
+                keyPrefix = key,
                 isUrgent = true,
+                highlighted = highlightedKey == key && answers.redFlags[flag] == null,
+                requester = requesters[key],
                 onSelect = { ans ->
                     onAnswersChange(answers.copy(redFlags = answers.redFlags + (flag to ans)))
                 },
@@ -125,6 +159,8 @@ fun HealthQuestionnaireForm(
             selected = answers.currentPain,
             keyPrefix = "health_current_pain",
             isUrgent = false,
+            highlighted = highlightedKey == "health_current_pain" && answers.currentPain == null,
+            requester = requesters["health_current_pain"],
             onSelect = { ans -> onAnswersChange(answers.copy(currentPain = ans)) },
         )
         ThreeStateQuestionRow(
@@ -132,6 +168,8 @@ fun HealthQuestionnaireForm(
             selected = answers.relatedSurgery,
             keyPrefix = "health_related_surgery",
             isUrgent = false,
+            highlighted = highlightedKey == "health_related_surgery" && answers.relatedSurgery == null,
+            requester = requesters["health_related_surgery"],
             onSelect = { ans -> onAnswersChange(answers.copy(relatedSurgery = ans)) },
         )
 
@@ -146,11 +184,14 @@ fun HealthQuestionnaireForm(
             },
         )
         HealthTag.entries.forEach { tag ->
+            val key = "condition_${tag.name}"
             ThreeStateQuestionRow(
                 label = stringResource(tag.labelRes()),
                 selected = answers.conditions[tag],
-                keyPrefix = "condition_${tag.name}",
+                keyPrefix = key,
                 isUrgent = tag == HealthTag.PREGNANCY,
+                highlighted = highlightedKey == key && answers.conditions[tag] == null,
+                requester = requesters[key],
                 onSelect = { ans ->
                     onAnswersChange(answers.copy(conditions = answers.conditions + (tag to ans)))
                 },
@@ -211,22 +252,28 @@ private fun ThreeStateQuestionRow(
     selected: HealthAnswer?,
     keyPrefix: String,
     isUrgent: Boolean,
+    highlighted: Boolean,
+    requester: BringIntoViewRequester?,
     onSelect: (HealthAnswer) -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
     val rowBorder = when {
+        highlighted -> colors.accent
         selected == null -> colors.border
         selected == HealthAnswer.NO -> colors.border
         isUrgent -> colors.painBorder
         else -> colors.warnBorder
     }
+    val rowBg = if (highlighted) colors.accentSoft else colors.bgElev
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (requester != null) Modifier.bringIntoViewRequester(requester) else Modifier)
             .clip(RoundedCornerShape(10.dp))
-            .background(colors.bgElev)
-            .border(1.dp, rowBorder, RoundedCornerShape(10.dp))
-            .padding(10.dp),
+            .background(rowBg)
+            .border(if (highlighted) 2.dp else 1.dp, rowBorder, RoundedCornerShape(10.dp))
+            .padding(10.dp)
+            .testTag("question_row_$keyPrefix"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(

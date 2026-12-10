@@ -136,6 +136,24 @@ class RealRoomEndToEndTest {
             compose.onAllNodesWithTag("active_session_screen").fetchSemanticsNodes().isNotEmpty()
         }
 
+        fun skipTimerUi(stepLabel: String) {
+            compose.waitUntil(5_000L) {
+                compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitForIdle()
+            compose.onNodeWithTag("timer_skip").performClick()
+            val cleared = runCatching {
+                compose.waitUntil(5_000L) {
+                    compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isEmpty()
+                }
+            }.isSuccess
+            if (!cleared) {
+                val dbTimer = runBlocking { initialContainer.timer.state.first() }
+                val dbPos = runBlocking { initialContainer.session.active.first()?.position }
+                fail("timer_skip did not disappear at $stepLabel; dbTimer=$dbTimer, dbPos=$dbPos")
+            }
+        }
+
         // Log all planned warm-up sets (1 light warm-up on first session without history, or 3 ramp sets)
         var warmupLogged = 0
         while (runBlocking { initialContainer.session.active.first()?.position?.isWarmup } == true) {
@@ -145,14 +163,7 @@ class RealRoomEndToEndTest {
             compose.waitForIdle()
             compose.onNodeWithTag("warmup_done_button").performClick()
             warmupLogged++
-            compose.waitUntil(5_000L) {
-                compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.waitForIdle()
-            compose.onNodeWithTag("timer_skip").performClick()
-            compose.waitUntil(5_000L) {
-                compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isEmpty()
-            }
+            skipTimerUi("warmup_$warmupLogged")
         }
         assertTrue("Expected at least 1 warm-up set", warmupLogged >= 1)
 
@@ -168,14 +179,7 @@ class RealRoomEndToEndTest {
 
         // Part 1 -> intra-cluster rest -> skip
         compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled().performClick()
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.waitForIdle()
-        compose.onNodeWithTag("timer_skip").performClick()
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isEmpty()
-        }
+        skipTimerUi("cluster_part_1")
 
         // Part 2 -> intra-cluster rest -> skip
         compose.waitUntil(5_000L) {
@@ -183,14 +187,7 @@ class RealRoomEndToEndTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled().performClick()
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.waitForIdle()
-        compose.onNodeWithTag("timer_skip").performClick()
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isEmpty()
-        }
+        skipTimerUi("cluster_part_2")
 
         // Part 3 -> rate OK to finish the cluster -> inter-cluster rest -> skip
         compose.waitUntil(5_000L) {
@@ -198,14 +195,7 @@ class RealRoomEndToEndTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("rate_ok").performClick()
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.waitForIdle()
-        compose.onNodeWithTag("timer_skip").performClick()
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("timer_skip").fetchSemanticsNodes().isEmpty()
-        }
+        skipTimerUi("cluster_part_3")
 
         // Skip remaining sets of the cluster slot so we reach the normal-set exercise (slot 1)
         compose.onNodeWithTag("session_skip_button").performClick()

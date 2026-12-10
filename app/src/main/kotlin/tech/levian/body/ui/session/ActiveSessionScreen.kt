@@ -585,11 +585,13 @@ fun ActiveSessionScreen(
                                         }
                                         .testTag("exercise_title"),
                                 )
+                                val totalWarmupSets = (active.preview.warmup?.ramp?.size ?: 1)
+                                    .coerceAtLeast(renderedPosition.setIndex + 1)
                                 val subtitle = when {
                                     renderedPosition.isWarmup -> stringResource(
                                         R.string.session_set_warmup,
                                         formatPersianInt(renderedPosition.setIndex + 1),
-                                        formatPersianInt(3),
+                                        formatPersianInt(totalWarmupSets),
                                     )
                                     slot.clusterPattern != null -> stringResource(
                                         R.string.session_set_cluster,

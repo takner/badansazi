@@ -266,6 +266,8 @@
     <string name="keypad_nearest_suggestion">خارج از پله‌های ثبت‌شده است؛ مقدار واقعی خودت پذیرفته می‌شود. نزدیک‌ترین وزنهٔ موجود: %1$s کیلو</string>
     <string name="keypad_use_nearest">استفاده از %1$s</string>
     <string name="keypad_confirm">تأیید وزنه</string>
+    <string name="keypad_high_weight_confirm">%1$s کیلو؟ مطمئنی؟</string>
+    <string name="keypad_high_weight_confirm_btn">بله، ثبت %1$s کیلو</string>
     <string name="keypad_toggle_sign">تغییر علامت (+ / −)</string>
 
     <!-- Pain sheet (SES-05) -->
@@ -369,6 +371,7 @@
     <string name="onb_health_subtitle">برای هر مورد یک گزینه انتخاب کن. اگر مطمئن نیستی، «نامشخص» را بزن؛ اپ جانب احتیاط را نگه می‌دارد.</string>
     <string name="onb_health_progress">پاسخ‌داده‌شده: %1$s از %2$s</string>
     <string name="onb_health_save_continue">ذخیرهٔ پاسخ‌ها و ادامه</string>
+    <string name="onb_health_remaining_button">%1$s پرسش بی‌پاسخ مانده — نمایش اولین پرسش</string>
     <string name="onb_health_incomplete_hint">برای ادامه، به همهٔ موارد پاسخ بده.</string>
     <string name="health_answer_yes">بله</string>
     <string name="health_answer_no">نه</string>

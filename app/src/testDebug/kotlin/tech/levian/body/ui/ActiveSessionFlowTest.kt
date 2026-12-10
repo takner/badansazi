@@ -33,10 +33,18 @@ import tech.levian.body.contract.StorageAction
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import tech.levian.body.ui.components.loadMediaDrawableSafely
 import tech.levian.body.ui.format.errorMessageRes
 import tech.levian.body.ui.format.messageRes
 import tech.levian.body.ui.session.SessionPreviewScreen
+import tech.levian.body.ui.session.WeightKeypadSheet
+import tech.levian.body.ui.session.computeAvailableLoads
+import tech.levian.body.ui.session.selectQuickPickLoads
 import tech.levian.body.ui.theme.BadansaziTheme
 
 /**
@@ -654,5 +662,132 @@ class ActiveSessionFlowTest {
         for (action in StorageAction.entries) {
             assertTrue(ctx.getString(action.messageRes()).isNotBlank())
         }
+    }
+
+    @Test fun weightKeypadFitsAbove48dpNavBarWithoutScrollingAt360x800() {
+        val barbell = Equipment("barbell", "barbell", "هالتر", true, stepGrams = 2_500, minGrams = 20_000, maxGrams = 300_000, barWeightGrams = 20_000)
+        compose.setContent {
+            BadansaziTheme {
+                // Simulate a 48dp system navigation bar at the bottom of a 360x800 screen
+                Box(Modifier.fillMaxSize().padding(bottom = 48.dp)) {
+                    WeightKeypadSheet(
+                        initialStoredGrams = null,
+                        loadType = LoadType.TOTAL,
+                        equipment = barbell,
+                        implementCount = 1,
+                        dumbbellMode = DumbbellEntryMode.PER_HAND,
+                        onConfirmStoredGrams = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+
+        // Entire keypad + chips + confirm button in fixed footer must be visible without scrolling
+        compose.onNodeWithTag("keypad_value_display").assertIsDisplayed()
+        compose.onNodeWithTag("keypad_quick_chips_row").assertIsDisplayed()
+        compose.onNodeWithTag("key_1").assertIsDisplayed()
+        compose.onNodeWithTag("key_0").assertIsDisplayed()
+        compose.onNodeWithTag("key_BACK").assertIsDisplayed()
+        compose.onNodeWithTag("weight_keypad_sheet_footer").assertIsDisplayed()
+        compose.onNodeWithTag("keypad_confirm_button").assertIsDisplayed()
+    }
+
+    @Test fun quickPickLoadsStartAtEmptyBarWithoutHistoryAndCentreWithHistory() {
+        val barbell = Equipment("barbell", "barbell", "هالتر", true, stepGrams = 2_500, minGrams = 20_000, maxGrams = 300_000, barWeightGrams = 20_000)
+        val all = computeAvailableLoads(barbell)
+
+        // No history -> lightest loads starting with empty 20kg bar (never 90..105kg)
+        val noHistory = selectQuickPickLoads(all, initialStoredGrams = null, count = 9)
+        assertEquals(20_000, noHistory.first())
+        assertEquals(40_000, noHistory.last())
+
+        // With history (70kg) -> centred on 70kg
+        val withHistory = selectQuickPickLoads(all, initialStoredGrams = 70_000, count = 9)
+        assertTrue(70_000 in withHistory)
+        assertTrue(withHistory.first() < 70_000)
+        assertTrue(withHistory.last() > 70_000)
+
+        // UI check: barbell with no history shows 20kg chip first and never 95kg
+        compose.setContent {
+            BadansaziTheme {
+                WeightKeypadSheet(
+                    initialStoredGrams = null,
+                    loadType = LoadType.TOTAL,
+                    equipment = barbell,
+                    implementCount = 1,
+                    dumbbellMode = DumbbellEntryMode.PER_HAND,
+                    onConfirmStoredGrams = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        compose.onNodeWithTag("quick_load_20000").assertIsDisplayed()
+        compose.onNodeWithTag("quick_load_95000").assertDoesNotExist()
+    }
+
+    @Test fun weightAboveEquipmentMaxAsksConfirmationOnceThenAccepts() {
+        val barbell = Equipment("barbell", "barbell", "هالتر", true, stepGrams = 2_500, minGrams = 20_000, maxGrams = 300_000, barWeightGrams = 20_000)
+        var confirmedGrams: Int? = null
+        compose.setContent {
+            BadansaziTheme {
+                WeightKeypadSheet(
+                    initialStoredGrams = null,
+                    loadType = LoadType.TOTAL,
+                    equipment = barbell,
+                    implementCount = 1,
+                    dumbbellMode = DumbbellEntryMode.PER_HAND,
+                    onConfirmStoredGrams = { confirmedGrams = it },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        // Type 440 kg (above barbell max 300 kg)
+        compose.onNodeWithTag("key_4").performClick()
+        compose.onNodeWithTag("key_4").performClick()
+        compose.onNodeWithTag("key_0").performClick()
+        compose.waitForIdle()
+
+        // First tap asks once instead of accepting silently
+        compose.onNodeWithTag("keypad_confirm_button").performClick()
+        compose.waitForIdle()
+        assertNull(confirmedGrams)
+        compose.onNodeWithTag("keypad_high_weight_confirm")
+            .assertIsDisplayed()
+            .assertTextContains("۴۴۰ کیلو؟ مطمئنی؟", substring = true)
+
+        // Second tap accepts the real entered weight
+        compose.onNodeWithTag("keypad_confirm_button").performClick()
+        compose.waitForIdle()
+        assertEquals(440_000, confirmedGrams)
+    }
+
+    @Test fun warmupSubtitleUsesRealWarmupRampCountInsteadOfHardcodedThree() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        runBlocking { base.session.start(SessionVariant.FULL, emptyMap()) }
+        val oneRampController = object : SessionController by base.session {
+            override val active: Flow<ActiveSession?> = base.session.active.map { s ->
+                s?.copy(
+                    preview = s.preview.copy(
+                        warmup = WarmupPlan(
+                            slot = s.preview.slots.first(),
+                            activities = listOf(WarmupActivity.STANDING_MARCH),
+                            cardioMinutes = 5,
+                            ramp = listOf(SetTarget(null, 8, null, Reason(ReasonCode.LIGHT_WARMUP))),
+                        ),
+                    ),
+                )
+            }
+        }
+        val container = base.copy(session = oneRampController)
+
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("set_subtitle").assertTextContains("گرم‌کردن ۱ از ۱", substring = true)
     }
 }
