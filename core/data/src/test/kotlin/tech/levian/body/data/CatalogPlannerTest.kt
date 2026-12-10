@@ -1,0 +1,321 @@
+package tech.levian.body.data
+
+import java.time.Duration
+import java.time.Instant
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import tech.levian.body.engine.*
+import tech.levian.body.model.*
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class CatalogPlannerTest {
+    private val data = TrainingData.load(RuntimeEnvironment.getApplication().assets)
+    private val planner = Planner(data.exercises, data.healthRules)
+    private val answers = HealthAnswers(HealthTag.entries.associateWith { HealthAnswer.NO },
+        RedFlag.entries.associateWith { HealthAnswer.NO }, HealthAnswer.NO, HealthAnswer.NO)
+    private val gear = (data.exercises.flatMap { it.requiredEquipmentTypes } + listOf("treadmill", "bike"))
+        .distinct().map { Equipment("gym-$it", it, it, true, 2500, 0, 100000) }
+    private val base = PlanInputs(HealthScreening(answers), gear)
+    private fun PlanInputs.withLimit(vararg tags: BioTag) = copy(screening = screening.copy(
+        limits = listOf(MovementLimits(tags.toSet(), false, null))))
+    private fun HealthAnswers.condition(tag: HealthTag, answer: HealthAnswer) =
+        copy(conditions = conditions + (tag to answer))
+
+    @Test fun exampleJAfterReviewAndBeforeSpecialistAssessment() {
+        val inputs = base.copy(screening = HealthScreening(answers.condition(HealthTag.SHOULDER, HealthAnswer.YES)))
+        assertNull(planner.preview(SessionType.UPPER_A, SessionVariant.FULL, inputs))
+        val reviewed = Planner(data.exercises, data.healthRules.copy(reviewStatus = ReviewStatus.REVIEWED))
+        val preview = reviewed.preview(SessionType.UPPER_A, SessionVariant.FULL, inputs)!!
+        assertEquals("dumbbell_lateral_raise", preview.slots.single { it.order == 2 }.exercise.id)
+        assertEquals("seated_cable_row", preview.slots.single { it.order == 3 }.exercise.id)
+        assertEquals("captains_chair_knee_raise", preview.slots.single { it.order == 6 }.exercise.id)
+        assertTrue(preview.slots.all { it.clusterPattern == null })
+    }
+
+    @Test fun ownerExampleWithoutCableOrOverheadMovement() {
+        val inputs = base.withLimit(BioTag.OVERHEAD).copy(equipment = gear.filter { it.type != "cable" })
+        checkPlans(planner, inputs, forbidden = setOf(BioTag.OVERHEAD), missing = setOf("cable"))
+    }
+
+    @Test fun exampleIRepeatedPainSuspendsDipUntilManualReactivation() {
+        val start = Instant.EPOCH
+        val state = PainState().report(start).report(start.plus(Duration.ofDays(10)))
+        assertEquals(PainStatus.SUSPENDED, state.status)
+        val inputs = base.copy(pain = mapOf("dip" to state))
+        val preview = planner.preview(SessionType.UPPER_B, SessionVariant.FULL, inputs)!!
+        assertEquals("machine_chest_press", preview.slots.single { it.order == 2 }.exercise.id)
+        assertEquals(listOf(PainFollowUp(2, "dip", PainFollowUpKind.DISCUSS_REPEATED_PAIN_WITH_CLINICIAN)), preview.painFollowUps)
+        val pending = inputs.copy(pain = mapOf("dip" to PainState().report(start)))
+        assertEquals(PainFollowUpKind.ASK_IF_STILL_IN_PAIN,
+            planner.preview(SessionType.UPPER_B, SessionVariant.FULL, pending)!!.painFollowUps.single().kind)
+        checkPlans(planner, inputs, bannedIds = setOf("dip"))
+    }
+
+    // Independent transcription of PRD 9.7. Deriving this oracle from health_rules.json
+    // would let a mistaken mapping pass both the preview and substitute tests.
+    private val precaution = mapOf(
+        HealthTag.LOWER_BACK to setOf(BioTag.AXIAL, BioTag.HIP_HINGE, BioTag.HIGH_BRACING, BioTag.SPINAL_FLEXION),
+        HealthTag.NECK to setOf(BioTag.AXIAL, BioTag.OVERHEAD),
+        HealthTag.SHOULDER to setOf(BioTag.OVERHEAD, BioTag.SHOULDER_EXTENSION),
+        HealthTag.KNEE to setOf(BioTag.DEEP_KNEE),
+        HealthTag.WRIST_ELBOW to setOf(BioTag.GRIP),
+        HealthTag.HIGH_BP to setOf(BioTag.HIGH_BRACING),
+        HealthTag.HERNIA to setOf(BioTag.HIGH_BRACING, BioTag.AXIAL, BioTag.SPINAL_FLEXION),
+    )
+
+    @Test fun everyConditionAndPairInEveryAnswerStateAcrossBothReviewStates() {
+        assertEquals(ReviewStatus.UNREVIEWED, data.healthRules.reviewStatus)
+        for (review in ReviewStatus.entries) {
+            val rules = data.healthRules.copy(reviewStatus = review)
+            val engine = Planner(data.exercises, rules)
+            fun verify(activeAnswers: Map<HealthTag, HealthAnswer>) {
+                val active = activeAnswers.filterValues { it != HealthAnswer.NO }.keys
+                val forbidden = active.flatMap { precaution[it].orEmpty() }.toSet()
+                val inputs = base.copy(screening = HealthScreening(answers.copy(conditions = answers.conditions + activeAnswers),
+                    clearanceDate = java.time.LocalDate.EPOCH, rulesReviewed = true))
+                val assessment = rules.assess(inputs.screening)
+                val closed = review == ReviewStatus.UNREVIEWED && active.isNotEmpty()
+                assertEquals(if (closed) TrainingGate.NeedsSpecialistLimits(active) else TrainingGate.Open, assessment.gate)
+                assertEquals(active, assessment.needsAssessment)
+                assertEquals(forbidden, assessment.forbidden)
+                assertEquals(active.isEmpty(), assessment.allowClustersAndLoadIncrease)
+                assertEquals(review == ReviewStatus.UNREVIEWED, HealthNotice.UNREVIEWED_RULES in assessment.notices)
+                assertEquals(active.any { it == HealthTag.DIABETES || it == HealthTag.GLUCOSE_LOWERING_MED },
+                    HealthNotice.DISCUSS_FASTING_WITH_CLINICIAN in assessment.notices)
+                checkPlans(engine, inputs, forbidden, closed = closed, clustersAllowed = active.isEmpty())
+                // A self-entered restriction, or a stale specialist record, cannot open HLT-10.
+                val limits = listOf(MovementLimits(setOf(BioTag.GRIP), false, null),
+                    MovementLimits(setOf(BioTag.DEEP_KNEE), true, null))
+                assertEquals(assessment.gate, rules.assess(inputs.screening.copy(limits = limits)).gate)
+                val cleared = inputs.copy(screening = inputs.screening.copy(limits = limits, specialistAssessmentCurrent = true))
+                val assessed = rules.assess(cleared.screening)
+                assertEquals(TrainingGate.Open, assessed.gate)
+                assertTrue(assessed.needsAssessment.isEmpty())
+                assertEquals(setOf(BioTag.GRIP, BioTag.DEEP_KNEE), assessed.forbidden)
+                checkPlans(engine, cleared, assessed.forbidden)
+            }
+            for (tag in HealthTag.entries) for (answer in HealthAnswer.entries) {
+                verify(mapOf(tag to answer))
+                for (other in HealthTag.entries.drop(tag.ordinal + 1)) for (otherAnswer in HealthAnswer.entries) {
+                    verify(mapOf(tag to answer, other to otherAnswer))
+                }
+            }
+        }
+    }
+
+    @Test fun everyRedFlagAndPregnancyRequireDatedClearanceEvenAfterSpecialistLimits() {
+        val rules = data.healthRules
+        val assessed = base.screening.copy(limits = listOf(MovementLimits(emptySet(), true, null)), specialistAssessmentCurrent = true)
+        for (answer in HealthAnswer.entries) {
+            val active = answer != HealthAnswer.NO
+            for (flag in RedFlag.entries) {
+                val state = assessed.copy(answers = answers.copy(redFlags = answers.redFlags + (flag to answer)))
+                assertEquals(if (active) TrainingGate.Blocked(setOf(flag)) else TrainingGate.Open, rules.assess(state).gate)
+                checkPlans(planner, base.copy(screening = state), closed = active)
+                assertEquals(TrainingGate.Open, rules.assess(state.copy(clearanceDate = java.time.LocalDate.EPOCH)).gate)
+            }
+            val pregnant = assessed.copy(answers = answers.condition(HealthTag.PREGNANCY, answer))
+            assertEquals(if (active) TrainingGate.Blocked(emptySet(), true) else TrainingGate.Open, rules.assess(pregnant).gate)
+        }
+        for (tag in HealthTag.entries) assertEquals(TrainingGate.NeedsScreening,
+            rules.assess(assessed.copy(answers = answers.copy(conditions = answers.conditions - tag))).gate)
+        for (flag in RedFlag.entries) assertEquals(TrainingGate.NeedsScreening,
+            rules.assess(assessed.copy(answers = answers.copy(redFlags = answers.redFlags - flag))).gate)
+        for (answer in listOf(null, HealthAnswer.YES, HealthAnswer.UNKNOWN)) {
+            for (partial in listOf(answers.copy(relatedSurgery = answer), answers.copy(currentPain = answer))) {
+                assertEquals(TrainingGate.NeedsScreening, rules.assess(HealthScreening(partial)).gate)
+            }
+        }
+        val changed = assessed.copy(clearanceDate = java.time.LocalDate.EPOCH)
+            .withAnswers(answers.condition(HealthTag.KNEE, HealthAnswer.UNKNOWN))
+        assertNull(changed.clearanceDate)
+        assertEquals(assessed.limits, changed.limits)
+        assertEquals(TrainingGate.NeedsSpecialistLimits(setOf(HealthTag.KNEE)), rules.assess(changed).gate)
+        assertEquals(TrainingGate.NeedsSpecialistLimits(setOf(HealthTag.KNEE)), rules.assess(changed.copy(
+            specialistAssessmentCurrent = true, limits = listOf(MovementLimits(emptySet(), false, null)))).gate)
+    }
+
+    @Test fun allSubsetsOfDirectLimitsAndEveryUnavailableApparatus() {
+        for (mask in 0 until (1 shl BioTag.entries.size)) {
+            val limits = BioTag.entries.filter { mask and (1 shl it.ordinal) != 0 }.toSet()
+            checkPlans(planner, base.withLimit(*limits.toTypedArray()), forbidden = limits)
+        }
+        for (item in gear) {
+            checkPlans(planner, base.copy(equipment = gear.map { it.copy(available = it != item) }), missing = setOf(item.type))
+        }
+        for (type in SessionType.entries) for (variant in SessionVariant.entries) {
+            val unavailable = base.copy(equipment = emptyList())
+            val empty = planner.preview(type, variant, unavailable)!!
+            assertTrue(empty.slots.isEmpty())
+            assertEquals(planner.preview(type, variant, base)!!.slots.map { it.order }, empty.removed.map { it.order })
+            assertTrue(empty.removed.all { it.reason.code == ReasonCode.MISSING_EQUIPMENT })
+            assertNull(planner.warmup(empty, unavailable, emptyList()))
+        }
+    }
+
+    @Test fun everyExerciseAsFloorContactOrPainSuspension() {
+        for (exercise in data.exercises) {
+            val tagged = data.exercises.map { if (it == exercise) it.copy(tags = it.tags + BioTag.FLOOR_CONTACT) else it }
+            checkPlans(Planner(tagged, data.healthRules), base, bannedIds = setOf(exercise.id))
+            for (status in listOf(PainStatus.NEEDS_CHECK, PainStatus.SUSPENDED)) {
+                checkPlans(planner, base.copy(pain = mapOf(exercise.id to PainState(status))), bannedIds = setOf(exercise.id))
+            }
+        }
+        val floorOnly = Planner(data.exercises.map { it.copy(tags = setOf(BioTag.FLOOR_CONTACT)) }, data.healthRules)
+        val empty = floorOnly.preview(SessionType.LOWER_B, SessionVariant.FULL, base)!!
+        assertTrue(empty.slots.isEmpty())
+        assertTrue(empty.removed.all { it.reason == Reason(ReasonCode.FLOOR_CONTACT) })
+    }
+
+    @Test fun catalogAndFullAndShortTemplates() {
+        assertEquals(1, data.catalogVersion)
+        assertEquals(40, data.exercises.map { it.id }.distinct().size)
+        assertTrue(data.exercises.all { BioTag.FLOOR_CONTACT !in it.tags })
+        assertEquals(setOf("hanging_leg_raise", "hanging_knee_raise", "captains_chair_knee_raise"),
+            data.exercises.filterNot { it.autoLoad }.map { it.id }.toSet())
+        for (exercise in data.exercises) {
+            val url = java.net.URI((exercise.youtube as YoutubeLink.Search).url)
+            assertEquals("www.youtube.com", url.host)
+            assertEquals("/results", url.path)
+            assertEquals("search_query=${exercise.nameEn} proper form", java.net.URLDecoder.decode(url.rawQuery, "UTF-8"))
+        }
+        val expectedRows = listOf(
+            "barbell_bench_press chest_supported_row seated_dumbbell_shoulder_press lat_pulldown cable_triceps_pushdown dumbbell_curl hanging_knee_raise",
+            "barbell_back_squat romanian_deadlift leg_press seated_leg_curl standing_calf_raise pallof_press",
+            "pull_up incline_dumbbell_press dip seated_cable_row dumbbell_lateral_raise face_pull hanging_leg_raise",
+            "barbell_deadlift bulgarian_split_squat leg_extension back_extension_45 seated_calf_raise captains_chair_knee_raise",
+        )
+        val rests = listOf(listOf(150, 90, 90, 90, 60, 60, 60), listOf(150, 120, 120, 60, 60, 60),
+            listOf(150, 90, 120, 90, 60, 60, 60), listOf(150, 90, 60, 60, 60, 60))
+        val volume = mutableMapOf<Muscle, Int>()
+        for (type in SessionType.entries) {
+            val full = planner.preview(type, SessionVariant.FULL, base)!!
+            assertEquals(expectedRows[type.ordinal].split(" "), full.slots.map { it.exercise.id })
+            assertEquals(rests[type.ordinal], full.slots.map { it.restSeconds })
+            assertEquals(55..70, full.durationMinutes)
+            for (slot in full.slots) {
+                assertEquals(if (slot.order == 0) 4 else 3, slot.plannedSets)
+                assertEquals(if (slot.order == 0) 20 else null, slot.intraClusterSeconds)
+                assertEquals(if (slot.order == 0) listOf(2, 2, 2) else null, slot.clusterPattern)
+                volume.merge(slot.exercise.primaryMuscle, slot.plannedSets, Int::plus)
+            }
+            val short = planner.preview(type, SessionVariant.SHORT, base)!!
+            assertEquals(full.slots.take(3).map { it.exercise.id }, short.slots.map { it.exercise.id })
+            assertEquals(listOf(3, 2, 2), short.slots.map { it.plannedSets })
+            assertEquals(25..25, short.durationMinutes)
+            for (bw in listOf(true, false)) for (clusters in listOf(true, false)) {
+                val inputs = base.copy(bodyweight = bw, clusters = clusters)
+                val plan = planner.preview(type, SessionVariant.FULL, inputs)!!
+                for (slot in plan.slots) {
+                    if (!bw) assertTrue((planner.substitutes(plan, slot.order, inputs) + slot.exercise).none { it.loadType == LoadType.BODYWEIGHT })
+                }
+                assertEquals(clusters, plan.slots.first().clusterPattern != null)
+                assertEquals(if (clusters) 4 else 3, plan.slots.first().plannedSets)
+            }
+        }
+        assertEquals(listOf(10, 13, 9, 3, 3, 13, 6, 7, 6, 12), Muscle.entries.map(volume::get))
+    }
+
+    @Test fun replacementAndRampRecheckCurrentConstraints() {
+        val plan = planner.preview(SessionType.LOWER_B, SessionVariant.FULL, base)!!
+        assertEquals("romanian_deadlift", planner.substitutes(plan, 0, base).first().id)
+        val swap = planner.replacement(plan, 0, "romanian_deadlift", base)!!
+        assertEquals(3, swap.plannedSets)
+        assertNull(swap.clusterPattern)
+        assertEquals(Reason(ReasonCode.SUBSTITUTED, listOf(ReasonArg.ExerciseId("barbell_deadlift"))), swap.reason)
+        val changed = base.withLimit(BioTag.HIP_HINGE)
+        assertNull(planner.replacement(plan, 0, "romanian_deadlift", changed))
+        assertNull(planner.warmup(plan, changed, emptyList()))
+        val emptyHinge = planner.preview(SessionType.LOWER_B, SessionVariant.FULL, changed)!!
+        assertTrue(emptyHinge.removed.any { it.order == 0 && it.reason.code == ReasonCode.MOVEMENT_LIMIT })
+        assertTrue(emptyHinge.slots.none { BioTag.HIP_HINGE in it.exercise.tags })
+        val warmup = planner.warmup(emptyHinge, changed, emptyList())!!
+        assertEquals(emptyHinge.slots.first(), warmup.slot)
+        assertEquals(5, warmup.cardioMinutes)
+        assertEquals(listOf(ReasonCode.LIGHT_WARMUP), warmup.ramp.map { it.reason.code })
+    }
+
+    @Test fun previewUsesTheChosenMachineForRampAndCalibration() {
+        val type = SessionType.UPPER_A
+        val variant = SessionVariant.FULL
+        val original = planner.preview(type, variant, base)!!.slots.first()
+        val item = gear.single { it.id == original.equipmentId }
+        val end = Instant.EPOCH
+        val record = SetRecord(1, SetPosition(1, 0, false, 0, 2), original.exercise.id, item.id,
+            original.exercise.loadType, 50000, listOf(2, 2, 1), SetRating.OK, 2, SetStatus.DONE, end)
+        val history = listOf(SessionSummary(1, type, variant, SessionStatus.COMPLETED, end, end, 1,
+            listOf(record), emptyList()))
+        val usual = planner.preview(type, variant, base, history)!!.warmup!!
+        assertEquals(listOf(20000, 30000, 40000), usual.ramp.map { it.loadGrams })
+        val other = item.copy(id = "second-bar")
+        val changed = base.copy(equipment = gear + other, selectedEquipment = mapOf(original.exercise.id to other.id))
+        val new = planner.preview(type, variant, changed, history)!!.warmup!!
+        assertEquals(other.id, new.slot.equipmentId)
+        assertEquals(ReasonCode.LIGHT_WARMUP, new.ramp.single().reason.code)
+        assertNull(new.ramp.single().loadGrams)
+    }
+
+    @Test fun combinedFiltersExhaustPreferredAndSameMuscleFallbacks() {
+        val tagged = data.exercises.map {
+            if (it.id == "dumbbell_bench_press") it.copy(tags = it.tags + BioTag.FLOOR_CONTACT) else it
+        }
+        val engine = Planner(tagged, data.healthRules)
+        val missing = setOf("smith", "chest_machine")
+        val limits = setOf(BioTag.HIGH_BRACING, BioTag.SHOULDER_EXTENSION)
+        val inputs = base.withLimit(*limits.toTypedArray()).copy(equipment = gear.filter { it.type !in missing },
+            pain = mapOf("incline_dumbbell_press" to PainState(PainStatus.SUSPENDED)))
+        val preview = engine.preview(SessionType.UPPER_A, SessionVariant.FULL, inputs)!!
+        assertEquals(Reason(ReasonCode.MOVEMENT_LIMIT, listOf(ReasonArg.Limit(BioTag.HIGH_BRACING))),
+            preview.removed.single { it.order == 0 }.reason)
+        assertEquals(1, preview.warmup!!.slot.order)
+        checkPlans(engine, inputs, limits, missing, setOf("dumbbell_bench_press", "incline_dumbbell_press"))
+    }
+
+    private val baselinePlans = SessionType.entries.flatMap { type -> SessionVariant.entries.map { variant ->
+        (type to variant) to planner.preview(type, variant, base)!!
+    } }.toMap()
+
+    private fun checkPlans(engine: Planner, inputs: PlanInputs, forbidden: Set<BioTag> = emptySet(),
+        missing: Set<String> = emptySet(), bannedIds: Set<String> = emptySet(), closed: Boolean = false, clustersAllowed: Boolean = true) {
+        fun check(exercise: Exercise) {
+            assertTrue(exercise.id, exercise.tags.intersect(forbidden + BioTag.FLOOR_CONTACT).isEmpty())
+            assertTrue(exercise.id, exercise.requiredEquipmentTypes.intersect(missing).isEmpty())
+            assertFalse(exercise.id, exercise.id in bannedIds)
+        }
+        for (type in SessionType.entries) for (variant in SessionVariant.entries) {
+            val plan = engine.preview(type, variant, inputs)
+            if (closed) {
+                val baseline = baselinePlans.getValue(type to variant)
+                assertNull(plan)
+                baseline.slots.forEach { assertTrue(engine.substitutes(baseline, it.order, inputs).isEmpty()) }
+                assertNull(engine.warmup(baseline, inputs, emptyList()))
+                continue
+            }
+            val slots = requireNotNull(plan).slots
+            val occupied = slots.map { it.exercise.id }.toSet()
+            assertEquals(slots.size, occupied.size)
+            assertTrue(slots.count { it.clusterPattern != null } <= if (clustersAllowed) 1 else 0)
+            for (slot in slots) {
+                check(slot.exercise)
+                val alternatives = engine.substitutes(plan, slot.order, inputs)
+                assertEquals(alternatives.distinctBy { it.id }, alternatives)
+                alternatives.forEach {
+                    check(it)
+                    assertFalse(it.id in occupied)
+                }
+            }
+            engine.warmup(plan, inputs, emptyList())?.let { warmup ->
+                check(warmup.slot.exercise)
+                assertEquals(plan.warmup, warmup)
+                if ("bike" in missing || BioTag.DEEP_KNEE in forbidden)
+                    assertFalse(WarmupActivity.STATIONARY_BIKE in warmup.activities)
+                if ("treadmill" in missing) assertFalse(WarmupActivity.TREADMILL_WALK in warmup.activities)
+            }
+        }
+    }
+}

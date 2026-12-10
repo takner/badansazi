@@ -1,0 +1,31 @@
+package tech.levian.body.engine
+
+import java.time.Duration
+import tech.levian.body.model.SetRating
+
+/** Initial P1 prescription values. Rep ranges specific to an exercise live with its catalog row. */
+object EngineConfig {
+    val fullMinutes = 55..70
+    val shortMinutes = 25..25
+    const val shortSlots = 3
+    const val ordinarySets = 3
+    const val shortAccessorySets = 2
+    const val clusterSets = 4
+    const val shortClusterSets = 3
+    val clusterPattern = listOf(2, 2, 2)
+    const val intraClusterSeconds = 20
+    const val interClusterSeconds = 150
+    const val shortRestSeconds = 60
+    const val mediumRestSeconds = 90
+    const val longRestSeconds = 120
+    const val cardioMinutes = 5
+    val ramp = listOf(RampStep(40, 8), RampStep(60, 5), RampStep(80, 3))
+    const val warmupRestSeconds = 60
+    const val firstLogRepsInReserve = 3
+    val estimatedRir = mapOf(SetRating.EASY to 4, SetRating.OK to 2, SetRating.HARD to 1)
+    val painRepeatWindow: Duration = Duration.ofDays(14)
+    const val painReturnDropPercent = 10
+    const val bodyweightDropPercentPerStep = 5
+}
+
+data class RampStep(val percent: Int, val reps: Int)
