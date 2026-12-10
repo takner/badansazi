@@ -26,6 +26,7 @@ import tech.levian.body.model.*
 import tech.levian.body.ui.components.BadansaziPrimaryButton
 import tech.levian.body.ui.components.BadansaziSecondaryButton
 import tech.levian.body.ui.format.SELECTABLE_MOVEMENT_LIMITS
+import tech.levian.body.ui.format.exampleRes
 import tech.levian.body.ui.format.labelRes
 import tech.levian.body.ui.format.toPersianDigits
 import tech.levian.body.ui.theme.BadansaziThemeTokens
@@ -103,7 +104,9 @@ fun ClosedGateCard(
             }
 
             is TrainingGate.NeedsSpecialistLimits -> {
-                val titleRes = if (hasCurrentPain && gate.tags.isEmpty()) {
+                val painBlocked = gate.currentPain || hasCurrentPain
+                val surgeryBlocked = gate.relatedSurgery || hasRelatedSurgery
+                val titleRes = if (painBlocked && gate.tags.isEmpty()) {
                     R.string.gate_current_pain_blocked_title
                 } else {
                     R.string.gate_specialist_title
@@ -113,7 +116,7 @@ fun ClosedGateCard(
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.painInk,
                 )
-                if (hasCurrentPain) {
+                if (painBlocked) {
                     Text(
                         text = stringResource(R.string.gate_current_pain_blocked_body),
                         style = MaterialTheme.typography.bodySmall,
@@ -121,7 +124,7 @@ fun ClosedGateCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                if (hasRelatedSurgery) {
+                if (surgeryBlocked) {
                     Text(
                         text = stringResource(R.string.gate_surgery_blocked_body),
                         style = MaterialTheme.typography.bodySmall,
@@ -267,6 +270,8 @@ fun HealthManagementScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.bgElev)
+                .statusBarsPadding()
+                .displayCutoutPadding()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -481,13 +486,22 @@ fun HealthManagementScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = stringResource(tag.labelRes()),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.ink,
-                                    fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal,
+                                Column(
                                     modifier = Modifier.weight(1f),
-                                )
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(tag.labelRes()),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.ink,
+                                        fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = stringResource(tag.exampleRes()),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.inkMuted,
+                                    )
+                                }
                                 Text(
                                     text = if (checked) "✓" else "",
                                     style = MaterialTheme.typography.titleMedium,
@@ -542,6 +556,8 @@ fun HealthManagementScreen(
                 .fillMaxWidth()
                 .background(colors.bgDock)
                 .border(1.dp, colors.border)
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(14.dp),
         ) {
             when (activeTab) {

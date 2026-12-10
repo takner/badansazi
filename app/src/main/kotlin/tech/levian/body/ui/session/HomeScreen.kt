@@ -55,6 +55,8 @@ fun HomeScreen(
     onOpenHealth: (openLimitsWithSpecialist: Boolean) -> Unit,
     onOpenHealthQuestionnaire: () -> Unit,
     onOpenEquipment: () -> Unit,
+    finishErrorRes: Int? = null,
+    onRetryFinish: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = BadansaziThemeTokens.colors
@@ -63,6 +65,9 @@ fun HomeScreen(
             .fillMaxSize()
             .background(colors.bg)
             .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .displayCutoutPadding()
+            .navigationBarsPadding()
             .padding(16.dp)
             .testTag("home_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -137,6 +142,8 @@ fun HomeScreen(
                         nowProvider = nowProvider,
                         onResume = onResumeSession,
                         onFinishAsIs = onFinishActiveSession,
+                        finishErrorRes = finishErrorRes,
+                        onRetryFinish = onRetryFinish,
                     )
                 }
 
@@ -213,6 +220,8 @@ private fun InterruptedSessionCard(
     nowProvider: () -> Instant,
     onResume: () -> Unit,
     onFinishAsIs: () -> Unit,
+    finishErrorRes: Int? = null,
+    onRetryFinish: () -> Unit = {},
 ) {
     val colors = BadansaziThemeTokens.colors
     val loggedWorkSets = session.records.count { !it.position.isWarmup && it.status == SetStatus.DONE }
@@ -238,7 +247,10 @@ private fun InterruptedSessionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.home_resume_title),
+                text = stringResource(
+                    if (session.resumeConfirmationRequired) R.string.session_old_resume_title
+                    else R.string.home_resume_title,
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.ink,
                 modifier = Modifier.weight(1f),
@@ -266,6 +278,14 @@ private fun InterruptedSessionCard(
             color = colors.inkMuted,
         )
 
+        if (session.resumeConfirmationRequired) {
+            Text(
+                text = stringResource(R.string.session_old_resume_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.ink,
+            )
+        }
+
         if (remainingSeconds != null && remainingSeconds > 0) {
             Text(
                 text = stringResource(R.string.home_resume_timer_running, formatDurationMmSs(remainingSeconds)),
@@ -273,6 +293,44 @@ private fun InterruptedSessionCard(
                 color = colors.accent,
                 fontWeight = FontWeight.ExtraBold,
             )
+        }
+
+        if (finishErrorRes != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.painBg)
+                    .border(1.dp, colors.painBorder, RoundedCornerShape(8.dp))
+                    .padding(10.dp)
+                    .testTag("home_finish_error_banner"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(finishErrorRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.painInk,
+                    modifier = Modifier.weight(1f),
+                )
+                Surface(
+                    onClick = onRetryFinish,
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .testTag("home_retry_finish_button"),
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.painSolidBg,
+                    contentColor = colors.painSolidInk,
+                ) {
+                    Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.session_retry_save),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.painSolidInk,
+                        )
+                    }
+                }
+            }
         }
 
         BadansaziPrimaryButton(

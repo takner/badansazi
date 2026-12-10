@@ -101,7 +101,7 @@ class SessionScreenshotsTest {
         container.timer.skip()
         val posShoulder = requireNotNull(container.session.active.first())
         container.session.reportPain(requireNotNull(posShoulder.position), BodyArea.SHOULDER, "کشش خفیف در بالا بردن")
-        container.session.finish()
+        requireNotNull(container.session.finish())
     }
 
     // --- Home & Interrupted Resume ---

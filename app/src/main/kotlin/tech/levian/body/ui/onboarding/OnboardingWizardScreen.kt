@@ -137,7 +137,13 @@ fun OnboardingWizardScreen(
             .testTag("onboarding_wizard"),
     ) {
         // Top header with step counter & back button
-        Column(modifier = Modifier.fillMaxWidth().background(colors.bgElev)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.bgElev)
+                .statusBarsPadding()
+                .displayCutoutPadding(),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -173,11 +179,18 @@ fun OnboardingWizardScreen(
                         }
                     }
                 } else {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.ink,
-                    )
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = colors.ink,
+                        )
+                        Text(
+                            text = stringResource(R.string.first_run),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkMuted,
+                        )
+                    }
                 }
 
                 Text(
@@ -600,6 +613,8 @@ fun OnboardingWizardScreen(
                     .fillMaxWidth()
                     .background(colors.bgDock)
                     .border(1.dp, colors.border)
+                    .navigationBarsPadding()
+                    .imePadding()
                     .padding(14.dp),
             ) {
                 when (effectiveStep) {

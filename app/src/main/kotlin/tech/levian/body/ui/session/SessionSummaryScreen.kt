@@ -51,6 +51,8 @@ fun SessionSummaryScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.bgElev)
+                .statusBarsPadding()
+                .displayCutoutPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -274,6 +276,7 @@ fun SessionSummaryScreen(
                 .fillMaxWidth()
                 .background(colors.bgDock)
                 .border(1.dp, colors.border)
+                .navigationBarsPadding()
                 .padding(14.dp),
         ) {
             BadansaziPrimaryButton(

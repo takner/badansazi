@@ -88,14 +88,17 @@ fun ExerciseMediaStage(
         verticalArrangement = Arrangement.spacedBy(if (hasRealMedia) 6.dp else 6.dp),
     ) {
         if (hasRealMedia) {
-            // Full-width visual centrepiece (~180dp high at 360x800, suited for 480px ~4:3 animated WebP)
+            // Full-width visual centrepiece (~180dp high at 360x800).
+            // Uses the animations' opaque #E6E9E6 canvas in both Light & Dark themes
+            // so varied aspect ratios sit inside one calm rounded panel with no dark bars.
+            val animationCanvas = Color(0xFFE6E9E6)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.bgSubtle)
-                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(animationCanvas)
+                    .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                     .testTag("exercise_media_animated"),
                 contentAlignment = Alignment.Center,
             ) {

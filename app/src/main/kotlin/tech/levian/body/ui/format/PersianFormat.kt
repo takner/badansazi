@@ -9,6 +9,7 @@ import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import tech.levian.body.R
+import tech.levian.body.contract.StorageAction
 import tech.levian.body.model.*
 
 private val PERSIAN_DIGITS = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
@@ -276,6 +277,19 @@ fun BioTag.labelRes(): Int = when (this) {
 }
 
 @StringRes
+fun BioTag.exampleRes(): Int = when (this) {
+    BioTag.AXIAL -> R.string.biotag_axial_example
+    BioTag.OVERHEAD -> R.string.biotag_overhead_example
+    BioTag.DEEP_KNEE -> R.string.biotag_deep_knee_example
+    BioTag.HIP_HINGE -> R.string.biotag_hip_hinge_example
+    BioTag.GRIP -> R.string.biotag_grip_example
+    BioTag.SHOULDER_EXTENSION -> R.string.biotag_shoulder_extension_example
+    BioTag.HIGH_BRACING -> R.string.biotag_high_bracing_example
+    BioTag.SPINAL_FLEXION -> R.string.biotag_spinal_flexion_example
+    BioTag.FLOOR_CONTACT -> R.string.biotag_floor_contact_example
+}
+
+@StringRes
 fun SetRating.labelRes(): Int = when (this) {
     SetRating.EASY -> R.string.rating_easy
     SetRating.OK -> R.string.rating_ok
@@ -306,6 +320,19 @@ fun LogFailure.messageRes(): Int = when (this) {
     LogFailure.UNKNOWN_SET -> R.string.log_fail_unknown_set
     LogFailure.SUBSTITUTE_UNAVAILABLE -> R.string.log_fail_substitute_unavailable
     LogFailure.PAIN_DECISION_REQUIRED -> R.string.log_fail_pain_decision_required
+    LogFailure.EXERCISE_UNAVAILABLE -> R.string.log_fail_exercise_unavailable
+}
+
+@StringRes
+fun StorageAction.messageRes(): Int = when (this) {
+    StorageAction.ONBOARDING -> R.string.storage_fail_onboarding
+    StorageAction.HEALTH -> R.string.storage_fail_health
+    StorageAction.EQUIPMENT -> R.string.storage_fail_equipment
+    StorageAction.PAIN -> R.string.storage_fail_pain
+    StorageAction.FINISH -> R.string.storage_fail_finish
+    StorageAction.TIMER -> R.string.storage_fail_timer
+    StorageAction.PLAN -> R.string.storage_fail_plan
+    StorageAction.READ -> R.string.storage_fail_read
 }
 
 fun LogResult.errorMessageRes(): Int? = when (this) {

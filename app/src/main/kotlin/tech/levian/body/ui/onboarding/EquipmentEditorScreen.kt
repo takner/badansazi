@@ -274,6 +274,8 @@ fun EquipmentEditorScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.bgElev)
+                .statusBarsPadding()
+                .displayCutoutPadding()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -320,6 +322,8 @@ fun EquipmentEditorScreen(
                 .fillMaxWidth()
                 .background(colors.bgDock)
                 .border(1.dp, colors.border)
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(14.dp),
         ) {
             BadansaziPrimaryButton(

@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import tech.levian.body.R
+import tech.levian.body.contract.RestAvailability
 import tech.levian.body.model.TimerKind
 import tech.levian.body.ui.format.formatDurationMmSs
 import tech.levian.body.ui.format.labelRes
@@ -51,6 +52,7 @@ fun RestTimerDock(
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
             .background(colors.timerBg)
+            .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("rest_timer_dock"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -256,24 +258,56 @@ fun TimerFinishedBanner(
     }
 }
 
-/** Non-blocking banner explaining what is missed when notification permission is denied (TMR-04). */
+/** Non-blocking banner explaining what is missed when rest timer alerts are unavailable (TMR-04). */
 @Composable
-fun NotificationPermissionBanner(
+fun RestAvailabilityBanner(
+    availability: RestAvailability,
+    onEnableNotifications: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    if (availability == RestAvailability.AVAILABLE) return
     val colors = BadansaziThemeTokens.colors
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(colors.warnBg)
             .border(1.dp, colors.warnBorder, RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("rest_availability_banner"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = stringResource(R.string.timer_notif_disabled_banner),
+            text = stringResource(
+                when (availability) {
+                    RestAvailability.NOTIFICATIONS_DISABLED -> R.string.timer_notif_disabled_banner
+                    RestAvailability.START_RESTRICTED -> R.string.timer_start_restricted_banner
+                    RestAvailability.AVAILABLE -> R.string.timer_notif_disabled_banner
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = colors.warnInk,
+            modifier = Modifier.weight(1f),
         )
+        if (availability == RestAvailability.NOTIFICATIONS_DISABLED && onEnableNotifications != null) {
+            Surface(
+                onClick = onEnableNotifications,
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .testTag("enable_notifications_button"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgElev,
+                border = BorderStroke(1.dp, colors.warnBorder),
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.timer_notif_enable_btn),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.warnInk,
+                    )
+                }
+            }
+        }
     }
 }

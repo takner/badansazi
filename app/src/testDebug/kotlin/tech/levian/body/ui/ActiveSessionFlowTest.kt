@@ -8,8 +8,11 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -20,8 +23,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tech.levian.body.contract.AppContainer
 import tech.levian.body.contract.CatalogRepository
+import tech.levian.body.contract.FeedbackSettings
 import tech.levian.body.contract.HistoryRepository
+import tech.levian.body.contract.PlanRepository
+import tech.levian.body.contract.RestAlerts
+import tech.levian.body.contract.RestAvailability
 import tech.levian.body.contract.SessionController
+import tech.levian.body.contract.StorageAction
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
@@ -459,5 +467,158 @@ class ActiveSessionFlowTest {
             .assertTextContains("۱۵ کیلو", substring = true)
             .assertTextContains("۹", substring = true)
             .assertTextContains("آسان", substring = true)
+    }
+
+    @Test fun finishFailureKeepsSessionActiveAndOffersRetry() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtNormalSlot(base)
+        var attempts = 0
+        val flakySession = object : SessionController by base.session {
+            override suspend fun finish(): SessionSummary? {
+                attempts++
+                return if (attempts == 1) null else base.session.finish()
+            }
+        }
+        val container = base.copy(session = flakySession)
+
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("session_finish_early_button").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        // First finish returned null -> stays on ActiveSession with error banner & retry button
+        compose.onNodeWithTag("active_session_screen").assertIsDisplayed()
+        compose.onNodeWithTag("session_feedback_banner").assertIsDisplayed()
+        compose.onNodeWithTag("retry_finish_button").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        // Second attempt succeeds -> Summary screen opens
+        compose.onNodeWithTag("summary_screen").assertIsDisplayed()
+        assertEquals(2, attempts)
+    }
+
+    @Test fun storageFailuresFlowShowsCalmBannerAndDismisses() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val failures = MutableSharedFlow<StorageAction>(extraBufferCapacity = 4)
+        val container = base.copy(storageFailures = failures)
+
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+        }
+        compose.waitForIdle()
+
+        failures.tryEmit(StorageAction.FINISH)
+        compose.waitForIdle()
+        compose.onNodeWithTag("storage_failure_banner").assertIsDisplayed()
+
+        compose.onNodeWithTag("dismiss_storage_failure_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("storage_failure_banner").assertDoesNotExist()
+    }
+
+    @Test fun restAlertsBannerShowsAndTriggersEnableNotifications() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtNormalSlot(base)
+        val availability = MutableStateFlow(RestAvailability.NOTIFICATIONS_DISABLED)
+        var enableClicks = 0
+        val alerts = object : RestAlerts {
+            override val availability: Flow<RestAvailability> = availability
+            override val settings: Flow<FeedbackSettings> = MutableStateFlow(FeedbackSettings(true, true))
+            override fun setSound(enabled: Boolean) {}
+            override fun setVibration(enabled: Boolean) {}
+            override fun enableNotifications() { enableClicks++ }
+        }
+        val container = base.copy(restAlerts = alerts)
+
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("rest_availability_banner").assertIsDisplayed()
+        compose.onNodeWithTag("enable_notifications_button").performClick()
+        compose.waitForIdle()
+        assertEquals(1, enableClicks)
+
+        availability.value = RestAvailability.START_RESTRICTED
+        compose.waitForIdle()
+        compose.onNodeWithTag("rest_availability_banner").assertIsDisplayed()
+        compose.onNodeWithTag("enable_notifications_button").assertDoesNotExist()
+    }
+
+    @Test fun resumeConfirmationRequiredPromptsBeforeContinuing() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtNormalSlot(base)
+        val oldSessionController = object : SessionController by base.session {
+            override val active: Flow<ActiveSession?> = base.session.active.map { s ->
+                s?.copy(resumeConfirmationRequired = true)
+            }
+        }
+        val container = base.copy(session = oldSessionController)
+
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("old_session_confirm_card").assertIsDisplayed()
+        compose.onNodeWithTag("rate_ok").assertDoesNotExist()
+
+        compose.onNodeWithTag("confirm_old_resume_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("old_session_confirm_card").assertDoesNotExist()
+        compose.onNodeWithTag("rate_ok").assertIsDisplayed()
+    }
+
+    @Test fun painFollowUpActionsCallPlanRepository() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val raw = runBlocking { requireNotNull(base.plan.next.first()) }
+        val previewWithFollowUps = raw.copy(
+            painFollowUps = listOf(
+                PainFollowUp(1, "chest_supported_row", PainFollowUpKind.ASK_IF_STILL_IN_PAIN),
+                PainFollowUp(2, "seated_dumbbell_shoulder_press", PainFollowUpKind.DISCUSS_REPEATED_PAIN_WITH_CLINICIAN),
+            ),
+        )
+        var stillInPainAnswer: Pair<String, Boolean>? = null
+        var reactivatedId: String? = null
+        val trackingPlan = object : PlanRepository by base.plan {
+            override val next: Flow<SessionPreview?> = flowOf(previewWithFollowUps)
+            override suspend fun preview(variant: SessionVariant): SessionPreview = previewWithFollowUps
+            override suspend fun answerStillInPain(exerciseId: String, yes: Boolean) {
+                stillInPainAnswer = exerciseId to yes
+            }
+            override suspend fun reactivateManually(exerciseId: String) {
+                reactivatedId = exerciseId
+            }
+        }
+        val container = base.copy(plan = trackingPlan)
+
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+        }
+        compose.onNodeWithTag("home_preview_button").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("pain_followup_no_chest_supported_row").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("chest_supported_row" to false, stillInPainAnswer)
+
+        compose.onNodeWithTag("pain_followup_reactivate_seated_dumbbell_shoulder_press").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("seated_dumbbell_shoulder_press", reactivatedId)
+    }
+
+    @Test fun exerciseUnavailableAndStorageActionsMapToNonBlankPersian() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertTrue(ctx.getString(LogFailure.EXERCISE_UNAVAILABLE.messageRes()).isNotBlank())
+        for (action in StorageAction.entries) {
+            assertTrue(ctx.getString(action.messageRes()).isNotBlank())
+        }
     }
 }

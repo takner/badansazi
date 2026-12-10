@@ -46,16 +46,25 @@
     <string name="area_ankle">مچ پا</string>
     <string name="area_other">سایر</string>
 
-    <!-- Biomechanical tags -->
-    <string name="biotag_axial">بار محوری روی ستون فقرات</string>
-    <string name="biotag_overhead">حرکت بالای سر</string>
-    <string name="biotag_deep_knee">خم‌شدن عمیق زانو</string>
-    <string name="biotag_hip_hinge">خم‌شدن از لگن زیر بار</string>
-    <string name="biotag_grip">آویزان‌شدن یا فشار گریپ</string>
-    <string name="biotag_shoulder_extension">کشش عمیق شانه</string>
-    <string name="biotag_high_bracing">فشار داخل‌شکمی بالا</string>
-    <string name="biotag_spinal_flexion">خم‌شدن ستون فقرات زیر بار</string>
-    <string name="biotag_floor_contact">تماس با زمین</string>
+    <!-- Biomechanical tags (plain owner-friendly Persian + example exercises) -->
+    <string name="biotag_axial">فشار وزنه روی کمر و ستون فقرات</string>
+    <string name="biotag_axial_example">مثل اسکوات هالتر و ددلیفت</string>
+    <string name="biotag_overhead">حرکت دست‌ها بالای سر</string>
+    <string name="biotag_overhead_example">مثل پرس سرشانه و لت سیم‌کش</string>
+    <string name="biotag_deep_knee">خم‌شدن زیاد زانو زیر فشار</string>
+    <string name="biotag_deep_knee_example">مثل اسکوات عمیق و پرس پا</string>
+    <string name="biotag_hip_hinge">خم‌شدن از کمر و لگن زیر وزنه</string>
+    <string name="biotag_hip_hinge_example">مثل ددلیفت رومانیایی و فیله</string>
+    <string name="biotag_grip">آویزان‌شدن یا گرفتن سنگین میله با دست</string>
+    <string name="biotag_grip_example">مثل بارفیکس و بالاآوردن پا آویزان</string>
+    <string name="biotag_shoulder_extension">کشش زیاد شانه به عقب</string>
+    <string name="biotag_shoulder_extension_example">مثل دیپ پارالل</string>
+    <string name="biotag_high_bracing">فشار زیاد به شکم و حبس نفس</string>
+    <string name="biotag_high_bracing_example">مثل پرس سینه و اسکوات سنگین</string>
+    <string name="biotag_spinal_flexion">خم‌کردن کمر و شکم زیر فشار</string>
+    <string name="biotag_spinal_flexion_example">مثل بالاآوردن زانو آویزان</string>
+    <string name="biotag_floor_contact">تماس بدن با کف باشگاه</string>
+    <string name="biotag_floor_contact_example">همیشه غیرفعال است</string>
 
     <!-- Load type labels (SES-06) -->
     <string name="load_per_hand">هر دست</string>
@@ -101,6 +110,8 @@
     <string name="timer_edit_last">ویرایش ست قبلی</string>
     <string name="timer_next_preview_hint">مقادیر ست بعدی — همین الان هم قابل تغییر است</string>
     <string name="timer_notif_disabled_banner">اعلان تایمر خاموش است؛ تایمر داخل اپ کار می‌کند ولی با صفحهٔ قفل هشدار نمی‌دهد.</string>
+    <string name="timer_notif_enable_btn">فعال‌کردن اعلان</string>
+    <string name="timer_start_restricted_banner">گوشی اجرای سرویس پس‌زمینهٔ تایمر را محدود کرده است؛ تایمر داخل اپ دقیق می‌ماند ولی در پس‌زمینه ممکن است هشدار ندهد.</string>
 
     <!-- Reason codes -->
     <string name="reason_planned">طبق برنامهٔ چرخهٔ امروز</string>
@@ -131,6 +142,21 @@
     <string name="log_fail_unknown_set">ست مورد نظر پیدا نشد.</string>
     <string name="log_fail_substitute_unavailable">این حرکت جایگزین دیگر مجاز نیست.</string>
     <string name="log_fail_pain_decision_required">ابتدا برای حرکت دارای درد جایگزین انتخاب کن یا از آن عبور کن.</string>
+    <string name="log_fail_exercise_unavailable">این حرکت با محدودیت‌ها یا تجهیزات فعلی دیگر قابل اجرا نیست؛ جایگزین انتخاب کن یا از آن عبور کن.</string>
+    <string name="session_finish_failed">ذخیرهٔ پایان جلسه انجام نشد و جلسه هنوز باز است. فضای خالی گوشی را بررسی کن و دوباره تلاش کن.</string>
+    <string name="session_old_resume_title">بیش از ۱۲ ساعت از این جلسه گذشته است</string>
+    <string name="session_old_resume_body">می‌خواهی همین جلسه را ادامه بدهی یا با ست‌های ثبت‌شده ببندی؟</string>
+
+    <!-- Storage failures -->
+    <string name="storage_fail_onboarding">ذخیرهٔ اطلاعات راه‌اندازی انجام نشد. فضای خالی گوشی را بررسی کن و دوباره تلاش کن.</string>
+    <string name="storage_fail_health">ذخیرهٔ اطلاعات سلامت انجام نشد. فضای خالی گوشی را بررسی کن و دوباره تلاش کن.</string>
+    <string name="storage_fail_equipment">ذخیرهٔ تنظیمات تجهیزات انجام نشد. دوباره تلاش کن.</string>
+    <string name="storage_fail_pain">ذخیرهٔ وضعیت درد انجام نشد. دوباره تلاش کن.</string>
+    <string name="storage_fail_finish">پایان جلسه ذخیره نشد و جلسه هنوز فعال است. دوباره تلاش کن.</string>
+    <string name="storage_fail_timer">وضعیت تایمر روی حافظه ذخیره نشد. دوباره تلاش کن.</string>
+    <string name="storage_fail_plan">بارگذاری برنامه از حافظه با خطا روبه‌رو شد. دوباره تلاش کن.</string>
+    <string name="storage_fail_read">خواندن اطلاعات از حافظهٔ گوشی دچار خطا شد. در حال تلاش مجدد هستیم؛ فضای خالی گوشی را هم بررسی کن.</string>
+    <string name="dismiss_banner">بستن</string>
 
     <!-- Start results -->
     <string name="start_fail_gate_closed">شروع جلسه فعلاً مسدود است؛ ابتدا غربالگری سلامت را تکمیل یا بررسی کن.</string>
@@ -152,8 +178,11 @@
     <string name="warmup_preview_title">گرم‌کردن ایستاده پیش از شروع</string>
     <string name="warmup_preview_ramp">%1$s ست پیشرونده برای «%2$s»</string>
     <string name="pain_followup_title">پیگیری درد جلسه‌های قبل</string>
-    <string name="pain_followup_ask">در اجرای قبلی برای «%1$s» درد ثبت شد. هنوز درد داری؟ فعلاً جایگزین گذاشته شده است.</string>
+    <string name="pain_followup_ask">در اجرای قبلی برای «%1$s» درد ثبت شد. هنوز درد داری؟</string>
+    <string name="pain_followup_yes">بله، هنوز درد دارم</string>
+    <string name="pain_followup_no">نه، خوب شده</string>
     <string name="pain_followup_clinician">برای «%1$s» چند بار درد ثبت شده و فعلاً متوقف است. اگر درد ادامه دارد با پزشک یا فیزیوتراپیست مشورت کن.</string>
+    <string name="pain_followup_reactivate">فعال‌سازی دستی حرکت</string>
 
     <!-- Home screen (simple shell for B4; B3 expands later) -->
     <string name="home_offline_badge">آفلاین · بدون زمین</string>

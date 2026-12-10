@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tech.levian.body.R
 import tech.levian.body.contract.AppContainer
+import tech.levian.body.contract.RestAvailability
 import tech.levian.body.model.*
 import tech.levian.body.ui.components.*
 import tech.levian.body.ui.format.*
@@ -71,7 +72,6 @@ fun ActiveSessionScreen(
     onSessionFinished: (SessionSummary) -> Unit,
     modifier: Modifier = Modifier,
     armingDelayMs: Long = 400L,
-    notificationsDisabled: Boolean = false,
     reduceMotion: Boolean? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
@@ -105,7 +105,16 @@ fun ActiveSessionScreen(
     var feedbackMessageRes by remember { mutableStateOf<Int?>(null) }
     var feedbackIsError by remember { mutableStateOf(false) }
     var retryAction by remember { mutableStateOf<RetryableLogAction?>(null) }
+    var retryFinish by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
+    var oldSessionConfirmed by remember(active.id, active.resumeConfirmationRequired) {
+        mutableStateOf(!active.resumeConfirmationRequired)
+    }
+
+    val restAvailability by remember(dependencies.restAlerts) {
+        dependencies.restAlerts?.availability
+            ?: kotlinx.coroutines.flow.flowOf(RestAvailability.AVAILABLE)
+    }.collectAsState(initial = RestAvailability.AVAILABLE)
 
     // Live wall-clock countdown for RestTimerDock (recomputes from endsAt every 250ms)
     var now by remember(timerState) { mutableStateOf(nowProvider()) }
@@ -157,21 +166,49 @@ fun ActiveSessionScreen(
                 feedbackMessageRes = null
                 feedbackIsError = false
                 retryAction = null
+                retryFinish = false
             }
             is LogResult.AlreadyLogged -> {
                 feedbackMessageRes = R.string.log_already_logged
                 feedbackIsError = false
                 retryAction = null
+                retryFinish = false
             }
             is LogResult.StalePosition -> {
                 feedbackMessageRes = R.string.log_stale_position
                 feedbackIsError = false
                 retryAction = null
+                retryFinish = false
             }
             is LogResult.Failed -> {
                 feedbackMessageRes = result.cause.messageRes()
                 feedbackIsError = true
                 retryAction = if (result.cause == LogFailure.SAVE_FAILED) retry else null
+                retryFinish = false
+            }
+        }
+    }
+
+    fun attemptFinish() {
+        if (isSubmitting) return
+        scope.launch {
+            isSubmitting = true
+            try {
+                val summary = dependencies.session.finish()
+                if (summary != null) {
+                    feedbackMessageRes = null
+                    feedbackIsError = false
+                    retryAction = null
+                    retryFinish = false
+                    onSessionFinished(summary)
+                } else {
+                    feedbackMessageRes = R.string.session_finish_failed
+                    feedbackIsError = true
+                    retryAction = null
+                    retryFinish = true
+                }
+            } finally {
+                isSubmitting = false
             }
         }
     }
@@ -245,6 +282,8 @@ fun ActiveSessionScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.bgElev)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -323,9 +362,12 @@ fun ActiveSessionScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (notificationsDisabled) {
-                    NotificationPermissionBanner()
-                }
+                RestAvailabilityBanner(
+                    availability = restAvailability,
+                    onEnableNotifications = dependencies.restAlerts?.let { alerts ->
+                        { alerts.enableNotifications() }
+                    },
+                )
 
                 // Inline feedback / Save failure banner (never marks set as saved!)
                 feedbackMessageRes?.let { @StringRes val msgRes = it
@@ -369,7 +411,25 @@ fun ActiveSessionScreen(
                                     )
                                 }
                             }
-                        }
+                        } ?: if (retryFinish) {
+                            Surface(
+                                onClick = { attemptFinish() },
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .testTag("retry_finish_button"),
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.painSolidBg,
+                                contentColor = colors.painSolidInk,
+                            ) {
+                                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = stringResource(R.string.session_retry_save),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.painSolidInk,
+                                    )
+                                }
+                            }
+                        } else Unit
                     }
                 }
 
@@ -378,6 +438,42 @@ fun ActiveSessionScreen(
                 }
 
                 when {
+                    // Case 0: Old session (>12h) requires explicit confirmation before resuming
+                    !oldSessionConfirmed -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.warnBg)
+                                .border(1.5.dp, colors.warnBorder, RoundedCornerShape(14.dp))
+                                .padding(16.dp)
+                                .testTag("old_session_confirm_card"),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.session_old_resume_title),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = colors.warnInk,
+                            )
+                            Text(
+                                text = stringResource(R.string.session_old_resume_body),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.warnInk,
+                            )
+                            BadansaziPrimaryButton(
+                                text = stringResource(R.string.resume),
+                                onClick = { oldSessionConfirmed = true },
+                                modifier = Modifier.testTag("confirm_old_resume_button"),
+                            )
+                            BadansaziSecondaryButton(
+                                text = stringResource(R.string.home_finish_as_is),
+                                onClick = { attemptFinish() },
+                                modifier = Modifier.testTag("finish_old_session_button"),
+                            )
+                        }
+                        Spacer(Modifier.navigationBarsPadding())
+                    }
+
                     // Case 1: All exercises done — prompt to review sets or finish session
                     renderedPosition == null || slot == null -> {
                         Column(
@@ -405,15 +501,12 @@ fun ActiveSessionScreen(
                             )
                             BadansaziPrimaryButton(
                                 text = stringResource(R.string.session_finish_and_summary),
-                                onClick = {
-                                    scope.launch {
-                                        val summary = dependencies.session.finish()
-                                        onSessionFinished(summary)
-                                    }
-                                },
+                                onClick = { attemptFinish() },
+                                enabled = !isSubmitting,
                                 modifier = Modifier.testTag("finish_session_button"),
                             )
                         }
+                        Spacer(Modifier.navigationBarsPadding())
                     }
 
                     // Case 2: Awaiting decision after reporting pain on this exercise
@@ -464,6 +557,7 @@ fun ActiveSessionScreen(
                                 modifier = Modifier.testTag("skip_slot_after_pain"),
                             )
                         }
+                        Spacer(Modifier.navigationBarsPadding())
                     }
 
                     // Case 3: Active exercise logging / resting (Direction A)
@@ -698,12 +792,7 @@ fun ActiveSessionScreen(
                             horizontalArrangement = Arrangement.End,
                         ) {
                             Surface(
-                                onClick = {
-                                    scope.launch {
-                                        val summary = dependencies.session.finish()
-                                        onSessionFinished(summary)
-                                    }
-                                },
+                                onClick = { attemptFinish() },
                                 modifier = Modifier.heightIn(min = 40.dp).testTag("session_finish_early_button"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = colors.bgSubtle,
@@ -723,7 +812,7 @@ fun ActiveSessionScreen(
             }
 
             // Bottom Thumb-Reach Dock
-            if (renderedPosition != null && slot != null && !active.awaitingPainDecision) {
+            if (oldSessionConfirmed && renderedPosition != null && slot != null && !active.awaitingPainDecision) {
                 if (runningTimer != null && remainingSeconds > 0) {
                     val totalTimerSeconds = when (runningTimer.kind) {
                         TimerKind.CLUSTER_INTRA -> slot.intraClusterSeconds ?: 20
@@ -937,6 +1026,7 @@ private fun BottomLoggingDock(
             .fillMaxWidth()
             .background(colors.bgDock)
             .border(1.dp, colors.border)
+            .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

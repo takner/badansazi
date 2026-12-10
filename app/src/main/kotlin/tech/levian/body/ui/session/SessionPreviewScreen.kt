@@ -41,6 +41,8 @@ fun SessionPreviewScreen(
     equipmentName: (String) -> String,
     onSelectVariant: (SessionVariant) -> Unit,
     onRequestSwap: (PlannedSlot) -> Unit,
+    onAnswerStillInPain: (exerciseId: String, yes: Boolean) -> Unit = { _, _ -> },
+    onReactivateManually: (exerciseId: String) -> Unit = {},
     onStart: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -67,6 +69,8 @@ fun SessionPreviewScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.bgElev)
+                .statusBarsPadding()
+                .displayCutoutPadding()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -193,13 +197,82 @@ fun SessionPreviewScreen(
                     )
                     preview.painFollowUps.forEach { followUp ->
                         val name = exerciseName(followUp.exerciseId)
-                        val text = when (followUp.kind) {
-                            PainFollowUpKind.ASK_IF_STILL_IN_PAIN ->
-                                stringResource(R.string.pain_followup_ask, name)
-                            PainFollowUpKind.DISCUSS_REPEATED_PAIN_WITH_CLINICIAN ->
-                                stringResource(R.string.pain_followup_clinician, name)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            when (followUp.kind) {
+                                PainFollowUpKind.ASK_IF_STILL_IN_PAIN -> {
+                                    Text(
+                                        text = "• ${stringResource(R.string.pain_followup_ask, name)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.painInk,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Surface(
+                                            onClick = { onAnswerStillInPain(followUp.exerciseId, true) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 44.dp)
+                                                .testTag("pain_followup_yes_${followUp.exerciseId}"),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = colors.bgElev,
+                                            border = BorderStroke(1.dp, colors.painBorder),
+                                        ) {
+                                            Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = stringResource(R.string.pain_followup_yes),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = colors.painInk,
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = { onAnswerStillInPain(followUp.exerciseId, false) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 44.dp)
+                                                .testTag("pain_followup_no_${followUp.exerciseId}"),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = colors.easyBg,
+                                            border = BorderStroke(1.dp, colors.easyBorder),
+                                        ) {
+                                            Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = stringResource(R.string.pain_followup_no),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = colors.easyInk,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                PainFollowUpKind.DISCUSS_REPEATED_PAIN_WITH_CLINICIAN -> {
+                                    Text(
+                                        text = "• ${stringResource(R.string.pain_followup_clinician, name)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.painInk,
+                                    )
+                                    Surface(
+                                        onClick = { onReactivateManually(followUp.exerciseId) },
+                                        modifier = Modifier
+                                            .heightIn(min = 44.dp)
+                                            .testTag("pain_followup_reactivate_${followUp.exerciseId}"),
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = colors.bgElev,
+                                        border = BorderStroke(1.dp, colors.painBorder),
+                                    ) {
+                                        Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = stringResource(R.string.pain_followup_reactivate),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = colors.painInk,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        Text("• $text", style = MaterialTheme.typography.bodySmall, color = colors.painInk)
                     }
                 }
             }
@@ -325,6 +398,7 @@ fun SessionPreviewScreen(
                 .fillMaxWidth()
                 .background(colors.bgDock)
                 .border(1.dp, colors.border)
+                .navigationBarsPadding()
                 .padding(14.dp),
         ) {
             BadansaziPrimaryButton(
