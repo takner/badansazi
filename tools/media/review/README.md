@@ -1,6 +1,8 @@
 # Form review
 
-Author review of the encoded loops against the catalog cues. Open an exercise name for its eight-frame sheet. High confidence means the working joint, load and support are clear. Moderate confidence marks a viewpoint or contact worth a closer look during release review.
+On 2026-12-10 Claude, the AI project lead, approved the form of all 40 exercises after comparing the packaged animations frame by frame with the catalog cues. No certified trainer participated in that review. The leg-extension cable was then routed below the seat as requested.
+
+The table records the original author’s observations. Open an exercise name for its eight-frame sheet. High confidence means the working joint, load and support are clear. Moderate confidence identifies a viewpoint or contact that was harder to see.
 
 The overview pairs each start with its turnaround, with eight exercises per sheet. [1–8](overview-01.png) · [9–16](overview-02.png) · [17–24](overview-03.png) · [25–32](overview-04.png) · [33–40](overview-05.png)
 

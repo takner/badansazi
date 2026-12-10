@@ -169,6 +169,7 @@ def source_record(spec, path):
         'licenseNote': 'ساخته‌شده برای همین اپ',
         'attribution': 'GPT (OpenAI Codex)',
         'reviewedAt': None,
+        'reviewNote': None,
         'releaseReady': False,
         'retrievedAt': None,
         'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -233,8 +234,8 @@ def main():
         record = source_record(spec, path)
         old = previous.get(key, {})
         if old.get('sha256') == record['sha256']:
-            for field in ('reviewedAt', 'releaseReady'):
-                record[field] = old[field]
+            for field in ('reviewedAt', 'releaseReady', 'reviewNote'):
+                record[field] = old.get(field, record[field])
         sources.append(record)
     assert sum(p.stat().st_size for p in MEDIA.glob('*.webp')) <= 12_000_000
     for i in range(0, len(items), 8):

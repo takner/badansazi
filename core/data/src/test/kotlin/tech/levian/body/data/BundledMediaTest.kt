@@ -2,6 +2,7 @@ package tech.levian.body.data
 
 import java.security.MessageDigest
 import java.time.Clock
+import java.time.LocalDate
 import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
@@ -36,6 +37,12 @@ class BundledMediaTest {
                 val item = catalog.media(id) as ExerciseMedia.Animated
                 assertEquals("media/$file", item.path)
                 assertEquals(row.getBoolean("releaseReady"), item.releaseReady)
+                if (item.releaseReady) {
+                    assertFalse(row.isNull("reviewedAt"))
+                    LocalDate.parse(row.getString("reviewedAt"))
+                    assertFalse(row.isNull("reviewNote"))
+                    assertTrue(row.getString("reviewNote").isNotBlank())
+                }
                 val bytes = assets.open(item.path).use { it.readBytes() }
                 assertTrue(file, bytes.size in 1..300_000)
                 total += bytes.size
