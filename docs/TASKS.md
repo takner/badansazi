@@ -49,7 +49,8 @@ PRD example J and the owner's case
 **A3.** The owner's PRD requires media that shows the full movement path, with a license to
 bundle it. Two-frame animations do not meet that, so mark them `releaseReady=false` and build
 the pipeline so licensed files can replace them without code changes. Start with the Upper A
-exercises. Temporary source: `yuhonas/free-exercise-db` only. Look at each image pair and confirm it
+exercises. The owner accepted two-frame animations for the first gym test (2026-12-10), so
+missing licensed media does not block L2. Temporary source: `yuhonas/free-exercise-db` only. Look at each image pair and confirm it
 shows the right movement; matching by name is not enough. Deliver a contact sheet so the
 owner can check all 40. No exact name match was found for `machine_lateral_raise` and
 `hanging_knee_raise`: use the placeholder unless an image truly fits, and report it.
@@ -76,7 +77,8 @@ Do not add server or Traefik configuration.
 
 ## Waiting for the owner
 
-1. PRD section 16, mainly Q1 (licensed animations) and Q2 (which machines the gym has).
+1. PRD section 16, mainly Q2 (which machines the gym has). Q1 (buying licensed animations)
+   is decided after the first gym test.
    The defaults apply until answered.
 2. A specialist to review the health table (Q5). The app says it is unreviewed until then.
 3. The Dana font files and a license that allows bundling them in the app.
