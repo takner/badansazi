@@ -1,0 +1,252 @@
+"""Render original rig frames in local Chrome, encode, then inspect the delivered files."""
+
+import argparse
+import base64
+import hashlib
+import io
+import json
+import subprocess
+import tempfile
+from bisect import bisect_right
+from concurrent.futures import ThreadPoolExecutor
+from itertools import accumulate
+from pathlib import Path
+
+from encoding import encode
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
+
+ROOT = Path(__file__).resolve().parent
+
+FRAMES_PER_REP = 64
+ASSETS = ROOT.parents[1] / 'core/data/src/main/assets'
+MEDIA = ASSETS / 'media'
+REVIEW = ROOT / 'review'
+RESAMPLE = Image.Resampling.LANCZOS
+
+
+def frames_for(spec, count):
+    base = ROOT.as_uri() + '/'
+    html = f'''<meta charset="utf-8"><script type="importmap">
+    {{"imports": {{"three": "{base}node_modules/three/build/three.module.js"}}}}</script>
+    <body><pre></pre><script type="module">
+    import {{render}} from "{base}render.js";
+    try {{
+      document.querySelector("pre").textContent=JSON.stringify(render({json.dumps(spec)}, {count}));
+    }} catch(e) {{document.querySelector("pre").textContent=e.stack;}}
+    </script></body>'''
+    with tempfile.TemporaryDirectory(prefix='exercise-render-') as temp:
+        path = Path(temp) / 'render.html'
+        path.write_text(html)
+        cmd = [
+            'google-chrome',
+            '--headless',
+            '--no-sandbox',
+            '--allow-file-access-from-files',
+            '--use-angle=swiftshader',
+            '--enable-unsafe-swiftshader',
+            '--disable-background-networking',
+            '--enable-logging=stderr',
+            '--disable-dev-shm-usage',
+            '--disable-extensions',
+            '--no-first-run',
+            '--user-data-dir=' + str(Path(temp) / 'profile'),
+            '--dump-dom',
+            path.as_uri(),
+        ]
+        result = subprocess.run(cmd, capture_output=True, timeout=300, check=True)
+    payload = result.stdout.partition(b'<pre>')[2].partition(b'</pre>')[0]
+    if not payload.startswith(b'['):
+        raise RuntimeError(
+            payload.decode()
+            or '\n'.join(l for l in result.stderr.decode().splitlines() if 'CONSOLE' in l)
+            or result.stderr.decode()[-1500:]
+        )
+    return [
+        Image.open(io.BytesIO(base64.b64decode(s)))
+        .convert('RGB')
+        .resize(spec['size'], Image.Resampling.BILINEAR)
+        for s in json.loads(payload)
+    ]
+
+
+def decode(path, spec):
+    frames, times = [], []
+    with Image.open(path) as img:
+        assert img.format == 'WEBP' and img.info['loop'] == 0
+        assert img.size == tuple(spec['size']) and img.width <= 480
+        for i in range(img.n_frames):
+            img.seek(i)
+            frames.append(img.convert('RGB'))
+            times.append(img.info['duration'])
+    total = sum(times)
+    assert 3000 <= total == spec['durationMs'] <= 4000
+    assert all(t > 0 for t in times)
+    changes = [ImageChops.difference(f, frames[i - 1]) for i, f in enumerate(frames)]
+    fps = sum(delta.getbbox() is not None for delta in changes) * 1000 / total
+    # A wrap should change fewer pixels than the fastest step within the rep.
+    motion = [sum(ImageStat.Stat(diff).mean) for diff in changes]
+    assert motion[0] <= max(motion[1:]), f'{path}: jump at seam'
+    for frame in frames:
+        background = Image.new('RGB', frame.size, '#e5e8e4')
+        silhouette = (
+            ImageChops.difference(frame, background)
+            .convert('L')
+            .point(lambda value: 255 if value > 48 else 0)
+        )
+        # Darker orange is expected on muscles facing away from the key light.
+        colors = frame.getcolors(256)
+        assert colors is not None, f'{path}: frame exceeds its shared palette'
+        target_pixels = sum(
+            n for n, (r, g, b) in colors if r >= 115 and r - g >= 59 and g - b >= 35
+        )
+        assert target_pixels >= 12, f'{path}: muscle highlight disappeared'
+        left, top, right, bottom = silhouette.getbbox()
+        assert min(left, top, frame.width - right, frame.height - bottom) >= 5, f'{path}: framing'
+
+    assert fps >= 15 and path.stat().st_size <= 300_000
+    print(
+        f'{path.name}: {len(frames)} frames, {total} ms, {fps:.2f} fps, {path.stat().st_size} bytes',
+        flush=True,
+    )
+    ends = list(accumulate(times))
+    return [frames[bisect_right(ends, i * total / 8)] for i in range(8)], frames[
+        bisect_right(ends, spec['turn'] * total)
+    ]
+
+
+def sheet(frames):
+    w, h = frames[0].size
+    sheet = Image.new('RGB', (4 * w + 15, 2 * h + 5), '#ffffff')
+    for i, frame in enumerate(frames):
+        sheet.paste(frame, ((i % 4) * (w + 5), (i // 4) * (h + 5)))
+    return sheet
+
+
+def overview(items):
+    image = Image.new('RGB', (1000, 4 * 205 + 26), '#eff2ef')
+    draw = ImageDraw.Draw(image)
+    for col, title in enumerate(('Start', 'Peak', 'Start', 'Peak')):
+        dark = title == 'Peak'
+        if dark:
+            draw.rectangle((250 * col, 0, 250 * (col + 1) - 1, image.height), fill='#273438')
+        draw.text(
+            (250 * col + 14, 4),
+            title,
+            fill='#f5f7f4' if dark else '#344d50',
+            font=ImageFont.load_default(size=15),
+        )
+    for i, (spec, frames, peak) in enumerate(items):
+        x, y = (i // 4) * 500, (i % 4) * 205 + 26
+        for j, frame in enumerate((frames[0], peak)):
+            tile = frame.copy()
+            tile.thumbnail((245, 177), RESAMPLE)
+            image.paste(tile, (x + 250 * j + (250 - tile.width) // 2, y + (177 - tile.height) // 2))
+        draw.rectangle((x, y + 178, x + 499, y + 204), fill='#eff2ef')
+        draw.text(
+            (x + 14, y + 181), spec['nameEn'], fill='#253d40', font=ImageFont.load_default(size=17)
+        )
+    return image
+
+
+def review_image(path, image, check):
+    if check:
+        with Image.open(path) as stored:
+            assert stored.size == image.size and stored.mode == image.mode, path
+            assert ImageChops.difference(stored, image).getbbox() is None, path
+    else:
+        image.save(path)
+
+
+def source_record(spec, path):
+    return {
+        'exerciseId': spec['id'],
+        'file': path.name,
+        'source': 'BUNDLED',
+        'sourceName': 'GPT (OpenAI Codex), original Three.js rig rendered in Chrome',
+        'sourceUrl': None,
+        'upstreamId': None,
+        'license': 'Original project artwork',
+        'licenseNote': 'ساخته‌شده برای همین اپ',
+        'attribution': 'GPT (OpenAI Codex)',
+        'reviewedAt': None,
+        'reviewNote': None,
+        'releaseReady': False,
+        'retrievedAt': None,
+        'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('ids', nargs='*', help='pose ids to render, default all')
+    parser.add_argument('--preview', type=Path, help='render draft sheets into a scratch directory')
+    parser.add_argument(
+        '--check', action='store_true', help='verify all bundled media and review images'
+    )
+    parser.add_argument('--jobs', type=int, default=2)
+    args = parser.parse_args()
+    catalog = {e['id']: e for e in json.loads((ASSETS / 'catalog.json').read_text())['exercises']}
+    specs = {}
+    for path in sorted((ROOT / 'poses').glob('*.json')):
+        spec = json.loads(path.read_text())
+        assert spec['id'] == path.stem and spec['muscle'] == catalog[path.stem]['primaryMuscle']
+        spec['nameEn'] = catalog[path.stem]['nameEn']
+        specs[path.stem] = spec
+    if args.preview:
+        args.preview.mkdir(parents=True, exist_ok=True)
+    else:
+        MEDIA.mkdir(exist_ok=True)
+        REVIEW.mkdir(exist_ok=True)
+
+    def render_one(key):
+        spec = specs[key]
+        if args.preview:
+            raw = frames_for(spec, 8)
+            sheet(raw).save(args.preview / (key + '.png'))
+        else:
+            raw = frames_for(spec, spec.get('framesPerRep', FRAMES_PER_REP))
+            encode(raw, spec, MEDIA)
+
+    if not args.check:
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            list(pool.map(render_one, args.ids or specs))
+    if args.preview:
+        return
+    if args.check:
+        subprocess.run(['node', str(ROOT / 'check-poses.js')], check=True)
+    manifest = MEDIA / 'manifest.json'
+    previous = (
+        {r['exerciseId']: r for r in json.loads(manifest.read_text())} if manifest.exists() else {}
+    )
+    items, sources = [], []
+    files = {p.stem for p in MEDIA.glob('*.webp')}
+    assert files <= specs.keys()
+    if args.check:
+        assert files == specs.keys(), 'Pose without its bundled WebP'
+    for key in catalog:
+        if key not in files:
+            continue
+        path = MEDIA / (key + '.webp')
+        spec = specs[key]
+        samples, peak = decode(path, spec)
+        review_image(REVIEW / (key + '.png'), sheet(samples), args.check)
+        items.append((spec, samples, peak))
+        record = source_record(spec, path)
+        old = previous.get(key, {})
+        if old.get('sha256') == record['sha256']:
+            for field in ('reviewedAt', 'releaseReady', 'reviewNote'):
+                record[field] = old.get(field, record[field])
+        sources.append(record)
+    assert sum(p.stat().st_size for p in MEDIA.glob('*.webp')) <= 12_000_000
+    for i in range(0, len(items), 8):
+        review_image(
+            REVIEW / f'overview-{1 + i // 8:02}.png', overview(items[i : i + 8]), args.check
+        )
+    if args.check:
+        assert json.loads(manifest.read_text()) == sources
+    else:
+        manifest.write_text(json.dumps(sources, indent=2, ensure_ascii=False) + '\n')
+
+
+if __name__ == '__main__':
+    main()

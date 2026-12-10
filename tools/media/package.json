@@ -1,0 +1,8 @@
+{
+  "name": "badansazi-exercise-media",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "three": "0.187.0"
+  }
+}

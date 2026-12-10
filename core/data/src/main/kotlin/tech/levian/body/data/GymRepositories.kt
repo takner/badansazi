@@ -17,7 +17,7 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     private val exercises = store.data.exercises.associateBy { it.id }
     val catalog = object : CatalogRepository {
         override fun exercise(id: String) = exercises[id]
-        override fun media(id: String) = ExerciseMedia.Placeholder
+        override fun media(id: String) = store.data.media[id] ?: ExerciseMedia.Placeholder
     }
 
     override val state = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", read = store::onboarding)

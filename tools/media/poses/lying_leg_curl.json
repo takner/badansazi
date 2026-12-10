@@ -1,0 +1,54 @@
+{
+  "id": "lying_leg_curl",
+  "rig": "articulated",
+  "muscle": "HAMSTRINGS",
+  "size": [400, 350],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.25, 0.9, -0.75],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.692, 0],
+    "pitch": [84, 84]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.224, 0.565, 0.69],
+      [0.224, 0.565, 0.69]
+    ],
+    "pole": [0.68, -0.64, -0.22],
+    "space": "world"
+  },
+  "legs": {
+    "mode": "fk",
+    "thigh": [-85, -85],
+    "shin": [-87, -172],
+    "followShin": true,
+    "shoe": [0, 0]
+  },
+  "apparatus": {
+    "kind": "station",
+    "bench": {
+      "pads": [
+        [[0, 0.566, 0.27], [0.37, 0.078, 0.67], -6],
+        [[0, 0.591, -0.2], [0.37, 0.073, 0.44], -5]
+      ],
+      "posts": [
+        [0, -0.3, 0.53],
+        [0, 0.55, 0.59]
+      ]
+    },
+    "kneeLever": "lying",
+    "braces": [
+      [[-0.224, 0.55, 0.48], [-0.224, 0.565, 0.74], 0.017],
+      [[0.224, 0.55, 0.48], [0.224, 0.565, 0.74], 0.017]
+    ],
+    "fixedGrips": true,
+    "gripAxis": "z"
+  }
+}

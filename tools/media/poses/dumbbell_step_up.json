@@ -1,0 +1,60 @@
+{
+  "id": "dumbbell_step_up",
+  "rig": "articulated",
+  "muscle": "QUADS",
+  "size": [336, 294],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.26, 0.56, 0.83],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.842, -0.09],
+    "pitch": [17, 3],
+    "path": [
+      [0, 0.842, -0.09],
+      [0, 1.259, 0.215]
+    ]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [3, 3],
+    "lower": [5, 5],
+    "flare": [9, 9],
+    "lowerFlare": [2, 2]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.126, 0.422, 0.229],
+      [0.126, 0.422, 0.229]
+    ],
+    "pole": [0.02, 0.2, 1],
+    "left": {
+      "mode": "feet",
+      "feet": [
+        [0.133, 0.092, -0.24],
+        [0.133, 0.422, 0.174]
+      ],
+      "pole": [0.06, 0.08, 1],
+      "stepClearance": 0.06
+    }
+  },
+  "apparatus": {
+    "kind": "station",
+    "bench": {
+      "pads": [[[0, 0.29, 0.285], [0.91, 0.08, 0.406], 0]],
+      "posts": [
+        [-0.31, 0.285, 0.25],
+        [0.31, 0.285, 0.25]
+      ],
+      "width": 0.22
+    },
+    "load": "bells",
+    "gripAxis": "z"
+  },
+  "framesPerRep": 56
+}
