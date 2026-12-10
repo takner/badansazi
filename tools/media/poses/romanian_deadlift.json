@@ -1,0 +1,43 @@
+{
+  "id": "romanian_deadlift",
+  "rig": "articulated",
+  "muscle": "HAMSTRINGS",
+  "size": [400, 350],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.25, 0.56, -0.78],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.922, -0.008],
+    "pitch": [3, 69],
+    "path": [
+      [0, 0.922, -0.008],
+      [0, 0.785, -0.295]
+    ]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [11, 2],
+    "lower": [10, 3],
+    "flare": [10, 10],
+    "lowerFlare": [2, 2]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.152, 0.092, 0.043],
+      [0.152, 0.092, 0.043]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bar",
+    "half": 0.88,
+    "plate": 0.16
+  }
+}

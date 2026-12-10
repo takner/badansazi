@@ -1,3 +1,4 @@
+import { attachments } from './attachments.js';
 // Equipment is built in the athlete's world coordinates. All dimensions are metres.
 import { T, v, X, Y, Z, group, rod, mesh, block, palette as c, rad } from './geometry.js';
 import { RoundedBoxGeometry } from './node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -238,6 +239,7 @@ export function station(scene, spec) {
       update.push((p) => rot.quaternion.setFromAxisAngle(spin, angleAt(motion.angle, p.t)));
     }
   }
+  update.push(attachments(fixed, spec, { pad, base, tube, link, hub, roller }));
   return {
     handles,
     axis,

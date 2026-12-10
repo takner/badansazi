@@ -1,0 +1,47 @@
+{
+  "id": "pallof_press",
+  "rig": "articulated",
+  "muscle": "CORE",
+  "size": [400, 350],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.83, 0.76, 2.05],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.026, 1.322, 0.2],
+      [0.026, 1.322, 0.585]
+    ],
+    "pole": [0.75, -0.65, -0.6],
+    "space": "world"
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.215, 0.092, 0.025],
+      [0.215, 0.092, 0.025]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "handle",
+    "half": 0.058,
+    "cable": {
+      "outlet": [-1.01, 1.322, 0.21],
+      "stack": [-1.22, 0.21],
+      "height": 1.85,
+      "axis": [0, 0, 1],
+      "sideHandle": true
+    }
+  }
+}

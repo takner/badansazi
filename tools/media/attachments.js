@@ -1,0 +1,122 @@
+/* Guided carriages and weight-stack levers. Pivot and rail positions are in world space. */
+import { v, X, group, block, rod, palette as c, rad } from './geometry.js';
+
+export function attachments(g, spec, tools) {
+  const { pad, base, tube, link, hub, roller } = tools;
+  const cfg = spec.apparatus,
+    updates = [];
+  if (cfg.sled) {
+    const carriage = group(g);
+    if (cfg.sled === 'footplate') {
+      pad(carriage, [0, -0.128, 0.045], [0.7, 0.063, 0.46]);
+      tube(carriage, [-0.44, -0.16, 0.04], [0.44, -0.16, 0.04], 0.022, c.steel);
+      for (const s of [-1, 1])
+        tube(carriage, [s * 0.36, -0.16, 0.04], [s * 0.405, -0.16, 0.04], 0.113, c.rubber);
+      updates.push((p) => {
+        carriage.position.copy(p.sides[0].ankle);
+        carriage.position.x = 0;
+        carriage.rotation.x = p.sides[0].footPitch;
+      });
+    } else {
+      pad(carriage, [0, 0.22, -0.133], [0.37, 0.67, 0.072]);
+      for (const s of [-1, 1]) {
+        pad(carriage, [s * 0.153, 0.543, -0.005], [0.115, 0.075, 0.235]);
+        tube(carriage, [s * 0.16, 0.55, -0.14], [s * 0.16, 0.55, 0.12], 0.026);
+        tube(carriage, [s * 0.16, 0.55, 0.12], [s * 0.235, 0.49, 0.17], 0.018, c.rubber);
+        tube(carriage, [s * 0.24, 0.23, -0.22], [s * 0.4, 0.23, -0.22], 0.025, c.steel);
+        tube(carriage, [s * 0.31, 0.23, -0.22], [s * 0.37, 0.23, -0.22], 0.132, c.rubber);
+      }
+      updates.push((p) => {
+        carriage.position.copy(p.pelvis);
+        carriage.rotation.x = p.pitch;
+      });
+    }
+  }
+  if (cfg.kneeLever) {
+    const pivotX = 0.235,
+      side = cfg.kneeLever === 'lying' ? -1 : 1;
+    const rest = spec.legs.shin[0],
+      angle = rad(rest);
+    // In the link's local frame the shin points straight down. The roller sits
+    // against the anterior shin on extension, posterior lower leg on curls.
+    const behind = cfg.kneeLever === 'extend' ? 0.073 : -0.074;
+    const rotating = group(g),
+      fixed = group(g);
+    const leverLength = 0.338;
+    tube(rotating, [pivotX, 0, 0], [pivotX, -leverLength, behind], 0.031, c.darkSteel);
+    roller(rotating, [0, -leverLength, behind], 0.49, 0.058);
+    hub(fixed, [pivotX, 0, 0], 0.073);
+    const stackX = -0.35,
+      stackZ = spec.trunk.pelvis[2] - 0.34;
+    base(g, stackX, stackZ, 0.31, 0.25);
+    const stack = group(g),
+      pulleyY = 1.07;
+    for (const s of [-1, 1])
+      tube(g, [stackX + s * 0.086, 0.07, stackZ], [stackX + s * 0.086, pulleyY, stackZ], 0.014);
+    for (let i = 0; i < 10; i++)
+      block(
+        i < 4 ? g : stack,
+        [stackX, 0.106 + 0.029 * i, stackZ],
+        [0.24, 0.026, 0.135],
+        i < 4 ? c.rubber : c.darkSteel
+      );
+    hub(g, [stackX, pulleyY, stackZ], 0.043);
+    const vertical = link(g, 0.006, c.darkSteel);
+    const camLead = link(g, 0.006, c.darkSteel);
+    let mount;
+    updates.push((p) => {
+      const { knee, ankle } = p.sides[1];
+      const a = Math.atan2(ankle.z - knee.z, knee.y - ankle.y);
+      const center = v(0, knee.y, knee.z);
+      if (!mount) {
+        mount = center.clone();
+        tube(g, [pivotX, 0.09, knee.z], [pivotX, knee.y, knee.z], 0.034);
+        base(g, pivotX, knee.z, 0.28, 0.15);
+        tube(g, [-0.285, knee.y, knee.z], [pivotX, knee.y, knee.z], 0.019, c.steel);
+        hub(g, [-0.285, knee.y, knee.z], 0.072);
+        camLead(v(-0.285, knee.y + 0.071, knee.z), v(stackX, pulleyY, stackZ));
+      }
+      if (center.distanceTo(mount) > 0.001) throw Error('Knee left the machine pivot');
+      rotating.position.copy(center);
+      fixed.position.copy(center);
+      rotating.rotation.x = -a;
+      stack.position.y = Math.abs(a - angle) * 0.094;
+      vertical(v(stackX, 0.38 + stack.position.y, stackZ), v(stackX, pulleyY, stackZ));
+    });
+  }
+  if (cfg.calf) {
+    if (cfg.calf === 'standing') {
+      const sled = group(g);
+      for (const s of [-1, 1]) {
+        const x = s * 0.235;
+        base(g, x, -0.225, 0.17, 0.5);
+        tube(g, [x, 0.06, -0.225], [x, 1.84, -0.225], 0.024, c.steel);
+        tube(sled, [x, 0.37, -0.225], [x, 0.55, -0.225], 0.044, c.darkSteel);
+        tube(sled, [x, 0.55, -0.225], [s * 0.15, 0.55, 0.06], 0.031);
+        pad(sled, [s * 0.15, 0.552, -0.013], [0.115, 0.075, 0.225]);
+        tube(sled, [s * 0.15, 0.55, 0.06], [x, 0.42, 0.19], 0.021, c.rubber);
+        tube(sled, [x, 0.4, -0.225], [s * 0.34, 0.4, -0.225], 0.107, c.rubber);
+      }
+      updates.push((p) => {
+        sled.position.y = p.pelvis.y;
+        sled.position.z = p.pelvis.z;
+      });
+    } else {
+      const pivot = v(0, 0.54, -0.17),
+        lever = group(g);
+      lever.position.copy(pivot);
+      tube(lever, [0.24, 0, 0], [0.24, 0, 0.57], 0.032);
+      tube(lever, [0, 0, 0.57], [0.29, 0, 0.57], 0.023);
+      pad(lever, [0, 0.02, 0.57], [0.44, 0.077, 0.19]);
+      tube(lever, [0.24, 0, 0.57], [0.38, 0, 0.57], 0.023);
+      tube(lever, [0.29, 0, 0.57], [0.35, 0, 0.57], 0.103, c.rubber);
+      hub(g, [0.24, pivot.y, pivot.z]);
+      tube(g, [0.24, 0.06, pivot.z], [0.24, pivot.y, pivot.z], 0.03);
+      updates.push((p) => {
+        const k = p.sides[1].knee;
+        lever.rotation.x = -Math.asin((k.y + 0.08 - pivot.y) / 0.57);
+      });
+    }
+  }
+  return (p) => updates.forEach((f) => f(p));
+}
