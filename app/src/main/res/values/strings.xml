@@ -1,4 +1,5 @@
 <resources>
+    <!-- Existing A1 keys (preserved for FoundationHost and FoundationScreenshotTest) -->
     <string name="app_name">بدن‌سازی</string>
     <string name="choose_fixture">انتخاب وضعیت آزمایشی</string>
     <string name="upper_a">بالاتنه الف</string>
@@ -11,4 +12,277 @@
     <string name="save_failure">خطای ثبت ست</string>
     <string name="fixture_selected">وضعیت آزمایشی فعلی: %1$s</string>
     <string name="resume">ادامهٔ جلسه</string>
+
+    <!-- Session types -->
+    <string name="session_type_upper_a">بالاتنه الف</string>
+    <string name="session_type_lower_a">پایین‌تنه الف</string>
+    <string name="session_type_upper_b">بالاتنه ب</string>
+    <string name="session_type_lower_b">پایین‌تنه ب</string>
+    <string name="session_variant_full">نسخهٔ کامل</string>
+    <string name="session_variant_short">نسخهٔ کوتاه</string>
+
+    <!-- Muscles -->
+    <string name="muscle_chest">سینه</string>
+    <string name="muscle_back">پشت</string>
+    <string name="muscle_shoulders">شانه</string>
+    <string name="muscle_biceps">جلوبازو</string>
+    <string name="muscle_triceps">پشت‌بازو</string>
+    <string name="muscle_quads">چهارسر</string>
+    <string name="muscle_hamstrings">همسترینگ</string>
+    <string name="muscle_glutes">سرینی</string>
+    <string name="muscle_calves">ساق</string>
+    <string name="muscle_core">میان‌تنه</string>
+
+    <!-- Body areas for pain -->
+    <string name="area_neck">گردن</string>
+    <string name="area_shoulder">شانه</string>
+    <string name="area_elbow">آرنج</string>
+    <string name="area_wrist">مچ دست</string>
+    <string name="area_chest">سینه</string>
+    <string name="area_upper_back">بالای کمر</string>
+    <string name="area_lower_back">کمر</string>
+    <string name="area_hip">لگن</string>
+    <string name="area_knee">زانو</string>
+    <string name="area_ankle">مچ پا</string>
+    <string name="area_other">سایر</string>
+
+    <!-- Biomechanical tags -->
+    <string name="biotag_axial">بار محوری روی ستون فقرات</string>
+    <string name="biotag_overhead">حرکت بالای سر</string>
+    <string name="biotag_deep_knee">خم‌شدن عمیق زانو</string>
+    <string name="biotag_hip_hinge">خم‌شدن از لگن زیر بار</string>
+    <string name="biotag_grip">آویزان‌شدن یا فشار گریپ</string>
+    <string name="biotag_shoulder_extension">کشش عمیق شانه</string>
+    <string name="biotag_high_bracing">فشار داخل‌شکمی بالا</string>
+    <string name="biotag_spinal_flexion">خم‌شدن ستون فقرات زیر بار</string>
+    <string name="biotag_floor_contact">تماس با زمین</string>
+
+    <!-- Load type labels (SES-06) -->
+    <string name="load_per_hand">هر دست</string>
+    <string name="load_both_hands">مجموع دو دست</string>
+    <string name="load_single_dumbbell">وزن یک دمبل</string>
+    <string name="load_total">مجموع (با وزن میله)</string>
+    <string name="load_total_with_bar">مجموع (با میلهٔ %1$s کیلویی)</string>
+    <string name="load_plates_added">صفحهٔ اضافه‌شده، بدون وزن دستگاه</string>
+    <string name="load_machine_stack">عدد روی دستگاه</string>
+    <string name="load_bodyweight">وزن بدن</string>
+    <string name="load_bodyweight_extra">وزنهٔ اضافه به وزن بدن</string>
+    <string name="load_bodyweight_assist">کمک دستگاه یا کش</string>
+    <string name="unit_kg">کیلوگرم</string>
+    <string name="unit_kg_short">کیلو</string>
+    <string name="unit_reps">تکرار</string>
+    <string name="load_tap_for_keypad">کیلوگرم · لمس برای عدد دلخواه</string>
+    <string name="load_empty_dash">—</string>
+    <string name="load_empty_hint">وزنه را وارد کن</string>
+
+    <!-- Ratings (SES-03, SES-04) -->
+    <string name="rating_easy">آسان</string>
+    <string name="rating_easy_sub">جای زیاد داشت</string>
+    <string name="rating_ok">مناسب</string>
+    <string name="rating_ok_sub">در هدف</string>
+    <string name="rating_hard">سنگین</string>
+    <string name="rating_hard_sub">خیلی نزدیک مرز</string>
+    <string name="pain_button">درد داشتم</string>
+
+    <!-- Timer (TMR-01..04) -->
+    <string name="timer_rest_label">تایمر استراحت بین ست‌ها</string>
+    <string name="timer_cluster_intra_label">مکث کوتاه داخل خوشه</string>
+    <string name="timer_cluster_inter_label">تایمر استراحت بین خوشه‌ها</string>
+    <string name="timer_finished_banner">زمان استراحت تمام شد؛ آمادهٔ ست بعدی</string>
+    <string name="timer_minus_30">−۳۰ ثانیه</string>
+    <string name="timer_plus_30">+۳۰ ثانیه</string>
+    <string name="timer_skip">رد کن و آماده شو</string>
+    <string name="timer_undo_last">برگردان ست قبلی</string>
+    <string name="timer_edit_last">ویرایش ست قبلی</string>
+    <string name="timer_next_preview_hint">مقادیر ست بعدی — همین الان هم قابل تغییر است</string>
+    <string name="timer_notif_disabled_banner">اعلان تایمر خاموش است؛ تایمر داخل اپ کار می‌کند ولی با صفحهٔ قفل هشدار نمی‌دهد.</string>
+
+    <!-- Reason codes -->
+    <string name="reason_planned">طبق برنامهٔ چرخهٔ امروز</string>
+    <string name="reason_short_session">نسخهٔ کوتاه برای زمان کمتر</string>
+    <string name="reason_substituted">جایگزین «%1$s»</string>
+    <string name="reason_first_log">اولین ثبت — وزنه‌ای بردار که حدود ۳ تکرار دیگر جا داشته باشی.</string>
+    <string name="reason_last_comparable_set">بر اساس آخرین ثبت قابل مقایسه در همین دستگاه</string>
+    <string name="reason_warmup">ست گرم‌کردن پیشرونده برای آماده‌سازی مفصل و عضله</string>
+    <string name="reason_light_warmup">با وزنهٔ سبک چند تکرار بزن و آرام بالا برو.</string>
+    <string name="reason_missing_equipment">تجهیز «%1$s» در باشگاه موجود نیست.</string>
+    <string name="reason_movement_limit">به‌علت محدودیت حرکتی: %1$s</string>
+    <string name="reason_floor_contact">به‌علت قانون بدون تماس با زمین حذف شد.</string>
+    <string name="reason_pain_suspension">به‌علت ثبت درد قبلی فعلاً متوقف است.</string>
+    <string name="reason_bodyweight_disabled">حرکات وزن بدن غیرفعال شده‌اند.</string>
+    <string name="reason_no_allowed_substitute">جایگزین مجازی پیدا نشد.</string>
+
+    <!-- Log results & failures -->
+    <string name="log_already_logged">این ست قبلاً ثبت شده است؛ رکورد تکراری ساخته نشد.</string>
+    <string name="log_stale_position">صفحه به‌روزرسانی شد؛ ست قبلی قبلاً تغییر کرده بود.</string>
+    <string name="log_fail_save_failed">ذخیرهٔ ست روی گوشی انجام نشد. ست ثبت نشده است؛ دوباره تلاش کن.</string>
+    <string name="log_fail_wrong_action">این عمل با وضعیت فعلی ست هم‌خوان نیست.</string>
+    <string name="log_fail_invalid_load">مقدار وزنه معتبر نیست.</string>
+    <string name="log_fail_invalid_reps">تعداد تکرار معتبر نیست.</string>
+    <string name="log_fail_rest_running">تایمر استراحت هنوز فعال است؛ اول آن را رد کن یا صبر کن.</string>
+    <string name="log_fail_undo_expired">فرصت برگرداندن این ست تمام شده؛ می‌توانی از ویرایش ست استفاده کنی.</string>
+    <string name="log_fail_unknown_set">ست مورد نظر پیدا نشد.</string>
+    <string name="log_fail_substitute_unavailable">این حرکت جایگزین دیگر مجاز نیست.</string>
+    <string name="log_fail_pain_decision_required">ابتدا برای حرکت دارای درد جایگزین انتخاب کن یا از آن عبور کن.</string>
+
+    <!-- Start results -->
+    <string name="start_fail_gate_closed">شروع جلسه فعلاً مسدود است؛ ابتدا غربالگری سلامت را تکمیل یا بررسی کن.</string>
+    <string name="start_fail_onboarding">پیش از شروع جلسه، راه‌اندازی اولیه باید کامل شود.</string>
+    <string name="start_fail_no_exercises">با محدودیت‌ها و تجهیزات فعلی حرکتی برای این جلسه باقی نمانده است.</string>
+    <string name="start_fail_invalid_swap">یکی از جایگزین‌های انتخاب‌شده دیگر معتبر نیست.</string>
+    <string name="start_fail_save">شروع جلسه ذخیره نشد؛ دوباره تلاش کن.</string>
+
+    <!-- Health notices -->
+    <string name="notice_unreviewed_rules">توجه: جدول نگاشت سلامت هنوز توسط متخصص بازبینی نشده است.</string>
+    <string name="notice_discuss_fasting">تمرین ناشتا و فستینگ را با پزشکت هماهنگ کن.</string>
+
+    <!-- Home screen (simple shell for B4; B3 expands later) -->
+    <string name="home_offline_badge">آفلاین · بدون زمین</string>
+    <string name="home_next_session_kicker">جلسهٔ بعدی چرخه</string>
+    <string name="home_start_preview">پیش‌نمایش و شروع جلسه</string>
+    <string name="home_start_short">وقت کمتر دارم — نسخهٔ کوتاه</string>
+    <string name="home_resume_title">جلسهٔ نیمه‌تمام داری</string>
+    <string name="home_resume_sets_logged">%1$s ست ثبت‌شده</string>
+    <string name="home_resume_timer_running">تایمر فعال: %1$s</string>
+    <string name="home_finish_as_is">پایان با همین ست‌ها</string>
+    <string name="home_first_session_empty">هنوز جلسه‌ای ثبت نشده — اولین جلسه‌ات را شروع کن.</string>
+    <string name="home_missed_day_title">جلسهٔ قبلی انجام نشد</string>
+    <string name="home_missed_day_body">جلسهٔ %1$s سر جایش در چرخه مانده و از %2$s ست برنامه‌ریزی‌شده هنوز چیزی ثبت نشده. امروز انجامش می‌دهی یا نسخهٔ کوتاه را برمی‌داری؟</string>
+    <string name="home_first_run_desc">راه‌اندازی اولیه و غربالگری سلامت هنوز کامل نشده است. صفحهٔ کامل راه‌اندازی در مرحلهٔ بعدی اضافه می‌شود.</string>
+    <string name="home_gate_closed_desc">بر اساس پاسخ‌های غربالگری سلامت، شروع تمرین تا روشن‌شدن وضعیت یا تأیید متخصص متوقف است.</string>
+    <string name="home_all_filtered_desc">با محدودیت‌ها و تجهیزات فعلی هیچ حرکتی در این جلسه باقی نمانده است. تجهیزات یا محدودیت‌ها را بررسی کن.</string>
+    <string name="home_session_meta">%1$s حرکت · %2$s ست کاری · حدود %3$s دقیقه</string>
+    <string name="home_duration_range">%1$s تا %2$s</string>
+
+    <!-- Preview screen -->
+    <string name="preview_title">پیش‌نمایش %1$s</string>
+    <string name="preview_back">بازگشت</string>
+    <string name="preview_start_session">شروع جلسه</string>
+    <string name="preview_short_hint">وقت کمتر دارم</string>
+    <string name="preview_variant_meta">%1$s حرکت · حدود %2$s دقیقه</string>
+    <string name="preview_machine_busy">دستگاه اشغال است</string>
+    <string name="preview_removed_title">حرکت‌های حذف‌شده به‌علت فیلترها</string>
+    <string name="preview_empty_title">هیچ حرکتی برای اجرا نماند</string>
+    <string name="preview_empty_body">همهٔ جایگاه‌های این جلسه به‌علت محدودیت‌های سلامت یا نبود تجهیزات حذف شدند. تنظیمات تجهیزات و محدودیت‌ها را بررسی کن.</string>
+    <string name="preview_cluster_badge">خوشه‌ای %1$s</string>
+    <string name="preview_slot_sets_normal">%1$s ست × %2$s تا %3$s</string>
+    <string name="preview_slot_sets_cluster">%1$s خوشه (%2$s)</string>
+    <string name="preview_equipment_summary">تجهیزات مورد نیاز: %1$s</string>
+
+    <!-- Active session -->
+    <string name="session_home_btn">خانه</string>
+    <string name="session_finish_btn">پایان</string>
+    <string name="session_slot_progress">حرکت %1$s از %2$s · %3$s</string>
+    <string name="session_set_normal">ست %1$s از %2$s · هدف: %3$s تا %4$s تکرار</string>
+    <string name="session_set_cluster">خوشهٔ %1$s از %2$s · الگو: %3$s</string>
+    <string name="session_set_warmup">گرم‌کردن %1$s از %2$s · پیشرونده</string>
+    <string name="session_swap_btn">جایگزین</string>
+    <string name="session_skip_btn">عبور</string>
+    <string name="session_history_btn">ست‌ها</string>
+    <string name="session_youtube_btn">یوتیوب</string>
+    <string name="session_youtube_search_label">جست‌وجوی این حرکت در یوتیوب</string>
+    <string name="session_youtube_verified_label">ویدیوی اجرای حرکت در یوتیوب</string>
+    <string name="session_youtube_unavailable">برنامه یا مرورگری برای باز کردن لینک یوتیوب پیدا نشد.</string>
+    <string name="session_media_placeholder_title">نمایش متحرک آفلاین</string>
+    <string name="session_media_placeholder_sub">راهنمای حرکتی پس از افزودن فایل رسانه نمایش داده می‌شود.</string>
+    <string name="session_media_temp_badge">انیمیشن موقت آزمایشی</string>
+    <string name="session_last_record">دفعهٔ قبل: %1$s × %2$s · %3$s</string>
+    <string name="session_first_log_title">اولین ثبت این حرکت</string>
+    <string name="session_weight_header">وزنه</string>
+    <string name="session_reps_header">تکرار</string>
+    <string name="session_reps_cluster_header">تکرار بخش %1$s</string>
+    <string name="session_reps_range">بازه %1$s تا %2$s</string>
+    <string name="session_cluster_strip">خوشهٔ %1$s · بخش %2$s از %3$s</string>
+    <string name="session_cluster_part_done">زدم (بخش %1$s از %2$s)</string>
+    <string name="session_cluster_part_hint">ثبت بخش فعلی و شروع مکث کوتاه ۲۰ ثانیه‌ای</string>
+    <string name="session_cluster_last_hint">بخش آخر خوشه: یک لمس = ثبت تکرار آخر و سختی کل خوشه</string>
+    <string name="session_normal_hint">یک لمس = ثبت ست با مقادیر بالا و شروع تایمر</string>
+    <string name="session_warmup_done">زدم (گرم‌کردن)</string>
+    <string name="session_warmup_hint">ست گرم‌کردن در حجم و پیشرفت شمرده نمی‌شود.</string>
+    <string name="session_warmup_cardio_title">گرم‌کردن ایستاده (بدون تماس با زمین)</string>
+    <string name="session_warmup_cardio_body">۵ دقیقه تردمیل یا دوچرخه + چرخش شانه و بازشدن قفسهٔ سینه ایستاده.</string>
+    <string name="session_warmup_cardio_skip">رد کردن هوازی</string>
+    <string name="session_retry_save">تلاش مجدد</string>
+    <string name="session_all_done_title">همهٔ حرکات این جلسه تمام شد</string>
+    <string name="session_all_done_body">می‌توانی ست‌های ثبت‌شده را بررسی یا ویرایش کنی و سپس جلسه را ببندی.</string>
+    <string name="session_finish_and_summary">پایان جلسه و مشاهدهٔ خلاصه</string>
+    <string name="session_awaiting_pain_title">این حرکت به‌علت درد متوقف شد</string>
+    <string name="session_awaiting_pain_body">یک جایگزین مجاز انتخاب کن یا از این جایگاه عبور کن.</string>
+    <string name="session_choose_substitute">انتخاب جایگزین</string>
+    <string name="session_skip_slot_after_pain">عبور از این جایگاه</string>
+
+    <!-- Weight keypad sheet -->
+    <string name="keypad_title">ورود وزنه — %1$s</string>
+    <string name="keypad_close">بستن</string>
+    <string name="keypad_input_placeholder">عدد فارسی یا انگلیسی (مثلاً ۵۲٫۵ یا 52.5)</string>
+    <string name="keypad_available_header">وزنه‌های موجود روی %1$s (پله %2$s کیلو)</string>
+    <string name="keypad_nearest_suggestion">خارج از پله‌های ثبت‌شده است؛ مقدار واقعی خودت پذیرفته می‌شود. نزدیک‌ترین وزنهٔ موجود: %1$s کیلو</string>
+    <string name="keypad_use_nearest">استفاده از %1$s</string>
+    <string name="keypad_confirm">تأیید وزنه</string>
+    <string name="keypad_toggle_sign">تغییر علامت (+ / −)</string>
+
+    <!-- Pain sheet (SES-05) -->
+    <string name="pain_sheet_title">ثبت درد — %1$s</string>
+    <string name="pain_sheet_warning_title">درد هیچ‌وقت به‌عنوان «سنگین» ثبت نمی‌شود.</string>
+    <string name="pain_sheet_warning_body">ست‌های باقی‌ماندهٔ این حرکت متوقف می‌شوند، پیشنهاد افزایش وزنه قفل می‌شود و جایگزین مجاز نشان داده می‌شود.</string>
+    <string name="pain_sheet_pick_area">ناحیهٔ درد را انتخاب کن:</string>
+    <string name="pain_sheet_note_label">توضیح اختیاری (فقط برای یادآوری خودت):</string>
+    <string name="pain_sheet_note_placeholder">مثلاً تیر کشیدن در پایین حرکت</string>
+    <string name="pain_sheet_submit">توقف این حرکت و نمایش جایگزین مجاز</string>
+    <string name="pain_sheet_footer">اگر درد ادامه داشت، محدودیت‌های حرکتی را مرور کن و با متخصص مشورت کن.</string>
+
+    <!-- Substitute sheet (PLN-03, 9.6) -->
+    <string name="sub_sheet_title">جایگزین مجاز برای %1$s</string>
+    <string name="sub_sheet_subtitle">فیلترهای سلامت، تجهیزات و بدون تماس با زمین اعمال شده‌اند.</string>
+    <string name="sub_sheet_empty">جایگزین مجازی موجود نیست؛ می‌توانی از این جایگاه عبور کنی.</string>
+    <string name="sub_sheet_select">انتخاب</string>
+    <string name="sub_sheet_skip_slot">عبور از این جایگاه</string>
+
+    <!-- Logged sets / Edit set sheet (SES-10) -->
+    <string name="edit_list_title">ست‌های ثبت‌شدهٔ این جلسه</string>
+    <string name="edit_list_empty">هنوز ست کاری ثبت نشده است.</string>
+    <string name="edit_set_title">ویرایش ست — %1$s</string>
+    <string name="edit_set_save">ذخیرهٔ تغییرات</string>
+    <string name="edit_set_delete">حذف این ست</string>
+    <string name="edit_set_part_label">بخش %1$s</string>
+    <string name="edit_btn">ویرایش</string>
+
+    <!-- Skip confirmation / Finish confirmation -->
+    <string name="skip_slot_confirm_title">عبور از این حرکت؟</string>
+    <string name="skip_slot_confirm_body">ست‌های باقی‌ماندهٔ «%1$s» به‌عنوان ردشده ثبت می‌شوند.</string>
+    <string name="skip_slot_confirm_yes">بله، عبور کن</string>
+    <string name="cancel">انصراف</string>
+
+    <!-- Summary screen (SES-09) -->
+    <string name="summary_title">خلاصهٔ جلسه</string>
+    <string name="summary_status_completed">جلسه کامل شد</string>
+    <string name="summary_status_incomplete">جلسه ناقص</string>
+    <string name="summary_completed_headline">خسته نباشی! جلسه ثبت شد و چرخه یک قدم جلو رفت.</string>
+    <string name="summary_completed_body">همهٔ ست‌ها روی حافظهٔ گوشی ذخیره شدند.</string>
+    <string name="summary_incomplete_headline">جلسه با ست‌های انجام‌شده ذخیره شد.</string>
+    <string name="summary_incomplete_body">چون کمتر از نیمی از ست‌های کاری انجام شد، این جلسه ناقص ثبت می‌شود؛ ست‌ها در تاریخچه می‌مانند ولی چرخه جلو نمی‌رود.</string>
+    <string name="summary_work_sets_value">%1$s از %2$s</string>
+    <string name="summary_work_sets_label">ست‌های کاری انجام‌شده</string>
+    <string name="summary_work_reps_label">مجموع تکرار کاری</string>
+    <string name="summary_warmup_sets_label">ست گرم‌کردن (جدا از حجم)</string>
+    <string name="summary_pain_sets_label">ست متوقف‌شده به‌علت درد</string>
+    <string name="summary_pain_section_title">گزارش درد ثبت‌شده در این جلسه</string>
+    <string name="summary_pain_item">%1$s — ناحیه: %2$s</string>
+    <string name="summary_pain_item_note">%1$s — ناحیه: %2$s (%3$s)</string>
+    <string name="summary_pain_footer">پیشنهاد افزایش وزنه برای این حرکت متوقف شد. در صورت تکرار، محدودیت‌های حرکتی را مرور کن.</string>
+    <string name="summary_partial_cluster_title">خوشهٔ نیمه‌تمام</string>
+    <string name="summary_partial_cluster_body">%1$s — %2$s کیلو × %3$s (به‌عنوان ست کاری کامل شمرده نشد)</string>
+    <string name="summary_details_title">جزئیات حرکات</string>
+    <string name="summary_set_chip_done">%1$s (%2$s) × %3$s · %4$s</string>
+    <string name="summary_set_chip_warmup">گرم‌کردن: %1$s × %2$s</string>
+    <string name="summary_set_chip_skipped">ردشده</string>
+    <string name="summary_set_chip_pain">توقف به‌علت درد</string>
+    <string name="summary_back_home">بازگشت به خانه</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="cd_increase_weight">افزایش وزنه</string>
+    <string name="cd_decrease_weight">کاهش وزنه</string>
+    <string name="cd_increase_reps">افزایش تکرار</string>
+    <string name="cd_decrease_reps">کاهش تکرار</string>
+    <string name="cd_backspace">پاک کردن رقم آخر</string>
 </resources>

@@ -1,0 +1,41 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Center barbell shaft -->
+    <path
+        android:fillColor="#F4F1EA"
+        android:pathData="M24,51h60v6h-60z" />
+    <!-- Inner orange collars (Direction A signal accent) -->
+    <path
+        android:fillColor="#D94E1F"
+        android:pathData="M34,43h5v22h-5z" />
+    <path
+        android:fillColor="#D94E1F"
+        android:pathData="M69,43h5v22h-5z" />
+    <!-- Main heavy plates -->
+    <path
+        android:fillColor="#F4F1EA"
+        android:pathData="M26,34h7c1.1,0 2,0.9 2,2v36c0,1.1 -0.9,2 -2,2h-7c-1.1,0 -2,-0.9 -2,-2v-36c0,-1.1 0.9,-2 2,-2z" />
+    <path
+        android:fillColor="#F4F1EA"
+        android:pathData="M75,34h7c1.1,0 2,0.9 2,2v36c0,1.1 -0.9,2 -2,2h-7c-1.1,0 -2,-0.9 -2,-2v-36c0,-1.1 0.9,-2 2,-2z" />
+    <!-- Outer secondary plates -->
+    <path
+        android:fillColor="#A6B0BC"
+        android:pathData="M19,40h4v28h-4c-1.1,0 -2,-0.9 -2,-2v-24c0,-1.1 0.9,-2 2,-2z" />
+    <path
+        android:fillColor="#A6B0BC"
+        android:pathData="M85,40h4c1.1,0 2,0.9 2,2v24c0,1.1 -0.9,2 -2,2h-4v-28z" />
+    <!-- Precision tick marks above center shaft -->
+    <path
+        android:fillColor="#F26B38"
+        android:pathData="M53,36h2v8h-2z" />
+    <path
+        android:fillColor="#A6B0BC"
+        android:pathData="M46,39h2v5h-2z" />
+    <path
+        android:fillColor="#A6B0BC"
+        android:pathData="M60,39h2v5h-2z" />
+</vector>
