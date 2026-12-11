@@ -13,6 +13,7 @@ import tech.levian.body.model.*
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class GymMigrationTest {
     private val context = RuntimeEnvironment.getApplication()
     private val name = "migration-test.db"
@@ -37,6 +38,25 @@ class GymMigrationTest {
             seed(old)
             old.version = version
         }
+    }
+
+    @Test fun versionFourKeepsHistoryAndNormalizesLegacyPhotos() = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+        val jpeg = javaClass.getResourceAsStream("/fixtures/rotated-camera.jpg")!!.use { it.readBytes() }
+        createLegacy(4) { old ->
+            old.execSQL("INSERT INTO AnswerRow VALUES ('currentPain','NO','2025-01-01T00:00:00Z')")
+            old.execSQL("INSERT INTO Photo VALUES (7,'2025-01-01T00:00:00Z','BACK','old.jpg',NULL)")
+            for (i in jpeg.indices step photoPartSize) old.execSQL("INSERT INTO PhotoPart VALUES (7,?,?)",
+                arrayOf(i / photoPartSize, jpeg.copyOfRange(i, minOf(i + photoPartSize, jpeg.size))))
+        }
+        val migrated = GymDatabase.open(context, name)
+        try {
+            val sql = migrated.openHelper.writableDatabase
+            assertEquals(5, sql.version)
+            assertEquals(HealthAnswer.NO, migrated.gym().answers().single().answer)
+            assertTrue(PhotoCodec.isStoredJpeg(sql.photoBytes(7), PhotoCodec.maxEdge))
+            assertTrue(PhotoCodec.isStoredJpeg(migrated.progress().thumb(7), PhotoCodec.thumbEdge))
+            assertNull(migrated.progress().goal())
+        } finally { migrated.close() }
     }
 
     @Test fun versionTwoRunningTimerRetainsItsAdjustedDeadlineAndOriginalStart() = runBlocking(kotlinx.coroutines.Dispatchers.IO) {

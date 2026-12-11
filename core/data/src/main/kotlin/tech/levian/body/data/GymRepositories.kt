@@ -103,7 +103,7 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     @Volatile private var previewVariant: SessionVariant? = null
     private fun defaultVariant() = defaultVariant(store.profile().profile?.unpack<OnboardingAnswer.Profile>()?.durationMinutes
         ?: EngineConfig.fullMinutes.first)
-    override val next = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", "Workout", "ExercisePain", "DeloadResponse") {
+    override val next = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", "Workout", "ExercisePain", "DeloadResponse", "ProgressSettings") {
         store.preview(defaultVariant())
     }
     override suspend fun answerDeload(offer: DeloadOffer, accept: Boolean) = store.guardedTransaction(StorageAction.PLAN, false) {
@@ -134,12 +134,15 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     override fun exercise(id: String) = with(store) { dao.exerciseLogs(id).map { rows -> rows.map(SetLog::record) }.recoverReads() }
 
     val storageFailures get() = store.storageFailures
+    private val goals = RoomGoals(store)
+    private val photos = RoomPhotos(store)
     fun container(backup: BackupService) = AppContainer(this, this, this, this, this, timer, this, catalog, backup, PendingUpdates,
-        goals = PendingGoals, photos = PendingGoals, focus = PendingGoals, storageFailures = storageFailures)
+        goals = goals, photos = photos, focus = goals, storageFailures = storageFailures)
 }
 
 suspend fun openGym(context: Context, clock: Clock = Clock.systemDefaultZone()): AppContainer =
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        GymBackup.clearAbandonedStaging(context)
         val repositories = GymRepositories(GymDatabase.open(context), TrainingData.load(context.assets), clock)
         repositories.initializeGear(context)
         @Suppress("DEPRECATION")

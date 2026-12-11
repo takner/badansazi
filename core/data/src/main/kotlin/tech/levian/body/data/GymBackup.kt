@@ -36,9 +36,17 @@ internal class GymBackup(private val context: Context, private val store: GymSto
     }
 
     private var inspected: Pair<String, String>? = null
-    private val work get() = File(context.cacheDir, "manual-backup")
-    // A single workspace across instances. After a killed process the next operation discards its staging files.
-    private companion object { val lock = Mutex() }
+    private val work get() = stagingDirectory(context)
+    companion object {
+        private val lock = Mutex()
+        private fun stagingDirectory(context: Context) = File(context.cacheDir, "manual-backup")
+
+        /** A killed inspect/export may have left plaintext photo staging in the private cache. */
+        suspend fun clearAbandonedStaging(context: Context) = lock.withLock {
+            val directory = stagingDirectory(context)
+            if (directory.exists() && !directory.deleteRecursively()) throw IOException("Cannot clear staging")
+        }
+    }
 
     private suspend fun <T> operation(password: CharArray, failed: (BackupFailure) -> T, run: suspend (File) -> T): T =
         withContext(Dispatchers.IO) {

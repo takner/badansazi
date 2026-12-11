@@ -12,6 +12,7 @@ data class PlanInputs(
     val missedTrainingDate: LocalDate? = null,
     /** Optional apparatus chosen for an exercise when the gym has several of the same type. */
     val selectedEquipment: Map<String, String> = emptyMap(),
+    val focus: Set<Muscle> = emptySet(),
 )
 
 private class Filters(val inputs: PlanInputs, val health: Assessment) {
@@ -66,6 +67,26 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     fun preview(type: SessionType, variant: SessionVariant, inputs: PlanInputs,
         history: List<SessionSummary> = emptyList()): SessionPreview? {
         val filters = openFilters(inputs) ?: return null
+        val plan = basePlan(type, variant, inputs, filters, history)
+        if (inputs.focus.isEmpty() || variant == SessionVariant.SHORT || !filters.health.allowClustersAndLoadIncrease) return plan
+        val cycle = SessionType.entries.map {
+            if (it == type) plan else basePlan(it, SessionVariant.FULL, inputs, filters, emptyList())
+        }
+        return focusedCycle(cycle, inputs.focus, inputs.pain).single { it.type == type }
+    }
+
+    /** Only currently usable cluster slots supply comparable strength series. */
+    fun keyLifts(inputs: PlanInputs): List<LiftSeries> {
+        val filters = openFilters(inputs) ?: return emptyList()
+        return SessionType.entries.mapNotNull { type ->
+            val slot = basePlan(type, SessionVariant.FULL, inputs, filters, emptyList()).slots
+                .firstOrNull { it.order == 0 && it.clusterPattern != null } ?: return@mapNotNull null
+            LiftSeries(slot.exercise.id, slot.equipmentId, slot.exercise.loadType)
+        }.distinct()
+    }
+
+    private fun basePlan(type: SessionType, variant: SessionVariant, inputs: PlanInputs, filters: Filters,
+        history: List<SessionSummary>): SessionPreview {
         val template = templates.getValue(type)
         val short = variant == SessionVariant.SHORT
         val rows = if (short) template.take(EngineConfig.shortSlots) else template
@@ -81,7 +102,11 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
                     PainFollowUpKind.DISCUSS_REPEATED_PAIN_WITH_CLINICIAN else PainFollowUpKind.ASK_IF_STILL_IN_PAIN
                 followUps += PainFollowUp(order, id, kind)
             }
-            val actual = if (exclusion == null) original else alternatives(original, occupied, filters).firstOrNull()
+            val actual = if (exclusion == null) original else {
+                val options = alternatives(original, occupied, filters)
+                (if (order == 0 && inputs.clusters && filters.health.allowClustersAndLoadIncrease)
+                    options.firstOrNull { it.clusterEligible } else null) ?: options.firstOrNull()
+            }
             if (actual == null) {
                 removed += RemovedSlot(order, id, requireNotNull(exclusion))
                 null
@@ -108,7 +133,7 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
 
     fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
         val filters = openFilters(inputs) ?: return emptyList()
-        return alternatives(plan, order, filters)
+        return alternatives(plan, order, filters).filter { replacementSlot(plan, order, it, filters) != null }
     }
 
     private fun alternatives(plan: SessionPreview, order: Int, filters: Filters): List<Exercise> {
@@ -121,7 +146,31 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     fun replacement(plan: SessionPreview, order: Int, id: String, inputs: PlanInputs): PlannedSlot? {
         val filters = openFilters(inputs) ?: return null
         val actual = alternatives(plan, order, filters).find { it.id == id } ?: return null
-        return slot(plan.type, plan.variant, order, actual, filters)
+        return replacementSlot(plan, order, actual, filters)
+    }
+
+    private fun replacementSlot(plan: SessionPreview, order: Int, actual: Exercise, filters: Filters): PlannedSlot? {
+        val replacement = slot(plan.type, plan.variant, order, actual, filters)
+        val inputs = filters.inputs
+        if (plan.deload != null || inputs.focus.isEmpty() || plan.variant == SessionVariant.SHORT || !filters.health.allowClustersAndLoadIncrease)
+            return replacement
+        val original = plan.slots.single { it.order == order }
+        val sameMuscle = actual.primaryMuscle == original.exercise.primaryMuscle
+        val canCarry = sameMuscle && original.clusterPattern == null && replacement.clusterPattern == null &&
+            actual.primaryMuscle in inputs.focus && (inputs.pain[actual.id]?.status ?: PainStatus.ACTIVE) == PainStatus.ACTIVE
+        val desired = if (canCarry) original.plannedSets else replacement.plannedSets
+        val others = plan.slots.filter { it.order != order }
+        // A live swap must respect the donor's reduced slot and all work already prescribed elsewhere.
+        val weeklyRoom = if (sameMuscle) original.plannedSets else {
+            val elsewhere = SessionType.entries.filter { it != plan.type }.flatMap {
+                preview(it, SessionVariant.FULL, inputs)?.slots.orEmpty()
+            }
+            EngineConfig.maxWeeklyMuscleSets - (elsewhere + others)
+                .filter { it.exercise.primaryMuscle == actual.primaryMuscle }.sumOf { it.plannedSets }
+        }
+        val allowed = minOf(desired, weeklyRoom, EngineConfig.maxSessionSets - others.sumOf { it.plannedSets })
+        if (allowed < 1 || replacement.clusterPattern != null && allowed < replacement.plannedSets) return null
+        return replacement.copy(plannedSets = allowed)
     }
 
     private fun slot(type: SessionType, variant: SessionVariant, order: Int, actual: Exercise, filters: Filters): PlannedSlot {

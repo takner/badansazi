@@ -48,8 +48,18 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         true
     }
 
-    fun <T> observe(vararg tables: String, read: () -> T): Flow<T> =
-        db.invalidationTracker.createFlow(*tables).map { transaction(read) }.recoverReads().distinctUntilChanged()
+    fun <T> observe(vararg tables: String, daily: Boolean = false, read: () -> T): Flow<T> {
+        val changes = db.invalidationTracker.createFlow(*tables)
+        val snapshots = if (daily) changes.combine(flow {
+            while (true) {
+                emit(Unit)
+                val now = clock.instant()
+                val midnight = now.atZone(clock.zone).toLocalDate().plusDays(1).atStartOfDay(clock.zone).toInstant()
+                kotlinx.coroutines.delay(java.time.Duration.between(now, midnight).toMillis().coerceAtLeast(1))
+            }
+        }) { _, _ -> transaction(read) } else changes.map { transaction(read) }
+        return snapshots.recoverReads().distinctUntilChanged()
+    }
 
     fun profile() = dao.profile() ?: ProfileRow()
     fun screening(): HealthScreening {
@@ -98,7 +108,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     fun inputs(): PlanInputs {
         val style = profile().trainingStyle?.unpack<OnboardingAnswer.TrainingStyle>()
-        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, style?.clusters ?: true, painStates())
+        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, style?.clusters ?: true, painStates(), focus = settings().muscles.unpack())
     }
     fun summary(row: Workout) = execution(row, dao.sets(row.id), dao.pain(row.id))
 
@@ -125,8 +135,9 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val last = dao.lastCompleted()
         val type = if (last == null) SessionType.UPPER_A else SessionType.entries[(last.ordinal + 1) % SessionType.entries.size]
         val inputs = inputs()
-        val preview = planner.preview(type, variant, inputs) ?: return null
         val cycle = deload()
+        val planInputs = if (cycle.active == null) inputs else inputs.copy(focus = emptySet())
+        val preview = planner.preview(type, variant, planInputs) ?: return null
         val plan = preview.copy(slots = preview.slots.map { adjusted(it, cycle.active) },
             deloadOffer = cycle.offer, deload = cycle.active)
         return plan.copy(warmup = warmup(plan, inputs))

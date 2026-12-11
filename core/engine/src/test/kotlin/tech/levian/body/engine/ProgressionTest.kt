@@ -37,6 +37,28 @@ class ProgressionTest {
         assertEquals(reps, target.reps)
     }
 
+    @Test fun goalStrengthUsesFourCompleteClustersAtOneLoadOnTheSelectedStation() {
+        val slot = slot("key", cluster = true)
+        val good = session(slot, 55000)
+        val heavy = session(slot, 80000)
+        val history = listOf(good, session(slot.copy(equipmentId = "other"), 95000),
+            session(slot.copy(exercise = slot.exercise.copy(loadType = LoadType.PER_HAND)), 95000),
+            session(slot.copy(exercise = slot.exercise.copy(id = "other")), 95000),
+            heavy.copy(records = heavy.records.drop(1)),
+            heavy.copy(records = heavy.records.mapIndexed { i, set -> if (i == 0) set.copy(reps = listOf(2, 2, 1)) else set }),
+            heavy.copy(records = heavy.records.mapIndexed { i, set -> if (i == 0) set.copy(loadGrams = 45000) else set }),
+            heavy.copy(status = SessionStatus.INCOMPLETE))
+        val series = LiftSeries("key", slot.equipmentId, slot.exercise.loadType)
+        val goal = Goal(GoalDirection.GAIN, null, null, null, null, mapOf("key" to Span(50000, 60000)), now)
+        val report = goalReport(goal, emptyList(), history, listOf(series), now, java.time.ZoneOffset.UTC, true)
+        val lift = report.lifts.single()
+        assertEquals(1, lift.samples)
+        assertEquals(55000, lift.current)
+        assertEquals(good.endedAt, lift.measuredAt)
+        assertEquals(50, report.overallPercent)
+        assertNull(goalReport(goal, emptyList(), history, emptyList(), now, java.time.ZoneOffset.UTC, true).overallPercent)
+    }
+
     @Test fun exampleA_requiresTwoConsecutiveComparableSuccesses() {
         val lift = slot("lat_pulldown")
         val history = two(lift, 50000)

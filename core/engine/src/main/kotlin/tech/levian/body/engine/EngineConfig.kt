@@ -5,6 +5,19 @@ import tech.levian.body.model.SetRating
 
 /** Initial P1 prescription values. Rep ranges specific to an exercise live with its catalog row. */
 object EngineConfig {
+    const val priorityExtraSets = 2
+    const val maxPriorityMuscles = 2
+    const val maxWeeklyMuscleSets = 16
+    const val maxSessionSets = 24
+    const val minWeighIns = 3
+    const val weighInDays = 7L
+    const val weightToleranceGrams = 1000
+    const val circumferenceToleranceMm = 10
+    const val weightShare = 0.4
+    const val waistShare = 0.2
+    const val strengthShare = 0.4
+    const val comparisonDays = 28
+    val comparisonDayRange = 14..42
     const val barGrams = 20000
     const val freeWeightStepGrams = 2500
     const val machineStepGrams = 5000

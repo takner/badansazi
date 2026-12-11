@@ -20,6 +20,7 @@ import tech.levian.body.model.*
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class GymBackupTest {
     private val context = RuntimeEnvironment.getApplication()
     private val clock = Clock.fixed(Instant.parse("2025-05-01T10:00:00Z"), ZoneOffset.UTC)
@@ -61,14 +62,10 @@ class GymBackupTest {
     }
     private suspend fun active() = requireNotNull(gym.active.first())
 
-    private suspend fun photo(parts: Int) = db.withTransaction {
-        val sql = db.openHelper.writableDatabase
-        sql.execSQL("INSERT INTO Photo VALUES(11,?,'FRONT','synthetic.jpg',NULL)", arrayOf(clock.instant().toString()))
-        val random = java.util.Random(123L)
-        repeat(parts) { i ->
-            val data = ByteArray(if (i == parts - 1) 321 else photoPartSize).also(random::nextBytes)
-            sql.execSQL("INSERT INTO PhotoPart VALUES(11,?,?)", arrayOf<Any>(i, data))
-        }
+    private suspend fun photo() {
+        val jpeg = requireNotNull(javaClass.getResourceAsStream("/fixtures/rotated-camera.jpg")).use { it.readBytes() }
+        val photos = gym.container(backup).photos
+        assertEquals(SaveResult.SAVED, photos.save(jpeg, PhotoPose.FRONT, null))
     }
 
     private suspend fun export(photos: Boolean = false): BackupInfo {
@@ -115,10 +112,15 @@ class GymBackupTest {
         assertEquals(LogResult.Saved(logged), gym.logClusterPart(logged, 22_500, 2))
         val session = active()
         val timer = gym.timer.state.first()
-        photo(4)
+        val app = gym.container(backup)
+        app.goals.save(GoalDraft(GoalDirection.GAIN, arm = Span(320, 340)), false)
+        app.goals.addMeasurement(MeasureKind.ARM, 331, clock.instant())
+        app.focus.setFocus(setOf(Muscle.BACK))
+        photo()
         val info = export(true)
         assertEquals(1, info.setCount) // One finished cluster across both sessions, alongside skips, warm-ups and a partial.
         assertEquals(2, info.sessionCount)
+        assertTrue(info.photosIncluded)
         assertEquals(1, info.photoCount)
         val expected = contents()
         db.close()
@@ -226,7 +228,7 @@ class GymBackupTest {
             }
         }
         suspend fun verify() {
-            assertEquals(original + ("DeloadResponse" to emptyList()), contents())
+            assertEquals(original + (backupTables - original.keys).associateWith { emptyList<List<String>>() }, contents())
             val completed = gym.sessions.first().single()
             assertEquals(SessionStatus.COMPLETED, completed.status)
             assertTrue(completed.doneWorkSets > 0)
@@ -264,6 +266,17 @@ class GymBackupTest {
             assertEquals(HealthAnswer.UNKNOWN, gym.screening.first().answers.currentPain)
             assertEquals(22_500, gym.loadStep("fixture", 20_000, true))
         }
+    }
+
+    @Test fun schemaFourBackupWithCameraMetadataRestoresSanitizedPhotoAndThumbnail() = runBlocking {
+        bytes = javaClass.getResourceAsStream("/fixtures/v4-photo.bsbak")!!.use { it.readBytes() }
+        val info = (backup.inspect(uri.toString(), password) as InspectResult.Valid).info
+        assertEquals(4, info.schemaVersion)
+        assertTrue(info.photosIncluded)
+        assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
+        val photos = gym.container(backup).photos
+        assertTrue(PhotoCodec.isStoredJpeg(photos.full(2), PhotoCodec.maxEdge))
+        assertTrue(PhotoCodec.isStoredJpeg(photos.thumbnail(2), PhotoCodec.thumbEdge))
     }
 
     private fun rewriteArchive(change: (String, ByteArray) -> ByteArray) {
@@ -329,7 +342,7 @@ class GymBackupTest {
 
     @Test fun noSpaceDuringReplacementRollsBackAndTheSamePreviewCanBeRetried() = runBlocking {
         start()
-        photo(24)
+        repeat(12) { photo() }
         val info = export(true)
         db.close()
         context.deleteDatabase(name)
@@ -366,8 +379,9 @@ class GymBackupTest {
         assertEquals(BackupResult.Failed(BackupFailure.NO_SPACE), failing.export(uri.toString(), password, true))
         assertTrue(deleted)
         assertTrue(backup.reminderDue.first())
-        photo(2)
+        photo()
         val info = export(false)
+        assertFalse(info.photosIncluded)
         assertEquals(0, info.photoCount)
         assertFalse(backup.reminderDue.first())
         assertEquals(InspectResult.Valid(info), backup.inspect(uri.toString(), password))

@@ -6,8 +6,26 @@ val checkNetworkIsolation = tasks.register("checkNetworkIsolation") {
         exclude("**/build/**", "**/src/test*/**", "**/src/androidTest*/**", "**/src/*Test/**")
         exclude("app/src/main/kotlin/tech/levian/body/platform/update/**")
     }
-    inputs.files(sources)
+    val updater = rootProject.fileTree(rootDir) {
+        include("**/src/**/platform/update/**/*.kt", "**/src/**/platform/update/**/*.java")
+        exclude("**/src/test*/**", "**/src/androidTest*/**", "**/build/**")
+    }
+    inputs.files(sources, updater)
     doLast {
+        val updatePackage = "tech.levian.body.platform.update"
+        val allowed = setOf("contract.UpdateService", "model.UpdateCheck", "model.UpdateInfo", "model.InstallPermission",
+            "model.InstallerResult", "model.DownloadResult", "model.UpdateFailure").map { "tech.levian.body.$it" }.toSet()
+        val projectReference = Regex("""\btech\s*\.\s*levian\s*\.\s*body(?:\s*\.\s*(?:\w+|\*))*""")
+        updater.forEach { file ->
+            val source = file.readText().replace(Regex("""/\*[\s\S]*?\*/"""), "").replace("`", "")
+            check(Regex("""(?m)^\s*package\s+tech\.levian\.body\.platform\.update\s*;?\s*$""").containsMatchIn(source))
+            for (match in projectReference.findAll(source)) {
+                val ref = match.value.filterNot(Char::isWhitespace)
+                check(ref == updatePackage || ref.startsWith("$updatePackage.") || allowed.any { ref == it || ref.startsWith("$it.") }) {
+                    "Updater references a non-update project API in ${file.name}: $ref"
+                }
+            }
+        }
         val network = Regex(
             """\b(?:(?:DownloadManager|WebView|HttpURLConnection|OkHttpClient|CronetEngine)\b|""" +
             """(?:openConnection|openStream|openSocket)\s*\(|java\.net\.(?!(?:URI|URLEncoder|URLDecoder)\b)|javax\.net\.|java\.nio\.channels\.(?:\*|\w*SocketChannel|DatagramChannel)|""" +
