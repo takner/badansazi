@@ -90,11 +90,11 @@ Do not add server or Traefik configuration.
 
 | ID | Task | PRD | Needs | Status |
 |---|---|---|---|---|
-| C1 | Progression engine: next-load suggestions, repeated drops, deload | PRG | A4 | doing |
-| D1 | C1 on schema 4, then contracts and fakes for goal, photos, focus | GOL, PHO, PLN-06, CONTRACTS 0.2 | C1 | doing |
-| D2 | Goal report, measurements, photo storage, muscle focus in the plan | GOL, PHO, PLN-06, 9.5, 9.8 | D1 | todo |
-| E1 | Texts and choices for suggestions, goal screens, measurements | PRG, GOL | D1 | todo |
-| E2 | Camera with ghost overlay, gallery, comparison, focus choice | PHO | D1 | todo |
+| C1 | Progression engine: next-load suggestions, repeated drops, deload | PRG | A4 | done |
+| D1 | C1 on schema 4, then contracts and fakes for goal, photos, focus | GOL, PHO, PLN-06, CONTRACTS 0.2 | C1 | done |
+| D2 | Goal report, measurements, photo storage, muscle focus in the plan | GOL, PHO, PLN-06, 9.5, 9.8 | D1 | doing |
+| E1 | Texts and choices for suggestions, goal screens, measurements | PRG, GOL | D1 | doing |
+| E2 | Camera with ghost overlay, gallery, comparison, focus choice | PHO | D1 | doing |
 | L3 | Upgrade test from 0.1 and signed release 0.2 | UPD-04 | D2, E1, E2 | todo |
 
 Version 0.1 was delivered to the owner on 2026-12-11 (tag `v0.1`, database schema 3). From now on
