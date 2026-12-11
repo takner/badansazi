@@ -21,6 +21,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         restDelivery.checkNotifications()
+        lifecycleScope.launch {
+            val gym = (application as GymApplication).dependencies.await()
+            (gym.reminders as tech.levian.body.data.ReminderDelivery).refreshPermission()
+        }
     }
     override fun onStop() {
         restDelivery.setVisible(false)
@@ -29,6 +33,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        (application as GymApplication).trainingReminders.observe(lifecycleScope)
         if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         setContent { FoundationHost { dependencies -> AppRoot(dependencies) } }

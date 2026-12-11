@@ -14,7 +14,8 @@ fun FoundationHost(content: @Composable (AppContainer) -> Unit) {
     val alerts = rememberRestAlerts(application)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         real?.let { app ->
-            BuildDependencies(remember(app, alerts) { app.copy(restAlerts = alerts) }, content)
+            val reminders = tech.levian.body.platform.withReminderPermission(app.reminders)
+            BuildDependencies(remember(app, alerts, reminders) { app.copy(restAlerts = alerts, reminders = reminders) }, content)
         }
     }
 }

@@ -1,0 +1,15 @@
+<resources>
+    <string name="gym_reminder">یادآور تمرین</string>
+    <string name="gym_reminder_public">یادآورت آماده است.</string>
+    <string name="gym_reminder_training">امروز روز انتخابی تمرین توست.</string>
+    <string name="gym_reminder_missed">جلسهٔ امروز هنوز ثبت نشده است.</string>
+    <string name="gym_reminder_risk">برای جلسه‌های باقی‌ماندهٔ این هفته زمان کمتری مانده است.</string>
+    <string name="gym_reminder_photo">اگر مایلی، برای مقایسهٔ بعدی عکس بگیر.</string>
+    <string name="gym_reminder_backup">از تمرین‌های ثبت‌شده می‌توانی نسخهٔ پشتیبان بگیری.</string>
+    <string name="gym_reminder_progress">این هفته %1$s جلسه از %2$s جلسه انجام شده و با احتساب امروز %3$s روز تا پایان هفته مانده است.</string>
+    <string name="gym_reminder_next">جلسهٔ بعدی %1$s است.</string>
+    <string name="gym_reminder_debt">برای %1$s، %2$s ست باقی مانده است.</string>
+    <string name="gym_reminder_streak">زنجیرهٔ ثبت‌شده %1$s هفته است و %2$s سپر داری.</string>
+    <string name="gym_reminder_move">انتقال به %1$s</string>
+    <string name="gym_reminder_short">شروع جلسهٔ کوتاه</string>
+</resources>
