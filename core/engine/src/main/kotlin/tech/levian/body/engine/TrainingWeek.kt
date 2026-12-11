@@ -66,7 +66,8 @@ fun trainingWeek(now: ZonedDateTime, since: LocalDate, schedule: OnboardingAnswe
     }
     val reasons = buildList {
         add(when {
-            until != null || required == 0 -> WeekReason.PAUSED
+            until != null -> WeekReason.PAUSED
+            required == 0 -> WeekReason.ON_TRACK
             done >= required -> WeekReason.COMPLETE
             required - done >= left -> WeekReason.AT_RISK
             else -> WeekReason.ON_TRACK

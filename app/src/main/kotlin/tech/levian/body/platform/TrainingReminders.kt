@@ -19,6 +19,7 @@ import tech.levian.body.data.ReminderMessage
 import tech.levian.body.di.GymApplication
 import tech.levian.body.model.*
 
+internal const val ACTIVE_SESSION_ENTRY = "tech.levian.body.ACTIVE_SESSION_ENTRY"
 private const val ALARM = "tech.levian.body.REMINDER_CHECK"
 private const val MOVE = "tech.levian.body.REMINDER_MOVE"
 private const val CHANNEL = "training_reminders"
@@ -139,10 +140,12 @@ class ShortWorkoutActivity : androidx.activity.ComponentActivity() {
             val gym = (application as GymApplication).dependencies.await()
             val date = intent.localDate("date")
             val kind = intent.reminderKind()
-            if (date != null && kind != null)
+            val started = date != null && kind != null &&
                 (gym.reminders as ReminderDelivery).act(date, intent.getIntExtra("done", -1), kind, null)
-            startActivity(Intent(this@ShortWorkoutActivity, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            val home = Intent(this@ShortWorkoutActivity, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            if (started) gym.session.active.first()?.id?.let { home.putExtra(ACTIVE_SESSION_ENTRY, it) }
+            startActivity(home)
             finish()
         }
     }
