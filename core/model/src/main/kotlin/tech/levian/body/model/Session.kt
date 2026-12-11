@@ -65,6 +65,8 @@ data class SessionSummary(
     val startedAt: Instant, val endedAt: Instant, val plannedWorkSets: Int,
     val records: List<SetRecord>, val painEvents: List<PainEvent>,
     val unfinishedCluster: PartialCluster? = null,
+    val plannedSlots: List<PlannedSlot> = emptyList(), val deload: DeloadCause? = null,
+    val dropAnswers: List<DropAnswer> = emptyList(),
 ) {
     val doneWorkSets get() = records.count { !it.position.isWarmup && it.status == SetStatus.DONE }
     val workReps get() = records.filter { !it.position.isWarmup && it.status == SetStatus.DONE }.sumOf { it.reps.sum() }

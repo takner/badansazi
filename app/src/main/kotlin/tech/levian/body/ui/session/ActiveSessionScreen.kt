@@ -715,6 +715,22 @@ fun ActiveSessionScreen(
                             equipmentName = { type -> equipment.firstOrNull { it.type == type }?.nameFa ?: type },
                         )
 
+                        target?.dropQuestion?.let { question ->
+                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                Text(stringResource(R.string.drop_prompt))
+                                for (choice in DropChoice.entries) {
+                                    val keep = choice == DropChoice.KEEP
+                                    val option = if (keep) question.keep else question.lighter
+                                    androidx.compose.material3.OutlinedButton(onClick = {
+                                        scope.launch { handleLogResult(dependencies.session.answerDrop(renderedPosition, question, choice)) }
+                                    }) {
+                                        Text(stringResource(if (keep) R.string.drop_keep else R.string.drop_lighter,
+                                            formatPersianInt(option.sets)))
+                                    }
+                                }
+                            }
+                        }
+
                         // Cluster progress strip when in a cluster set (SES-07)
                         if (renderedPosition.clusterPart != null && slot.clusterPattern != null) {
                             ClusterPartsStrip(

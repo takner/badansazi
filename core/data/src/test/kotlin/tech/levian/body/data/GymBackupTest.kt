@@ -138,6 +138,57 @@ class GymBackupTest {
         assertEquals(LogResult.Saved(logged), gym.undo(logged))
     }
 
+    @Test fun fatigueOfferRequiresConsentAndRestoresItsSavedAnswer() = runBlocking {
+        start()
+        gym.finish()
+        gym.save(OnboardingAnswer.TrainingStyle(true, false))
+        val plan = requireNotNull(gym.preview(SessionVariant.SHORT))
+        // Four comparable completed sessions. In the last one all three exercises regress.
+        db.withTransaction {
+            for (days in 4 downTo 1) {
+                val time = clock.instant().minus(Duration.ofDays(days.toLong())).toString()
+                val id = db.gym().insert(Workout(startedAt = time, endedAt = time, type = plan.type,
+                    variant = plan.variant, status = SessionStatus.COMPLETED, plan = plan.pack(),
+                    plannedWorkSets = plan.slots.sumOf { it.plannedSets }))
+                for (slot in plan.slots) repeat(slot.plannedSets) { index ->
+                    val point = SetPosition(id, slot.order, false, index, null)
+                    db.gym().insert(SetLog(sessionId = id, token = point.pack(), exerciseId = slot.exercise.id,
+                        equipmentId = slot.equipmentId, loadType = slot.exercise.loadType, loadGrams = 40000,
+                        reps = listOf(if (days == 1) 8 else 10).pack(), rating = SetRating.HARD,
+                        estimatedRir = 1, status = SetStatus.DONE, loggedAt = time))
+                }
+            }
+        }
+        val preview = requireNotNull(gym.preview(SessionVariant.FULL))
+        assertNull(preview.deload)
+        val offer = requireNotNull(preview.deloadOffer)
+        assertEquals(DeloadCause.HARD_SETS_AND_REGRESSIONS, offer.cause)
+        assertFalse(gym.answerDeload(offer.copy(afterSessionId = -1), true))
+        val before = export()
+        val withoutAnswer = bytes
+        assertTrue(gym.answerDeload(offer, false))
+        assertNull(gym.preview(SessionVariant.FULL)!!.deloadOffer)
+        assertNull(gym.preview(SessionVariant.FULL)!!.deload)
+        assertFalse(gym.answerDeload(offer, true))
+
+        bytes = withoutAnswer
+        assertEquals(InspectResult.Valid(before), backup.inspect(uri.toString(), password))
+        assertEquals(RestoreResult.Restored(before), backup.restore(uri.toString(), password))
+        assertTrue(gym.answerDeload(offer, true))
+        val info = export()
+        db.close()
+        context.deleteDatabase(name)
+        open()
+        assertEquals(InspectResult.Valid(info), backup.inspect(uri.toString(), password))
+        assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
+        val lighter = gym.preview(SessionVariant.FULL)!!
+        assertEquals(offer.cause, lighter.deload)
+        assertNull(lighter.deloadOffer)
+        assertTrue(lighter.slots.all { it.plannedSets == 2 })
+        assertTrue(gym.start(SessionVariant.FULL, emptyMap()) is StartResult.Started)
+        assertEquals(lighter, active().preview)
+    }
+
     @Test fun wrongPasswordTruncationAndChangedBytesPreserveEveryRow() = runBlocking {
         start()
         export()
@@ -156,6 +207,47 @@ class GymBackupTest {
         reject(BackupFailure.CORRUPT, password)
         bytes = original.copyOf().also { it[20] = (it[20].toInt() xor 1).toByte() }
         reject(BackupFailure.CORRUPT, password)
+    }
+
+    @Test fun shippedDatabaseAndBackupPreserveEveryVersionThreeRow() = runBlocking {
+        db.close()
+        val file = context.getDatabasePath(name)
+        context.deleteDatabase(name)
+        javaClass.getResourceAsStream("/fixtures/shipped-v01.db")!!.use { input ->
+            file.outputStream().use(input::copyTo)
+        }
+        val original = android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { old ->
+            assertEquals(3, old.version)
+            versionTwoTables.associateWith { table ->
+                old.rawQuery("SELECT * FROM `$table` ORDER BY rowid", null).use { rows ->
+                    buildList { while (rows.moveToNext()) add(rows.columnNames.indices.map(rows::getString)) }
+                }
+            }
+        }
+        suspend fun verify() {
+            assertEquals(original + ("DeloadResponse" to emptyList()), contents())
+            val completed = gym.sessions.first().single()
+            assertEquals(SessionStatus.COMPLETED, completed.status)
+            assertTrue(completed.doneWorkSets > 0)
+            assertEquals(BodyArea.WRIST, completed.painEvents.single().area)
+            assertEquals(setOf(BioTag.OVERHEAD), gym.screening.first().limits.single().tags)
+            assertEquals(7_500, active().records.single().loadGrams)
+            assertTrue(gym.timer.state.first() is TimerState.Running)
+        }
+        open()
+        verify()
+        db.close()
+        context.deleteDatabase(name)
+        open()
+        bytes = javaClass.getResourceAsStream("/fixtures/shipped-v01.bsbak")!!.use { it.readBytes() }
+        val info = (backup.inspect(uri.toString(), password) as InspectResult.Valid).info
+        assertEquals(3, info.schemaVersion)
+        assertEquals(1, info.appVersionCode)
+        assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
+        db.close()
+        open()
+        verify()
     }
 
     private fun fixture(version: Int) = javaClass.getResourceAsStream("/fixtures/v$version.bsbak")!!.use { it.readBytes() }

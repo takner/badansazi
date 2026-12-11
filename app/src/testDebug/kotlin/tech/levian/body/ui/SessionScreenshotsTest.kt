@@ -3,6 +3,8 @@ package tech.levian.body.ui
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.time.Clock
@@ -129,6 +131,56 @@ class SessionScreenshotsTest {
         val container = fakeApp(FakeScenario.INTERRUPTED_SESSION, fixedClock)
         compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-home-resume-light-412x915.png")
+    }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun progressionDropChoiceDark130() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        seedNormalSet(base)
+        val active = runBlocking { requireNotNull(base.session.active.first()) }
+        val question = DropQuestion(DropOption(12_500, 8, 3), DropOption(10_000, 8, 2))
+        var chosen: DropChoice? = null
+        val controller = object : tech.levian.body.contract.SessionController by base.session {
+            override val active = kotlinx.coroutines.flow.flowOf(active.copy(target = active.target!!.copy(
+                dropQuestion = question, reason = Reason(ReasonCode.REPEATED_MISS))))
+            override suspend fun answerDrop(at: SetPosition, question: DropQuestion, choice: DropChoice): LogResult {
+                chosen = choice
+                return LogResult.Saved(at)
+            }
+        }
+        val container = base.copy(session = controller)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        val button = compose.onNodeWithText("بار سبک‌تر و ۲ ست")
+        button.performScrollTo()
+        compose.onRoot().captureRoboImage("src/test/screenshots/d1-drop-dark-130.png")
+        button.performClick()
+        org.junit.Assert.assertEquals(DropChoice.LIGHTER, chosen)
+    }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun progressionDeloadChoiceLight130() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val raw = runBlocking { requireNotNull(base.plan.next.first()) }
+        val offer = DeloadOffer(1, DeloadCause.HARD_SETS_AND_REGRESSIONS)
+        val state = kotlinx.coroutines.flow.MutableStateFlow(raw.copy(deloadOffer = offer))
+        val plan = object : tech.levian.body.contract.PlanRepository by base.plan {
+            override val next = state
+            override suspend fun preview(variant: SessionVariant) = state.value
+            override suspend fun answerDeload(offer: DeloadOffer, accept: Boolean): Boolean {
+                org.junit.Assert.assertEquals(state.value.deloadOffer, offer)
+                state.value = raw.copy(deload = offer.cause.takeIf { accept })
+                return true
+            }
+        }
+        val container = base.copy(plan = plan)
+        compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }) }
+        compose.onNodeWithTag("home_preview_button").performClick()
+        compose.onRoot().captureRoboImage("src/test/screenshots/d1-deload-light-130.png")
+        compose.onNodeWithText("چرخهٔ سبک را شروع کن").performClick()
+        org.junit.Assert.assertEquals(offer.cause, state.value.deload)
     }
 
     // --- Session Preview ---

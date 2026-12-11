@@ -69,8 +69,15 @@ internal data class PainRow(
     fun event() = PainEvent(token.unpack(), exerciseId, area, noteFa, java.time.Instant.parse(createdAt))
 }
 
+@Entity(foreignKeys = [ForeignKey(entity = Workout::class, parentColumns = ["id"],
+    childColumns = ["afterSessionId"], onDelete = ForeignKey.CASCADE)])
+internal data class DeloadResponse(@PrimaryKey val afterSessionId: Long, val cause: DeloadCause, val accepted: Boolean)
+
 @Dao
 internal interface GymDao {
+    @Insert fun insert(row: DeloadResponse)
+    @Query("SELECT * FROM DeloadResponse ORDER BY afterSessionId DESC LIMIT 1") fun latestDeloadResponse(): DeloadResponse?
+    @Query("SELECT * FROM Workout WHERE status='COMPLETED' ORDER BY id DESC") fun completed(): List<Workout>
     @Query("SELECT COUNT(*) FROM Workout WHERE endedAt IS NOT NULL") fun closedCount(): Int
     @Query("SELECT * FROM BackupLog WHERE id=1") fun backupLog(): BackupLog?
     @Upsert fun put(log: BackupLog)
@@ -108,18 +115,24 @@ internal interface GymDao {
     @Query("SELECT * FROM SetLog WHERE sessionId=:id ORDER BY id") fun sets(id: Long): List<SetLog>
     @Query("SELECT * FROM SetLog WHERE id=:id") fun record(id: Long): SetLog?
     @Query("SELECT * FROM SetLog WHERE exerciseId=:exercise ORDER BY id DESC") fun exerciseLogs(exercise: String): Flow<List<SetLog>>
-    @Query("SELECT SetLog.* FROM SetLog JOIN Workout ON Workout.id=SetLog.sessionId WHERE exerciseId=:exercise AND endedAt IS NOT NULL AND SetLog.status='DONE'")
+    @Query("SELECT SetLog.* FROM SetLog JOIN Workout ON Workout.id=SetLog.sessionId WHERE exerciseId=:exercise AND endedAt IS NOT NULL")
     fun closedExerciseSets(exercise: String): List<SetLog>
+    @Query("""SELECT * FROM Workout WHERE endedAt IS NOT NULL AND
+        (id IN (SELECT sessionId FROM SetLog WHERE exerciseId=:exercise)
+         OR id IN (SELECT sessionId FROM PainRow WHERE exerciseId=:exercise))""")
+    fun closedExerciseWorkouts(exercise: String): List<Workout>
+    @Query("SELECT * FROM PainRow WHERE exerciseId=:exercise")
+    fun exercisePain(exercise: String): List<PainRow>
     @Insert fun insert(row: PainRow)
     @Query("SELECT * FROM PainRow WHERE sessionId=:id ORDER BY id") fun pain(id: Long): List<PainRow>
 }
 
 @Database(entities = [ProfileRow::class, ScreeningRow::class, AnswerRow::class, LimitRow::class, EquipmentRow::class, ExercisePain::class,
-    Workout::class, ActiveCursor::class, LogReceipt::class, SetLog::class, PainRow::class, BackupLog::class, Photo::class, PhotoPart::class], version = GYM_VERSION, exportSchema = true)
+    Workout::class, ActiveCursor::class, LogReceipt::class, SetLog::class, PainRow::class, BackupLog::class, Photo::class, PhotoPart::class, DeloadResponse::class], version = GYM_VERSION, exportSchema = true)
 internal abstract class GymDatabase : RoomDatabase() {
     abstract fun gym(): GymDao
     companion object {
         fun open(context: Context, name: String = "gym.db") =
-            Room.databaseBuilder(context.applicationContext, GymDatabase::class.java, name).addMigrations(fromVersionOne, fromVersionTwo).build()
+            Room.databaseBuilder(context.applicationContext, GymDatabase::class.java, name).addMigrations(fromVersionOne, fromVersionTwo, fromVersionThree).build()
     }
 }

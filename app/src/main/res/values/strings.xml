@@ -639,4 +639,25 @@
     <string name="update_fail_unavailable">به‌روزرسانی خودکار در حال حاضر در دسترس نیست.</string>
     <string name="update_fail_invalid_apk">فایل نصب دریافت‌شده معتبر نیست یا با نسخهٔ فعلی همخوانی ندارد.</string>
     <string name="update_fail_incompatible_sdk">این نسخه به اندروید جدیدتری نیاز دارد و روی گوشی تو قابل نصب نیست.</string>
+    <string name="reason_progress_step">در دو جلسه به هدف رسیدی؛ یک پله وزنه بیشتر پیشنهاد می‌شود.</string>
+    <string name="reason_build_reps">با همین وزنه، برای تکرار بعدی تلاش کن.</string>
+    <string name="reason_large_step">پلهٔ بعدی وزنه بزرگ است؛ فعلاً تکرار را بیشتر کن.</string>
+    <string name="reason_hold_load">برای این ست همان وزنه را نگه دار.</string>
+    <string name="reason_assessment_hold">تا روشن شدن وضعیت سلامت، وزنه را بیشتر نکن.</string>
+    <string name="reason_absence_return">بعد از وقفه، با بار سبک‌تر شروع کن.</string>
+    <string name="reason_bodyweight_minimum">بعد از وقفه به کمترین بار رسیدی؛ می‌توانی تکرار کمتری انجام دهی.</string>
+    <string name="reason_repeated_miss">در دو جلسه به هدف تکرار نرسیدی.</string>
+    <string name="reason_keep_chosen">انتخاب کردی همین وزنه را نگه داری.</string>
+    <string name="reason_lighter_chosen">برای این حرکت ست‌های کمتر و بار سبک‌تر را انتخاب کردی.</string>
+    <string name="reason_deload">در این چرخه، بار و تعداد ست‌ها کمتر است.</string>
+    <string name="reason_resume_load">چرخهٔ سبک تمام شد؛ بار پیش از آن پیشنهاد می‌شود.</string>
+    <string name="reason_cluster_in_progress">این بخش را با وزنهٔ بخش قبلی خوشه ادامه بده.</string>
+    <string name="drop_prompt">خسته‌ای یا شرایط تمرین تغییر کرده؟ برای این حرکت انتخاب کن.</string>
+    <string name="drop_keep">همین وزنه و %1$s ست</string>
+    <string name="drop_lighter">بار سبک‌تر و %1$s ست</string>
+    <string name="deload_hard">در جلسه‌های اخیر چند حرکت افت کرده‌اند. یک چرخه با بار و ست کمتر انجام می‌دهی؟</string>
+    <string name="deload_weeks">چند هفته تمرین کرده‌ای. یک چرخه با بار و ست کمتر انجام می‌دهی؟</string>
+    <string name="deload_accept">چرخهٔ سبک را شروع کن</string>
+    <string name="deload_decline">با برنامهٔ معمول ادامه بده</string>
+    <string name="choice_failed">انتخابت ذخیره نشد. دوباره تلاش کن.</string>
 </resources>

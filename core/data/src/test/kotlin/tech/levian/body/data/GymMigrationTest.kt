@@ -73,6 +73,7 @@ class GymMigrationTest {
             assertEquals(HealthAnswer.UNKNOWN, persisted.answer)
             assertEquals("2025-01-01T00:00:00Z", persisted.updatedAt)
             assertNull(migrated.gym().backupLog())
+            assertNull(migrated.gym().latestDeloadResponse())
             sql.query("SELECT name FROM sqlite_master WHERE type='table'").use { c ->
                 val tables = buildSet { while (c.moveToNext()) add(c.getString(0)) }
                 assertEquals(backupTables.toSet(), tables - setOf("android_metadata", "sqlite_sequence", "room_master_table"))

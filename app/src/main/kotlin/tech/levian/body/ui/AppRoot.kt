@@ -323,6 +323,12 @@ private fun AppRootContent(
                                         previewSwapTarget = slot to subs
                                     }
                                 },
+                                onAnswerDeload = { offer, accept ->
+                                    scope.launch {
+                                        previewErrorRes = if (dependencies.plan.answerDeload(offer, accept)) null else R.string.choice_failed
+                                        previewModel = dependencies.plan.preview(currentScreen.variant)
+                                    }
+                                },
                                 onAnswerStillInPain = { exerciseId, yes ->
                                     scope.launch {
                                         dependencies.plan.answerStillInPain(exerciseId, yes)

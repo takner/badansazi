@@ -149,14 +149,26 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         return plan.slots.firstOrNull()?.let { warmup(it, filters, history) }
     }
 
+    fun warmupForLoad(plan: SessionPreview, inputs: PlanInputs, grams: Int?): WarmupPlan? {
+        val filters = openFilters(inputs) ?: return null
+        val slot = plan.slots.firstOrNull() ?: return null
+        if (!canPerform(slot, inputs)) return null
+        return ramp(slot, filters, grams)
+    }
+
     private fun warmup(slot: PlannedSlot, filters: Filters, history: List<SessionSummary>): WarmupPlan? {
         val exercise = byId[slot.exercise.id] ?: return null
         if (exercise != slot.exercise || filters.exclude(exercise) != null) return null
         if (slot.clusterPattern != null && (!filters.inputs.clusters || !filters.health.allowClustersAndLoadIncrease)) return null
         val gear = filters.equipment(exercise)?.takeIf { it.id == slot.equipmentId } ?: return null
         val working = workTarget(slot, 0, slot.clusterPattern?.let { 0 }, history, gear, filters.inputs.pain[exercise.id])
+        return ramp(slot, filters, working?.loadGrams)
+    }
+
+    private fun ramp(slot: PlannedSlot, filters: Filters, grams: Int?): WarmupPlan? {
+        val gear = filters.inputs.equipment.singleOrNull { it.id == slot.equipmentId } ?: return null
         val activities = warmupMovements.filter { filters.exclude(it.id, it.tags, it.equipment) == null }.map { it.activity }
-        return WarmupPlan(slot, activities, EngineConfig.cardioMinutes, rampTargets(exercise, working?.loadGrams, gear))
+        return WarmupPlan(slot, activities, EngineConfig.cardioMinutes, rampTargets(slot.exercise, grams, gear))
     }
 }
 
