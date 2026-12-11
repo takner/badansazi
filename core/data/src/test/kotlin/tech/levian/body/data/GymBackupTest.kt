@@ -140,6 +140,35 @@ class GymBackupTest {
         assertEquals(LogResult.Saved(logged), gym.undo(logged))
     }
 
+    @Test fun schemaSixRestoresFoodOverridesLogsPausesMovesAndOptInSettings() = runBlocking {
+        start()
+        gym.finish()
+        val nextClock = Clock.offset(clock, Duration.ofDays(7))
+        val store = GymStore(db, TrainingData.load(context.assets), nextClock)
+        val food = RoomFood(store)
+        val reminders = RoomWeek(store) { true }
+        val date = LocalDate.now(nextClock)
+        val profile = FoodProfile(LocalTime.NOON, LocalTime.of(21, 0), listOf(LocalTime.NOON, LocalTime.of(20, 0)),
+            LocalTime.of(7, 0), emptySet(), emptySet(), null, false, null, null, null)
+        assertEquals(SaveResult.SAVED, food.save(profile))
+        assertEquals(SaveResult.SAVED, food.choose(DayChoice.KeepPlan,date))
+        val dish = food.today.first()!!.meals.first().alternatives.first()
+        assertEquals(SaveResult.SAVED, food.replace(0,dish.id,date))
+        assertEquals(SaveResult.SAVED, food.addLog(date,0,dish.id,null))
+        assertEquals(SaveResult.SAVED, reminders.save(ReminderSettings(setOf(ReminderKind.TRAINING_DAY),LocalTime.of(9,0))))
+        assertNotNull(reminders.claim())
+        assertEquals(SaveResult.SAVED, reminders.moveSession(date.plusDays(1)))
+        assertEquals(SaveResult.SAVED, reminders.addPause(PauseDraft(PauseKind.TRAVEL,date.plusDays(3),date.plusDays(4))))
+        val info = export()
+        val expected = contents()
+        db.close()
+        context.deleteDatabase(name)
+        open()
+        assertEquals(InspectResult.Valid(info),backup.inspect(uri.toString(),password))
+        assertEquals(RestoreResult.Restored(info),backup.restore(uri.toString(),password))
+        assertEquals(expected,contents())
+    }
+
     @Test fun fatigueOfferRequiresConsentAndRestoresItsSavedAnswer() = runBlocking {
         start()
         gym.finish()
@@ -211,19 +240,25 @@ class GymBackupTest {
         reject(BackupFailure.CORRUPT, password)
     }
 
-    @Test fun shippedDatabaseAndBackupPreserveEveryVersionThreeRow() = runBlocking {
+    @Test fun shippedVersionOneOpensAndRestores() = shippedFixture("v01", 3, 1, versionTwoTables)
+    @Test fun shippedVersionTwoOpensAndRestores() = shippedFixture("v02", 5, 2, versionFiveTables)
+
+    private fun shippedFixture(tag: String, schema: Int, appVersion: Int, tables: List<String>) = runBlocking {
         db.close()
         val file = context.getDatabasePath(name)
         context.deleteDatabase(name)
-        javaClass.getResourceAsStream("/fixtures/shipped-v01.db")!!.use { input ->
+        javaClass.getResourceAsStream("/fixtures/shipped-$tag.db")!!.use { input ->
             file.outputStream().use(input::copyTo)
         }
         val original = android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null,
             android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { old ->
-            assertEquals(3, old.version)
-            versionTwoTables.associateWith { table ->
+            assertEquals(schema, old.version)
+            tables.associateWith { table ->
                 old.rawQuery("SELECT * FROM `$table` ORDER BY rowid", null).use { rows ->
-                    buildList { while (rows.moveToNext()) add(rows.columnNames.indices.map(rows::getString)) }
+                    buildList { while (rows.moveToNext()) add(rows.columnNames.indices.map { i ->
+                        if (rows.getType(i) == android.database.Cursor.FIELD_TYPE_BLOB) sha256().digest(rows.getBlob(i)).hex()
+                        else rows.getString(i)
+                    }) }
                 }
             }
         }
@@ -242,10 +277,10 @@ class GymBackupTest {
         db.close()
         context.deleteDatabase(name)
         open()
-        bytes = javaClass.getResourceAsStream("/fixtures/shipped-v01.bsbak")!!.use { it.readBytes() }
+        bytes = javaClass.getResourceAsStream("/fixtures/shipped-$tag.bsbak")!!.use { it.readBytes() }
         val info = (backup.inspect(uri.toString(), password) as InspectResult.Valid).info
-        assertEquals(3, info.schemaVersion)
-        assertEquals(1, info.appVersionCode)
+        assertEquals(schema, info.schemaVersion)
+        assertEquals(appVersion, info.appVersionCode)
         assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
         db.close()
         open()

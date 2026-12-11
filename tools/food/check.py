@@ -1,6 +1,9 @@
 """Validate the bundled portions and reproduce the dietitian's review table offline."""
 import argparse
 import csv
+import hashlib
+import io
+import zipfile
 import json
 from datetime import date
 from pathlib import Path
@@ -11,16 +14,38 @@ ALLERGENS = set("DAIRY EGG GLUTEN PEANUT TREE_NUT SOY FISH SHELLFISH SESAME".spl
 MOMENTS = {"BEFORE_TRAINING", "AFTER_TRAINING", "REGULAR"}
 
 
-def validate(write):
+def check_usda(archive_path, sources):
+    """Check the committed extract directly against the official downloaded CSV release."""
+    digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+    assert digest == "b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0"
+    with zipfile.ZipFile(archive_path) as archive:
+        def rows(name):
+            path = next(key for key in archive.namelist() if key.endswith("/" + name + ".csv"))
+            with archive.open(path) as stream:
+                yield from csv.DictReader(io.TextIOWrapper(stream, encoding="utf-8-sig"))
+        foods = {int(r["fdc_id"]): r for r in rows("food")}
+        protein = {int(r["fdc_id"]): float(r["amount"]) for r in rows("food_nutrient")
+                   if r["nutrient_id"] == "1003" and r["amount"]}
+        for key, row in sources.items():
+            assert foods[key]["data_type"] == "sr_legacy_food" and row["dataType"] == "SR Legacy"
+            assert row["description"] == foods[key]["description"]
+            assert float(row["proteinPer100g"]) == protein[key]
+
+
+def validate(write, archive=None):
     data = json.loads((ROOT / "core/data/src/main/assets/foods.json").read_text())
     with (HERE / "usda-protein.csv").open() as f:
         sources = {int(row["fdcId"]): row for row in csv.DictReader(f)}
+    if archive:
+        check_usda(archive, sources)
     foods = {row["id"]: row for row in data["foods"]}
     assert data["reviewStatus"] == "UNREVIEWED"
     assert len(foods) == len(data["foods"]) and 40 <= len(foods) <= 60
     for row in foods.values():
         assert row["grams"] > 0 and row["amountFa"] and row["nameFa"]
         assert set(row["knownAllergens"]) <= ALLERGENS
+        if row["id"] in {"bread", "kashk", "doogh", "soy_sauce", "mayo", "tahini", "sausage"}:
+            assert row["allergens"] is None
         if row["allergens"] is not None:
             assert set(row["allergens"]) == set(row["knownAllergens"])
         if row["source"] is None:
@@ -40,6 +65,7 @@ def validate(write):
     ids = set()
     for dish in data["dishes"]:
         assert dish["id"] not in ids and set(dish["moments"]) <= MOMENTS
+        assert dish["group"] and dish["moments"]
         ids.add(dish["id"])
         parts = [foods[key] for key in dish["ingredients"]]
         assert parts
@@ -70,4 +96,6 @@ def validate(write):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
-    validate(parser.parse_args().write)
+    parser.add_argument("--usda-zip", type=Path)
+    args = parser.parse_args()
+    validate(args.write, args.usda_zip)

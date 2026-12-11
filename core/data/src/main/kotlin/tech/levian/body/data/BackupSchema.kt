@@ -24,7 +24,7 @@ internal data class Photo(@PrimaryKey val id: Long, val takenAt: String, val pos
     parentColumns = ["id"], childColumns = ["photoId"], onDelete = ForeignKey.CASCADE)])
 internal class PhotoPart(val photoId: Long, val part: Int, val bytes: ByteArray)
 
-internal const val GYM_VERSION = 5
+internal const val GYM_VERSION = 6
 internal val fromVersionOne = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE BackupLog (id INTEGER NOT NULL PRIMARY KEY, createdAt TEXT NOT NULL, includedPhotos INTEGER NOT NULL, sessionCountAtBackup INTEGER NOT NULL)")

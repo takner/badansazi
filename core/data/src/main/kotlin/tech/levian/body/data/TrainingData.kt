@@ -10,7 +10,8 @@ import tech.levian.body.model.*
 
 /** The only I/O boundary for the bundled catalog and screening table. No network or profile data. */
 data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, val healthRules: HealthRules,
-    val media: Map<String, ExerciseMedia.Animated> = emptyMap()) {
+    val media: Map<String, ExerciseMedia.Animated> = emptyMap(),
+    val foods: List<FoodItem> = emptyList(), val dishes: List<tech.levian.body.engine.MealIdea> = emptyList()) {
     companion object {
         fun load(assets: AssetManager): TrainingData {
             fun read(name: String) = assets.open(name).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
@@ -18,11 +19,12 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
             val rows = catalog.getJSONArray("exercises")
             val health = read("health_rules.json")
             val mappings = health.getJSONObject("conditions")
+            val (foods, dishes) = readMeals(read("foods.json"))
             return TrainingData(catalog.getInt("catalogVersion"), List(rows.length()) { exercise(rows.getJSONObject(it)) },
                 HealthRules(ReviewStatus.valueOf(health.getString("reviewStatus")),
                     HealthTag.entries.associateWith { mappings.strings(it.name).map(BioTag::valueOf).toSet() },
                     health.strings("requiresClearance").map(HealthTag::valueOf).toSet(),
-                    health.strings("fastingNotice").map(HealthTag::valueOf).toSet()), BundledMedia.load(assets))
+                    health.strings("fastingNotice").map(HealthTag::valueOf).toSet()), BundledMedia.load(assets), foods, dishes)
         }
 
         private fun exercise(row: JSONObject): Exercise {
@@ -45,7 +47,7 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
     }
 }
 
-private fun JSONObject.strings(key: String): List<String> {
+internal fun JSONObject.strings(key: String): List<String> {
     val items: JSONArray = getJSONArray(key)
     return List(items.length()) { items.getString(it) }
 }

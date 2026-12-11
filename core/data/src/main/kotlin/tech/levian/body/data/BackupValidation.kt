@@ -1,6 +1,9 @@
 package tech.levian.body.data
 
 import java.time.Instant
+import java.time.LocalDate
+import tech.levian.body.engine.isValid
+import tech.levian.body.engine.trainingWeekStart
 import tech.levian.body.model.*
 
 /** Validate nested JSON and relationships that SQLite column types/foreign keys cannot express. */
@@ -8,7 +11,7 @@ internal fun GymStore.validateBackup() {
     val sql = db.openHelper.writableDatabase
     fun none(query: String) = sql.query(query).use { checkBackup(!it.moveToFirst()) }
     none("PRAGMA foreign_key_check")
-    for (table in listOf("ProfileRow", "ScreeningRow", "ActiveCursor", "BackupLog", "GoalRow", "ProgressSettings"))
+    for (table in listOf("ProfileRow", "ScreeningRow", "ActiveCursor", "BackupLog", "GoalRow", "ProgressSettings", "FoodSettings", "ReminderRow"))
         none("SELECT 1 FROM $table WHERE id <> 1")
     none("SELECT 1 FROM ScreeningRow WHERE assessed NOT IN (0,1)")
     none("SELECT 1 FROM LimitRow WHERE specialist NOT IN (0,1)")
@@ -18,6 +21,7 @@ internal fun GymStore.validateBackup() {
     sql.query("SELECT DISTINCT cause FROM DeloadResponse").use { rows ->
         while (rows.moveToNext()) DeloadCause.valueOf(rows.getString(0))
     }
+    validateDays()
     onboarding()
     screening()
     painStates()
@@ -135,4 +139,35 @@ private fun validateCursor(cursor: ActiveCursor, plan: SessionPreview) {
     }
     parts(cursor.pendingReps, cursor.pendingLoad, cursor.position)
     parts(cursor.previousPendingReps, cursor.previousPendingLoad, cursor.undoToken)
+}
+
+private fun GymStore.validateDays() {
+    val day = db.days()
+    day.pastSchedules().forEach {
+        val first = LocalDate.parse(it.firstDay)
+        val saved = it.schedule.unpack<OnboardingAnswer.Schedule>()
+        checkBackup(saved.effectiveFrom == null || saved.effectiveFrom == first)
+    }
+    day.food()?.let { checkBackup(it.profile.unpack<FoodProfile>().isValid()) }
+    day.reminders()?.settings?.unpack<ReminderSettings>()
+    day.pauses().map(PauseRow::model).forEach {
+        checkBackup(it.id > 0 && it.period.firstDay <= it.period.lastDay)
+    }
+    day.meals("").map(MealEntry::model).forEach {
+        checkBackup(it.id > 0 && it.meal in 0..2 && (it.dishId != null || !it.noteFa.isNullOrBlank()))
+    }
+    day.sent("").forEach { LocalDate.parse(it.date) }
+    val sql = db.openHelper.readableDatabase
+    sql.query("SELECT week,date,completedCount FROM MoveRow").use { rows ->
+        while (rows.moveToNext()) checkBackup(LocalDate.parse(rows.getString(0)) ==
+            LocalDate.parse(rows.getString(1)).trainingWeekStart() && rows.getInt(2) >= 0)
+    }
+    sql.query("SELECT date,profile,chosen,dishes FROM FoodEdit").use { rows ->
+        while (rows.moveToNext()) {
+            LocalDate.parse(rows.getString(0))
+            val profile = rows.getString(1).unpack<FoodProfile>()
+            checkBackup(profile.isValid() && rows.getInt(2) in 0..1 &&
+                rows.getString(3).unpack<Map<Int,String>>().keys.all { it in profile.meals.indices })
+        }
+    }
 }

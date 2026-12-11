@@ -3,6 +3,7 @@ package tech.levian.body.data
 import androidx.room.withTransaction
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.flow.*
 import tech.levian.body.engine.*
 import tech.levian.body.contract.StorageAction
@@ -82,12 +83,21 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             row?.clearanceDate?.let(java.time.LocalDate::parse), data.healthRules.reviewStatus == ReviewStatus.REVIEWED,
             row?.assessed == true)
     }
+    fun saveSchedule(row: ProfileRow, schedule: OnboardingAnswer.Schedule) {
+        val now = LocalDate.now(clock)
+        row.schedule?.unpack<OnboardingAnswer.Schedule>()?.let { previous ->
+            val start = previous.effectiveFrom ?: row.disclaimer?.unpack<OnboardingAnswer.Disclaimer>()
+                ?.acceptedAt?.atZone(clock.zone)?.toLocalDate()
+            if (start != null && start < now) db.days().put(PastSchedule(start.toString(), previous.pack()))
+        }
+        dao.put(row.copy(schedule = schedule.copy(effectiveFrom = now).pack()))
+    }
     fun save(screening: HealthScreening) {
         val wasClosed = data.healthRules.assess(this.screening()).gate != TrainingGate.Open
         if (wasClosed && data.healthRules.assess(screening).gate == TrainingGate.Open) {
             val row = profile()
             row.schedule?.unpack<OnboardingAnswer.Schedule>()?.let {
-                dao.put(row.copy(schedule = it.copy(effectiveFrom = java.time.LocalDate.now(clock)).pack()))
+                saveSchedule(row, it)
             }
         }
         val now = clock.instant().toString()
@@ -169,35 +179,47 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
 
     fun homePreview(variant: SessionVariant): SessionPreview? {
         val plan = preview(variant) ?: return null
-        val profile = onboarding()
-        val schedule = profile.schedule ?: return plan
-        if (profile.currentStep != OnboardingStep.COMPLETE || dao.cursor() != null || plan.slots.isEmpty()) return plan
+        if (dao.cursor() != null || plan.slots.isEmpty()) return plan
+        val week = week(plan) ?: return plan
+        val missed = week.missed ?: return plan
+        return plan.copy(missedTrainingDate = missed, missedWeek = week.progress)
+    }
+
+    data class WeekView(val status: WeekStatus, val missed: LocalDate?, val progress: MissedWeek)
+    fun week(plan: SessionPreview? = null): WeekView? {
+        val owner = onboarding()
+        val schedule = owner.schedule ?: return null
+        if (owner.currentStep != OnboardingStep.COMPLETE) return null
         val now = clock.instant().atZone(clock.zone)
         val today = now.toLocalDate()
         val week = today.trainingWeekStart()
-        val since = schedule.effectiveFrom ?: requireNotNull(profile.disclaimer).acceptedAt.atZone(clock.zone).toLocalDate()
+        val since = schedule.effectiveFrom ?: requireNotNull(owner.disclaimer).acceptedAt.atZone(clock.zone).toLocalDate()
         fun localDate(utc: String) = Instant.parse(utc).atZone(clock.zone).toLocalDate()
-        val recent = dao.closedSince(week.minusWeeks(1).atStartOfDay(clock.zone).toInstant().toString())
-        val visits = recent.map { localDate(requireNotNull(it.endedAt)) }
-            .ifEmpty { listOfNotNull(dao.lastClosedAt()?.let(::localDate)) }
-        val missed = missedTrainingDate(now, schedule, since, visits) ?: return plan
+        val visits = dao.visits().map { Attendance(localDate(it.endedAt), it.status == SessionStatus.COMPLETED) }
+        val dates = visits.map { it.date }
         val countingDates = maxOf(week, since)..today
-        val thisWeek = recent.filter { localDate(requireNotNull(it.endedAt)) in countingDates }
-        val completed = thisWeek.filter { it.status == SessionStatus.COMPLETED }
-        val done = thisWeek.flatMap { dao.sets(it.id) }.filter {
-            it.status == SetStatus.DONE && localDate(it.loggedAt) in countingDates && !it.token.unpack<SetPosition>().isWarmup
-        }.mapNotNull { muscles[it.exerciseId] }.groupingBy { it }.eachCount()
+        val completed = dao.closedSince(maxOf(week, since).atStartOfDay(clock.zone).toInstant().toString()).filter { it.status == SessionStatus.COMPLETED && localDate(requireNotNull(it.endedAt)) in countingDates }
+        val next = dao.lastCompleted()?.let { SessionType.entries[(it.ordinal + 1) % SessionType.entries.size] } ?: SessionType.UPPER_A
+        val days = db.days()
+        val moved = days.move(week.toString())?.takeIf { it.completedCount == completed.size }?.date?.let(LocalDate::parse)
+        val past = days.pastSchedules().associate { LocalDate.parse(it.firstDay) to it.schedule.unpack<OnboardingAnswer.Schedule>() }
+        val result = trainingWeek(now, since, schedule, visits, days.pauses().map { it.model().period }, moved, next, past)
+        val done = dao.workingSetsSince(maxOf(week, since).atStartOfDay(clock.zone).toInstant().toString())
+            .filter { localDate(it.loggedAt) in countingDates && !it.token.unpack<SetPosition>().isWarmup }
+            .mapNotNull { muscles[it.exerciseId] }.groupingBy { it }.eachCount()
         val inputs = inputs()
-        val progress = missedWeekProgress(today, since, schedule, visits, completed.map { it.type }, plan.type,
+        val cycle = plan?.deload ?: deload().active
+        val progress = missedWeekProgress(today, since, schedule, dates, completed.map { it.type }, next,
             fullPlan = { index, type ->
                 val saved = completed.getOrNull(index)?.plan?.unpack<SessionPreview>()
-                saved?.fullSetsByMuscle ?: when {
-                    saved == null -> fullSets(type, inputs, plan.deload)
-                    saved.variant == SessionVariant.FULL -> saved.slots.setsByMuscle()
-                    else -> fullSets(type, inputs, saved.deload)
-                }
-            }, done = done)
-        return plan.copy(missedTrainingDate = missed, missedWeek = progress)
+                saved?.fullSetsByMuscle ?: if (saved?.variant == SessionVariant.FULL) saved.slots.setsByMuscle()
+                    else fullSets(type, inputs, saved?.deload ?: cycle)
+            }, done = done, required = result.status.required)
+        val missed = result.missed?.takeIf {
+            dao.cursor() == null && (plan ?: planner.preview(next, SessionVariant.FULL, inputs))?.slots?.isNotEmpty() == true
+        }
+        val reasons = if (missed == null) result.status.reasons - WeekReason.MISSED else result.status.reasons
+        return WeekView(result.status.copy(debt = progress.remainingSets, reasons = reasons), missed, progress)
     }
 
     private val muscles = data.exercises.associate { it.id to it.primaryMuscle }

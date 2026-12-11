@@ -794,7 +794,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 13.055
+      "proteinGrams": 13.055,
+      "group": "rice"
     },
     {
       "id": "dish_rice_chicken_carrot",
@@ -809,7 +810,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 32.409
+      "proteinGrams": 32.409,
+      "group": "rice"
     },
     {
       "id": "dish_rice_beef_peas",
@@ -824,7 +826,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 31.083
+      "proteinGrams": 31.083,
+      "group": "rice"
     },
     {
       "id": "dish_rice_trout_dill",
@@ -839,7 +842,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 32.768
+      "proteinGrams": 32.768,
+      "group": "rice"
     },
     {
       "id": "dish_rice_pinto_lemon",
@@ -854,7 +858,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 13.0975
+      "proteinGrams": 13.0975,
+      "group": "rice"
     },
     {
       "id": "dish_rice_kidney_cucumber",
@@ -870,7 +875,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 14.105
+      "proteinGrams": 14.105,
+      "group": "rice"
     },
     {
       "id": "dish_rice_whitebean_dill",
@@ -885,7 +891,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 13.938
+      "proteinGrams": 13.938,
+      "group": "rice"
     },
     {
       "id": "dish_brownrice_chicken_zucchini",
@@ -900,7 +907,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 33.054
+      "proteinGrams": 33.054,
+      "group": "rice"
     },
     {
       "id": "dish_brownrice_lentil_mushroom",
@@ -915,7 +923,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 14.7575
+      "proteinGrams": 14.7575,
+      "group": "rice"
     },
     {
       "id": "dish_rice_chickpea_parsley",
@@ -930,7 +939,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 13.1326
+      "proteinGrams": 13.1326,
+      "group": "rice"
     },
     {
       "id": "dish_rice_shrimp_dill",
@@ -945,7 +955,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 24.71
+      "proteinGrams": 24.71,
+      "group": "rice"
     },
     {
       "id": "dish_potato_egg_cucumber",
@@ -960,7 +971,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 15.905
+      "proteinGrams": 15.905,
+      "group": "potato"
     },
     {
       "id": "dish_potato_chicken_parsley",
@@ -975,7 +987,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 30.9606
+      "proteinGrams": 30.9606,
+      "group": "potato"
     },
     {
       "id": "dish_potato_pinto_carrot",
@@ -990,7 +1003,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 12.271
+      "proteinGrams": 12.271,
+      "group": "potato"
     },
     {
       "id": "dish_potato_lentil_spinach",
@@ -1005,7 +1019,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 14.3495
+      "proteinGrams": 14.3495,
+      "group": "potato"
     },
     {
       "id": "dish_potato_trout_lemon",
@@ -1020,7 +1035,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 31.4175
+      "proteinGrams": 31.4175,
+      "group": "potato"
     },
     {
       "id": "dish_bulgur_chickpea_parsley",
@@ -1036,7 +1052,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 14.5976
+      "proteinGrams": 14.5976,
+      "group": "cooked_grain"
     },
     {
       "id": "dish_bulgur_chicken_mushroom",
@@ -1051,7 +1068,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 34.1655
+      "proteinGrams": 34.1655,
+      "group": "cooked_grain"
     },
     {
       "id": "dish_barley_whitebean_carrot",
@@ -1066,7 +1084,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 13.576
+      "proteinGrams": 13.576,
+      "group": "cooked_grain"
     },
     {
       "id": "dish_barley_lentil_spinach",
@@ -1081,7 +1100,8 @@
         "AFTER_TRAINING",
         "BEFORE_TRAINING"
       ],
-      "proteinGrams": 14.9345
+      "proteinGrams": 14.9345,
+      "group": "cooked_grain"
     },
     {
       "id": "dish_bread_feta_walnut",
@@ -1096,7 +1116,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": null
+      "proteinGrams": null,
+      "group": "bread"
     },
     {
       "id": "dish_bread_egg_tomato",
@@ -1110,7 +1131,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": null
+      "proteinGrams": null,
+      "group": "bread"
     },
     {
       "id": "dish_potato_chicken_mayo",
@@ -1125,7 +1147,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": null
+      "proteinGrams": null,
+      "group": "potato"
     },
     {
       "id": "dish_eggplant_kashk_bread",
@@ -1140,7 +1163,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": null
+      "proteinGrams": null,
+      "group": "bread"
     },
     {
       "id": "dish_rice_chicken_doogh",
@@ -1154,7 +1178,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": null
+      "proteinGrams": null,
+      "group": "rice"
     },
     {
       "id": "dish_chickpea_tahini_lemon",
@@ -1169,7 +1194,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": null
+      "proteinGrams": null,
+      "group": "bread"
     },
     {
       "id": "dish_rice_soybean_soy_sauce",
@@ -1183,7 +1209,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": null
+      "proteinGrams": null,
+      "group": "rice"
     },
     {
       "id": "dish_potato_sausage_lettuce",
@@ -1198,7 +1225,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": null
+      "proteinGrams": null,
+      "group": "potato"
     },
     {
       "id": "dish_rice_egg_yogurt",
@@ -1212,7 +1240,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": 20.779
+      "proteinGrams": 20.779,
+      "group": "rice"
     },
     {
       "id": "dish_bulgur_kidney_sesame",
@@ -1227,7 +1256,8 @@
         "REGULAR",
         "AFTER_TRAINING"
       ],
-      "proteinGrams": 15.4017
+      "proteinGrams": 15.4017,
+      "group": "cooked_grain"
     }
   ]
 }

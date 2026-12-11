@@ -9,7 +9,7 @@ import tech.levian.body.model.*
 
 fun LocalDate.trainingWeekStart(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY))
 
-private fun scheduledDates(week: LocalDate, schedule: OnboardingAnswer.Schedule, since: LocalDate,
+internal fun scheduledDates(week: LocalDate, schedule: OnboardingAnswer.Schedule, since: LocalDate,
     visits: List<LocalDate>): List<LocalDate> {
     // A preferred setup day earns a place in the plan only when the owner attended.
     val attendedSetup = since in visits
@@ -21,6 +21,7 @@ private fun scheduledDates(week: LocalDate, schedule: OnboardingAnswer.Schedule,
 /** All closed visits count as attendance, including incomplete or painful sessions. */
 fun missedTrainingDate(
     now: ZonedDateTime, schedule: OnboardingAnswer.Schedule, since: LocalDate, visits: List<LocalDate>,
+    eligible: (LocalDate) -> Boolean = { true },
 ): LocalDate? {
     val today = now.toLocalDate()
     val last = maxOf(since, visits.maxOrNull() ?: since)
@@ -28,7 +29,7 @@ fun missedTrainingDate(
     // With a repeating weekly schedule, an older uncovered day can only be relevant
     // if the intervening week had no visits. That week already contains a newer miss.
     for (week in listOf(thisWeek, thisWeek.minusWeeks(1))) {
-        val due = scheduledDates(week, schedule, since, visits).filter {
+        val due = scheduledDates(week, schedule, since, visits).filter(eligible).filter {
             it < today || it == today && now >= it.atTime(schedule.time).atZone(now.zone).plus(EngineConfig.missedDayGrace)
         }
         val weekVisits = visits.filter { it.trainingWeekStart() == week && it >= since }
@@ -45,9 +46,9 @@ fun missedWeekProgress(
     today: LocalDate, since: LocalDate, schedule: OnboardingAnswer.Schedule,
     visits: List<LocalDate>, completedTypes: List<SessionType>, nextType: SessionType,
     fullPlan: (index: Int, type: SessionType) -> Map<Muscle, Int>, done: Map<Muscle, Int>,
+    required: Int = scheduledDates(today.trainingWeekStart(), schedule, since, visits).size,
 ): MissedWeek {
     val week = today.trainingWeekStart()
-    val required = scheduledDates(week, schedule, since, visits).size
     val planned = mutableMapOf<Muscle, Int>()
     repeat(required) { index ->
         val type = completedTypes.getOrNull(index) ?: SessionType.entries[
