@@ -235,4 +235,73 @@ Guarantees:
 5. An update from version 0.1 keeps every session, set, answer and setting. A backup made with
    0.1 restores in 0.2.
 
-Contracts for streak, notifications and nutrition are added by the lead before they start.
+## Version 0.3: food, streak and reminders
+
+The sketch fixes meaning; F1 may improve names and must list every change.
+
+```kotlin
+enum class Allergen { DAIRY, EGG, GLUTEN, PEANUT, TREE_NUT, SOY, FISH, SHELLFISH, SESAME }
+enum class MealMoment { BEFORE_TRAINING, AFTER_TRAINING, REGULAR }
+enum class DayShape { INSIDE_WINDOW, FASTED, AFTER_WINDOW, REST_DAY }      // PRD 9.10
+data class FoodProfile(                                                    // all entered by the owner
+    val windowStart: LocalTime, val windowEnd: LocalTime, val meals: List<LocalTime>, // 2; a third only on request
+    val allergens: Set<Allergen>, val dislikes: Set<String>, val available: Set<String>?, // null = not limited
+    val shakeProteinGrams: Int?, val dailyProteinTargetGrams: Int?,        // null = never shown, never guessed
+)
+/** grams of protein exist only when every counted ingredient has an amount and a source. */
+data class Dish(val id: String, val nameFa: String, val portions: List<Portion>, val protein: Estimate?)
+data class MealPlan(val at: LocalTime, val moment: MealMoment, val dish: Dish?, val alternatives: List<Dish>,
+    val reason: Reason, val targetShareGrams: Int?)
+data class FoodDay(val date: LocalDate, val shape: DayShape, val meals: List<MealPlan>,
+    val choices: List<DayChoice>, val referral: Boolean, val reviewed: Boolean)
+// DayChoice: MoveWindow | MoveMeal | MoveTraining | KeepPlan. Offered, never applied by the app.
+
+interface FoodRepository {
+    val profile: Flow<FoodProfile?>
+    val today: Flow<FoodDay?>
+    val catalog: Flow<List<FoodItem>>                  // for likes and available foods
+    suspend fun save(profile: FoodProfile): SaveResult
+    suspend fun choose(choice: DayChoice, date: LocalDate): SaveResult
+    suspend fun replace(meal: Int, dishId: String, date: LocalDate): SaveResult
+    fun log(from: LocalDate): Flow<List<MealLog>>
+    suspend fun addLog(date: LocalDate, meal: Int, dishId: String?, noteFa: String?): SaveResult
+    suspend fun deleteLog(id: Long): SaveResult
+}
+
+data class WeekStatus(val done: Int, val required: Int, val daysLeft: Int, val streakWeeks: Int,
+    val shields: Int, val debt: Map<Muscle, Int>, val pausedUntil: LocalDate?)
+interface StreakRepository {
+    val week: Flow<WeekStatus?>
+    val pauses: Flow<List<Pause>>                       // ILLNESS, INJURY, TRAVEL with first and last day
+    suspend fun addPause(pause: PauseDraft): SaveResult
+    suspend fun endPause(id: Long, lastDay: LocalDate): SaveResult
+}
+
+enum class ReminderKind { TRAINING_DAY, MISSED, WEEK_AT_RISK, PHOTO, BACKUP }
+interface ReminderRepository {
+    val settings: Flow<ReminderSettings>                // each kind on or off, quiet hours, lock-screen detail
+    val permission: Flow<Boolean>
+    suspend fun save(settings: ReminderSettings): SaveResult
+    /** Moves the pending session to another day of the same week. It is counted once. */
+    suspend fun moveSession(to: LocalDate): SaveResult
+}
+```
+
+Guarantees:
+
+1. Allergens and dislikes are hard filters on dishes, every ingredient and every alternative.
+   An ingredient whose allergens are not known counts as containing all of them. When nothing is
+   left, the plan says so; a filter is never loosened.
+2. No calorie or protein target is derived from body data. A nutrition number is shown only with
+   a source and the word «تخمینی».
+3. With a condition of PRD NUT-06 answered YES or UNKNOWN there is no number, no fasting timing
+   and no window advice; the referral text and the plain meal log remain.
+4. The app never tells the owner to break a fast or to eat outside the window, and never judges a
+   logged meal. There are no reminders about eating or body weight.
+5. A reminder is written at the moment it is shown, from stored data. It is not shown when a
+   session was done, is running, during a pause, in quiet hours, above two per day, or while the
+   health gate is closed. The lock screen shows only a general training reminder by default.
+6. Reminders survive a restart, an update, a time-zone change and a clock change, and need no
+   exact-alarm permission.
+7. Updates from 0.1 and 0.2 and backups made with them keep everything.
+8. Every value a screen reads is filled by the real repository. A test proves it for each field.
