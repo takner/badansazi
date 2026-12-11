@@ -7,7 +7,11 @@ import tech.levian.body.model.*
 enum class FakeScenario {
     UPPER_A, FIRST_RUN, NO_HISTORY, INTERRUPTED_SESSION, MISSED_DAY, ALL_FILTERED, HEALTH_GATE_CLOSED, SAVE_FAILURE,
     NO_GOAL, GOAL_K, GOAL_L_IN_RANGE, GOAL_L_OUT_OF_RANGE, TOO_LITTLE_DATA, STALE, OPPOSITE_DIRECTION,
-    PASSED_TARGET, NUMBERS_HIDDEN, NO_PHOTOS, FIRST_PHOTO, DUE_COMPARISON, PROGRESS_SAVE_FAILURE
+    PASSED_TARGET, NUMBERS_HIDDEN, NO_PHOTOS, FIRST_PHOTO, DUE_COMPARISON, PROGRESS_SAVE_FAILURE,
+    NO_FOOD_PROFILE, FOOD_INSIDE_WINDOW, FOOD_FASTED, FOOD_AFTER_WINDOW,
+    FOOD_REST_DAY, DAIRY_ALLERGY, FOOD_ALL_FILTERED, FOOD_REFERRAL,
+    PROTEIN_TARGET_WITH_SHAKE, THIRD_MEAL, WEEK_ON_TRACK, SHIELD_USED,
+    TRAVEL_PAUSE, WEEK_AT_RISK, SESSION_MOVED, REMINDERS_NO_PERMISSION,
 }
 
 internal data class UndoFrame(val session: ActiveSession, val timer: TimerState)
@@ -37,7 +41,11 @@ private fun seed(clock: Clock, scenario: FakeScenario): Snapshot {
     val now = clock.instant()
     val answers = HealthAnswers(
         HealthTag.entries.associateWith {
-            if (scenario == FakeScenario.NUMBERS_HIDDEN && it == HealthTag.EATING_DISORDER) HealthAnswer.YES else HealthAnswer.NO
+            when {
+                scenario == FakeScenario.NUMBERS_HIDDEN && it == HealthTag.EATING_DISORDER -> HealthAnswer.YES
+                scenario == FakeScenario.FOOD_REFERRAL && it == HealthTag.KIDNEY -> HealthAnswer.UNKNOWN
+                else -> HealthAnswer.NO
+            }
         },
         RedFlag.entries.associateWith { HealthAnswer.NO }.toMutableMap().apply {
             if (scenario == FakeScenario.HEALTH_GATE_CLOSED) put(RedFlag.EXERTIONAL_CHEST_PAIN, HealthAnswer.UNKNOWN)

@@ -17,8 +17,8 @@ android {
         applicationId = "tech.levian.body"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
     }
     val signingPath = providers.environmentVariable("BADANSAZI_KEYSTORE_PROPERTIES").orNull
     if (signingPath != null && file(signingPath).isFile) {

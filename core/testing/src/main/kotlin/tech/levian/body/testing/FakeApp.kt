@@ -27,9 +27,10 @@ fun fakeApp(scenario: FakeScenario = FakeScenario.UPPER_A, clock: Clock = Clock.
         }
     }
     val goals = FakeGoals(store, scenario)
+    val week = FakeWeek(store.clock, scenario)
     return AppContainer(FakeOnboarding(store), FakeHealth(store), FakeEquipment(store), FakePlan(store),
         session, timer, FakeHistory(store), UpperA, FakeBackup(store), FakeUpdates,
         goals, FakePhotos(clock, scenario, store.read {
             it.screening.answers.conditions[HealthTag.EATING_DISORDER] == HealthAnswer.NO
-        }), FakeFocus(scenario))
+        }), FakeFocus(scenario), food = FakeFood(store, scenario), streak = week, reminders = week)
 }
