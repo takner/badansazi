@@ -35,10 +35,47 @@ class MissedTrainingTest {
         }
     }
 
+    @Test fun firstWeekAttendanceAndRequiredVolume() {
+        // Offsets from Saturday 12 December. All visits here are incomplete, so they
+        // count as attendance and leave the full required session/set budget visible.
+        data class Row(val name: String, val setup: Int, val today: Int, val visits: List<Int>,
+            val missed: Int?, val required: Int, val flexible: Boolean = true, val fridayPreferred: Boolean = false)
+        val cases = listOf(
+            Row("preferred Saturday worked", 0, 3, listOf(0), 2, 4),
+            Row("setup is never a miss, even after grace", 0, 0, emptyList(), null, 3),
+            Row("setup unworked, Monday missed", 0, 3, emptyList(), 2, 3),
+            Row("non-preferred Sunday pays for Monday", 1, 3, listOf(1), null, 3),
+            Row("visit before Sunday setup earns no credit", 1, 3, listOf(0), 2, 3),
+            Row("two Saturday visits pay for Saturday and Monday", 0, 3, listOf(0, 0), null, 4),
+            Row("two visits do not cover Wednesday too", 0, 4, listOf(0, 0), 4, 4),
+            Row("fixed days keep Monday due", 0, 3, listOf(0, 0), 2, 4, flexible = false),
+            Row("fixed days give Sunday no Monday credit", 1, 3, listOf(1), 2, 3, flexible = false),
+            Row("preferred Friday worked", 6, 6, listOf(6), null, 1, fridayPreferred = true),
+            Row("preferred Friday unworked", 6, 6, emptyList(), null, 0, fridayPreferred = true),
+            Row("Friday visit cannot cover next Saturday", 6, 8, listOf(6), 7, 4),
+            Row("a later visit does not erase setup attendance from the weekly budget", 0, 5, listOf(0, 4), 5, 4),
+        )
+        val start = LocalDate.of(2026, 12, 12)
+        fun day(offset: Int) = start.plusDays(offset.toLong())
+        val days = setOf(DayOfWeek.SATURDAY, DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY)
+        for (case in cases) {
+            val schedule = OnboardingAnswer.Schedule(if (case.fridayPreferred) days + DayOfWeek.FRIDAY else days,
+                LocalTime.of(18, 0), case.flexible)
+            val visits = case.visits.map(::day)
+            val today = day(case.today)
+            val now = today.atTime(22, 0).atZone(ZoneId.of("Asia/Tehran"))
+            assertEquals(case.name, case.missed?.let(::day), missedTrainingDate(now, schedule, day(case.setup), visits))
+            val week = missedWeekProgress(today, day(case.setup), schedule, visits, emptyList(), SessionType.UPPER_A,
+                { _, _ -> mapOf(Muscle.CHEST to 3) }, emptyMap())
+            assertEquals(case.name, case.required, week.sessionsLeft)
+            assertEquals(case.name, case.required * 3, week.remainingSets.getOrDefault(Muscle.CHEST, 0))
+        }
+    }
+
     @Test fun shortSessionPaysOneVisitButOnlyLoggedSetsReduceMuscleDebt() {
         val types = mutableListOf<SessionType>()
         val result = missedWeekProgress(saturday.plusDays(4), saturday.minusDays(1), schedule,
-            saturday.plusDays(1), listOf(SessionType.UPPER_B), SessionType.LOWER_B, { _, type ->
+            listOf(saturday.plusDays(1)), listOf(SessionType.UPPER_B), SessionType.LOWER_B, { _, type ->
                 types += type
                 if (type == SessionType.UPPER_B) mapOf(Muscle.CHEST to 3) else mapOf(Muscle.QUADS to 3)
             }, mapOf(Muscle.CHEST to 1, Muscle.QUADS to 5))

@@ -178,16 +178,17 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val since = schedule.effectiveFrom ?: requireNotNull(profile.disclaimer).acceptedAt.atZone(clock.zone).toLocalDate()
         fun localDate(utc: String) = Instant.parse(utc).atZone(clock.zone).toLocalDate()
         val recent = dao.closedSince(week.minusWeeks(1).atStartOfDay(clock.zone).toInstant().toString())
-        val last = dao.lastClosedAt()?.let(::localDate)
         val visits = recent.map { localDate(requireNotNull(it.endedAt)) }
-        val missed = missedTrainingDate(now, schedule, since, visits.ifEmpty { listOfNotNull(last) }) ?: return plan
-        val thisWeek = recent.filter { localDate(requireNotNull(it.endedAt)) >= week }
+            .ifEmpty { listOfNotNull(dao.lastClosedAt()?.let(::localDate)) }
+        val missed = missedTrainingDate(now, schedule, since, visits) ?: return plan
+        val countingDates = maxOf(week, since)..today
+        val thisWeek = recent.filter { localDate(requireNotNull(it.endedAt)) in countingDates }
         val completed = thisWeek.filter { it.status == SessionStatus.COMPLETED }
         val done = thisWeek.flatMap { dao.sets(it.id) }.filter {
-            it.status == SetStatus.DONE && localDate(it.loggedAt) in week..today && !it.token.unpack<SetPosition>().isWarmup
+            it.status == SetStatus.DONE && localDate(it.loggedAt) in countingDates && !it.token.unpack<SetPosition>().isWarmup
         }.mapNotNull { muscles[it.exerciseId] }.groupingBy { it }.eachCount()
         val inputs = inputs()
-        val progress = missedWeekProgress(today, since, schedule, last, completed.map { it.type }, plan.type,
+        val progress = missedWeekProgress(today, since, schedule, visits, completed.map { it.type }, plan.type,
             fullPlan = { index, type ->
                 val saved = completed.getOrNull(index)?.plan?.unpack<SessionPreview>()
                 saved?.fullSetsByMuscle ?: when {
