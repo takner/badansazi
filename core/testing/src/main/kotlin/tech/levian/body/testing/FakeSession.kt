@@ -1,5 +1,6 @@
 package tech.levian.body.testing
 
+import tech.levian.body.contract.withRestExpiry
 import tech.levian.body.contract.SessionController
 import tech.levian.body.model.*
 
@@ -50,7 +51,7 @@ private fun Snapshot.target(session: ActiveSession, partialLoad: Int? = null): S
 }
 
 internal class FakeSession(private val store: FakeStore) : SessionController {
-    override val active = store.read { it.session }
+    override val active = store.read { it.session?.copy(timer = it.timer) }.withRestExpiry(store.clock)
 
     override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>) = store.transaction { state ->
         val gate = state.screening.gate()

@@ -67,7 +67,16 @@ internal object UpperA : CatalogRepository {
         lift("pallof_press", "پالوف پرس ایستاده", CORE, STANDING, MACHINE_STACK, "cable", 8..15,
             cues = listOf("تنه را ثابت نگه دار.", "دست‌ها را با کنترل برگردان.")),
     )
-    override fun exercise(id: String) = catalog.find { it.id == id }
+    private val lowerKeyLifts = listOf(
+        lift("barbell_back_squat", "اسکوات هالتر", QUADS, STANDING, TOTAL, "barbell", 6..10,
+            setOf(AXIAL, DEEP_KNEE, HIGH_BRACING), cluster = true,
+            cues = listOf("میله را روی بخش بالایی پشت قرار بده.", "زانوها را هم‌جهت با پنجه‌ها خم کن."))
+            .copy(requiredEquipmentTypes = setOf("barbell", "rack")),
+        lift("barbell_deadlift", "ددلیفت هالتر", GLUTES, STANDING, TOTAL, "barbell", 6..10,
+            setOf(HIP_HINGE, AXIAL, GRIP, HIGH_BRACING), cluster = true,
+            cues = listOf("میله را نزدیک ساق‌ها قرار بده.", "لگن و شانه‌ها را با هم بالا بیاور.")),
+    )
+    override fun exercise(id: String) = catalog.find { it.id == id } ?: lowerKeyLifts.find { it.id == id }
     override fun media(id: String) = ExerciseMedia.Placeholder
 
     fun slot(order: Int, exercise: Exercise, equipmentId: String, variant: SessionVariant, clusters: Boolean): PlannedSlot {

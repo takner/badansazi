@@ -3,7 +3,7 @@ package tech.levian.body.data
 import android.database.sqlite.SQLiteException
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import tech.levian.body.contract.withRestExpiry
 import tech.levian.body.contract.StorageAction
 import tech.levian.body.contract.SessionController
 import tech.levian.body.engine.*
@@ -25,14 +25,12 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         return ActiveSession(workout.id, started, plan, cursor.position?.unpack(),
             store.target(cursor, plan, records), records, events,
             cursor.pendingReps?.unpack() ?: emptyList(), cursor.undoToken?.unpack(), cursor.awaitingPain,
-            clock.instant() >= lastActivity.plus(EngineConfig.resumeConfirmationAfter))
+            clock.instant() >= lastActivity.plus(EngineConfig.resumeConfirmationAfter), timer = cursor.timer())
     }
 
     private val snapshot = store.observe("Workout", "ActiveCursor", "SetLog", "PainRow", "ProfileRow",
         "EquipmentRow", "ScreeningRow", "ExercisePain", read = ::render)
-    override val active: Flow<ActiveSession?> = combine(snapshot, StoredTimer(store).state) { session, timer ->
-        if (session?.undoPosition != null && timer !is TimerState.Running) session.copy(undoPosition = null) else session
-    }
+    override val active: Flow<ActiveSession?> = snapshot.withRestExpiry(clock)
 
     override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>): StartResult = try {
         store.transaction {
@@ -47,9 +45,10 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             for ((order, id) in swaps.toSortedMap()) {
                 val replacement = store.planner.replacement(plan, order, id, inputs)
                     ?: return@transaction StartResult.InvalidSwap(order)
-                plan = plan.replace(replacement)
+                plan = plan.replace(store.adjusted(replacement, plan.deload))
             }
             if (swaps.isNotEmpty()) plan = plan.copy(warmup = store.warmup(plan, inputs))
+            plan = plan.copy(deloadOffer = null)
             val id = dao.insert(Workout(startedAt = clock.instant().toString(), type = plan.type, variant = plan.variant, plan = plan.pack(),
                 plannedWorkSets = plan.slots.sumOf { it.plannedSets }))
             dao.insert(ActiveCursor(sessionId = id, position = initial(id, plan.slots.first(), plan.warmup != null).pack()))
@@ -95,6 +94,17 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             action(requireNotNull(cursor), plan, plan.slots.single { it.order == at.slotOrder })
         }
 
+    override suspend fun answerDrop(at: SetPosition, question: DropQuestion, choice: DropChoice) = atPosition(at) { cursor, plan, slot ->
+        if (at.isWarmup || at.setIndex != 0 || (at.clusterPart ?: 0) != 0 || store.target(cursor, plan)?.dropQuestion != question)
+            return@atPosition LogResult.Failed(LogFailure.WRONG_ACTION)
+        val sets = if (choice == DropChoice.KEEP) question.keep.sets else question.lighter.sets
+        val answer = DropAnswer(at, slot.exercise.id, question, choice)
+        val changed = plan.replace(slot.copy(plannedSets = sets)).copy(dropAnswers = plan.dropAnswers + answer)
+        dao.update(dao.workout(at.sessionId).copy(plan = changed.pack(), plannedWorkSets = changed.slots.sumOf { it.plannedSets }))
+        dao.update(cursor.withoutUndo().copy(position = at.copy(revision = at.revision + 1).pack()))
+        LogResult.Saved(at)
+    }
+
     private enum class Action { NORMAL, WARMUP, PART, LAST }
     override suspend fun logSet(at: SetPosition, loadGrams: Int, reps: Int, rating: SetRating) =
         log(at, loadGrams, reps, rating, Action.NORMAL)
@@ -128,7 +138,9 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             val parts = cursor.pendingReps?.unpack<List<Int>>().orEmpty() + reps
             val token = at.pack()
             if (action != Action.PART) {
-                val suggested = store.target(cursor, plan)
+                // The pending load is the owner's actual entry. Record the engine's independent
+                // recommendation alongside the completed cluster.
+                val suggested = store.target(cursor.copy(pendingLoad = null), plan)
                 dao.insert(SetLog(sessionId = at.sessionId, token = token, exerciseId = slot.exercise.id,
                     equipmentId = slot.equipmentId, loadType = slot.exercise.loadType, loadGrams = grams,
                     reps = parts.pack(), rating = rating, estimatedRir = rating?.let(EngineConfig.estimatedRir::getValue),
@@ -213,8 +225,9 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
 
     override suspend fun swap(at: SetPosition, exerciseId: String) = atPosition(at) { _, plan, _ ->
         val inputs = store.inputs()
-        val replacement = store.planner.replacement(plan, at.slotOrder, exerciseId, inputs)
+        val allowed = store.planner.replacement(plan, at.slotOrder, exerciseId, inputs)
             ?: return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
+        val replacement = store.adjusted(allowed, plan.deload)
         var changed = plan.replace(replacement)
         if (at.isWarmup) changed = changed.copy(warmup = store.warmup(changed, inputs))
         val point = when {

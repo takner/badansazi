@@ -44,9 +44,9 @@ class B5ScreenshotsTest {
     private val fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
 
     private val sampleUpdateInfo = UpdateInfo(
-        versionCode = 2,
-        versionName = "0.2",
-        apkUrl = "https://body.levian.tech/badansazi-0.2.apk",
+        versionCode = 3,
+        versionName = "0.3",
+        apkUrl = "https://body.levian.tech/badansazi-0.3.apk",
         sha256 = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
         sizeBytes = 14L * 1024 * 1024,
         minSdk = 26,
@@ -73,7 +73,7 @@ class B5ScreenshotsTest {
                 override val latestCheck: Flow<UpdateCheck?> = flowOf(UpdateCheck.Available(sampleUpdateInfo))
                 override fun installPermission() = InstallPermission.ALLOWED
                 override suspend fun check() = UpdateCheck.Available(sampleUpdateInfo)
-                override suspend fun download(info: UpdateInfo) = DownloadResult.Verified("/cache/badansazi-0.2.apk")
+                override suspend fun download(info: UpdateInfo) = DownloadResult.Verified("/cache/badansazi-0.3.apk")
                 override suspend fun install(info: UpdateInfo) = InstallerResult.OPENED
             },
             restAlerts = fakeAlerts,
@@ -258,7 +258,7 @@ class B5ScreenshotsTest {
             override val latestCheck: Flow<UpdateCheck?> = flowOf(UpdateCheck.Available(sampleUpdateInfo))
             override fun installPermission() = InstallPermission.ALLOWED
             override suspend fun check() = UpdateCheck.Available(sampleUpdateInfo)
-            override suspend fun download(info: UpdateInfo) = DownloadResult.Verified("/cache/badansazi-0.2.apk")
+            override suspend fun download(info: UpdateInfo) = DownloadResult.Verified("/cache/badansazi-0.3.apk")
             override suspend fun install(info: UpdateInfo) = InstallerResult.OPENED
         }
         compose.setContent {
@@ -279,7 +279,7 @@ class B5ScreenshotsTest {
             override val latestCheck: Flow<UpdateCheck?> = flowOf(UpdateCheck.Available(sampleUpdateInfo))
             override fun installPermission() = InstallPermission.REQUIRED
             override suspend fun check() = UpdateCheck.Available(sampleUpdateInfo)
-            override suspend fun download(info: UpdateInfo) = DownloadResult.Verified("/cache/badansazi-0.2.apk")
+            override suspend fun download(info: UpdateInfo) = DownloadResult.Verified("/cache/badansazi-0.3.apk")
             override suspend fun install(info: UpdateInfo) = InstallerResult.PERMISSION_REQUIRED
         }
         compose.setContent {
@@ -288,7 +288,7 @@ class B5ScreenshotsTest {
                     updates = fakeUpdates,
                     onBack = {},
                     zoneId = ZoneOffset.UTC,
-                    initialDownload = DownloadResult.Verified("/cache/badansazi-0.2.apk"),
+                    initialDownload = DownloadResult.Verified("/cache/badansazi-0.3.apk"),
                 )
             }
         }

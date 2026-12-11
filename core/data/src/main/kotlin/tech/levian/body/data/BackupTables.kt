@@ -11,7 +11,8 @@ import java.io.OutputStream
 /** Parent tables precede children. SQLite/Room bookkeeping never crosses the file boundary. */
 internal val versionOneTables = listOf("ProfileRow", "ScreeningRow", "AnswerRow", "LimitRow", "EquipmentRow",
     "ExercisePain", "Workout", "ActiveCursor", "LogReceipt", "SetLog", "PainRow")
-internal val backupTables = versionOneTables + listOf("BackupLog", "Photo", "PhotoPart")
+internal val versionTwoTables = versionOneTables + listOf("BackupLog", "Photo", "PhotoPart")
+internal val backupTables = versionTwoTables + "DeloadResponse"
 internal const val photoPartSize = 64 * 1024
 
 private data class Column(val name: String, val type: String, val nullable: Boolean)

@@ -315,9 +315,9 @@ class B5ScreensFlowTest {
 
     @Test fun updateScreenRendersEveryCheckDownloadAndInstallerStateWithA7Contract() {
         val sampleInfo = UpdateInfo(
-            versionCode = 2,
-            versionName = "0.2",
-            apkUrl = "https://body.levian.tech/badansazi-0.2.apk",
+            versionCode = 3,
+            versionName = "0.3",
+            apkUrl = "https://body.levian.tech/badansazi-0.3.apk",
             sha256 = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
             sizeBytes = 14L * 1024 * 1024,
             minSdk = 26,
@@ -401,11 +401,11 @@ class B5ScreensFlowTest {
         compose.waitForIdle()
         compose.onNodeWithTag("update_download_failed").performScrollTo().assertIsDisplayed()
 
-        nextDownload = DownloadResult.Verified("/cache/badansazi-0.2.apk")
+        nextDownload = DownloadResult.Verified("/cache/badansazi-0.3.apk")
         compose.onNodeWithTag("update_download_button").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("update_download_verified").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("/cache/badansazi-0.2.apk", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("/cache/badansazi-0.3.apk", substring = true).assertDoesNotExist()
 
         // Permission required -> openInstallSettings() -> ON_RESUME re-reads installPermission()
         compose.onNodeWithTag("update_permission_card").performScrollTo().assertIsDisplayed()
@@ -456,9 +456,9 @@ class B5ScreensFlowTest {
 
     @Test fun homeShowsUpdateAvailableNoticeFromLatestCheckAndOpensUpdates() {
         val sampleInfo = UpdateInfo(
-            versionCode = 2,
-            versionName = "0.2",
-            apkUrl = "https://body.levian.tech/badansazi-0.2.apk",
+            versionCode = 3,
+            versionName = "0.3",
+            apkUrl = "https://body.levian.tech/badansazi-0.3.apk",
             sha256 = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
             sizeBytes = 14L * 1024 * 1024,
             minSdk = 26,

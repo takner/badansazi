@@ -24,7 +24,7 @@ internal data class Photo(@PrimaryKey val id: Long, val takenAt: String, val pos
     parentColumns = ["id"], childColumns = ["photoId"], onDelete = ForeignKey.CASCADE)])
 internal class PhotoPart(val photoId: Long, val part: Int, val bytes: ByteArray)
 
-internal const val GYM_VERSION = 3
+internal const val GYM_VERSION = 4
 internal val fromVersionOne = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE BackupLog (id INTEGER NOT NULL PRIMARY KEY, createdAt TEXT NOT NULL, includedPhotos INTEGER NOT NULL, sessionCountAtBackup INTEGER NOT NULL)")
@@ -67,5 +67,13 @@ internal fun migrateRestInterval(db: SupportSQLiteDatabase) {
         }
         db.execSQL("UPDATE ActiveCursor SET timerStartedAt=?, previousTimerStartedAt=? WHERE sessionId=?",
             arrayOf<Any?>(start(cursor.getString(2), cursor.getString(3), 0), start(cursor.getString(4), cursor.getString(5), 1), sessionId))
+    }
+}
+
+internal val fromVersionThree = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE DeloadResponse (afterSessionId INTEGER NOT NULL PRIMARY KEY,
+            cause TEXT NOT NULL, accepted INTEGER NOT NULL,
+            FOREIGN KEY(afterSessionId) REFERENCES Workout(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
     }
 }

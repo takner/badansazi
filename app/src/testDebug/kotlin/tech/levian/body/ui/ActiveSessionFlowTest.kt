@@ -116,10 +116,11 @@ class ActiveSessionFlowTest {
         val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
         startAtClusterSet(base)
         val state = MutableStateFlow<TimerState>(TimerState.Idle)
-        val timer = object : tech.levian.body.contract.RestTimer by base.timer {
-            override val state = state
+        val activeSession = runBlocking { requireNotNull(base.session.active.first()) }
+        val session = object : SessionController by base.session {
+            override val active = state.map { activeSession.copy(timer = it) }
         }
-        compose.setContent { AppRoot(base.copy(timer = timer), nowProvider = { fixedInstant }) }
+        compose.setContent { AppRoot(base.copy(session = session), nowProvider = { fixedInstant }) }
         compose.onNodeWithTag("home_resume_button").performClick()
         fun checkBar(seconds: Long, elapsed: Long, kind: TimerKind) {
             val start = fixedInstant.minusSeconds(elapsed)

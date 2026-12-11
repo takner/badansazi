@@ -65,12 +65,7 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     override fun loadStep(equipmentId: String, fromGrams: Int, up: Boolean): Int? {
         val gear = gearSnapshot[equipmentId]?.takeIf { it.available } ?: return null
         if (!up) return roundDown(gear, fromGrams.toLong() - 1)
-        val first = maxOf(fromGrams.toLong() + 1, gear.minGrams.toLong())
-        val grid = if (gear.stepGrams > 0 && first <= gear.maxGrams) {
-            val steps = (first - gear.minGrams + gear.stepGrams - 1) / gear.stepGrams
-            (gear.minGrams + steps * gear.stepGrams).takeIf { it <= gear.maxGrams }?.toInt()
-        } else null
-        return listOfNotNull(grid, gear.extraLoadsGrams.filter { it > fromGrams }.minOrNull()).minOrNull()
+        return nextUp(gear, fromGrams)
     }
     @Volatile private var gearSnapshot = emptyMap<String, Equipment>()
     suspend fun initializeGear(context: Context) = store.action(StorageAction.EQUIPMENT, Unit) {
@@ -108,8 +103,13 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     @Volatile private var previewVariant: SessionVariant? = null
     private fun defaultVariant() = defaultVariant(store.profile().profile?.unpack<OnboardingAnswer.Profile>()?.durationMinutes
         ?: EngineConfig.fullMinutes.first)
-    override val next = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", "Workout", "ExercisePain") {
+    override val next = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", "Workout", "ExercisePain", "DeloadResponse") {
         store.preview(defaultVariant())
+    }
+    override suspend fun answerDeload(offer: DeloadOffer, accept: Boolean) = store.guardedTransaction(StorageAction.PLAN, false) {
+        if (dao.cursor() != null || store.deload().offer != offer) return@guardedTransaction false
+        dao.insert(DeloadResponse(offer.afterSessionId, offer.cause, accept))
+        true
     }
     override suspend fun preview(variant: SessionVariant) = store.guardedTransaction(StorageAction.PLAN, null) {
         previewVariant = variant
@@ -134,7 +134,8 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     override fun exercise(id: String) = with(store) { dao.exerciseLogs(id).map { rows -> rows.map(SetLog::record) }.recoverReads() }
 
     val storageFailures get() = store.storageFailures
-    fun container(backup: BackupService) = AppContainer(this, this, this, this, this, timer, this, catalog, backup, PendingUpdates, storageFailures)
+    fun container(backup: BackupService) = AppContainer(this, this, this, this, this, timer, this, catalog, backup, PendingUpdates,
+        goals = PendingGoals, photos = PendingGoals, focus = PendingGoals, storageFailures = storageFailures)
 }
 
 suspend fun openGym(context: Context, clock: Clock = Clock.systemDefaultZone()): AppContainer =

@@ -49,6 +49,8 @@ data class ActiveSession(
     /** Pain stops logging here until swap or skipSlot resolves this position. */
     val awaitingPainDecision: Boolean,
     val resumeConfirmationRequired: Boolean = false,
+    /** From the same committed cursor as position and undoPosition. */
+    val timer: TimerState = TimerState.Idle,
 ) {
     val doneWorkSets get() = records.count { !it.position.isWarmup && it.status == SetStatus.DONE }
     val plannedWorkSets get() = preview.slots.sumOf { it.plannedSets }
@@ -65,6 +67,8 @@ data class SessionSummary(
     val startedAt: Instant, val endedAt: Instant, val plannedWorkSets: Int,
     val records: List<SetRecord>, val painEvents: List<PainEvent>,
     val unfinishedCluster: PartialCluster? = null,
+    val plannedSlots: List<PlannedSlot> = emptyList(), val deload: DeloadCause? = null,
+    val dropAnswers: List<DropAnswer> = emptyList(),
 ) {
     val doneWorkSets get() = records.count { !it.position.isWarmup && it.status == SetStatus.DONE }
     val workReps get() = records.filter { !it.position.isWarmup && it.status == SetStatus.DONE }.sumOf { it.reps.sum() }

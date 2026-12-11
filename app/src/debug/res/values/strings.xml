@@ -1,0 +1,15 @@
+<resources>
+    <string name="fixture_no_goal">بدون هدف</string>
+    <string name="fixture_goal_k">نمونهٔ کاهش وزن</string>
+    <string name="fixture_goal_l_in_range">حفظ وزن در بازه</string>
+    <string name="fixture_goal_l_out_of_range">حفظ وزن بیرون بازه</string>
+    <string name="fixture_too_little_data">ثبت‌های ناکافی</string>
+    <string name="fixture_stale">اندازه‌گیری قدیمی</string>
+    <string name="fixture_opposite_direction">تغییر در جهت مخالف هدف</string>
+    <string name="fixture_passed_target">عبور از هدف</string>
+    <string name="fixture_numbers_hidden">اعداد پنهان</string>
+    <string name="fixture_no_photos">بدون عکس</string>
+    <string name="fixture_first_photo">اولین عکس</string>
+    <string name="fixture_due_comparison">زمان مقایسهٔ عکس‌ها</string>
+    <string name="fixture_progress_save_failure">خطا در ذخیرهٔ اطلاعات پیشرفت</string>
+</resources>

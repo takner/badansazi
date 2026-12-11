@@ -105,6 +105,10 @@ class SessionRecoveryTest {
         gym.finish()
         val ramp = requireNotNull(gym.preview(SessionVariant.SHORT)?.warmup).ramp
         assertEquals(listOf(22_500, 35_000, 47_500), ramp.map { it.loadGrams })
+        gym.start(SessionVariant.SHORT, emptyMap())
+        val station = gym.equipment.first().single { it.type == "barbell" }
+        gym.update(station.copy(stepGrams = 10_000))
+        assertEquals(20_000, session().target!!.loadGrams)
     }
 
     @Test fun failedWritesLeaveSessionActiveAndPublishTypedFailures() = runBlocking {
@@ -336,7 +340,7 @@ class SessionRecoveryTest {
         assertEquals(answers, gym.state.first().health!!.answers)
     }
 
-    @Test fun ordinarySetPrefillUsesActualEditedLoadAndRepsForSameStation() = runBlocking {
+    @Test fun progressionRoundsTheActualEditedLoadAndAdvancesEditedReps() = runBlocking {
         gym.finish()
         gym.save(OnboardingAnswer.TrainingStyle(true, false))
         gym.start(SessionVariant.SHORT, emptyMap())
@@ -355,13 +359,95 @@ class SessionRecoveryTest {
         gym.finish()
         gym.start(SessionVariant.SHORT, emptyMap())
         warmup()
-        assertEquals(22000, session().target!!.loadGrams)
-        assertEquals(9, session().target!!.reps)
+        assertEquals(20000, session().target!!.loadGrams)
+        assertEquals(10, session().target!!.reps)
         val repeat = position()
         gym.logSet(repeat, 22000, 9, SetRating.HARD)
         assertEquals(LogResult.Saved(repeat), gym.deleteSet(session().records.last().id))
         assertEquals(LogResult.AlreadyLogged(repeat), gym.logSet(repeat, 22000, 9, SetRating.HARD))
         assertEquals(0, requireNotNull(gym.finish()).doneWorkSets)
+    }
+
+    @Test fun editedAndDeletedWorkingSetsChangeLiveSuggestionsAndPendingAssessmentBlocksThem() = runBlocking {
+        gym.finish()
+        gym.save(OnboardingAnswer.TrainingStyle(true, false))
+        suspend fun startBench() {
+            assertTrue(gym.start(SessionVariant.SHORT, emptyMap()) is StartResult.Started)
+            warmup()
+        }
+        suspend fun recordBench(rating: SetRating) {
+            repeat(3) {
+                val at = position()
+                assertEquals(LogResult.Saved(at), gym.logSet(at, 40000, 10, rating))
+                gym.timer.skip()
+            }
+        }
+        startBench()
+        recordBench(SetRating.OK)
+        gym.finish()
+        startBench()
+        assertEquals(40000, session().target!!.loadGrams)
+        recordBench(SetRating.HARD)
+        // The final version of each set supplies both the load and its rating.
+        for (set in session().records.filter { !it.position.isWarmup })
+            assertEquals(LogResult.Saved(set.position), gym.editSet(set.id, 40000, listOf(10), SetRating.OK))
+        gym.finish()
+        startBench()
+        assertEquals(42500, session().target!!.loadGrams)
+        assertEquals(ReasonCode.PROGRESS_STEP, session().target!!.reason.code)
+        val data = TrainingData.load(context.assets)
+        gym = GymRepositories(db, data.copy(healthRules = data.healthRules.copy(
+            reviewStatus = tech.levian.body.engine.ReviewStatus.REVIEWED)), clock)
+        val healthy = gym.screening.first().answers
+        gym.update(healthy.copy(conditions = healthy.conditions + (HealthTag.KIDNEY to HealthAnswer.UNKNOWN)))
+        assertEquals(setOf(HealthTag.KIDNEY), gym.needsAssessment.first())
+        assertEquals(40000, session().target!!.loadGrams)
+        assertEquals(ReasonCode.ASSESSMENT_HOLD, session().target!!.reason.code)
+        gym.update(healthy)
+        recordBench(SetRating.OK)
+        val deleted = session().records.last()
+        assertEquals(LogResult.Saved(deleted.position), gym.deleteSet(deleted.id))
+        gym.finish()
+        startBench()
+        assertEquals(40000, session().target!!.loadGrams)
+    }
+
+    @Test fun repeatedMissAnswerSurvivesReopeningAndAcceptsAnotherActualLoad() = runBlocking {
+        gym.finish()
+        gym.save(OnboardingAnswer.TrainingStyle(true, false))
+        repeat(2) {
+            gym.start(SessionVariant.SHORT, emptyMap())
+            warmup()
+            for (reps in listOf(8, 8, 5)) {
+                val at = position()
+                assertEquals(LogResult.Saved(at), gym.logSet(at, 40000, reps, SetRating.OK))
+                gym.timer.skip()
+            }
+            assertEquals(SessionStatus.INCOMPLETE, gym.finish()!!.status)
+        }
+        gym.start(SessionVariant.SHORT, emptyMap())
+        warmup()
+        val at = position()
+        val before = session().target!!
+        val question = requireNotNull(before.dropQuestion)
+        assertEquals(40000, before.loadGrams)
+        assertEquals(3, session().currentSlot!!.plannedSets)
+        assertEquals(LogResult.Saved(at), gym.answerDrop(at, question, DropChoice.LIGHTER))
+        assertTrue(gym.answerDrop(at, question, DropChoice.KEEP) is LogResult.StalePosition)
+        db.close()
+        open()
+        val answered = session()
+        assertEquals(DropChoice.LIGHTER, answered.preview.dropAnswers.single().choice)
+        assertEquals(2, answered.currentSlot!!.plannedSets)
+        assertEquals(35000, answered.target!!.loadGrams)
+        assertEquals(ReasonCode.LIGHTER_CHOSEN, answered.target!!.reason.code)
+        val point = position()
+        assertEquals(LogResult.Saved(point), gym.logSet(point, 38500, 9, SetRating.OK))
+        gym.timer.skip()
+        assertEquals(38500, session().records.last().loadGrams)
+        val last = position()
+        assertEquals(LogResult.Saved(last), gym.logSet(last, 40000, 9, SetRating.OK))
+        assertTrue(position().slotOrder > at.slotOrder)
     }
 
     @Test fun painRequiresExplicitReturnAndReducesComparableLoadAfterReopening() = runBlocking {

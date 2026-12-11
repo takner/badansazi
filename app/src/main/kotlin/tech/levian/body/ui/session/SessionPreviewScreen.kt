@@ -42,6 +42,7 @@ fun SessionPreviewScreen(
     equipmentName: (String) -> String,
     onSelectVariant: (SessionVariant) -> Unit,
     onRequestSwap: (PlannedSlot) -> Unit,
+    onAnswerDeload: (DeloadOffer, Boolean) -> Unit = { _, _ -> },
     onAnswerStillInPain: (exerciseId: String, yes: Boolean) -> Unit = { _, _ -> },
     onReactivateManually: (exerciseId: String) -> Unit = {},
     onOpenExercise: ((String) -> Unit)? = null,
@@ -159,6 +160,19 @@ fun SessionPreviewScreen(
                         .padding(10.dp),
                 ) {
                     Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = colors.painInk)
+                }
+            }
+
+            preview.deloadOffer?.let { offer ->
+                Text(stringResource(when (offer.cause) {
+                    DeloadCause.HARD_SETS_AND_REGRESSIONS -> R.string.deload_hard
+                    DeloadCause.TRAINING_WEEKS -> R.string.deload_weeks
+                }))
+                androidx.compose.material3.Button(onClick = { onAnswerDeload(offer, true) }) {
+                    Text(stringResource(R.string.deload_accept))
+                }
+                androidx.compose.material3.OutlinedButton(onClick = { onAnswerDeload(offer, false) }) {
+                    Text(stringResource(R.string.deload_decline))
                 }
             }
 
@@ -406,7 +420,7 @@ fun SessionPreviewScreen(
         ) {
             BadansaziPrimaryButton(
                 text = stringResource(R.string.preview_start_session),
-                enabled = effectiveSlots.isNotEmpty(),
+                enabled = effectiveSlots.isNotEmpty() && preview.deloadOffer == null,
                 onClick = onStart,
                 modifier = Modifier.testTag("preview_start_button"),
             )
