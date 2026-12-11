@@ -17,7 +17,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tech.levian.body.contract.UpdateService
-import tech.levian.body.model.*
+import tech.levian.body.model.DownloadResult
+import tech.levian.body.model.InstallPermission
+import tech.levian.body.model.InstallerResult
+import tech.levian.body.model.UpdateCheck
+import tech.levian.body.model.UpdateFailure
+import tech.levian.body.model.UpdateInfo
 
 internal class AndroidUpdates(
     private val context: Context,

@@ -5,7 +5,7 @@ import java.time.Instant
 enum class BackupFailure { WRONG_PASSWORD, CORRUPT, NEWER_SCHEMA, NO_SPACE, FILE_UNAVAILABLE, EMPTY_PASSWORD, PREVIEW_REQUIRED, UNAVAILABLE }
 data class BackupInfo(
     val createdAt: Instant, val sessionCount: Int, val setCount: Int, val photoCount: Int,
-    val schemaVersion: Int, val appVersionCode: Int,
+    val schemaVersion: Int, val appVersionCode: Int, val photosIncluded: Boolean = photoCount > 0,
 )
 sealed interface BackupResult {
     data class Exported(val info: BackupInfo) : BackupResult

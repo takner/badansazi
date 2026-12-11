@@ -10,7 +10,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
-import tech.levian.body.model.*
+import tech.levian.body.model.InstallPermission
+import tech.levian.body.model.UpdateInfo
 
 class UpdateFileProvider : FileProvider()
 
