@@ -134,7 +134,8 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     override fun exercise(id: String) = with(store) { dao.exerciseLogs(id).map { rows -> rows.map(SetLog::record) }.recoverReads() }
 
     val storageFailures get() = store.storageFailures
-    fun container(backup: BackupService) = AppContainer(this, this, this, this, this, timer, this, catalog, backup, PendingUpdates, storageFailures)
+    fun container(backup: BackupService) = AppContainer(this, this, this, this, this, timer, this, catalog, backup, PendingUpdates,
+        goals = PendingGoals, photos = PendingGoals, focus = PendingGoals, storageFailures = storageFailures)
 }
 
 suspend fun openGym(context: Context, clock: Clock = Clock.systemDefaultZone()): AppContainer =

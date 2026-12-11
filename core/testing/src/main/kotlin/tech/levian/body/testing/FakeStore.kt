@@ -4,7 +4,11 @@ import java.time.*
 import kotlinx.coroutines.flow.*
 import tech.levian.body.model.*
 
-enum class FakeScenario { UPPER_A, FIRST_RUN, NO_HISTORY, INTERRUPTED_SESSION, MISSED_DAY, ALL_FILTERED, HEALTH_GATE_CLOSED, SAVE_FAILURE }
+enum class FakeScenario {
+    UPPER_A, FIRST_RUN, NO_HISTORY, INTERRUPTED_SESSION, MISSED_DAY, ALL_FILTERED, HEALTH_GATE_CLOSED, SAVE_FAILURE,
+    NO_GOAL, GOAL_K, GOAL_L_IN_RANGE, GOAL_L_OUT_OF_RANGE, TOO_LITTLE_DATA, STALE, OPPOSITE_DIRECTION,
+    PASSED_TARGET, NUMBERS_HIDDEN, NO_PHOTOS, FIRST_PHOTO, DUE_COMPARISON, PROGRESS_SAVE_FAILURE
+}
 
 internal data class UndoFrame(val session: ActiveSession, val timer: TimerState)
 internal data class Snapshot(
@@ -32,7 +36,9 @@ internal fun availableLoads(item: Equipment): List<Int> {
 private fun seed(clock: Clock, scenario: FakeScenario): Snapshot {
     val now = clock.instant()
     val answers = HealthAnswers(
-        HealthTag.entries.associateWith { HealthAnswer.NO },
+        HealthTag.entries.associateWith {
+            if (scenario == FakeScenario.NUMBERS_HIDDEN && it == HealthTag.EATING_DISORDER) HealthAnswer.YES else HealthAnswer.NO
+        },
         RedFlag.entries.associateWith { HealthAnswer.NO }.toMutableMap().apply {
             if (scenario == FakeScenario.HEALTH_GATE_CLOSED) put(RedFlag.EXERTIONAL_CHEST_PAIN, HealthAnswer.UNKNOWN)
         }, HealthAnswer.NO, HealthAnswer.NO,
@@ -58,7 +64,12 @@ private fun seed(clock: Clock, scenario: FakeScenario): Snapshot {
     )
     val lastDay = LocalDate.now(clock).minusDays(1)
     val missed = generateSequence(lastDay) { it.minusDays(1) }.first { it.dayOfWeek in days }
-    val history = if (scenario == FakeScenario.NO_HISTORY) emptyList() else listOf(seedHistory(now))
+    val history = when (scenario) {
+        FakeScenario.NO_HISTORY -> emptyList()
+        FakeScenario.GOAL_K, FakeScenario.NUMBERS_HIDDEN, FakeScenario.NO_PHOTOS,
+        FakeScenario.FIRST_PHOTO, FakeScenario.DUE_COMPARISON -> exampleLiftSessions(now)
+        else -> listOf(seedHistory(now))
+    }
     return Snapshot(onboarding, HealthScreening(answers), gym, missed.takeIf { scenario == FakeScenario.MISSED_DAY },
         history, failNextLog = scenario == FakeScenario.SAVE_FAILURE)
 }

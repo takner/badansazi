@@ -26,6 +26,19 @@ internal fun BuildDependencies(real: AppContainer, content: @Composable (AppCont
 }
 
 private val FakeScenario.label: Int get() = when (this) {
+    FakeScenario.NO_GOAL -> R.string.fixture_no_goal
+    FakeScenario.GOAL_K -> R.string.fixture_goal_k
+    FakeScenario.GOAL_L_IN_RANGE -> R.string.fixture_goal_l_in_range
+    FakeScenario.GOAL_L_OUT_OF_RANGE -> R.string.fixture_goal_l_out_of_range
+    FakeScenario.TOO_LITTLE_DATA -> R.string.fixture_too_little_data
+    FakeScenario.STALE -> R.string.fixture_stale
+    FakeScenario.OPPOSITE_DIRECTION -> R.string.fixture_opposite_direction
+    FakeScenario.PASSED_TARGET -> R.string.fixture_passed_target
+    FakeScenario.NUMBERS_HIDDEN -> R.string.fixture_numbers_hidden
+    FakeScenario.NO_PHOTOS -> R.string.fixture_no_photos
+    FakeScenario.FIRST_PHOTO -> R.string.fixture_first_photo
+    FakeScenario.DUE_COMPARISON -> R.string.fixture_due_comparison
+    FakeScenario.PROGRESS_SAVE_FAILURE -> R.string.fixture_progress_save_failure
     FakeScenario.UPPER_A -> R.string.upper_a
     FakeScenario.FIRST_RUN -> R.string.first_run
     FakeScenario.NO_HISTORY -> R.string.no_history

@@ -27,5 +27,6 @@ fun fakeApp(scenario: FakeScenario = FakeScenario.UPPER_A, clock: Clock = Clock.
         }
     }
     return AppContainer(FakeOnboarding(store), FakeHealth(store), FakeEquipment(store), FakePlan(store),
-        session, timer, FakeHistory(store), UpperA, FakeBackup(store), FakeUpdates)
+        session, timer, FakeHistory(store), UpperA, FakeBackup(store), FakeUpdates,
+        FakeGoals(store, scenario), FakePhotos(clock, scenario), FakeFocus(scenario))
 }

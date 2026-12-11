@@ -17,8 +17,8 @@ android {
         applicationId = "tech.levian.body"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
     }
     val signingPath = providers.environmentVariable("BADANSAZI_KEYSTORE_PROPERTIES").orNull
     if (signingPath != null && file(signingPath).isFile) {
@@ -51,6 +51,10 @@ android {
 }
 
 dependencies {
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
     implementation(libs.serialization.json)
     implementation(project(":core:model"))
     implementation(project(":core:engine"))
