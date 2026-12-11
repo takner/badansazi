@@ -24,7 +24,7 @@ internal data class Photo(@PrimaryKey val id: Long, val takenAt: String, val pos
     parentColumns = ["id"], childColumns = ["photoId"], onDelete = ForeignKey.CASCADE)])
 internal class PhotoPart(val photoId: Long, val part: Int, val bytes: ByteArray)
 
-internal const val GYM_VERSION = 4
+internal const val GYM_VERSION = 5
 internal val fromVersionOne = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE BackupLog (id INTEGER NOT NULL PRIMARY KEY, createdAt TEXT NOT NULL, includedPhotos INTEGER NOT NULL, sessionCountAtBackup INTEGER NOT NULL)")
@@ -75,5 +75,18 @@ internal val fromVersionThree = object : Migration(3, 4) {
         db.execSQL("""CREATE TABLE DeloadResponse (afterSessionId INTEGER NOT NULL PRIMARY KEY,
             cause TEXT NOT NULL, accepted INTEGER NOT NULL,
             FOREIGN KEY(afterSessionId) REFERENCES Workout(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+    }
+}
+
+internal val fromVersionFour = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE GoalRow (id INTEGER NOT NULL PRIMARY KEY, goal TEXT NOT NULL)")
+        db.execSQL("""CREATE TABLE ProgressSettings (id INTEGER NOT NULL PRIMARY KEY, numbersVisible INTEGER,
+            comparisonDays INTEGER NOT NULL, muscles TEXT NOT NULL, comparisonReminder INTEGER)""")
+        db.execSQL("""CREATE TABLE MeasureRow (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            kind TEXT NOT NULL, value INTEGER NOT NULL, at TEXT NOT NULL)""")
+        db.execSQL("""CREATE TABLE PhotoThumb (photoId INTEGER NOT NULL PRIMARY KEY, bytes BLOB NOT NULL,
+            FOREIGN KEY(photoId) REFERENCES Photo(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+        upgradePhotoImages(db)
     }
 }

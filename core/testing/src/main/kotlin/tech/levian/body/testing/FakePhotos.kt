@@ -29,7 +29,7 @@ internal class FakeFocus(scenario: FakeScenario) : FocusRepository {
     }
 }
 
-internal class FakePhotos(private val clock: Clock, scenario: FakeScenario) : PhotoRepository {
+internal class FakePhotos(private val clock: Clock, scenario: FakeScenario, visible: Flow<Boolean>) : PhotoRepository {
     private val writes = FixtureWrites(scenario)
     private val now = clock.instant()
     override val photos = MutableStateFlow(when (scenario) {
@@ -44,7 +44,10 @@ internal class FakePhotos(private val clock: Clock, scenario: FakeScenario) : Ph
     })
     private var nextId = (photos.value.maxOfOrNull { it.id } ?: 0) + 1
     override val comparisonDays = MutableStateFlow(28)
-    override val comparison = combine(photos, comparisonDays) { records, days ->
+    private val reminder = MutableStateFlow<Boolean?>(null)
+    private val comparisonEnabled = combine(reminder, visible) { choice, default -> choice ?: default }
+    override val comparison = combine(photos, comparisonDays, comparisonEnabled) { records, days, show ->
+        if (!show) return@combine null
         val today = clock.instant().atZone(clock.zone).toLocalDate()
         records.filter { it.takenAt.atZone(clock.zone).toLocalDate() == today }.firstNotNullOfOrNull { later ->
             val cutoff = later.takenAt.minus(Duration.ofDays(days.toLong()))
@@ -72,6 +75,10 @@ internal class FakePhotos(private val clock: Clock, scenario: FakeScenario) : Ph
     }
     override suspend fun deleteAll() = writes.commit {
         photos.value = emptyList()
+        SaveResult.SAVED
+    }
+    override suspend fun setComparisonReminderEnabled(enabled: Boolean) = writes.commit {
+        reminder.value = enabled
         SaveResult.SAVED
     }
     override suspend fun setComparisonDays(days: Int) = writes.commit {

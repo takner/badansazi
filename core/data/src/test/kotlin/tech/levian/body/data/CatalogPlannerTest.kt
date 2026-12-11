@@ -26,6 +26,56 @@ class CatalogPlannerTest {
     private fun HealthAnswers.condition(tag: HealthTag, answer: HealthAnswer) =
         copy(conditions = conditions + (tag to answer))
 
+    @Test fun exampleHAllocatesAcrossFilteredCycleAndHonorsBothCaps() {
+        val focused = base.copy(focus = setOf(Muscle.BACK, Muscle.CHEST))
+        fun cycle(inputs: PlanInputs) = SessionType.entries.map { planner.preview(it, SessionVariant.FULL, inputs)!! }
+        val plans = cycle(focused)
+        val slots = plans.flatMap { it.slots }
+        fun sets(id: String) = slots.single { it.exercise.id == id }.plannedSets
+        assertEquals(15, slots.filter { it.exercise.primaryMuscle == Muscle.BACK }.sumOf { it.plannedSets })
+        assertEquals(12, slots.filter { it.exercise.primaryMuscle == Muscle.CHEST }.sumOf { it.plannedSets })
+        for (id in listOf("chest_supported_row", "seated_cable_row", "incline_dumbbell_press", "dip")) assertEquals(4, sets(id))
+        assertEquals(2, sets("hanging_leg_raise"))
+        val upperB = plans.single { it.type == SessionType.UPPER_B }
+        val donor = upperB.slots.single { it.exercise.id == "hanging_leg_raise" }
+        val candidates = planner.substitutes(upperB, donor.order, focused)
+        assertTrue(candidates.isNotEmpty())
+        for (candidate in candidates) {
+            val replacement = planner.replacement(upperB, donor.order, candidate.id, focused)!!
+            assertTrue(replacement.plannedSets <= donor.plannedSets)
+        }
+        assertEquals(23, plans.single { it.type == SessionType.UPPER_A }.slots.sumOf { it.plannedSets })
+        assertEquals(24, plans.single { it.type == SessionType.UPPER_B }.slots.sumOf { it.plannedSets })
+        val crowded = Planner(data.exercises.map {
+            if (it.primaryMuscle == Muscle.BICEPS) it.copy(primaryMuscle = Muscle.BACK) else it
+        }, data.healthRules)
+        val weekly = SessionType.entries.flatMap { crowded.preview(it, SessionVariant.FULL, focused)!!.slots }
+        assertEquals(16, weekly.filter { it.exercise.primaryMuscle == Muscle.BACK }.sumOf { it.plannedSets })
+        val pending = focused.copy(screening = HealthScreening(answers.condition(HealthTag.KIDNEY, HealthAnswer.UNKNOWN)))
+        val reviewed = Planner(data.exercises, data.healthRules.copy(reviewStatus = ReviewStatus.REVIEWED))
+        for (type in SessionType.entries) {
+            assertEquals(reviewed.preview(type, SessionVariant.FULL, pending.copy(focus = emptySet())),
+                reviewed.preview(type, SessionVariant.FULL, pending))
+            assertEquals(planner.preview(type, SessionVariant.SHORT, base), planner.preview(type, SessionVariant.SHORT, focused))
+        }
+        val limited = focused.withLimit(BioTag.OVERHEAD).copy(equipment = gear.filter { it.type != "cable" },
+            pain = mapOf("dip" to PainState(PainStatus.SUSPENDED)))
+        val safe = cycle(limited).flatMap { it.slots }
+        assertTrue(safe.all { planner.canPerform(it, limited) && it.exercise.id != "dip" &&
+            BioTag.FLOOR_CONTACT !in it.exercise.tags })
+    }
+
+    @Test fun onlyAllowedKeyStationsSurviveEquipmentAndHealthChanges() {
+        val before = planner.keyLifts(base)
+        assertEquals(4, before.size)
+        val noBar = base.copy(equipment = gear.filter { it.type != "barbell" })
+        val after = planner.keyLifts(noBar)
+        assertFalse(after.any { it.exerciseId == "barbell_bench_press" })
+        assertTrue(after.any { it.exerciseId != "pull_up" && it !in before })
+        assertTrue(planner.keyLifts(base.copy(equipment = emptyList())).isEmpty())
+        assertFalse(planner.keyLifts(base.withLimit(BioTag.AXIAL)).any { it.exerciseId == "barbell_back_squat" })
+    }
+
     @Test fun exampleJAfterReviewAndBeforeSpecialistAssessment() {
         val inputs = base.copy(screening = HealthScreening(answers.condition(HealthTag.SHOULDER, HealthAnswer.YES)))
         assertNull(planner.preview(SessionType.UPPER_A, SessionVariant.FULL, inputs))

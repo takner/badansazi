@@ -10,6 +10,7 @@ kotlin {
 java.targetCompatibility = JavaVersion.VERSION_17
 
 dependencies {
+    implementation(project(":core:engine"))
     api(project(":core:model"))
     testImplementation(libs.junit)
 }

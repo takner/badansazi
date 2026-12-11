@@ -23,6 +23,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.exifinterface)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     implementation(libs.serialization.json)

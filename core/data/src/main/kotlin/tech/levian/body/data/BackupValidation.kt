@@ -8,7 +8,7 @@ internal fun GymStore.validateBackup() {
     val sql = db.openHelper.writableDatabase
     fun none(query: String) = sql.query(query).use { checkBackup(!it.moveToFirst()) }
     none("PRAGMA foreign_key_check")
-    for (table in listOf("ProfileRow", "ScreeningRow", "ActiveCursor", "BackupLog"))
+    for (table in listOf("ProfileRow", "ScreeningRow", "ActiveCursor", "BackupLog", "GoalRow", "ProgressSettings"))
         none("SELECT 1 FROM $table WHERE id <> 1")
     none("SELECT 1 FROM ScreeningRow WHERE assessed NOT IN (0,1)")
     none("SELECT 1 FROM LimitRow WHERE specialist NOT IN (0,1)")
@@ -83,10 +83,26 @@ internal fun GymStore.validateBackup() {
             }
         }
     }
-    sql.query("SELECT id, takenAt, file FROM Photo").use { rows ->
+    none("SELECT 1 FROM ProgressSettings WHERE numbersVisible NOT IN (0,1) OR comparisonReminder NOT IN (0,1)")
+    val preferences = settings()
+    checkBackup(preferences.comparisonDays in tech.levian.body.engine.EngineConfig.comparisonDayRange &&
+        preferences.muscles.unpack<Set<Muscle>>().size <= tech.levian.body.engine.EngineConfig.maxPriorityMuscles)
+    progress.goal()?.goal?.unpack<Goal>()?.let {
+        checkBackup(validGoal(GoalDraft(it.direction, it.weight, it.maintainToleranceGrams, it.waist, it.arm, it.keyLifts)))
+        checkBackup(it.liftStations.all { (id, series) -> id in it.keyLifts && id == series.exerciseId &&
+            !series.equipmentId.isNullOrBlank() && data.exercises.any { ex -> ex.id == id && ex.loadType == series.loadType } })
+    }
+    progress.measurements().forEach { checkBackup(it.measurement().value > 0 && it.id > 0) }
+    none("SELECT 1 FROM Photo WHERE sessionId IS NOT NULL AND sessionId NOT IN (SELECT id FROM Workout)")
+    none("SELECT 1 FROM Photo WHERE NOT EXISTS(SELECT 1 FROM BackupLog WHERE includedPhotos=1)")
+    sql.query("SELECT id, takenAt, file, pose FROM Photo").use { rows ->
         while (rows.moveToNext()) {
-            checkBackup(rows.getLong(0) > 0 && rows.getString(2).isNotEmpty())
+            val id = rows.getLong(0)
+            checkBackup(id > 0 && rows.getString(2).isNotEmpty())
             Instant.parse(rows.getString(1))
+            PhotoPose.valueOf(rows.getString(3))
+            checkBackup(PhotoCodec.isStoredJpeg(sql.photoBytes(id), PhotoCodec.maxEdge))
+            checkBackup(PhotoCodec.isStoredJpeg(progress.thumb(id), PhotoCodec.thumbEdge))
         }
     }
 }

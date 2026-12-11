@@ -13,8 +13,13 @@ internal class FakeGoals(private val store: FakeStore, scenario: FakeScenario) :
     private fun visible(state: GoalData, screening: HealthScreening) = state.visible ?:
         (screening.answers.conditions[HealthTag.EATING_DISORDER] == HealthAnswer.NO)
     override val numbersVisible = combine(data, store.state) { state, gym -> visible(state, gym.screening) }.distinctUntilChanged()
-    override val report = combine(data, store.state) { state, gym ->
-        state.goal?.let { fixtureReport(it, state.records, gym.history, store.clock, visible(state, gym.screening)) }
+    override val availableKeyLifts = store.state.map { gym ->
+        gym.history.flatMap { it.plannedSlots }.filter { it.order == 0 && it.clusterPattern != null }
+            .map { LiftSeries(it.exercise.id, it.equipmentId, it.exercise.loadType) }.distinct()
+    }
+    override val report = combine(data, store.state, availableKeyLifts) { state, gym, series ->
+        state.goal?.let { tech.levian.body.engine.goalReport(it, state.records, gym.history, series,
+            store.clock.instant(), store.clock.zone, visible(state, gym.screening)) }
     }.distinctUntilChanged()
 
     override suspend fun save(goal: GoalDraft, resetStart: Boolean) = writes.commit {

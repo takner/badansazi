@@ -14,6 +14,7 @@ targetSdk = "37"
 minSdk = "26"
 
 camera = "1.7.0"
+exifinterface = "1.4.2"
 room = "2.8.5"
 ksp = "2.3.15"
 serialization = "1.13.0"
@@ -29,6 +30,7 @@ compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 
 [libraries]
+exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 camera-core = { module = "androidx.camera:camera-core", version.ref = "camera" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }

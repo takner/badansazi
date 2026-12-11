@@ -33,7 +33,7 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
                 hashes[name] = digest.digest().hex()
             }
             for (table in backupTables - "PhotoPart") entry("data/$table.json") {
-                counts[table] = writeTable(db, table, it, !photos && table == "Photo", log)
+                counts[table] = writeTable(db, table, it, !photos && table in setOf("Photo", "PhotoThumb"), log)
             }
             var parts = 0
             if (photos) for (id in photoIds()) entry("photos/$id") { out ->
@@ -62,7 +62,7 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
             zip.closeEntry()
         }
         return BackupInfo(created, counts.getValue("Workout"), doneWorkSets(),
-            counts.getValue("Photo"), GYM_VERSION, versionCode)
+            counts.getValue("Photo"), GYM_VERSION, versionCode, photos)
     }
 
     /** Populate an empty, disposable database. No write here can reach the owner's database. */
@@ -81,6 +81,7 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
         val tables = when (version) {
             1 -> versionOneTables
             2, 3 -> versionTwoTables
+            4 -> versionFourTables
             else -> backupTables
         }
         val counts = storage.decodeFromJsonElement<Map<String, Int>>(manifest.getValue("recordCounts"))
@@ -114,15 +115,19 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
                     length += n
                 }
                 if (length == 0) break
+                checkBackup(index.toLong() * photoPartSize + length <= PhotoCodec.maxInputBytes)
                 db.execSQL("INSERT INTO PhotoPart VALUES(?,?,?)", arrayOf(id, index++, buffer.copyOf(length)))
                 parts++
             }
             checkBackup(index > 0)
         }
         checkBackup(consumed == hashes.keys && parts == (counts["PhotoPart"] ?: 0))
+        if (version < 5) upgradePhotoImages(db)
         val app = manifest.getValue("appVersionCode").jsonPrimitive.int
         checkBackup(app > 0)
         BackupInfo(Instant.parse(manifest.getValue("createdAt").jsonPrimitive.content), counts.getValue("Workout"),
-            doneWorkSets(), counts["Photo"] ?: 0, version, app)
+            doneWorkSets(), counts["Photo"] ?: 0, version, app, db.query("SELECT includedPhotos FROM BackupLog WHERE id=1").use {
+                it.moveToFirst() && it.getInt(0) == 1
+            })
     }
 }

@@ -12,7 +12,8 @@ import java.io.OutputStream
 internal val versionOneTables = listOf("ProfileRow", "ScreeningRow", "AnswerRow", "LimitRow", "EquipmentRow",
     "ExercisePain", "Workout", "ActiveCursor", "LogReceipt", "SetLog", "PainRow")
 internal val versionTwoTables = versionOneTables + listOf("BackupLog", "Photo", "PhotoPart")
-internal val backupTables = versionTwoTables + "DeloadResponse"
+internal val versionFourTables = versionTwoTables + "DeloadResponse"
+internal val backupTables = versionFourTables + listOf("GoalRow", "ProgressSettings", "MeasureRow", "PhotoThumb")
 internal const val photoPartSize = 64 * 1024
 
 private data class Column(val name: String, val type: String, val nullable: Boolean)
@@ -37,6 +38,7 @@ internal fun writeTable(db: SupportSQLiteDatabase, table: String, output: Output
             for (i in 0 until rows.columnCount) when (rows.getType(i)) {
                 Cursor.FIELD_TYPE_NULL -> writer.nullValue()
                 Cursor.FIELD_TYPE_INTEGER -> writer.value(rows.getLong(i))
+                Cursor.FIELD_TYPE_BLOB -> writer.value(android.util.Base64.encodeToString(rows.getBlob(i), android.util.Base64.NO_WRAP))
                 Cursor.FIELD_TYPE_STRING -> writer.value(rows.getString(i))
                 else -> error("Unexpected column type in $table")
             }
@@ -72,8 +74,14 @@ internal fun readTable(db: SupportSQLiteDatabase, table: String, input: InputStr
                         statement.bindNull(i + 1)
                     }
                     JsonToken.STRING -> {
-                        checkBackup(column.type == "TEXT")
-                        statement.bindString(i + 1, reader.nextString())
+                        if (column.type == "BLOB" && table == "PhotoThumb") {
+                            val encoded = reader.nextString()
+                            checkBackup(encoded.length <= photoPartSize * 2)
+                            statement.bindBlob(i + 1, android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP))
+                        } else {
+                            checkBackup(column.type == "TEXT")
+                            statement.bindString(i + 1, reader.nextString())
+                        }
                     }
                     JsonToken.NUMBER -> {
                         checkBackup(column.type == "INTEGER")
