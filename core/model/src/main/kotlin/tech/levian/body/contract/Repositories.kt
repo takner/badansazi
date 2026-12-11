@@ -125,4 +125,6 @@ data class AppContainer(
     val food: FoodRepository, val streak: StreakRepository, val reminders: ReminderRepository,
     val storageFailures: Flow<StorageAction> = kotlinx.coroutines.flow.emptyFlow(),
     val restAlerts: RestAlerts? = null,
+    /** Navigate to Active when this notification entry matches the persisted active session. */
+    val requestedActiveSessionId: Long? = null,
 )

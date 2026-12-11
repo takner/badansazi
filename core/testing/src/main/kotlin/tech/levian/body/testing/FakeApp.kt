@@ -2,6 +2,8 @@ package tech.levian.body.testing
 
 import java.time.Clock
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.combine
+import tech.levian.body.contract.PlanRepository
 import tech.levian.body.contract.AppContainer
 import tech.levian.body.model.*
 
@@ -27,8 +29,15 @@ fun fakeApp(scenario: FakeScenario = FakeScenario.UPPER_A, clock: Clock = Clock.
         }
     }
     val goals = FakeGoals(store, scenario)
-    val week = FakeWeek(store.clock, scenario)
-    return AppContainer(FakeOnboarding(store), FakeHealth(store), FakeEquipment(store), FakePlan(store),
+    val plan = FakePlan(store)
+    val week = FakeWeek(store.clock, scenario, plan)
+    val home = object : PlanRepository by plan {
+        override val next = combine(plan.next, week.week) { preview, status ->
+            if (WeekReason.MISSED in status.reasons) preview
+            else preview?.copy(missedTrainingDate = null, missedWeek = null)
+        }
+    }
+    return AppContainer(FakeOnboarding(store), FakeHealth(store), FakeEquipment(store), home,
         session, timer, FakeHistory(store), UpperA, FakeBackup(store), FakeUpdates,
         goals, FakePhotos(clock, scenario, store.read {
             it.screening.answers.conditions[HealthTag.EATING_DISORDER] == HealthAnswer.NO

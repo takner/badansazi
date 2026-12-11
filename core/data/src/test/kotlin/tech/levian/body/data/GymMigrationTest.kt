@@ -51,7 +51,7 @@ class GymMigrationTest {
         val migrated = GymDatabase.open(context, name)
         try {
             val sql = migrated.openHelper.writableDatabase
-            assertEquals(5, sql.version)
+            assertEquals(GYM_VERSION, sql.version)
             assertEquals(HealthAnswer.NO, migrated.gym().answers().single().answer)
             assertTrue(PhotoCodec.isStoredJpeg(sql.photoBytes(7), PhotoCodec.maxEdge))
             assertTrue(PhotoCodec.isStoredJpeg(migrated.progress().thumb(7), PhotoCodec.thumbEdge))
