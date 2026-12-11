@@ -97,9 +97,9 @@ Do not add server or Traefik configuration.
 | E2 | Camera with ghost overlay, gallery, comparison, focus choice | PHO | D1 | done |
 | L3 | Upgrade test from 0.1 and signed release 0.2 | UPD-04 | D2, E1, E2 | done |
 | F1 | Contracts and fakes for food, streak and reminders | CONTRACTS 0.3 | L3 | done |
-| F2 | `foods.json` with sources, food rules, streak, pauses, reminders | NUT, STK, NTF, 9.9, 9.10 | F1 | doing |
-| G1 | Food setup, today's meals, choices, meal log | NUT | F1 | doing |
-| G2 | Streak on home, pauses, reminder settings, moving a session | STK, NTF | F1 | doing |
+| F2 | `foods.json` with sources, food rules, streak, pauses, reminders | NUT, STK, NTF, 9.9, 9.10 | F1 | done |
+| G1 | Food setup, today's meals, choices, meal log | NUT | F1 | review |
+| G2 | Streak on home, pauses, reminder settings, moving a session | STK, NTF | F1 | review |
 | L4 | Update test from 0.1 and 0.2, signed release 0.3 | UPD-04 | F2, G1, G2 | todo |
 | L5 | A dietitian reviews dishes, portions and referral texts | NUT-06 | F2 | todo |
 
