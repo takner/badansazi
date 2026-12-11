@@ -913,5 +913,107 @@ fun formatDayChoiceLabel(choice: DayChoice, context: Context): String = when (ch
     DayChoice.KeepPlan -> context.getString(R.string.food_choice_keep_plan)
 }
 
+@StringRes
+fun WeekReason.labelRes(): Int = when (this) {
+    WeekReason.ON_TRACK -> R.string.week_reason_on_track
+    WeekReason.COMPLETE -> R.string.week_reason_complete
+    WeekReason.SHIELD_USED -> R.string.week_reason_shield_used
+    WeekReason.SHIELD_EARNED -> R.string.week_reason_shield_earned
+    WeekReason.STREAK_RESET -> R.string.week_reason_streak_reset
+    WeekReason.PAUSED -> R.string.week_reason_paused
+    WeekReason.AT_RISK -> R.string.week_reason_at_risk
+    WeekReason.MISSED -> R.string.week_reason_missed
+    WeekReason.SESSION_MOVED -> R.string.week_reason_session_moved
+}
+
+@StringRes
+fun PauseKind.labelRes(): Int = when (this) {
+    PauseKind.ILLNESS -> R.string.pause_kind_illness
+    PauseKind.INJURY -> R.string.pause_kind_injury
+    PauseKind.TRAVEL -> R.string.pause_kind_travel
+}
+
+@StringRes
+fun ReminderKind.titleRes(): Int = when (this) {
+    ReminderKind.TRAINING_DAY -> R.string.reminder_kind_training_day_title
+    ReminderKind.MISSED -> R.string.reminder_kind_missed_title
+    ReminderKind.WEEK_AT_RISK -> R.string.reminder_kind_at_risk_title
+    ReminderKind.PHOTO -> R.string.reminder_kind_photo_title
+    ReminderKind.BACKUP -> R.string.reminder_kind_backup_title
+}
+
+@StringRes
+fun ReminderKind.descRes(): Int = when (this) {
+    ReminderKind.TRAINING_DAY -> R.string.reminder_kind_training_day_desc
+    ReminderKind.MISSED -> R.string.reminder_kind_missed_desc
+    ReminderKind.WEEK_AT_RISK -> R.string.reminder_kind_at_risk_desc
+    ReminderKind.PHOTO -> R.string.reminder_kind_photo_desc
+    ReminderKind.BACKUP -> R.string.reminder_kind_backup_desc
+}
+
+/** Formats a LocalDate with Persian weekday name + Jalali date, e.g. "سه‌شنبه ۲۵ آذر ۱۴۰۵". */
+fun formatPersianWeekdayAndJalaliDate(date: LocalDate, context: Context): String {
+    val weekday = context.getString(date.dayOfWeek.persianLabelRes())
+    return "$weekday ${formatJalaliDate(date)}"
+}
+
+/** Builds an exact, real-data-grounded example notification text for each [ReminderKind] (NTF-01..05). */
+fun formatReminderExample(
+    kind: ReminderKind,
+    weekStatus: WeekStatus?,
+    nextSessionType: SessionType?,
+    comparisonDays: Int,
+    context: Context,
+): String {
+    val sessionName = context.getString((weekStatus?.pendingSession ?: nextSessionType ?: SessionType.UPPER_A).labelRes())
+    val done = weekStatus?.done ?: 2
+    val required = (weekStatus?.required ?: 4).coerceAtLeast(1)
+    val left = (required - done).coerceAtLeast(1)
+    val daysLeft = (weekStatus?.daysLeft ?: 2).coerceAtLeast(1)
+    val streak = weekStatus?.streakWeeks ?: 5
+    val shields = weekStatus?.shields ?: 1
+    val topDebt = weekStatus?.debt?.entries?.filter { it.value > 0 }?.maxByOrNull { it.value }
+
+    return when (kind) {
+        ReminderKind.TRAINING_DAY -> context.getString(R.string.reminder_example_training_day, sessionName)
+        ReminderKind.MISSED -> if (topDebt != null) {
+            val debtPhrase = context.getString(
+                R.string.reminder_example_debt_phrase,
+                formatPersianInt(topDebt.value),
+                context.getString(topDebt.key.labelRes()),
+            )
+            context.getString(
+                R.string.reminder_example_missed_with_debt,
+                formatPersianInt(done),
+                formatPersianInt(required),
+                sessionName,
+                debtPhrase,
+                formatPersianInt(daysLeft),
+            )
+        } else {
+            context.getString(
+                R.string.reminder_example_missed_no_debt,
+                formatPersianInt(done),
+                formatPersianInt(required),
+                sessionName,
+                formatPersianInt(daysLeft),
+            )
+        }
+        ReminderKind.WEEK_AT_RISK -> context.getString(
+            R.string.reminder_example_at_risk,
+            formatPersianInt(daysLeft),
+            formatPersianInt(left),
+            formatPersianInt(streak),
+            formatPersianInt(shields),
+        )
+        ReminderKind.PHOTO -> context.getString(
+            R.string.reminder_example_photo,
+            formatPersianInt(comparisonDays),
+        )
+        ReminderKind.BACKUP -> context.getString(R.string.reminder_example_backup)
+    }
+}
+
+
 
 

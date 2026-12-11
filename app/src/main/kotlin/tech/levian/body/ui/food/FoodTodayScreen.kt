@@ -69,12 +69,11 @@ fun FoodTodayScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = BadansaziThemeTokens.colors
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var sourceSheetDish by remember { mutableStateOf<Dish?>(null) }
     var logSheetDraft by remember { mutableStateOf<LogSheetDraft?>(null) }
-    var feedbackBanner by remember { mutableStateOf<String?>(null) }
+    var feedbackBannerRes by remember { mutableStateOf<Int?>(null) }
     var errorRes by remember { mutableStateOf<Int?>(null) }
     var isWorking by remember { mutableStateOf(false) }
 
@@ -190,7 +189,7 @@ fun FoodTodayScreen(
                     }
                 }
 
-                feedbackBanner?.let { msg ->
+                feedbackBannerRes?.let { res ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -200,7 +199,12 @@ fun FoodTodayScreen(
                             .padding(10.dp)
                             .testTag("food_today_feedback"),
                     ) {
-                        Text(msg, style = MaterialTheme.typography.bodySmall, color = colors.easyInk, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = stringResource(res),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.easyInk,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
 
@@ -291,7 +295,7 @@ fun FoodTodayScreen(
                                         try {
                                             when (val res = onChooseDayOption(choice, day.date)) {
                                                 SaveResult.SAVED -> {
-                                                    feedbackBanner = context.getString(R.string.food_choice_applied_banner)
+                                                    feedbackBannerRes = R.string.food_choice_applied_banner
                                                 }
                                                 else -> errorRes = res.messageRes()
                                             }
@@ -411,7 +415,7 @@ fun FoodTodayScreen(
                             when (val res = onAddLog(effectiveDate, mealIdx, dishId, note)) {
                                 SaveResult.SAVED -> {
                                     logSheetDraft = null
-                                    feedbackBanner = context.getString(R.string.food_log_saved_banner)
+                                    feedbackBannerRes = R.string.food_log_saved_banner
                                 }
                                 else -> {
                                     logSheetDraft = null
@@ -432,48 +436,31 @@ fun FoodTodayScreen(
 @Composable
 private fun DayTimelineCard(day: FoodDay) {
     val colors = BadansaziThemeTokens.colors
-    val context = LocalContext.current
-    val events = remember(day) {
+    val windowStartTitle = stringResource(R.string.food_today_timeline_window_start)
+    val windowEndTitle = stringResource(R.string.food_today_timeline_window_end)
+    val trainingTitle = stringResource(R.string.food_today_timeline_training)
+    val shapeSubtitle = day.shape?.let { stringResource(it.labelRes()) } ?: ""
+    val mealNodes = day.meals.mapIndexedNotNull { index, meal ->
+        meal.at?.let { at ->
+            TimelineNode(
+                time = at,
+                title = mealIndexLabel(index),
+                subtitle = stringResource(meal.moment.labelRes()),
+                isMeal = true,
+            )
+        }
+    }
+    val events = remember(day, windowStartTitle, windowEndTitle, trainingTitle, shapeSubtitle, mealNodes) {
         buildList {
             day.windowStart?.let {
-                add(
-                    TimelineNode(
-                        time = it,
-                        title = context.getString(R.string.food_today_timeline_window_start),
-                        subtitle = "",
-                    ),
-                )
+                add(TimelineNode(time = it, title = windowStartTitle, subtitle = ""))
             }
-            day.meals.forEachIndexed { index, meal ->
-                meal.at?.let { at ->
-                    add(
-                        TimelineNode(
-                            time = at,
-                            title = formatMealIndexLabel(index, context),
-                            subtitle = context.getString(meal.moment.labelRes()),
-                            isMeal = true,
-                        ),
-                    )
-                }
-            }
+            addAll(mealNodes)
             day.trainingTime?.let {
-                add(
-                    TimelineNode(
-                        time = it,
-                        title = context.getString(R.string.food_today_timeline_training),
-                        subtitle = day.shape?.let { s -> context.getString(s.labelRes()) } ?: "",
-                        isTraining = true,
-                    ),
-                )
+                add(TimelineNode(time = it, title = trainingTitle, subtitle = shapeSubtitle, isTraining = true))
             }
             day.windowEnd?.let {
-                add(
-                    TimelineNode(
-                        time = it,
-                        title = context.getString(R.string.food_today_timeline_window_end),
-                        subtitle = "",
-                    ),
-                )
+                add(TimelineNode(time = it, title = windowEndTitle, subtitle = ""))
             }
         }.sortedBy { it.time }
     }

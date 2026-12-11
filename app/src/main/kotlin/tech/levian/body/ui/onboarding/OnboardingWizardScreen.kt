@@ -76,8 +76,14 @@ fun OnboardingWizardScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = BadansaziThemeTokens.colors
-    // Start at the exact persisted step so closing mid-wizard resumes cleanly (ONB-01)
-    var viewedStep by remember(state.currentStep) { mutableStateOf(state.currentStep) }
+    // Start at the exact persisted step so closing mid-wizard resumes cleanly (ONB-01),
+    // and only advance viewedStep forward when Room finishes older async writes so fast taps never bounce backward.
+    var viewedStep by remember { mutableStateOf(state.currentStep) }
+    LaunchedEffect(state.currentStep) {
+        if (state.currentStep.ordinal > viewedStep.ordinal) {
+            viewedStep = state.currentStep
+        }
+    }
 
     // If health answers are saved but gate is closed, stop at the closed-gate screen (HLT-02 / HLT-10)
     val healthSavedAndBlocked = state.health?.answers?.complete == true && gate != TrainingGate.Open &&

@@ -1057,4 +1057,149 @@
     <!-- Settings link for food -->
     <string name="settings_item_food_title">تنظیمات تغذیه و پنجرهٔ غذا</string>
     <string name="settings_item_food_desc">پنجرهٔ غذا، ساعت وعده‌ها، حساسیت‌ها، شیک و هدف پروتئین</string>
+
+    <!-- G2: Week, Streak, Pauses, Move Session & Reminders (STK-01..06, NTF-01..05, 9.9) -->
+    <string name="week_reason_on_track">در مسیر</string>
+    <string name="week_reason_complete">هفته کامل شد</string>
+    <string name="week_reason_shield_used">با سپر حفظ شد</string>
+    <string name="week_reason_shield_earned">یک سپر تازه گرفتی</string>
+    <string name="week_reason_streak_reset">زنجیره از نو شروع شد</string>
+    <string name="week_reason_paused">در وقفه</string>
+    <string name="week_reason_at_risk">هفته در خطر</string>
+    <string name="week_reason_missed">جلسهٔ جاافتاده</string>
+    <string name="week_reason_session_moved">جلسه جابه‌جا شد</string>
+
+    <string name="pause_kind_illness">بیماری</string>
+    <string name="pause_kind_injury">آسیب</string>
+    <string name="pause_kind_travel">سفر</string>
+
+    <!-- Home grouping & compact Week strip -->
+    <string name="home_section_tracking">تغذیه و پیگیری</string>
+    <string name="home_week_strip_title">این هفته: %1$s از %2$s جلسه</string>
+    <string name="home_week_strip_neutral">هفتهٔ خنثی (در وقفه)</string>
+    <string name="home_week_strip_left">%1$s جلسه مانده · %2$s روز تا جمعه</string>
+    <string name="home_week_strip_complete_days">کامل شد · %1$s روز تا پایان هفته</string>
+    <string name="home_week_strip_streak_shields">زنجیره: %1$s هفته · سپر: %2$s</string>
+    <string name="home_week_strip_paused_until">در وقفه تا %1$s</string>
+    <string name="home_week_strip_moved_to">جابه‌جاشده به %1$s</string>
+    <string name="home_week_open_streak_btn">زنجیره و وقفه‌ها</string>
+    <string name="home_week_move_session_btn">جابه‌جایی جلسه</string>
+    <string name="home_missed_day_moved_note">این جلسه فعلاً به %1$s جابه‌جا شده است؛ هر وقت بخواهی می‌توانی همین امروز انجامش بدهی یا روزش را عوض کنی.</string>
+    <string name="home_missed_day_streak_line">زنجیره: %1$s هفته · سپر: %2$s</string>
+    <string name="home_missed_day_action_move">جابه‌جایی به روز دیگر</string>
+
+    <!-- Streak, Pauses & Volume Debt screen -->
+    <string name="streak_screen_title">زنجیره و وضعیت هفته</string>
+    <string name="streak_week_progress">%1$s از %2$s جلسه انجام شده</string>
+    <string name="streak_days_until_friday">%1$s روز تا جمعه (با احتساب امروز)</string>
+    <string name="streak_stat_weeks_label">زنجیرهٔ فعلی</string>
+    <string name="streak_stat_weeks_value">%1$s هفته</string>
+    <string name="streak_stat_shields_label">سپر زنجیره</string>
+    <string name="streak_stat_shields_value">%1$s از ۲</string>
+    <string name="streak_paused_banner">در وقفه تا %1$s — در زمان وقفه زنجیره نمی‌شکند و اعلانی ارسال نمی‌شود.</string>
+    <string name="streak_moved_banner">جلسهٔ %1$s به %2$s جابه‌جا شده است.</string>
+    <string name="streak_move_pending_btn">جابه‌جایی جلسهٔ %1$s در همین هفته</string>
+
+    <string name="streak_debt_title">بدهی حجم این هفته</string>
+    <string name="streak_debt_desc">ست‌های کاری باقی‌ماندهٔ این هفته به‌تفکیک عضله. بدهی به هفتهٔ بعد منتقل نمی‌شود.</string>
+    <string name="streak_debt_empty">برای این هفته بدهی حجم باقی نمانده است.</string>
+    <string name="streak_debt_sets">%1$s ست مانده</string>
+
+    <string name="streak_pauses_title">وقفه‌ها (بیماری، آسیب، سفر)</string>
+    <string name="streak_pauses_desc">در روزهای وقفه، تعداد جلسهٔ لازم هفته کم می‌شود، زنجیره نمی‌شکند و اعلانی ارسال نمی‌شود.</string>
+    <string name="streak_pauses_empty">هیچ وقفه‌ای ثبت نشده است.</string>
+    <string name="streak_pause_add_btn">ثبت وقفهٔ جدید</string>
+    <string name="streak_pause_range">%1$s · از %2$s تا %3$s</string>
+    <string name="streak_pause_end_btn">اتمام زودتر</string>
+    <string name="streak_pause_saved_banner">وقفه ذخیره شد و وضعیت هفته به‌روز شد.</string>
+    <string name="streak_pause_ended_banner">تاریخ پایان وقفه به‌روز شد.</string>
+
+    <string name="pause_sheet_title">ثبت وقفهٔ جدید</string>
+    <string name="pause_sheet_kind_label">دلیل وقفه</string>
+    <string name="pause_sheet_start_label">روز شروع</string>
+    <string name="pause_sheet_end_label">روز پایان</string>
+    <string name="pause_sheet_save_btn">ثبت وقفه</string>
+    <string name="pause_end_sheet_title">اتمام زودتر وقفه</string>
+    <string name="pause_end_sheet_desc">آخرین روز این وقفه را انتخاب کن:</string>
+    <string name="pause_end_sheet_save_btn">ثبت تاریخ پایان</string>
+
+    <string name="streak_rules_title">قواعد زنجیره، سپر و وقفه به زبان ساده</string>
+    <string name="streak_rule_week">• هفته از شنبه تا جمعه است (پیش‌فرض ۴ جلسه). نسخهٔ کوتاه هم برای زنجیره حساب می‌شود، ولی ست‌های انجام‌نشده در بدهی حجم همین هفته می‌مانند.</string>
+    <string name="streak_rule_shield">• با ۱ سپر شروع می‌کنی، سقف ۲ سپر است و هر ۴ هفتهٔ کاملِ متوالی ۱ سپر تازه می‌گیری. در پایان هفته هر جلسهٔ کم ۱ سپر مصرف می‌کند؛ اگر سپر کافی نباشد زنجیره صفر می‌شود و سپری خرج نمی‌شود. هفته‌ای که با سپر حفظ شود در شمارش ۴ هفتهٔ سپر جدید حساب نمی‌شود.</string>
+    <string name="streak_rule_pause">• وقفهٔ بیماری، آسیب یا سفر تعداد جلسهٔ لازم هفته را بر اساس روزهای بدون وقفه کم می‌کند (۷ روز ← ۴، ۵ یا ۶ روز ← ۳، ۳ یا ۴ روز ← ۲، ۱ یا ۲ روز ← ۱، ۰ روز ← هفتهٔ خنثی) و هرگز زنجیره را نمی‌شکند.</string>
+    <string name="streak_rule_debt">• بدهی حجم فقط مربوط به همین هفته است و به هفتهٔ بعد منتقل نمی‌شود.</string>
+
+    <!-- Move Session screen (one-tap picker + notification route target) -->
+    <string name="move_session_title">جابه‌جایی جلسه</string>
+    <string name="move_session_subtitle">جلسهٔ مانده: %1$s (%2$s از %3$s جلسه انجام شده)</string>
+    <string name="move_session_current_moved">الان روی %1$s تنظیم شده است. برای تغییر، روز دیگری از همین هفته را لمس کن.</string>
+    <string name="move_session_rule_note">فقط یک لمس روی یکی از روزهای باقی‌ماندهٔ همین هفته (تا جمعه) کافی است. جلسهٔ جابه‌جاشده یک بار شمرده می‌شود.</string>
+    <string name="move_session_empty_title">جلسهٔ مانده‌ای برای جابه‌جایی نیست</string>
+    <string name="move_session_empty_body">جلسه‌های این هفته کامل شده‌اند یا جلسهٔ برنامه‌ریزی‌شده‌ای در صف نیست.</string>
+    <string name="move_session_back_home">بازگشت به خانه</string>
+    <string name="move_session_today_badge">امروز</string>
+    <string name="move_session_selected_badge">انتخاب فعلی</string>
+    <string name="move_session_past_badge">گذشته</string>
+    <string name="move_session_paused_badge">در وقفه</string>
+    <string name="move_session_saved_banner">جلسه به %1$s جابه‌جا شد.</string>
+    <string name="move_session_or_short_btn">یا نسخهٔ کوتاه (~۲۵ دقیقه) را الان شروع کن</string>
+
+    <!-- Reminder Settings screen (NTF-01..05) -->
+    <string name="reminders_screen_title">یادآورها و اعلان‌ها</string>
+    <string name="reminders_intro_note">همهٔ یادآورها اختیاری‌اند و در ابتدا خاموش هستند. حداکثر ۲ اعلان در روز، بدون اعلان در زمان وقفه و بدون هیچ یادآوری برای غذا یا وزن.</string>
+    <string name="reminders_perm_checking">در حال بررسی وضعیت مجوز اعلان…</string>
+    <string name="reminders_perm_granted">مجوز اعلان گوشی فعال است.</string>
+    <string name="reminders_perm_denied_title">مجوز اعلان گوشی خاموش است</string>
+    <string name="reminders_perm_denied_body">تا وقتی مجوز اعلان را برای بدن‌سازی روشن نکنی، یادآورها روی گوشی نمایش داده نمی‌شوند. می‌توانی تنظیمات را همین الان ذخیره کنی و هر وقت خواستی مجوز را باز کنی.</string>
+    <string name="reminders_perm_open_settings">باز کردن تنظیمات اعلان گوشی</string>
+    <string name="reminders_section_kinds">انواع یادآور و نمونهٔ متن دقیق</string>
+    <string name="reminders_example_label">نمونهٔ متن اعلان:</string>
+
+    <string name="reminder_kind_training_day_title">یادآور روز تمرین</string>
+    <string name="reminder_kind_training_day_desc">فقط در روزهای تمرینی که هنوز جلسه‌ای ثبت نکرده‌ای، با دکمهٔ یک‌لمسی جابه‌جایی یا نسخهٔ کوتاه.</string>
+    <string name="reminder_example_training_day">امروز روز تمرین است — %1$s در برنامه است. می‌توانی شروع کنی، نسخهٔ کوتاه را باز کنی یا جلسه را جابه‌جا کنی.</string>
+
+    <string name="reminder_kind_missed_title">یادآور جلسهٔ جاافتاده</string>
+    <string name="reminder_kind_missed_desc">عصر روز تمرینی بدون جلسه، فقط با اعداد واقعی همین هفته.</string>
+    <string name="reminder_example_missed_with_debt">این هفته %1$s جلسه از %2$s جلسه را انجام دادی. %3$s باقی مانده، %4$s و تا جمعه %5$s روز وقت داری. امروز انجامش می‌دهی یا جابه‌جایش می‌کنی؟</string>
+    <string name="reminder_example_missed_no_debt">این هفته %1$s جلسه از %2$s جلسه را انجام دادی. %3$s باقی مانده و تا جمعه %4$s روز وقت داری. امروز انجامش می‌دهی یا جابه‌جایش می‌کنی؟</string>
+    <string name="reminder_example_debt_phrase">%1$s ست %2$s هنوز انجام نشده</string>
+
+    <string name="reminder_kind_at_risk_title">هشدار هفته در خطر</string>
+    <string name="reminder_kind_at_risk_desc">وقتی جلسه‌های مانده برابر یا بیشتر از روزهای مانده تا جمعه باشد.</string>
+    <string name="reminder_example_at_risk">تا جمعه %1$s روز و %2$s جلسه مانده است. برای حفظ زنجیرهٔ %3$s هفته‌ای (سپر: %4$s)، می‌توانی امروز یک جلسه انجام بدهی.</string>
+
+    <string name="reminder_kind_photo_title">یادآور مقایسهٔ عکس</string>
+    <string name="reminder_kind_photo_desc">حداکثر یک بار در هفته، وقتی بازهٔ مقایسه رسیده باشد.</string>
+    <string name="reminder_example_photo">%1$s روز از عکس قبلی گذشته است؛ اگر مایل بودی می‌توانی عکس تازه بگیری و کنار هم مقایسه کنی.</string>
+
+    <string name="reminder_kind_backup_title">یادآور پشتیبان‌گیری</string>
+    <string name="reminder_kind_backup_desc">حداکثر یک بار در هفته، پس از ۷ جلسه از آخرین فایل پشتیبان.</string>
+    <string name="reminder_example_backup">۷ جلسه از آخرین نسخهٔ پشتیبان گذشته است؛ برای امنیت داده‌ها یک فایل پشتیبان رمزشده بساز.</string>
+
+    <string name="reminders_section_schedule">زمان‌بندی و ساعت سکوت</string>
+    <string name="reminders_time_label">ساعت یادآور روز تمرین</string>
+    <string name="reminders_quiet_start_label">شروع ساعت سکوت</string>
+    <string name="reminders_quiet_end_label">پایان ساعت سکوت</string>
+    <string name="reminders_quiet_note">در بازهٔ ساعت سکوت (پیش‌فرض ۲۲:۰۰ تا ۰۸:۰۰) هیچ اعلانی ارسال نمی‌شود.</string>
+
+    <string name="reminders_section_privacy">نمایش روی صفحهٔ قفل</string>
+    <string name="reminders_lock_screen_title">نمایش جزئیات روی صفحهٔ قفل</string>
+    <string name="reminders_lock_screen_off_desc">خاموش (پیش‌فرض): روی صفحهٔ قفل فقط یک یادآور عمومی نمایش داده می‌شود: «یادآور تمرین — برای جزئیات اپ را باز کن».</string>
+    <string name="reminders_lock_screen_on_desc">روشن: نام جلسه و تعداد ست‌های مانده روی صفحهٔ قفل هم دیده می‌شود.</string>
+
+    <string name="reminders_save_btn">ذخیرهٔ تنظیمات یادآور</string>
+    <string name="reminders_saved_banner">تنظیمات یادآورها ذخیره شد.</string>
+
+    <!-- Quiet one-time reminder offer after 2nd finished session -->
+    <string name="summary_reminder_offer_title">یادآورهای اختیاری تمرین</string>
+    <string name="summary_reminder_offer_body">دومین جلسهٔ کاملت ثبت شد. همهٔ یادآورها الان خاموش هستند؛ اگر بخواهی می‌توانی یادآور روز تمرین یا جابه‌جایی را روشن کنی.</string>
+    <string name="summary_reminder_offer_open">تنظیم یادآورها</string>
+    <string name="summary_reminder_offer_dismiss">فعلاً نه</string>
+
+    <!-- Settings links for G2 -->
+    <string name="settings_item_reminders_title">یادآورها و اعلان‌ها</string>
+    <string name="settings_item_reminders_desc">خاموش یا روشن کردن هر یادآور، ساعت سکوت و جزئیات صفحهٔ قفل</string>
+    <string name="settings_item_streak_title">زنجیره، وقفه‌ها و بدهی هفته</string>
+    <string name="settings_item_streak_desc">ثبت وقفهٔ بیماری، آسیب یا سفر و مشاهدهٔ قواعد زنجیره</string>
 </resources>

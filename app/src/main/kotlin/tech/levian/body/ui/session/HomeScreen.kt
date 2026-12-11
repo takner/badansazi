@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +75,9 @@ fun HomeScreen(
     foodDay: FoodDay? = null,
     onOpenFoodToday: () -> Unit = {},
     onOpenFoodSetup: () -> Unit = {},
+    weekStatus: WeekStatus? = null,
+    onOpenStreak: () -> Unit = {},
+    onOpenMoveSession: () -> Unit = {},
     backupReminderDue: Boolean = false,
     availableUpdate: UpdateInfo? = null,
     finishErrorRes: Int? = null,
@@ -155,6 +159,15 @@ fun HomeScreen(
                     onOpenSpecialistLimits = { onOpenHealth(true) },
                     onEditHealthAnswers = onOpenHealthQuestionnaire,
                 )
+                if (weekStatus != null) {
+                    HomeWeekStripCard(
+                        weekStatus = weekStatus,
+                        allowMoveSession = false,
+                        onOpenStreak = onOpenStreak,
+                        onOpenMoveSession = onOpenMoveSession,
+                    )
+                }
+                HomeSectionHeader(title = stringResource(R.string.home_section_tracking))
                 HomeFoodCard(
                     foodDay = foodDay,
                     onOpenFoodToday = onOpenFoodToday,
@@ -191,11 +204,18 @@ fun HomeScreen(
                 }
 
                 if (preview != null) {
-                    if (preview.missedTrainingDate != null && preview.slots.isNotEmpty() && activeSession == null) {
+                    val showMissedCard = activeSession == null &&
+                        preview.slots.isNotEmpty() &&
+                        weekStatus?.pausedUntil == null &&
+                        (weekStatus == null || weekStatus.done < weekStatus.required) &&
+                        (preview.missedTrainingDate != null || (weekStatus != null && WeekReason.MISSED in weekStatus.reasons))
+                    if (showMissedCard) {
                         MissedDayCard(
                             preview = preview,
+                            weekStatus = weekStatus,
                             onStartFull = { onOpenPreview(SessionVariant.FULL) },
                             onStartShort = { onOpenPreview(SessionVariant.SHORT) },
+                            onOpenMoveSession = if (weekStatus?.pendingSession != null) onOpenMoveSession else null,
                         )
                     }
 
@@ -212,6 +232,19 @@ fun HomeScreen(
                         )
                     }
                 }
+
+                // Compact Week Strip (done & left until Friday, streak, shields, pause)
+                if (weekStatus != null) {
+                    HomeWeekStripCard(
+                        weekStatus = weekStatus,
+                        allowMoveSession = activeSession == null,
+                        onOpenStreak = onOpenStreak,
+                        onOpenMoveSession = onOpenMoveSession,
+                    )
+                }
+
+                // Grouped secondary section: Food, Goals & Photos
+                HomeSectionHeader(title = stringResource(R.string.home_section_tracking))
 
                 // Today's Food (one tap from Home)
                 HomeFoodCard(
@@ -640,21 +673,34 @@ private fun NextSessionCard(
 }
 
 /**
- * Missed-day card grounded strictly in real planned sets & muscle counts from [preview].
- * Makes the missed training tangible without shaming or invented numbers.
+ * Missed-day card grounded strictly in real numbers.
+ * When [weekStatus] is present, reads remaining sessions, days left until Friday, pending session,
+ * volume debt, streak, shields, and moved date from [weekStatus] so it NEVER contradicts [HomeWeekStripCard].
  */
 @Composable
 private fun MissedDayCard(
     preview: SessionPreview,
+    weekStatus: WeekStatus?,
     onStartFull: () -> Unit,
     onStartShort: () -> Unit,
+    onOpenMoveSession: (() -> Unit)?,
 ) {
     val colors = BadansaziThemeTokens.colors
-    val week = preview.missedWeek ?: return
-    val muscleBreakdown = week.remainingSets.entries.sortedByDescending { it.value }
+    val context = LocalContext.current
+    val fallbackWeek = preview.missedWeek
+    if (weekStatus == null && fallbackWeek == null) return
+
+    val sessionType = weekStatus?.pendingSession ?: preview.type
+    val daysUntilFriday = weekStatus?.daysLeft ?: fallbackWeek!!.daysUntilFriday
+    val sessionsLeft = weekStatus?.let { (it.required - it.done).coerceAtLeast(0) } ?: fallbackWeek!!.sessionsLeft
+    val remainingSetsMap = weekStatus?.debt ?: fallbackWeek!!.remainingSets
+    val muscleBreakdown = remainingSetsMap.entries
+        .filter { it.value > 0 }
+        .sortedByDescending { it.value }
         .map { (muscle, sets) ->
             stringResource(R.string.home_muscle_sets, stringResource(muscle.labelRes()), formatPersianInt(sets))
-        }.joinToString("، ")
+        }
+        .joinToString("، ")
 
     Column(
         modifier = Modifier
@@ -671,24 +717,59 @@ private fun MissedDayCard(
             style = MaterialTheme.typography.titleMedium,
             color = colors.warnInk,
         )
+        preview.missedTrainingDate?.let { missedDate ->
+            Text(
+                text = stringResource(
+                    R.string.home_missed_day_body,
+                    stringResource(sessionType.labelRes()),
+                    formatJalaliDate(missedDate),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.warnInk,
+            )
+        }
+        fallbackWeek?.daysSinceSession?.let { days ->
+            Text(
+                text = stringResource(R.string.home_days_since_session, toPersianDigits(days.toString())),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.warnInk,
+            )
+        }
         Text(
             text = stringResource(
-                R.string.home_missed_day_body,
-                stringResource(preview.type.labelRes()),
-                formatJalaliDate(requireNotNull(preview.missedTrainingDate)),
+                R.string.home_week_remaining,
+                formatPersianInt(daysUntilFriday),
+                formatPersianInt(sessionsLeft),
             ),
             style = MaterialTheme.typography.bodySmall,
             color = colors.warnInk,
+            modifier = Modifier.testTag("missed_day_remaining_text"),
         )
-        week.daysSinceSession?.let { days ->
-            Text(stringResource(R.string.home_days_since_session, toPersianDigits(days.toString())),
-                style = MaterialTheme.typography.bodySmall, color = colors.warnInk)
+        if (weekStatus != null) {
+            Text(
+                text = stringResource(
+                    R.string.home_missed_day_streak_line,
+                    formatPersianInt(weekStatus.streakWeeks),
+                    formatPersianInt(weekStatus.shields),
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.warnInk,
+            )
+            weekStatus.movedTo?.let { movedDate ->
+                Text(
+                    text = stringResource(
+                        R.string.home_missed_day_moved_note,
+                        formatPersianWeekdayAndJalaliDate(movedDate, context),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.warnInk,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
-        Text(stringResource(R.string.home_week_remaining, formatPersianInt(week.daysUntilFriday),
-            formatPersianInt(week.sessionsLeft)), style = MaterialTheme.typography.bodySmall, color = colors.warnInk)
         Text(
             text = if (muscleBreakdown.isEmpty()) stringResource(R.string.home_week_no_sets_left)
-                else stringResource(R.string.home_missed_day_muscles, muscleBreakdown),
+            else stringResource(R.string.home_missed_day_muscles, muscleBreakdown),
             style = MaterialTheme.typography.labelMedium,
             color = colors.warnInk,
             fontWeight = FontWeight.Bold,
@@ -738,6 +819,236 @@ private fun MissedDayCard(
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                     )
+                }
+            }
+        }
+        if (onOpenMoveSession != null) {
+            Surface(
+                onClick = onOpenMoveSession,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .testTag("missed_day_move_button"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgElev,
+                border = BorderStroke(1.dp, colors.warnBorder),
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_missed_day_action_move),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.warnInk,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSectionHeader(title: String) {
+    val colors = BadansaziThemeTokens.colors
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge,
+        color = colors.inkMuted,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+/**
+ * Compact week status strip on Home: done/required, days left until Friday, streak, shields, pause,
+ * moved date, and one-tap navigation to Streak/Pauses or Move Session (STK-01..05).
+ */
+@Composable
+private fun HomeWeekStripCard(
+    weekStatus: WeekStatus,
+    allowMoveSession: Boolean,
+    onOpenStreak: () -> Unit,
+    onOpenMoveSession: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    val context = LocalContext.current
+    val left = (weekStatus.required - weekStatus.done).coerceAtLeast(0)
+    val primaryReason = listOf(
+        WeekReason.PAUSED,
+        WeekReason.AT_RISK,
+        WeekReason.MISSED,
+        WeekReason.SESSION_MOVED,
+        WeekReason.SHIELD_USED,
+        WeekReason.STREAK_RESET,
+        WeekReason.COMPLETE,
+        WeekReason.SHIELD_EARNED,
+        WeekReason.ON_TRACK,
+    ).firstOrNull { it in weekStatus.reasons } ?: weekStatus.reasons.firstOrNull()
+    val isWarn = primaryReason == WeekReason.AT_RISK || primaryReason == WeekReason.MISSED || primaryReason == WeekReason.STREAK_RESET
+    val isGood = primaryReason == WeekReason.COMPLETE || primaryReason == WeekReason.SHIELD_EARNED
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.bgElev)
+            .border(
+                width = if (isWarn) 1.5.dp else 1.dp,
+                color = if (isWarn) colors.warnBorder else colors.border,
+                shape = RoundedCornerShape(12.dp),
+            )
+            .padding(12.dp)
+            .testTag("home_week_strip_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (weekStatus.required == 0) {
+                        stringResource(R.string.home_week_strip_neutral)
+                    } else {
+                        stringResource(
+                            R.string.home_week_strip_title,
+                            formatPersianInt(weekStatus.done),
+                            formatPersianInt(weekStatus.required),
+                        )
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.ink,
+                    modifier = Modifier.testTag("home_week_progress_text"),
+                )
+                Text(
+                    text = if (left > 0) {
+                        stringResource(
+                            R.string.home_week_strip_left,
+                            formatPersianInt(left),
+                            formatPersianInt(weekStatus.daysLeft),
+                        )
+                    } else {
+                        stringResource(R.string.home_week_strip_complete_days, formatPersianInt(weekStatus.daysLeft))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                    modifier = Modifier.testTag("home_week_left_text"),
+                )
+            }
+            if (primaryReason != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(
+                            when {
+                                isWarn -> colors.warnBg
+                                isGood -> colors.easyBg
+                                else -> colors.bgSubtle
+                            },
+                        )
+                        .border(
+                            1.dp,
+                            when {
+                                isWarn -> colors.warnBorder
+                                isGood -> colors.easyBorder
+                                else -> colors.border
+                            },
+                            RoundedCornerShape(6.dp),
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .testTag("home_week_reason_badge"),
+                ) {
+                    Text(
+                        text = stringResource(primaryReason.labelRes()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = when {
+                            isWarn -> colors.warnInk
+                            isGood -> colors.easyInk
+                            else -> colors.ink
+                        },
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        // Streak, shields, pause / moved line
+        Text(
+            text = buildString {
+                append(
+                    stringResource(
+                        R.string.home_week_strip_streak_shields,
+                        formatPersianInt(weekStatus.streakWeeks),
+                        formatPersianInt(weekStatus.shields),
+                    ),
+                )
+                weekStatus.pausedUntil?.let { until ->
+                    append(" · ")
+                    append(stringResource(R.string.home_week_strip_paused_until, formatJalaliDate(until)))
+                }
+                weekStatus.movedTo?.let { moved ->
+                    append(" · ")
+                    append(
+                        stringResource(
+                            R.string.home_week_strip_moved_to,
+                            formatPersianWeekdayAndJalaliDate(moved, context),
+                        ),
+                    )
+                }
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.ink,
+            modifier = Modifier.testTag("home_week_meta_text"),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                onClick = onOpenStreak,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 44.dp)
+                    .testTag("home_open_streak_button"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgSubtle,
+                border = BorderStroke(1.dp, colors.borderStrong),
+            ) {
+                Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_week_open_streak_btn),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ink,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (allowMoveSession && weekStatus.pendingSession != null) {
+                Surface(
+                    onClick = onOpenMoveSession,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = 44.dp)
+                        .testTag("home_open_move_session_button"),
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.accentSoft,
+                    border = BorderStroke(1.dp, colors.accent),
+                ) {
+                    Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.home_week_move_session_btn),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.accent,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }

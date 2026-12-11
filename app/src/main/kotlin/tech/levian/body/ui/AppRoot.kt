@@ -1,5 +1,8 @@
 package tech.levian.body.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -13,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +27,7 @@ import androidx.lifecycle.flowWithLifecycle
 import kotlinx.coroutines.flow.flow
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 import tech.levian.body.R
@@ -52,6 +57,52 @@ import tech.levian.body.ui.settings.SettingsScreen
 import tech.levian.body.ui.theme.BadansaziTheme
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 import tech.levian.body.ui.updates.UpdateScreen
+import tech.levian.body.ui.week.MoveSessionScreen
+import tech.levian.body.ui.week.ReminderSettingsScreen
+import tech.levian.body.ui.week.StreakScreen
+
+/**
+ * Public entry routes for notification PendingIntents and MainActivity deep links.
+ *
+ * Worker A may target any route either by setting string extra [EXTRA_ROUTE] on MainActivity's
+ * launching Intent (e.g., `intent.putExtra(AppRoutes.EXTRA_ROUTE, AppRoutes.MOVE_SESSION)`)
+ * or by passing `initialRoute = AppRoute.MOVE_SESSION` directly to [AppRoot].
+ */
+object AppRoutes {
+    const val EXTRA_ROUTE = "tech.levian.body.ROUTE"
+    const val HOME = "home"
+    const val MOVE_SESSION = "move_session"
+    const val SHORT_SESSION = "short_session"
+    const val REMINDERS = "reminders"
+    const val STREAK = "streak"
+    const val FOOD = "food"
+    const val PHOTOS = "photos"
+    const val BACKUP = "backup"
+}
+
+enum class AppRoute(val wireName: String) {
+    HOME(AppRoutes.HOME),
+    MOVE_SESSION(AppRoutes.MOVE_SESSION),
+    SHORT_SESSION(AppRoutes.SHORT_SESSION),
+    REMINDERS(AppRoutes.REMINDERS),
+    STREAK(AppRoutes.STREAK),
+    FOOD(AppRoutes.FOOD),
+    PHOTOS(AppRoutes.PHOTOS),
+    BACKUP(AppRoutes.BACKUP);
+
+    companion object {
+        fun fromWireName(value: String?): AppRoute? = entries.firstOrNull { it.wireName == value }
+    }
+}
+
+private const val UI_PREFS_NAME = "badansazi_ui_prefs"
+private const val KEY_REMINDER_OFFER_SEEN = "reminder_offer_seen"
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 private sealed interface AppScreen {
     data object Home : AppScreen
@@ -73,6 +124,9 @@ private sealed interface AppScreen {
     data class PhotoComparison(val earlierId: Long, val laterId: Long) : AppScreen
     data object FoodToday : AppScreen
     data object FoodSetup : AppScreen
+    data object Streak : AppScreen
+    data object MoveSession : AppScreen
+    data object Reminders : AppScreen
 }
 
 /**
@@ -88,6 +142,7 @@ fun AppRoot(
     armingDelayMs: Long = 400L,
     reduceMotion: Boolean? = null,
     zoneId: ZoneId = ZoneId.systemDefault(),
+    initialRoute: AppRoute? = null,
 ) {
     BadansaziTheme(darkTheme = darkTheme) {
         AppRootContent(
@@ -96,6 +151,7 @@ fun AppRoot(
             armingDelayMs = armingDelayMs,
             reduceMotion = reduceMotion,
             zoneId = zoneId,
+            initialRoute = initialRoute,
         )
     }
 }
@@ -107,8 +163,10 @@ private fun AppRootContent(
     armingDelayMs: Long,
     reduceMotion: Boolean?,
     zoneId: ZoneId,
+    initialRoute: AppRoute?,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     val gate by dependencies.health.gate.collectAsState(initial = null)
     val screening by dependencies.health.screening.collectAsState(initial = HealthScreening(HealthAnswers()))
@@ -143,6 +201,19 @@ private fun AppRootContent(
     val foodProfile by dependencies.food.profile.collectAsState(initial = null)
     val foodToday by dependencies.food.today.collectAsState(initial = null)
     val foodCatalog by dependencies.food.catalog.collectAsState(initial = emptyList())
+    val weekStatus by dependencies.streak.week.collectAsState(initial = null)
+    val weekPauses by dependencies.streak.pauses.collectAsState(initial = emptyList())
+    val reminderSettings by dependencies.reminders.settings.collectAsState(initial = ReminderSettings())
+    val reminderPermission by dependencies.reminders.permission.collectAsState(initial = null)
+
+    val uiPrefs = remember(context) { context.getSharedPreferences(UI_PREFS_NAME, Context.MODE_PRIVATE) }
+    var reminderOfferSeen by remember(uiPrefs) {
+        mutableStateOf(uiPrefs.getBoolean(KEY_REMINDER_OFFER_SEEN, false))
+    }
+    fun markReminderOfferSeen() {
+        reminderOfferSeen = true
+        uiPrefs.edit().putBoolean(KEY_REMINDER_OFFER_SEEN, true).apply()
+    }
 
     val today by remember(nowProvider, zoneId, lifecycle) {
         flow {
@@ -219,6 +290,34 @@ private fun AppRootContent(
 
     // While onboarding is incomplete, show OnboardingWizard (unless user opened specialist limits from closed gate)
     val inOnboarding = currentOnboarding.currentStep != OnboardingStep.COMPLETE
+
+    // Consume external / notification intent route once onboarding is finished
+    val intentRoute = remember(context, initialRoute) {
+        initialRoute ?: AppRoute.fromWireName(context.findActivity()?.intent?.getStringExtra(AppRoutes.EXTRA_ROUTE))
+    }
+    var consumedRoute by remember { mutableStateOf<AppRoute?>(null) }
+    LaunchedEffect(intentRoute, inOnboarding, gate) {
+        if (intentRoute != null && intentRoute != consumedRoute && !inOnboarding) {
+            if (intentRoute == AppRoute.SHORT_SESSION && gate == null) {
+                // Wait for health gate to load before deciding whether SHORT_SESSION is permitted
+                return@LaunchedEffect
+            }
+            consumedRoute = intentRoute
+            val target: AppScreen? = when (intentRoute) {
+                AppRoute.HOME -> null
+                AppRoute.MOVE_SESSION -> AppScreen.MoveSession
+                AppRoute.SHORT_SESSION -> if (gate == TrainingGate.Open) AppScreen.Preview(SessionVariant.SHORT) else null
+                AppRoute.REMINDERS -> AppScreen.Reminders
+                AppRoute.STREAK -> AppScreen.Streak
+                AppRoute.FOOD -> if (foodToday != null) AppScreen.FoodToday else AppScreen.FoodSetup
+                AppRoute.PHOTOS -> AppScreen.PhotoGallery
+                AppRoute.BACKUP -> AppScreen.Backup()
+            }
+            if (target != null) {
+                backStack = listOf(AppScreen.Home, target)
+            }
+        }
+    }
 
     BackHandler(
         enabled = backStack.size > 1,
@@ -326,6 +425,9 @@ private fun AppRootContent(
                             foodDay = foodToday,
                             onOpenFoodToday = { push(AppScreen.FoodToday) },
                             onOpenFoodSetup = { push(AppScreen.FoodSetup) },
+                            weekStatus = weekStatus,
+                            onOpenStreak = { push(AppScreen.Streak) },
+                            onOpenMoveSession = { push(AppScreen.MoveSession) },
                             backupReminderDue = backupReminderDue,
                             availableUpdate = availableUpdate,
                         )
@@ -484,6 +586,17 @@ private fun AppRootContent(
                     }
 
                     is AppScreen.Summary -> {
+                        val completedIds = remember(historySessions, currentScreen.summary) {
+                            buildSet {
+                                historySessions.filter { it.status == SessionStatus.COMPLETED }.forEach { add(it.id) }
+                                if (currentScreen.summary.status == SessionStatus.COMPLETED) add(currentScreen.summary.id)
+                            }
+                        }
+                        val shouldOfferReminders = !currentScreen.fromHistory &&
+                            currentScreen.summary.status == SessionStatus.COMPLETED &&
+                            completedIds.size == 2 &&
+                            reminderSettings.enabled.isEmpty() &&
+                            !reminderOfferSeen
                         SessionSummaryScreen(
                             summary = currentScreen.summary,
                             dumbbellMode = dumbbellMode,
@@ -504,6 +617,12 @@ private fun AppRootContent(
                             onOpenGoalSetup = { push(AppScreen.GoalSetup) },
                             showPhotoOffer = !currentScreen.fromHistory && numbersVisible,
                             onTakeSessionPhoto = { push(AppScreen.PhotoCamera(sessionId = currentScreen.summary.id)) },
+                            showReminderOffer = shouldOfferReminders,
+                            onOpenReminders = {
+                                markReminderOfferSeen()
+                                push(AppScreen.Reminders)
+                            },
+                            onDismissReminderOffer = ::markReminderOfferSeen,
                             onBackHome = ::pop,
                         )
                     }
@@ -544,6 +663,8 @@ private fun AppRootContent(
                                 push(AppScreen.Health(tab = HealthTab.LIMITS, fromSpecialist = false))
                             },
                             onOpenFoodSetup = { push(AppScreen.FoodSetup) },
+                            onOpenReminders = { push(AppScreen.Reminders) },
+                            onOpenStreak = { push(AppScreen.Streak) },
                             onOpenBackup = { push(AppScreen.Backup()) },
                             onOpenUpdates = { push(AppScreen.Updates) },
                             onBack = ::pop,
@@ -710,6 +831,48 @@ private fun AppRootContent(
                                     replaceTop(AppScreen.FoodToday)
                                 }
                             },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.Streak -> {
+                        StreakScreen(
+                            weekStatus = weekStatus,
+                            pauses = weekPauses,
+                            today = today,
+                            onAddPause = { draft -> dependencies.streak.addPause(draft) },
+                            onEndPause = { id, lastDay -> dependencies.streak.endPause(id, lastDay) },
+                            onOpenMoveSession = { push(AppScreen.MoveSession) },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.MoveSession -> {
+                        MoveSessionScreen(
+                            weekStatus = weekStatus,
+                            pauses = weekPauses,
+                            canStartShortSession = gate == TrainingGate.Open && active == null,
+                            onMoveSession = { to -> dependencies.reminders.moveSession(to) },
+                            onStartShortSession = {
+                                previewModel = null
+                                previewSwaps = emptyMap()
+                                previewErrorRes = null
+                                replaceTop(AppScreen.Preview(SessionVariant.SHORT))
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.Reminders -> {
+                        ReminderSettingsScreen(
+                            settings = reminderSettings,
+                            permission = reminderPermission,
+                            defaultTrainingTime = currentOnboarding.schedule?.time ?: LocalTime.of(18, 0),
+                            weekStatus = weekStatus,
+                            nextSessionType = nextPreview?.type,
+                            comparisonDays = comparisonDays,
+                            restAlerts = dependencies.restAlerts,
+                            onSave = { updated -> dependencies.reminders.save(updated) },
                             onBack = ::pop,
                         )
                     }
