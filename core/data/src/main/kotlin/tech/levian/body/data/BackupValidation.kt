@@ -156,7 +156,7 @@ private fun GymStore.validateDays() {
     day.meals("").map(MealEntry::model).forEach {
         checkBackup(it.id > 0 && it.meal in 0..2 && (it.dishId != null || !it.noteFa.isNullOrBlank()))
     }
-    day.sent("").forEach { LocalDate.parse(it.date) }
+    day.sent("").forEach { it.receipt() }
     val sql = db.openHelper.readableDatabase
     sql.query("SELECT week,date,completedCount FROM MoveRow").use { rows ->
         while (rows.moveToNext()) checkBackup(LocalDate.parse(rows.getString(0)) ==

@@ -119,9 +119,9 @@ class ScreenContractTest {
             assertTrue(WeekReason.MISSED in status.reasons)
             assertEquals(week.remainingSets,status.debt)
             assertEquals(week.sessionsLeft,status.required - status.done)
-            assertEquals(week.daysUntilFriday + 1,status.daysLeft)
+            assertEquals(week.daysUntilFriday,status.daysLeft)
             assertEquals("daysSinceSession", 8L, week.daysSinceSession)
-            assertEquals("daysUntilFriday", 3, week.daysUntilFriday)
+            assertEquals("daysUntilFriday", 4, week.daysUntilFriday)
             assertEquals("sessionsLeft", 1, week.sessionsLeft)
             assertTrue("remainingSets", week.remainingSets.isNotEmpty() && week.remainingSets.values.all { it > 0 })
         }

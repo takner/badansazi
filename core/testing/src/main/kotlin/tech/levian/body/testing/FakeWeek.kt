@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tech.levian.body.contract.*
+import tech.levian.body.engine.daysThroughFriday
 import tech.levian.body.engine.trainingWeekStart
 import tech.levian.body.model.*
 
@@ -32,7 +33,7 @@ internal class FakeWeek(clock: Clock, scenario: FakeScenario, plan: PlanReposito
         val until = periods.filter { day in it.period.firstDay..it.period.lastDay }.maxOfOrNull { it.period.lastDay }
         val shield = scenario == FakeScenario.SHIELD_USED
         val done = when { missed != null -> 0; shield -> 3; else -> 2 }
-        val daysLeft = days.count { it >= day }
+        val daysLeft = day.daysThroughFriday()
         val reasons = buildList {
             add(when {
                 until != null -> WeekReason.PAUSED

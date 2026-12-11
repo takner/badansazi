@@ -29,8 +29,8 @@ data class WeekCalculation(val status: WeekStatus, val missed: LocalDate?)
 /** Replays closed training weeks from persisted attendance, including visits made by earlier versions. */
 fun trainingWeek(now: ZonedDateTime, since: LocalDate, schedule: OnboardingAnswer.Schedule,
     visits: List<Attendance>, pauses: List<PauseDraft>, movedTo: LocalDate?, next: SessionType,
-    previousSchedules: Map<LocalDate, OnboardingAnswer.Schedule> = emptyMap()): WeekCalculation {
-    val today = now.toLocalDate()
+    previousSchedules: Map<LocalDate, OnboardingAnswer.Schedule> = emptyMap(),
+    today: LocalDate = now.toLocalDate()): WeekCalculation {
     val current = today.trainingWeekStart()
     fun paused(day: LocalDate) = pauses.any { day in it.firstDay..it.lastDay }
     val schedules = java.util.TreeMap(previousSchedules).apply { put(since, schedule) }
@@ -54,15 +54,15 @@ fun trainingWeek(now: ZonedDateTime, since: LocalDate, schedule: OnboardingAnswe
     }
     val required = quota(current)
     val done = history[current].orEmpty().count { it.completed && it.date >= since }
-    val left = 7 - (today.toEpochDay() - current.toEpochDay()).toInt()
+    val left = today.daysThroughFriday()
     val until = pauses.filter { today in it.firstDay..it.lastDay }.maxOfOrNull { it.lastDay }
     val move = movedTo?.takeIf { it.trainingWeekStart() == current && done < required && !paused(it) }
     val dates = visits.map { it.date }
     val missed = when {
         until != null || done >= required || today in dates -> null
-        move != null -> move.takeIf { it < today || it == today && now >= today.atTime(schedule.time)
+        move != null -> move.takeIf { it <= today && now >= it.atTime(schedule.time)
             .atZone(now.zone).plus(EngineConfig.missedDayGrace) }
-        else -> missedTrainingDate(now, schedule, since, dates) { !paused(it) }
+        else -> missedTrainingDate(now, schedule, since, dates, today) { !paused(it) }
     }
     val reasons = buildList {
         add(when {

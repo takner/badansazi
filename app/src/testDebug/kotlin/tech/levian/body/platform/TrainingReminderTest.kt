@@ -19,6 +19,43 @@ import tech.levian.body.model.*
 @RunWith(RobolectricTestRunner::class)
 @Config(application = OfflineGymApplication::class, sdk = [35])
 class TrainingReminderTest {
+    @Test fun allThreeCollapsedLeadsUseTheLargestDebtAndOnlyActualStreaks() {
+        val app = RuntimeEnvironment.getApplication()
+        val leads = mutableSetOf<String>()
+        repeat(3) { index ->
+            val missed = LocalDate.parse("2026-12-13").plusDays(index.toLong())
+            val week = WeekStatus(1,4,3,5,1,mapOf(Muscle.BACK to 2, Muscle.QUADS to 13),
+                null,listOf(WeekReason.AT_RISK),SessionType.LOWER_A,null,missed.plusDays(1))
+            fun text(status: WeekStatus, needed: Int) = reminderText(app,ReminderMessage(ReminderKind.MISSED,
+                status,false,null,MissedNotice(missed,null),needed))
+            val full = text(week,2)
+            val lead = full.substringBefore('.')
+            assertTrue(lead.contains("دیروز") && lead.contains("پایین‌تنه") && lead.contains("۱۳ ست چهارسر"))
+            assertTrue(full.contains("با ۲ جلسه") && full.contains("۵ هفته‌ای"))
+            leads.add(lead)
+            val plain = text(week.copy(debt=emptyMap(),streakWeeks=0),0)
+            assertFalse(plain.contains("ست ") || plain.contains("زنجیره"))
+        }
+        assertEquals(3,leads.size)
+    }
+    @Test fun bootAfterFridayQuietHoursReportsTheOldWeekWithoutWorkoutActions() = runBlocking {
+        val app = RuntimeEnvironment.getApplication() as OfflineGymApplication
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notifications = app.getSystemService(NotificationManager::class.java)
+        Shadows.shadowOf(notifications).setNotificationsEnabled(true)
+        val saturday = Clock.fixed(Instant.parse("2026-12-19T08:17:00Z"),ZoneOffset.UTC)
+        val setup = openGym(app,Clock.offset(saturday,Duration.ofDays(-11)))
+        startTestWorkout(setup)
+        setup.session.finish()
+        setup.onboarding.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.FRIDAY),LocalTime.of(20,0),true))
+        setup.reminders.save(ReminderSettings(setOf(ReminderKind.MISSED)))
+        val gym = openGym(app,saturday)
+        TrainingReminders(app) { gym }.receive(Intent(Intent.ACTION_BOOT_COMPLETED))
+        val posted = notifications.activeNotifications.single().notification
+        assertEquals("هفتهٔ پیش با ۰ جلسه از ۱ جلسه بسته شد.",posted.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertTrue(posted.actions.isNullOrEmpty())
+    }
+
     @Test fun alarmsRebuildPrivateNotificationFromRoomAndMoveThePendingSessionOnce() = runBlocking {
         val app = RuntimeEnvironment.getApplication() as OfflineGymApplication
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
@@ -50,8 +87,11 @@ class TrainingReminderTest {
         val week = requireNotNull(gym.streak.week.first())
         val actual = notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString()
         fun fa(n: Int) = java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("fa-IR")).format(n)
-        assertTrue(actual.contains(app.getString(R.string.gym_reminder_progress,fa(week.done),fa(week.required),fa(week.daysLeft))))
-        assertTrue(actual.contains(app.getString(R.string.gym_reminder_streak,fa(week.streakWeeks),fa(week.shields))))
+        assertTrue(actual.contains(app.getString(R.string.gym_days_through_friday,fa(week.daysLeft))))
+        assertEquals(week.streakWeeks > 0, actual.contains("زنجیره"))
+        val collapsed = notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertEquals(actual.substringBefore('.') + ".",collapsed)
+        assertTrue(collapsed.contains("امروز"))
         val debt = week.debt.maxBy { it.value }
         assertTrue(actual.contains(fa(debt.value)))
         val move = Shadows.shadowOf(notification.actions.last().actionIntent).savedIntent

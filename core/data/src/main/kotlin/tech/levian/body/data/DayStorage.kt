@@ -5,6 +5,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.LocalDate
 import tech.levian.body.model.*
+import tech.levian.body.engine.ReminderReceipt
 
 @Entity internal data class PastSchedule(@PrimaryKey val firstDay: String, val schedule: String)
 @Entity internal data class FoodSettings(@PrimaryKey val id: Int = 1, val profile: String)
@@ -20,7 +21,24 @@ import tech.levian.body.model.*
 }
 @Entity internal data class ReminderRow(@PrimaryKey val id: Int = 1, val settings: String)
 @Entity internal data class MoveRow(@PrimaryKey val week: String, val date: String, val completedCount: Int)
-@Entity(primaryKeys = ["date", "kind"]) internal data class ReminderSent(val date: String, val kind: ReminderKind)
+/** The key of a delayed MISSED receipt includes its original date. Plain keys from schema 6
+ * denote same-day deliveries. The date column always counts against the actual delivery day's cap. */
+@Entity(primaryKeys = ["date", "kind"]) internal data class ReminderSent(val date: String, val kind: String) {
+    fun receipt(): ReminderReceipt {
+        val delivered = LocalDate.parse(date)
+        val type = ReminderKind.valueOf(kind.substringBefore('/'))
+        val missed = when {
+            '/' in kind -> LocalDate.parse(kind.substringAfter('/'))
+            type == ReminderKind.MISSED -> delivered
+            else -> null
+        }
+        return ReminderReceipt(delivered, type, missed)
+    }
+    companion object {
+        fun of(date: LocalDate, kind: ReminderKind, missedOn: LocalDate?) = ReminderSent(date.toString(),
+            if (kind == ReminderKind.MISSED && missedOn != date) "${kind.name}/${requireNotNull(missedOn)}" else kind.name)
+    }
+}
 
 @Dao internal interface DayDao {
     @Query("SELECT * FROM PastSchedule ORDER BY firstDay") fun pastSchedules(): List<PastSchedule>

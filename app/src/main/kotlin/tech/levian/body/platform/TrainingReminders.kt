@@ -40,9 +40,12 @@ internal class TrainingReminders(private val app: GymApplication,
             val delivery = dependencies().reminders as ReminderDelivery
             var previous: ReminderSettings? = null
             delivery.scheduleChanges.collect { state -> lock.withLock {
-                if (state.suppressed || previous != state.settings) notifications.cancel(NOTICE)
+                if (state.suppressed || previous != null && previous != state.settings) notifications.cancel(NOTICE)
                 previous = state.settings
-                schedule(state.nextCheck)
+                // Reopening the app must not replace a late alarm before its miss has been checked.
+                if (!state.suppressed && ReminderKind.MISSED in state.settings.enabled)
+                    delivery.claim(missedOnly = true)?.let(::show)
+                schedule(delivery.schedule().nextCheck)
             } }
         }
     }
@@ -78,11 +81,11 @@ internal class TrainingReminders(private val app: GymApplication,
         val notice = builder().setContentIntent(PendingIntent.getActivity(app, NOTICE,
             Intent(app, MainActivity::class.java), flags))
         val text = reminderText(app, message)
-        notice.setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+        notice.setContentText(if (message.missed != null) text.substringBefore('.') + "." else text).setStyle(Notification.BigTextStyle().bigText(text))
         if (message.detail) notice.setVisibility(Notification.VISIBILITY_PUBLIC)
         else notice.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(builder()
             .setContentText(app.getString(R.string.gym_reminder_public)).build())
-        if (message.kind in setOf(ReminderKind.TRAINING_DAY, ReminderKind.MISSED, ReminderKind.WEEK_AT_RISK)) {
+        if (message.missed?.closedWeek == null && message.kind in setOf(ReminderKind.TRAINING_DAY, ReminderKind.MISSED, ReminderKind.WEEK_AT_RISK)) {
             fun token(intent: Intent) = intent.putExtra("kind", message.kind.name).putExtra("date", message.week.asOf.toString()).putExtra("done", message.week.done)
             notice.addAction(Notification.Action.Builder(null, app.getString(R.string.gym_reminder_short),
                 PendingIntent.getActivity(app, NOTICE + 1, token(Intent(app, ShortWorkoutActivity::class.java)), flags)).build())
@@ -99,23 +102,46 @@ internal class TrainingReminders(private val app: GymApplication,
 internal fun reminderText(context: Context, message: ReminderMessage): String {
     fun number(i: Int) = java.text.NumberFormat.getIntegerInstance(fa).format(i)
     val week = message.week
+    val missed = message.missed
+    if (missed != null) {
+        missed.closedWeek?.let { return context.getString(R.string.gym_missed_closed, number(it.done), number(it.required)) }
+        val session = context.getString(requireNotNull(week.pendingSession).labelRes())
+        val whenFa = when (missed.date) {
+            week.asOf -> context.getString(R.string.gym_missed_today)
+            week.asOf.minusDays(1) -> context.getString(R.string.gym_missed_yesterday)
+            else -> missed.date.dayOfWeek.getDisplayName(TextStyle.FULL, fa)
+        }
+        val largest = week.debt.filterValues { it > 0 }.entries.sortedBy { it.key.ordinal }.maxByOrNull { it.value }
+        val variant = Math.floorMod(missed.date.toEpochDay(), 3L).toInt()
+        val lead = if (largest == null) {
+            val titles = listOf(R.string.gym_missed_session_a, R.string.gym_missed_session_b, R.string.gym_missed_session_c)
+            context.getString(titles[variant], session, whenFa)
+        } else {
+            val titles = listOf(R.string.gym_missed_loss_a, R.string.gym_missed_loss_b, R.string.gym_missed_loss_c)
+            context.getString(titles[variant], session, whenFa, number(largest.value), context.getString(largest.key.labelRes()))
+        }
+        return buildList {
+            add(lead)
+            add(context.getString(R.string.gym_days_through_friday, number(week.daysLeft)))
+            if (message.sessionsToSaveStreak > 0) add(context.getString(R.string.gym_missed_save,
+                number(message.sessionsToSaveStreak), number(week.streakWeeks)))
+            else if (week.streakWeeks > 0) add(context.getString(R.string.gym_missed_alive, number(week.streakWeeks)))
+        }.joinToString(" ")
+    }
     val lead = when (message.kind) {
-        ReminderKind.TRAINING_DAY -> R.string.gym_reminder_training
-        ReminderKind.MISSED -> R.string.gym_reminder_missed
-        ReminderKind.WEEK_AT_RISK -> R.string.gym_reminder_risk
+        ReminderKind.TRAINING_DAY -> context.getString(R.string.gym_reminder_training)
+        ReminderKind.MISSED -> error("A missed reminder requires an occurrence")
+        ReminderKind.WEEK_AT_RISK -> if (message.sessionsToSaveStreak > 0) context.getString(R.string.gym_missed_save,
+            number(message.sessionsToSaveStreak), number(week.streakWeeks))
+            else context.getString(R.string.gym_reminder_risk, number(week.required - week.done))
         ReminderKind.PHOTO -> return context.getString(R.string.gym_reminder_photo)
         ReminderKind.BACKUP -> return context.getString(R.string.gym_reminder_backup)
     }
     return buildList {
-        add(context.getString(lead))
-        add(context.getString(R.string.gym_reminder_progress, number(week.done), number(week.required), number(week.daysLeft)))
+        add(lead)
+        add(context.getString(R.string.gym_reminder_progress, number(week.done), number(week.required)))
+        add(context.getString(R.string.gym_days_through_friday, number(week.daysLeft)))
         week.pendingSession?.let { add(context.getString(R.string.gym_reminder_next, context.getString(it.labelRes()))) }
-        if (message.kind == ReminderKind.MISSED) {
-            week.debt.filterValues { it > 0 }.maxByOrNull { it.value }?.let { (muscle, sets) ->
-                add(context.getString(R.string.gym_reminder_debt, context.getString(muscle.labelRes()), number(sets)))
-            }
-            add(context.getString(R.string.gym_reminder_streak, number(week.streakWeeks), number(week.shields)))
-        }
     }.joinToString(" ")
 }
 

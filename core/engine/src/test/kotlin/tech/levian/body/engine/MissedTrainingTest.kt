@@ -80,6 +80,6 @@ class MissedTrainingTest {
                 if (type == SessionType.UPPER_B) mapOf(Muscle.CHEST to 3) else mapOf(Muscle.QUADS to 3)
             }, mapOf(Muscle.CHEST to 1, Muscle.QUADS to 5))
         assertEquals(listOf(SessionType.UPPER_B, SessionType.LOWER_B), types)
-        assertEquals(MissedWeek(mapOf(Muscle.CHEST to 2), 2, 1, 3), result)
+        assertEquals(MissedWeek(mapOf(Muscle.CHEST to 2), 3, 1, 3), result)
     }
 }

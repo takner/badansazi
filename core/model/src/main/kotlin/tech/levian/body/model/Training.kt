@@ -56,6 +56,7 @@ data class SessionPreview(
     val fullSetsByMuscle: Map<Muscle, Int>? = null,
 )
 
+/** daysUntilFriday counts both today and Friday, as does WeekStatus.daysLeft. */
 @Serializable
 data class MissedWeek(
     val remainingSets: Map<Muscle, Int>, val daysUntilFriday: Int, val sessionsLeft: Int,

@@ -62,8 +62,9 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
                     }
                     emit(snapshot)
                     val midnight = day.plusDays(1).atStartOfDay(clock.zone)
-                    val grace = time?.let { day.atTime(it).atZone(clock.zone).plus(EngineConfig.missedDayGrace) }
-                    val next = if (grace != null && grace > now && grace < midnight) grace else midnight
+                    val next = if (time == null) midnight else listOf(day.minusDays(1), day)
+                        .map { it.atTime(time).atZone(clock.zone).plus(EngineConfig.missedDayGrace) }
+                        .firstOrNull { it > now && it < midnight } ?: midnight
                     kotlinx.coroutines.delay(java.time.Duration.between(clock.instant(), next.toInstant()).toMillis().coerceAtLeast(1))
                 }
             }
@@ -186,12 +187,12 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
 
     data class WeekView(val status: WeekStatus, val missed: LocalDate?, val progress: MissedWeek)
-    fun week(plan: SessionPreview? = null): WeekView? {
+    fun week(plan: SessionPreview? = null, now: java.time.ZonedDateTime = clock.instant().atZone(clock.zone),
+        asOf: LocalDate = now.toLocalDate()): WeekView? {
         val owner = onboarding()
         val schedule = owner.schedule ?: return null
         if (owner.currentStep != OnboardingStep.COMPLETE) return null
-        val now = clock.instant().atZone(clock.zone)
-        val today = now.toLocalDate()
+        val today = asOf
         val week = today.trainingWeekStart()
         val since = schedule.effectiveFrom ?: requireNotNull(owner.disclaimer).acceptedAt.atZone(clock.zone).toLocalDate()
         fun localDate(utc: String) = Instant.parse(utc).atZone(clock.zone).toLocalDate()
@@ -203,7 +204,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val days = db.days()
         val moved = days.move(week.toString())?.takeIf { it.completedCount == completed.size }?.date?.let(LocalDate::parse)
         val past = days.pastSchedules().associate { LocalDate.parse(it.firstDay) to it.schedule.unpack<OnboardingAnswer.Schedule>() }
-        val result = trainingWeek(now, since, schedule, visits, days.pauses().map { it.model().period }, moved, next, past)
+        val result = trainingWeek(now, since, schedule, visits, days.pauses().map { it.model().period }, moved, next, past, today)
         val done = dao.workingSetsSince(maxOf(week, since).atStartOfDay(clock.zone).toInstant().toString())
             .filter { localDate(it.loggedAt) in countingDates && !it.token.unpack<SetPosition>().isWarmup }
             .mapNotNull { muscles[it.exerciseId] }.groupingBy { it }.eachCount()
