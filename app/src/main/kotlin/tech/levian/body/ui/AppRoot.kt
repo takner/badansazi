@@ -31,6 +31,8 @@ import tech.levian.body.contract.StorageAction
 import tech.levian.body.model.*
 import tech.levian.body.ui.backup.BackupScreen
 import tech.levian.body.ui.exercise.ExerciseDetailScreen
+import tech.levian.body.ui.food.FoodSetupScreen
+import tech.levian.body.ui.food.FoodTodayScreen
 import tech.levian.body.ui.format.errorMessageRes
 import tech.levian.body.ui.format.messageRes
 import tech.levian.body.ui.goals.GoalReportScreen
@@ -69,6 +71,8 @@ private sealed interface AppScreen {
     data object PhotoGallery : AppScreen
     data class PhotoCamera(val sessionId: Long? = null, val initialPose: PhotoPose = PhotoPose.FRONT) : AppScreen
     data class PhotoComparison(val earlierId: Long, val laterId: Long) : AppScreen
+    data object FoodToday : AppScreen
+    data object FoodSetup : AppScreen
 }
 
 /**
@@ -136,6 +140,9 @@ private fun AppRootContent(
     val dueComparison by dependencies.photos.comparison.collectAsState(initial = null)
     val comparisonDays by dependencies.photos.comparisonDays.collectAsState(initial = 28)
     val focusMuscles by dependencies.focus.focus.collectAsState(initial = emptySet())
+    val foodProfile by dependencies.food.profile.collectAsState(initial = null)
+    val foodToday by dependencies.food.today.collectAsState(initial = null)
+    val foodCatalog by dependencies.food.catalog.collectAsState(initial = emptyList())
 
     val today by remember(nowProvider, zoneId, lifecycle) {
         flow {
@@ -148,6 +155,11 @@ private fun AppRootContent(
             }
         }.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
     }.collectAsState(initial = nowProvider().atZone(zoneId).toLocalDate())
+
+    val foodDate = foodToday?.date ?: today
+    val todayFoodLogs by remember(dependencies.food, foodDate) {
+        dependencies.food.log(foodDate)
+    }.collectAsState(initial = emptyList())
 
     val currentOnboarding = onboarding ?: return
     val dumbbellMode = currentOnboarding.gym?.dumbbellMode ?: DumbbellEntryMode.PER_HAND
@@ -311,6 +323,9 @@ private fun AppRootContent(
                             focusMuscles = focusMuscles,
                             onOpenPhotoGallery = { push(AppScreen.PhotoGallery) },
                             onOpenPhotoCamera = { push(AppScreen.PhotoCamera()) },
+                            foodDay = foodToday,
+                            onOpenFoodToday = { push(AppScreen.FoodToday) },
+                            onOpenFoodSetup = { push(AppScreen.FoodSetup) },
                             backupReminderDue = backupReminderDue,
                             availableUpdate = availableUpdate,
                         )
@@ -528,6 +543,7 @@ private fun AppRootContent(
                             onOpenHealth = {
                                 push(AppScreen.Health(tab = HealthTab.LIMITS, fromSpecialist = false))
                             },
+                            onOpenFoodSetup = { push(AppScreen.FoodSetup) },
                             onOpenBackup = { push(AppScreen.Backup()) },
                             onOpenUpdates = { push(AppScreen.Updates) },
                             onBack = ::pop,
@@ -662,6 +678,38 @@ private fun AppRootContent(
                             savedFocus = focusMuscles,
                             zoneId = zoneId,
                             onSaveFocus = { chosen -> dependencies.focus.setFocus(chosen) },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.FoodToday -> {
+                        FoodTodayScreen(
+                            todayDate = today,
+                            profile = foodProfile,
+                            day = foodToday,
+                            todayLogs = todayFoodLogs.filter { it.date == foodDate },
+                            onChooseDayOption = { choice, date -> dependencies.food.choose(choice, date) },
+                            onReplaceMeal = { meal, dishId, date -> dependencies.food.replace(meal, dishId, date) },
+                            onAddLog = { date, meal, dishId, note -> dependencies.food.addLog(date, meal, dishId, note) },
+                            onDeleteLog = { id -> dependencies.food.deleteLog(id) },
+                            onOpenSetup = { push(AppScreen.FoodSetup) },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.FoodSetup -> {
+                        FoodSetupScreen(
+                            existingProfile = foodProfile,
+                            catalog = foodCatalog,
+                            scheduleTrainingTime = currentOnboarding.schedule?.time,
+                            onSaveProfile = { updated -> dependencies.food.save(updated) },
+                            onSaved = {
+                                if (backStack.any { it is AppScreen.FoodToday }) {
+                                    pop()
+                                } else {
+                                    replaceTop(AppScreen.FoodToday)
+                                }
+                            },
                             onBack = ::pop,
                         )
                     }

@@ -71,6 +71,9 @@ fun HomeScreen(
     focusMuscles: Set<Muscle> = emptySet(),
     onOpenPhotoGallery: () -> Unit = {},
     onOpenPhotoCamera: () -> Unit = {},
+    foodDay: FoodDay? = null,
+    onOpenFoodToday: () -> Unit = {},
+    onOpenFoodSetup: () -> Unit = {},
     backupReminderDue: Boolean = false,
     availableUpdate: UpdateInfo? = null,
     finishErrorRes: Int? = null,
@@ -152,6 +155,11 @@ fun HomeScreen(
                     onOpenSpecialistLimits = { onOpenHealth(true) },
                     onEditHealthAnswers = onOpenHealthQuestionnaire,
                 )
+                HomeFoodCard(
+                    foodDay = foodDay,
+                    onOpenFoodToday = onOpenFoodToday,
+                    onOpenFoodSetup = onOpenFoodSetup,
+                )
                 HomeGoalCard(
                     goal = goal,
                     report = goalReport,
@@ -204,6 +212,13 @@ fun HomeScreen(
                         )
                     }
                 }
+
+                // Today's Food (one tap from Home)
+                HomeFoodCard(
+                    foodDay = foodDay,
+                    onOpenFoodToday = onOpenFoodToday,
+                    onOpenFoodSetup = onOpenFoodSetup,
+                )
 
                 // Calm Goal & Quick Body-Weight entry card (stays below Next Session)
                 HomeGoalCard(
@@ -821,6 +836,72 @@ private fun TrainingSummaryFooter(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.inkMuted,
             )
+        }
+    }
+}
+
+@Composable
+private fun HomeFoodCard(
+    foodDay: FoodDay?,
+    onOpenFoodToday: () -> Unit,
+    onOpenFoodSetup: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.bgElev)
+            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("home_food_card"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.home_food_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.ink,
+            )
+            val subtitle = when {
+                foodDay == null -> stringResource(R.string.home_food_setup_desc)
+                foodDay.referral -> stringResource(R.string.home_food_referral_summary)
+                foodDay.windowStart != null && foodDay.windowEnd != null && foodDay.shape != null -> stringResource(
+                    R.string.home_food_window_summary,
+                    formatTimeHhMm(foodDay.windowStart!!),
+                    formatTimeHhMm(foodDay.windowEnd!!),
+                    stringResource(foodDay.shape!!.labelRes()),
+                )
+                else -> stringResource(R.string.home_food_title)
+            }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Surface(
+            onClick = if (foodDay == null) onOpenFoodSetup else onOpenFoodToday,
+            modifier = Modifier
+                .heightIn(min = 46.dp)
+                .testTag("home_open_food_button"),
+            shape = RoundedCornerShape(8.dp),
+            color = colors.bgSubtle,
+            border = BorderStroke(1.dp, colors.borderStrong),
+        ) {
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(
+                        if (foodDay == null) R.string.home_food_setup_btn else R.string.home_food_open_btn,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.ink,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }

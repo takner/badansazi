@@ -922,4 +922,139 @@
     <string name="backup_without_photos">این پشتیبان شامل عکس‌های پیشرفت نیست.</string>
     <string name="photo_pose_progress">%1$s از %2$s</string>
     <string name="photo_camera_finish">پایان</string>
+
+    <!-- G1: Food & Nutrition (NUT-01..08, 9.10) -->
+    <string name="allergen_dairy">لبنیات</string>
+    <string name="allergen_egg">تخم‌مرغ</string>
+    <string name="allergen_gluten">گلوتن (گندم و جو)</string>
+    <string name="allergen_peanut">بادام‌زمینی</string>
+    <string name="allergen_tree_nut">مغزها (گردو، بادام…)</string>
+    <string name="allergen_soy">سویا</string>
+    <string name="allergen_fish">ماهی</string>
+    <string name="allergen_shellfish">میگو و صدف</string>
+    <string name="allergen_sesame">کنجد</string>
+
+    <string name="meal_moment_before">پیش از تمرین</string>
+    <string name="meal_moment_after">پس از تمرین</string>
+    <string name="meal_moment_regular">وعدهٔ معمول</string>
+
+    <string name="day_shape_inside">تمرین داخل پنجرهٔ غذا</string>
+    <string name="day_shape_fasted">تمرین در زمان فست</string>
+    <string name="day_shape_after">تمرین پس از پایان پنجره</string>
+    <string name="day_shape_rest">روز استراحت</string>
+
+    <string name="food_reason_before">وعدهٔ پیش از تمرین برای تأمین انرژی پیش از باشگاه</string>
+    <string name="food_reason_after">وعدهٔ پس از تمرین داخل پنجرهٔ غذای تو</string>
+    <string name="food_reason_regular">وعدهٔ روزمره داخل پنجرهٔ غذا</string>
+    <string name="food_reason_no_match">با فیلتر حساسیت، موارد ناخوشایند یا مواد موجود، غذایی باقی نماند.</string>
+    <string name="food_reason_no_alternative">جایگزین هم‌گروه دیگری با فیلترهای فعلی موجود نیست.</string>
+    <string name="food_reason_referral">به‌علت ثبت شرط سلامت، فقط ایده‌های سادهٔ غذایی بدون عدد و زمان‌بندی نمایش داده می‌شود.</string>
+    <string name="food_reason_fasted">تمرین پیش از باز شدن پنجره است؛ پیش از تمرین فقط آب (یا چای/قهوهٔ بدون قند) و اولین وعدهٔ داخل پنجره برای پس از تمرین چیده شده.</string>
+    <string name="food_reason_late">تمرین پس از بسته شدن پنجره است؛ شکستن فست پیشنهاد نمی‌شود.</string>
+    <string name="food_reason_short_fasting">پنجرهٔ فستینگ کمتر از ۱۲ ساعت است؛ پذیرفته می‌شود ولی با هدف ۱۲ ساعته نمی‌خواند.</string>
+    <string name="food_reason_unreviewed">الگوها و داده‌های غذایی را هنوز متخصص تغذیه بازبینی نکرده است.</string>
+
+    <string name="food_meal_first">وعدهٔ اول</string>
+    <string name="food_meal_second">وعدهٔ دوم</string>
+    <string name="food_meal_third">وعدهٔ سوم</string>
+    <string name="food_meal_numbered">وعدهٔ %1$s</string>
+    <string name="food_duration_hours">%1$s ساعت</string>
+    <string name="food_duration_minutes">%1$s دقیقه</string>
+    <string name="food_duration_hours_minutes">%1$s ساعت و %2$s دقیقه</string>
+
+    <!-- Home food card -->
+    <string name="home_food_title">تغذیهٔ امروز</string>
+    <string name="home_food_setup_desc">پنجرهٔ غذا، دو وعده و حساسیت‌ها را تنظیم کن تا پیشنهاد پیش و پس از تمرین ببینی.</string>
+    <string name="home_food_setup_btn">تنظیم تغذیه</string>
+    <string name="home_food_open_btn">تغذیهٔ امروز</string>
+    <string name="home_food_referral_summary">حالت ارجاع فعال است (ایده‌های ساده بدون عدد + ثبت وعده)</string>
+    <string name="home_food_window_summary">پنجره %1$s تا %2$s · %3$s</string>
+
+    <!-- Food Setup (3 short steps) -->
+    <string name="food_setup_title">تنظیم تغذیه</string>
+    <string name="food_setup_step_counter">مرحلهٔ %1$s از %2$s</string>
+    <string name="food_setup_step1_title">پنجرهٔ غذا، وعده‌ها و ساعت تمرین</string>
+    <string name="food_setup_step1_desc">همهٔ زمان‌ها بعداً هر وقت بخواهی قابل ویرایش‌اند.</string>
+    <string name="food_setup_window_start">شروع پنجرهٔ غذا</string>
+    <string name="food_setup_window_end">پایان پنجرهٔ غذا</string>
+    <string name="food_setup_meals_title">ساعت وعده‌ها داخل پنجره</string>
+    <string name="food_setup_third_meal_toggle">افزودن وعدهٔ سوم (اختیاری)</string>
+    <string name="food_setup_training_toggle">امروز / معمولاً تمرین دارم</string>
+    <string name="food_setup_training_time">ساعت معمول تمرین</string>
+    <string name="food_setup_training_rest_note">در حالت بدون ساعت تمرین، پیشنهاد روز استراحت نمایش داده می‌شود.</string>
+    <string name="food_setup_invalid_times">وعده‌ها باید به ترتیب و داخل پنجرهٔ غذا باشند.</string>
+
+    <string name="food_setup_step2_title">حساسیت‌ها، علایق و مواد در دسترس</string>
+    <string name="food_setup_step2_desc">حساسیت‌ها و «دوست ندارم»ها فیلتر سخت هستند و روی همهٔ جایگزین‌ها هم اعمال می‌شوند.</string>
+    <string name="food_setup_allergens_title">حساسیت‌های غذایی</string>
+    <string name="food_setup_dislikes_title">مواردی که دوست نداری</string>
+    <string name="food_setup_available_toggle">فقط از مواد موجود در خانه پیشنهاد بده</string>
+    <string name="food_setup_available_desc">اگر روشن کنی، فقط غذاهایی پیشنهاد می‌شوند که همه‌ی موادشان تیک خورده باشند.</string>
+
+    <string name="food_setup_step3_title">شیک پروتئین و هدف روزانه (اختیاری)</string>
+    <string name="food_setup_step3_desc">هر دو بخش کاملاً اختیاری‌اند. بدون آن‌ها هم پیشنهاد وعده‌ها کار می‌کند.</string>
+    <string name="food_setup_shake_toggle">شیک پروتئین دارم</string>
+    <string name="food_setup_shake_grams_label">پروتئین هر پیمانه از روی برچسب محصول (گرم — اختیاری)</string>
+    <string name="food_setup_shake_grams_hint">مثلاً ۲۴ (می‌توانی خالی بگذاری)</string>
+    <string name="food_setup_shake_meal_label">همراه کدام وعده باشد؟</string>
+    <string name="food_setup_shake_meal_none">بدون انتخاب</string>
+    <string name="food_setup_target_toggle">هدف پروتئین روزانه دارم</string>
+    <string name="food_setup_target_origin_note">اپ هرگز از روی وزن بدن هدف پروتئین یا کالری نمی‌سازد؛ این عدد فقط باید از طرف خودت یا متخصص تغذیه باشد.</string>
+    <string name="food_setup_target_grams_label">هدف پروتئین روزانه (گرم)</string>
+    <string name="food_setup_target_grams_hint">مثلاً ۱۴۰</string>
+    <string name="food_setup_save_btn">ذخیرهٔ تنظیمات تغذیه</string>
+
+    <!-- Food Today Screen -->
+    <string name="food_today_title">تغذیهٔ امروز</string>
+    <string name="food_today_edit_btn">تنظیمات</string>
+    <string name="food_today_timeline_title">خط زمانی امروز</string>
+    <string name="food_today_timeline_window_start">باز شدن پنجره</string>
+    <string name="food_today_timeline_window_end">بسته شدن پنجره</string>
+    <string name="food_today_timeline_training">ساعت تمرین</string>
+    <string name="food_today_gap_label">فاصله تا وعدهٔ بعدی پس از تمرین: %1$s</string>
+    <string name="food_today_choices_title">گزینه‌های قابل انتخاب برای امروز</string>
+    <string name="food_today_choices_hint">هیچ گزینه‌ای از قبل انتخاب نشده و هیچ پیشنهادی شکستن فست را توصیه نمی‌کند. انتخاب با خودت است:</string>
+    <string name="food_choice_move_window">جابه‌جایی پنجرهٔ امروز به %1$s تا %2$s</string>
+    <string name="food_choice_move_meal">تغییر ساعت %1$s به %2$s</string>
+    <string name="food_choice_move_training">جابه‌جایی ساعت تمرین امروز به %1$s</string>
+    <string name="food_choice_keep_plan">حفظ همین برنامهٔ امروز</string>
+    <string name="food_choice_applied_banner">انتخابت برای امروز اعمال شد.</string>
+
+    <string name="food_referral_title">تنظیم عددی و زمان‌بندی فستینگ معلق است</string>
+    <string name="food_referral_body">به‌دلیل یکی از موارد ثبت‌شده در غربالگری سلامت، این اپ هیچ هدف عددی یا توصیهٔ فستینگ نشان نمی‌دهد. برای برنامهٔ غذایی و زمان‌بندی فستینگ با پزشک یا متخصص تغذیه مشورت کن. ایده‌های سادهٔ غذایی و ثبت وعده همچنان در دسترس هستند.</string>
+
+    <string name="food_meal_ingredients_title">مواد اصلی و مقدار تقریبی:</string>
+    <string name="food_meal_portion_grams">%1$s — %2$s (%3$s گرم)</string>
+    <string name="food_meal_portion_plain">%1$s — %2$s</string>
+    <string name="food_meal_protein_estimate">پروتئین: حدود %1$s گرم (تخمینی)</string>
+    <string name="food_meal_source_btn">منبع عدد</string>
+    <string name="food_meal_target_share">سهم این وعده از هدف تو: %1$s گرم (تخمینی)</string>
+    <string name="food_meal_shake_badge">شیک پروتئین همراه این وعده</string>
+    <string name="food_meal_shake_remaining">باقی‌ماندهٔ این وعده پس از شیک: %1$s گرم (تخمینی)</string>
+    <string name="food_meal_alternatives_title">جایگزین هم‌گروه (تغییر با یک لمس):</string>
+    <string name="food_meal_swap_btn">جایگزین کن</string>
+    <string name="food_meal_no_match_title">غذایی با فیلترهای فعلی نماند</string>
+    <string name="food_meal_no_match_body">فیلتر حساسیت، موارد ناخوشایند یا فهرست مواد موجود در خانه همهٔ گزینه‌ها را حذف کرده است. هیچ فیلتری خودکار کم نمی‌شود؛ اگر می‌خواهی، از تنظیمات تغذیه موارد را تغییر بده.</string>
+    <string name="food_meal_edit_filters_btn">تغییر فیلترها در تنظیمات تغذیه</string>
+    <string name="food_meal_log_this_btn">ثبت این وعده</string>
+    <string name="food_source_sheet_title">منبع تخمین پروتئین</string>
+    <string name="food_source_sheet_note">همهٔ مقادیر پروتئین تخمینی هستند و از مقدار تقریبی مواد و منبع زیر محاسبه شده‌اند:</string>
+    <string name="food_source_dish_label">منبع غذا: %1$s</string>
+    <string name="food_source_item_label">%1$s: %2$s گرم در ۱۰۰ گرم (تخمینی) — %3$s</string>
+
+    <!-- Meal Log (NUT-07) -->
+    <string name="food_log_section_title">وعده‌های ثبت‌شدهٔ امروز</string>
+    <string name="food_log_add_custom_btn">ثبت وعده با یادداشت کوتاه</string>
+    <string name="food_log_empty">هنوز وعده‌ای برای امروز ثبت نشده است.</string>
+    <string name="food_log_sheet_title">ثبت وعده</string>
+    <string name="food_log_sheet_dish_label">غذای پیشنهادی: %1$s</string>
+    <string name="food_log_sheet_note_label">یادداشت کوتاه (اختیاری اگر غذا انتخاب شده)</string>
+    <string name="food_log_sheet_note_placeholder">مثلاً عدس‌پلو با سالاد</string>
+    <string name="food_log_sheet_save_btn">ثبت وعده</string>
+    <string name="food_log_delete_btn">حذف</string>
+    <string name="food_log_saved_banner">وعده ثبت شد.</string>
+
+    <!-- Settings link for food -->
+    <string name="settings_item_food_title">تنظیمات تغذیه و پنجرهٔ غذا</string>
+    <string name="settings_item_food_desc">پنجرهٔ غذا، ساعت وعده‌ها، حساسیت‌ها، شیک و هدف پروتئین</string>
 </resources>
