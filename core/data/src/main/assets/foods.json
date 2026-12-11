@@ -1,0 +1,1233 @@
+{
+  "reviewStatus": "UNREVIEWED",
+  "foods": [
+    {
+      "id": "rice",
+      "nameFa": "برنج سفید پخته",
+      "group": "grain",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 150,
+      "amountFa": "یک پیمانه سرخالی",
+      "source": {
+        "fdcId": 168878,
+        "description": "Rice, white, long-grain, regular, enriched, cooked",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 2.69
+    },
+    {
+      "id": "brownrice",
+      "nameFa": "برنج قهوه‌ای پخته",
+      "group": "grain",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 150,
+      "amountFa": "یک پیمانه سرخالی",
+      "source": {
+        "fdcId": 169704,
+        "description": "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 2.74
+    },
+    {
+      "id": "bulgur",
+      "nameFa": "بلغور گندم پخته",
+      "group": "grain",
+      "allergens": [
+        "GLUTEN"
+      ],
+      "knownAllergens": [
+        "GLUTEN"
+      ],
+      "grams": 150,
+      "amountFa": "یک پیمانه سرخالی",
+      "source": {
+        "fdcId": 170287,
+        "description": "Bulgur, cooked",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 3.08
+    },
+    {
+      "id": "barley",
+      "nameFa": "جو پوست‌کنده پخته",
+      "group": "grain",
+      "allergens": [
+        "GLUTEN"
+      ],
+      "knownAllergens": [
+        "GLUTEN"
+      ],
+      "grams": 150,
+      "amountFa": "یک پیمانه سرخالی",
+      "source": {
+        "fdcId": 170285,
+        "description": "Barley, pearled, cooked",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 2.26
+    },
+    {
+      "id": "lentil",
+      "nameFa": "عدس آب‌پز",
+      "group": "pulse",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 100,
+      "amountFa": "نصف پیمانه",
+      "source": {
+        "fdcId": 172421,
+        "description": "Lentils, mature seeds, cooked, boiled, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 9.02
+    },
+    {
+      "id": "chickpea",
+      "nameFa": "نخود آب‌پز",
+      "group": "pulse",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 100,
+      "amountFa": "نصف پیمانه پُر",
+      "source": {
+        "fdcId": 173757,
+        "description": "Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 8.86
+    },
+    {
+      "id": "kidney",
+      "nameFa": "لوبیا قرمز آب‌پز",
+      "group": "pulse",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 100,
+      "amountFa": "نصف پیمانه پُر",
+      "source": {
+        "fdcId": 175194,
+        "description": "Beans, kidney, red, mature seeds, cooked, boiled, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 8.67
+    },
+    {
+      "id": "pinto",
+      "nameFa": "لوبیا چیتی آب‌پز",
+      "group": "pulse",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 100,
+      "amountFa": "نصف پیمانه پُر",
+      "source": {
+        "fdcId": 175200,
+        "description": "Beans, pinto, mature seeds, cooked, boiled, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 9.01
+    },
+    {
+      "id": "whitebean",
+      "nameFa": "لوبیا سفید آب‌پز",
+      "group": "pulse",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 100,
+      "amountFa": "نصف پیمانه پُر",
+      "source": {
+        "fdcId": 175203,
+        "description": "Beans, white, mature seeds, cooked, boiled, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 9.73
+    },
+    {
+      "id": "peas",
+      "nameFa": "نخودفرنگی آب‌پز",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 80,
+      "amountFa": "نصف پیمانه",
+      "source": {
+        "fdcId": 170420,
+        "description": "Peas, green, cooked, boiled, drained, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 5.36
+    },
+    {
+      "id": "chicken",
+      "nameFa": "سینه مرغ تنوری بدون پوست",
+      "group": "meat",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 90,
+      "amountFa": "یک تکه به اندازه کف دست",
+      "source": {
+        "fdcId": 171477,
+        "description": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 31.02
+    },
+    {
+      "id": "beef",
+      "nameFa": "گوشت چرخ‌کرده پخته با ده درصد چربی",
+      "group": "meat",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 80,
+      "amountFa": "نصف پیمانه",
+      "source": {
+        "fdcId": 171794,
+        "description": "Beef, ground, 90% lean meat / 10% fat, crumbles, cooked, pan-browned",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 28.45
+    },
+    {
+      "id": "trout",
+      "nameFa": "قزل‌آلای پرورشی تنوری",
+      "group": "fish",
+      "allergens": [
+        "FISH"
+      ],
+      "knownAllergens": [
+        "FISH"
+      ],
+      "grams": 120,
+      "amountFa": "یک تکه متوسط",
+      "source": {
+        "fdcId": 173718,
+        "description": "Fish, trout, rainbow, farmed, cooked, dry heat",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 23.8
+    },
+    {
+      "id": "egg",
+      "nameFa": "تخم‌مرغ آب‌پز",
+      "group": "egg",
+      "allergens": [
+        "EGG"
+      ],
+      "knownAllergens": [
+        "EGG"
+      ],
+      "grams": 100,
+      "amountFa": "دو عدد متوسط",
+      "source": {
+        "fdcId": 173424,
+        "description": "Egg, whole, cooked, hard-boiled",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 12.58
+    },
+    {
+      "id": "potato",
+      "nameFa": "سیب‌زمینی آب‌پز پوست‌گرفته",
+      "group": "starch",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 150,
+      "amountFa": "یک عدد متوسط",
+      "source": {
+        "fdcId": 170438,
+        "description": "Potatoes, boiled, cooked in skin, flesh, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 1.87
+    },
+    {
+      "id": "carrot",
+      "nameFa": "هویج آب‌پز",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 60,
+      "amountFa": "نصف پیمانه خردشده",
+      "source": {
+        "fdcId": 170394,
+        "description": "Carrots, cooked, boiled, drained, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 0.76
+    },
+    {
+      "id": "cucumber",
+      "nameFa": "خیار خام با پوست",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 80,
+      "amountFa": "یک عدد کوچک",
+      "source": {
+        "fdcId": 168409,
+        "description": "Cucumber, with peel, raw",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 0.65
+    },
+    {
+      "id": "tomato",
+      "nameFa": "گوجه‌فرنگی خام",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 100,
+      "amountFa": "یک عدد کوچک",
+      "source": {
+        "fdcId": 170457,
+        "description": "Tomatoes, red, ripe, raw, year round average",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 0.88
+    },
+    {
+      "id": "onion",
+      "nameFa": "پیاز خام",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 30,
+      "amountFa": "یک چهارم پیاز متوسط",
+      "source": {
+        "fdcId": 170000,
+        "description": "Onions, raw",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 1.1
+    },
+    {
+      "id": "garlic",
+      "nameFa": "سیر خام",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 3,
+      "amountFa": "یک حبه",
+      "source": {
+        "fdcId": 169230,
+        "description": "Garlic, raw",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 6.36
+    },
+    {
+      "id": "lettuce",
+      "nameFa": "کاهوی رسمی خام",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 45,
+      "amountFa": "یک پیمانه خردشده",
+      "source": {
+        "fdcId": 169247,
+        "description": "Lettuce, cos or romaine, raw",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 1.23
+    },
+    {
+      "id": "lemon",
+      "nameFa": "آب لیموی تازه",
+      "group": "fruit",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 15,
+      "amountFa": "یک قاشق غذاخوری",
+      "source": {
+        "fdcId": 167747,
+        "description": "Lemon juice, raw",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 0.35
+    },
+    {
+      "id": "olive",
+      "nameFa": "روغن زیتون خالص",
+      "group": "fat",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 5,
+      "amountFa": "یک قاشق چای‌خوری",
+      "source": {
+        "fdcId": 171413,
+        "description": "Oil, olive, salad or cooking",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 0.0
+    },
+    {
+      "id": "spinach",
+      "nameFa": "اسفناج آب‌پز",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 85,
+      "amountFa": "نصف پیمانه",
+      "source": {
+        "fdcId": 168463,
+        "description": "Spinach, cooked, boiled, drained, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 2.97
+    },
+    {
+      "id": "eggplant",
+      "nameFa": "بادمجان آب‌پز",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 100,
+      "amountFa": "یک پیمانه خردشده",
+      "source": {
+        "fdcId": 169229,
+        "description": "Eggplant, cooked, boiled, drained, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 0.83
+    },
+    {
+      "id": "zucchini",
+      "nameFa": "کدوی سبز آب‌پز",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 90,
+      "amountFa": "نصف پیمانه",
+      "source": {
+        "fdcId": 169292,
+        "description": "Squash, summer, zucchini, includes skin, cooked, boiled, drained, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 1.14
+    },
+    {
+      "id": "pepper",
+      "nameFa": "فلفل دلمه‌ای سبز خام",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 60,
+      "amountFa": "نصف عدد متوسط",
+      "source": {
+        "fdcId": 170427,
+        "description": "Peppers, sweet, green, raw",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 0.86
+    },
+    {
+      "id": "mushroom",
+      "nameFa": "قارچ سفید آب‌پز",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 75,
+      "amountFa": "نصف پیمانه",
+      "source": {
+        "fdcId": 169252,
+        "description": "Mushrooms, white, cooked, boiled, drained, without salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 2.17
+    },
+    {
+      "id": "walnut",
+      "nameFa": "مغز گردوی خام",
+      "group": "nut",
+      "allergens": [
+        "TREE_NUT"
+      ],
+      "knownAllergens": [
+        "TREE_NUT"
+      ],
+      "grams": 15,
+      "amountFa": "حدود چهار مغز",
+      "source": {
+        "fdcId": 170187,
+        "description": "Nuts, walnuts, english",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 15.23
+    },
+    {
+      "id": "almond",
+      "nameFa": "بادام خام",
+      "group": "nut",
+      "allergens": [
+        "TREE_NUT"
+      ],
+      "knownAllergens": [
+        "TREE_NUT"
+      ],
+      "grams": 15,
+      "amountFa": "حدود دوازده عدد",
+      "source": {
+        "fdcId": 170567,
+        "description": "Nuts, almonds",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 21.15
+    },
+    {
+      "id": "peanut",
+      "nameFa": "بادام زمینی خام",
+      "group": "nut",
+      "allergens": [
+        "PEANUT"
+      ],
+      "knownAllergens": [
+        "PEANUT"
+      ],
+      "grams": 15,
+      "amountFa": "یک مشت کوچک",
+      "source": {
+        "fdcId": 172430,
+        "description": "Peanuts, all types, raw",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 25.8
+    },
+    {
+      "id": "apple",
+      "nameFa": "سیب خام با پوست",
+      "group": "fruit",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 150,
+      "amountFa": "یک عدد کوچک",
+      "source": {
+        "fdcId": 171688,
+        "description": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 0.26
+    },
+    {
+      "id": "banana",
+      "nameFa": "موز خام بدون پوست",
+      "group": "fruit",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 110,
+      "amountFa": "یک عدد متوسط",
+      "source": {
+        "fdcId": 173944,
+        "description": "Bananas, raw",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 1.09
+    },
+    {
+      "id": "parsley",
+      "nameFa": "جعفری تازه",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 8,
+      "amountFa": "دو قاشق خردشده",
+      "source": {
+        "fdcId": 170416,
+        "description": "Parsley, fresh",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 2.97
+    },
+    {
+      "id": "dill",
+      "nameFa": "شوید تازه",
+      "group": "vegetable",
+      "allergens": [],
+      "knownAllergens": [],
+      "grams": 5,
+      "amountFa": "دو قاشق خردشده",
+      "source": {
+        "fdcId": 172233,
+        "description": "Dill weed, fresh",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 3.46
+    },
+    {
+      "id": "sesame",
+      "nameFa": "کنجد خشک کامل",
+      "group": "seed",
+      "allergens": [
+        "SESAME"
+      ],
+      "knownAllergens": [
+        "SESAME"
+      ],
+      "grams": 9,
+      "amountFa": "یک قاشق غذاخوری",
+      "source": {
+        "fdcId": 170150,
+        "description": "Seeds, sesame seeds, whole, dried",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 17.73
+    },
+    {
+      "id": "yogurt",
+      "nameFa": "ماست ساده پرچرب بدون افزودنی",
+      "group": "dairy",
+      "allergens": [
+        "DAIRY"
+      ],
+      "knownAllergens": [
+        "DAIRY"
+      ],
+      "grams": 120,
+      "amountFa": "نصف پیمانه",
+      "source": {
+        "fdcId": 171284,
+        "description": "Yogurt, plain, whole milk",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 3.47
+    },
+    {
+      "id": "feta",
+      "nameFa": "پنیر فتای ساده",
+      "group": "dairy",
+      "allergens": [
+        "DAIRY"
+      ],
+      "knownAllergens": [
+        "DAIRY"
+      ],
+      "grams": 30,
+      "amountFa": "یک قوطی کبریت",
+      "source": {
+        "fdcId": 173420,
+        "description": "Cheese, feta",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 14.21
+    },
+    {
+      "id": "shrimp",
+      "nameFa": "میگوی بخارپز ساده",
+      "group": "seafood",
+      "allergens": [
+        "SHELLFISH"
+      ],
+      "knownAllergens": [
+        "SHELLFISH"
+      ],
+      "grams": 90,
+      "amountFa": "نصف پیمانه",
+      "source": {
+        "fdcId": 171971,
+        "description": "Crustaceans, shrimp, mixed species, cooked, moist heat (may contain additives to retain moisture)",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 22.78
+    },
+    {
+      "id": "bread",
+      "nameFa": "نان سنگک نانوایی",
+      "group": "grain",
+      "allergens": null,
+      "knownAllergens": [
+        "GLUTEN"
+      ],
+      "grams": 60,
+      "amountFa": "دو کف دست",
+      "source": null,
+      "proteinPer100g": null
+    },
+    {
+      "id": "kashk",
+      "nameFa": "کشک آماده",
+      "group": "dairy",
+      "allergens": null,
+      "knownAllergens": [
+        "DAIRY"
+      ],
+      "grams": 15,
+      "amountFa": "یک قاشق غذاخوری",
+      "source": null,
+      "proteinPer100g": null
+    },
+    {
+      "id": "doogh",
+      "nameFa": "دوغ آماده",
+      "group": "dairy",
+      "allergens": null,
+      "knownAllergens": [
+        "DAIRY"
+      ],
+      "grams": 200,
+      "amountFa": "یک لیوان کوچک",
+      "source": null,
+      "proteinPer100g": null
+    },
+    {
+      "id": "soy_sauce",
+      "nameFa": "سس سویای آماده",
+      "group": "sauce",
+      "allergens": null,
+      "knownAllergens": [
+        "SOY",
+        "GLUTEN"
+      ],
+      "grams": 5,
+      "amountFa": "یک قاشق چای‌خوری",
+      "source": null,
+      "proteinPer100g": null
+    },
+    {
+      "id": "mayo",
+      "nameFa": "سس مایونز آماده",
+      "group": "sauce",
+      "allergens": null,
+      "knownAllergens": [
+        "EGG"
+      ],
+      "grams": 15,
+      "amountFa": "یک قاشق غذاخوری",
+      "source": null,
+      "proteinPer100g": null
+    },
+    {
+      "id": "tahini",
+      "nameFa": "ارده بسته‌بندی",
+      "group": "seed",
+      "allergens": null,
+      "knownAllergens": [
+        "SESAME"
+      ],
+      "grams": 15,
+      "amountFa": "یک قاشق غذاخوری",
+      "source": null,
+      "proteinPer100g": null
+    },
+    {
+      "id": "sausage",
+      "nameFa": "سوسیس آماده",
+      "group": "meat",
+      "allergens": null,
+      "knownAllergens": [],
+      "grams": 65,
+      "amountFa": "یک عدد کوچک",
+      "source": null,
+      "proteinPer100g": null
+    },
+    {
+      "id": "soybean",
+      "nameFa": "دانه سویای آب‌پز با نمک",
+      "group": "pulse",
+      "allergens": [
+        "SOY"
+      ],
+      "knownAllergens": [
+        "SOY"
+      ],
+      "grams": 85,
+      "amountFa": "نصف پیمانه",
+      "source": {
+        "fdcId": 174299,
+        "description": "Soybeans, mature seeds, cooked, boiled, with salt",
+        "dataType": "SR Legacy",
+        "retrieved": "2026-12-11"
+      },
+      "proteinPer100g": 18.21
+    }
+  ],
+  "dishes": [
+    {
+      "id": "dish_rice_lentil_olive",
+      "nameFa": "عدس‌پلو ساده",
+      "ingredients": [
+        "rice",
+        "lentil",
+        "olive"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 13.055
+    },
+    {
+      "id": "dish_rice_chicken_carrot",
+      "nameFa": "پلو با مرغ و هویج",
+      "ingredients": [
+        "rice",
+        "chicken",
+        "carrot"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 32.409
+    },
+    {
+      "id": "dish_rice_beef_peas",
+      "nameFa": "پلو با گوشت و نخودفرنگی",
+      "ingredients": [
+        "rice",
+        "beef",
+        "peas"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 31.083
+    },
+    {
+      "id": "dish_rice_trout_dill",
+      "nameFa": "شویدپلو با ماهی",
+      "ingredients": [
+        "rice",
+        "trout",
+        "dill"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 32.768
+    },
+    {
+      "id": "dish_rice_pinto_lemon",
+      "nameFa": "لوبیا چیتی با برنج",
+      "ingredients": [
+        "rice",
+        "pinto",
+        "lemon"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 13.0975
+    },
+    {
+      "id": "dish_rice_kidney_cucumber",
+      "nameFa": "برنج و لوبیا قرمز با سالاد",
+      "ingredients": [
+        "rice",
+        "kidney",
+        "cucumber",
+        "tomato"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 14.105
+    },
+    {
+      "id": "dish_rice_whitebean_dill",
+      "nameFa": "برنج و لوبیا سفید با شوید",
+      "ingredients": [
+        "rice",
+        "whitebean",
+        "dill"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 13.938
+    },
+    {
+      "id": "dish_brownrice_chicken_zucchini",
+      "nameFa": "برنج قهوه‌ای با مرغ و کدو",
+      "ingredients": [
+        "brownrice",
+        "chicken",
+        "zucchini"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 33.054
+    },
+    {
+      "id": "dish_brownrice_lentil_mushroom",
+      "nameFa": "برنج قهوه‌ای و عدس با قارچ",
+      "ingredients": [
+        "brownrice",
+        "lentil",
+        "mushroom"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 14.7575
+    },
+    {
+      "id": "dish_rice_chickpea_parsley",
+      "nameFa": "نخودپلو با سبزی تازه",
+      "ingredients": [
+        "rice",
+        "chickpea",
+        "parsley"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 13.1326
+    },
+    {
+      "id": "dish_rice_shrimp_dill",
+      "nameFa": "پلو با میگو و شوید",
+      "ingredients": [
+        "rice",
+        "shrimp",
+        "dill"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 24.71
+    },
+    {
+      "id": "dish_potato_egg_cucumber",
+      "nameFa": "سیب‌زمینی و تخم‌مرغ با خیار",
+      "ingredients": [
+        "potato",
+        "egg",
+        "cucumber"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 15.905
+    },
+    {
+      "id": "dish_potato_chicken_parsley",
+      "nameFa": "سیب‌زمینی و مرغ با جعفری",
+      "ingredients": [
+        "potato",
+        "chicken",
+        "parsley"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 30.9606
+    },
+    {
+      "id": "dish_potato_pinto_carrot",
+      "nameFa": "سیب‌زمینی و لوبیا چیتی",
+      "ingredients": [
+        "potato",
+        "pinto",
+        "carrot"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 12.271
+    },
+    {
+      "id": "dish_potato_lentil_spinach",
+      "nameFa": "سیب‌زمینی با عدس و اسفناج",
+      "ingredients": [
+        "potato",
+        "lentil",
+        "spinach"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 14.3495
+    },
+    {
+      "id": "dish_potato_trout_lemon",
+      "nameFa": "سیب‌زمینی و ماهی با لیمو",
+      "ingredients": [
+        "potato",
+        "trout",
+        "lemon"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 31.4175
+    },
+    {
+      "id": "dish_bulgur_chickpea_parsley",
+      "nameFa": "بلغور و نخود با سبزی",
+      "ingredients": [
+        "bulgur",
+        "chickpea",
+        "parsley",
+        "tomato"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 14.5976
+    },
+    {
+      "id": "dish_bulgur_chicken_mushroom",
+      "nameFa": "بلغور با مرغ و قارچ",
+      "ingredients": [
+        "bulgur",
+        "chicken",
+        "mushroom"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 34.1655
+    },
+    {
+      "id": "dish_barley_whitebean_carrot",
+      "nameFa": "جو و لوبیا سفید با هویج",
+      "ingredients": [
+        "barley",
+        "whitebean",
+        "carrot"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 13.576
+    },
+    {
+      "id": "dish_barley_lentil_spinach",
+      "nameFa": "جو و عدس با اسفناج",
+      "ingredients": [
+        "barley",
+        "lentil",
+        "spinach"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING",
+        "BEFORE_TRAINING"
+      ],
+      "proteinGrams": 14.9345
+    },
+    {
+      "id": "dish_bread_feta_walnut",
+      "nameFa": "نان و پنیر و گردو",
+      "ingredients": [
+        "bread",
+        "feta",
+        "walnut",
+        "cucumber"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": null
+    },
+    {
+      "id": "dish_bread_egg_tomato",
+      "nameFa": "نان و تخم‌مرغ و گوجه",
+      "ingredients": [
+        "bread",
+        "egg",
+        "tomato"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": null
+    },
+    {
+      "id": "dish_potato_chicken_mayo",
+      "nameFa": "سالاد سیب‌زمینی با مرغ و مایونز",
+      "ingredients": [
+        "potato",
+        "chicken",
+        "mayo",
+        "peas"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": null
+    },
+    {
+      "id": "dish_eggplant_kashk_bread",
+      "nameFa": "بادمجان آب‌پز با کشک و نان",
+      "ingredients": [
+        "eggplant",
+        "kashk",
+        "bread",
+        "walnut"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": null
+    },
+    {
+      "id": "dish_rice_chicken_doogh",
+      "nameFa": "برنج با مرغ و دوغ",
+      "ingredients": [
+        "rice",
+        "chicken",
+        "doogh"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": null
+    },
+    {
+      "id": "dish_chickpea_tahini_lemon",
+      "nameFa": "سالاد نخود با ارده و نان",
+      "ingredients": [
+        "chickpea",
+        "tahini",
+        "lemon",
+        "bread"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": null
+    },
+    {
+      "id": "dish_rice_soybean_soy_sauce",
+      "nameFa": "پلو با سویا و سس سویا",
+      "ingredients": [
+        "rice",
+        "soybean",
+        "soy_sauce"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": null
+    },
+    {
+      "id": "dish_potato_sausage_lettuce",
+      "nameFa": "سیب‌زمینی و سوسیس با سالاد",
+      "ingredients": [
+        "potato",
+        "sausage",
+        "lettuce",
+        "tomato"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": null
+    },
+    {
+      "id": "dish_rice_egg_yogurt",
+      "nameFa": "برنج و تخم‌مرغ با ماست",
+      "ingredients": [
+        "rice",
+        "egg",
+        "yogurt"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": 20.779
+    },
+    {
+      "id": "dish_bulgur_kidney_sesame",
+      "nameFa": "سالاد لوبیا و بلغور با کنجد",
+      "ingredients": [
+        "bulgur",
+        "kidney",
+        "sesame",
+        "pepper"
+      ],
+      "moments": [
+        "REGULAR",
+        "AFTER_TRAINING"
+      ],
+      "proteinGrams": 15.4017
+    }
+  ]
+}
