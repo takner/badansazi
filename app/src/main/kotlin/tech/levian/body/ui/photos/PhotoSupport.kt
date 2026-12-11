@@ -1,12 +1,8 @@
 package tech.levian.body.ui.photos
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.view.WindowManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -17,9 +13,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import java.io.ByteArrayOutputStream
-import java.util.WeakHashMap
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -28,65 +22,6 @@ import tech.levian.body.model.PhotoPose
 
 /** Shared 3:4 portrait framing used by CameraX Preview, ViewPort, Ghost overlay, and saved crop. */
 const val PHOTO_ASPECT_RATIO = 3f / 4f
-
-private object SecureWindowRegistry {
-    private val lock = Any()
-    private val counts = WeakHashMap<Activity, Int>()
-    private val previouslySecure = WeakHashMap<Activity, Boolean>()
-
-    fun acquire(activity: Activity) = synchronized(lock) {
-        val current = counts[activity] ?: 0
-        if (current == 0) {
-            val window = activity.window
-            val hadFlag = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
-            previouslySecure[activity] = hadFlag
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        counts[activity] = current + 1
-    }
-
-    fun release(activity: Activity) {
-        synchronized(lock) {
-            val current = counts[activity] ?: return
-            val next = (current - 1).coerceAtLeast(0)
-            if (next == 0) {
-                counts.remove(activity)
-                val hadFlag = previouslySecure.remove(activity) == true
-                if (!hadFlag) {
-                    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }
-            } else {
-                counts[activity] = next
-            }
-        }
-    }
-}
-
-internal tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-/**
- * Applies WindowManager.LayoutParams.FLAG_SECURE to the host Activity window while any photo screen
- * is mounted (PHO-02). Reference-counted so navigating between photo screens never drops protection.
- */
-@Composable
-fun SecurePhotoScreenEffect() {
-    val context = LocalContext.current
-    DisposableEffect(context) {
-        val activity = context.findActivity()
-        if (activity != null) {
-            SecureWindowRegistry.acquire(activity)
-        }
-        onDispose {
-            if (activity != null) {
-                SecureWindowRegistry.release(activity)
-            }
-        }
-    }
-}
 
 /** Safely decodes JPEG bytes off the main thread. Returns null if bytes are null or corrupt. */
 suspend fun decodePhotoBytes(bytes: ByteArray?): ImageBitmap? {

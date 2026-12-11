@@ -2,6 +2,7 @@ package tech.levian.body.data
 
 import java.time.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.*
@@ -56,6 +57,79 @@ class SessionRecoveryTest {
         val at = position()
         assertEquals(LogResult.Saved(at), gym.logClusterPart(at, 40000, 2))
         return at
+    }
+
+    @Test fun homeRollsOverOnSaturdayWithNoDatabaseWrite() = runBlocking {
+        gym.finish()
+        db.close()
+        val beforeMidnight = Instant.parse("2026-01-09T23:59:59.800Z")
+        val current = java.util.concurrent.atomic.AtomicReference(beforeMidnight)
+        open(object : Clock() {
+            override fun instant() = current.get()
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: ZoneId) = fixed(instant(), zone)
+        })
+        val weeks = mutableListOf<MissedWeek>()
+        withTimeout(5000) {
+            gym.next.take(2).collect {
+                weeks += requireNotNull(it?.missedWeek)
+                current.set(beforeMidnight.plusSeconds(1))
+            }
+        }
+        assertEquals(listOf(0, 6), weeks.map { it.daysUntilFriday })
+        assertEquals(listOf(7L, 8L), weeks.map { it.daysSinceSession })
+        assertEquals(weeks.first().remainingSets, weeks.last().remainingSets)
+    }
+
+    @Test fun missedWeekUsesClosedVisitsAndThisWeeksWorkingSets() = runBlocking {
+        gym.finish()
+        gym.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), LocalTime.NOON, true))
+        fun move(days: Long) {
+            db.close()
+            open(Clock.offset(clock, Duration.ofDays(days)))
+        }
+        move(4) // Tuesday after the first scheduled Monday
+        val monday = LocalDate.parse("2026-01-05")
+        val first = requireNotNull(gym.next.first())
+        assertEquals(monday, first.missedTrainingDate)
+        gym.save(OnboardingAnswer.TrainingStyle(true, false))
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap()) is StartResult.Started)
+        warmup()
+        val at = position()
+        assertEquals(LogResult.Saved(at), gym.logSet(at, 20_000, 8, SetRating.OK))
+        gym.timer.skip()
+        gym.reportPain(position(), BodyArea.SHOULDER, null)
+        gym.skipSlot(position())
+        assertEquals(SessionStatus.INCOMPLETE, gym.finish()!!.status)
+        assertNull(gym.next.first()!!.missedTrainingDate)
+
+        move(6) // Thursday: Tuesday covered one due visit, Wednesday is outstanding
+        val thursday = gym.next.first()!!
+        val week = requireNotNull(thursday.missedWeek)
+        assertEquals(monday.plusDays(2), thursday.missedTrainingDate)
+        assertEquals(1, week.daysUntilFriday)
+        assertEquals(2L, week.daysSinceSession)
+        // The one working set counts for its recorded muscle; warmups and skips earn no sets.
+        val data = TrainingData.load(context.assets)
+        val store = GymStore(db, data, Clock.offset(clock, Duration.ofDays(6)))
+        val expected = store.transaction {
+            listOf(SessionType.UPPER_A, SessionType.LOWER_A).flatMap {
+                store.planner.preview(it, SessionVariant.FULL, store.inputs())!!.slots
+            }.groupBy { it.exercise.primaryMuscle }.mapValues { (muscle, slots) ->
+                slots.sumOf { it.plannedSets } - if (muscle == Muscle.CHEST) 1 else 0
+            }.filterValues { it > 0 }
+        }
+        assertEquals(expected, week.remainingSets)
+        move(29)
+        val later = gym.next.first()!!.missedWeek!!
+        assertEquals(25L, later.daysSinceSession)
+        assertEquals(2, later.sessionsLeft)
+
+        val openAnswers = gym.screening.first().answers
+        gym.update(openAnswers.copy(currentPain = HealthAnswer.YES))
+        assertNull(gym.next.first())
+        gym.update(openAnswers)
+        assertNull(gym.next.first()!!.missedTrainingDate)
     }
 
     @Test fun defaultButtonsReachWorkingWeightsForEveryLoadedStation() = runBlocking {

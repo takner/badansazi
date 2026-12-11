@@ -35,7 +35,12 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
                     dao.put(profile.copy(dumbbellMode = step.dumbbellMode))
                 }
                 is OnboardingAnswer.TrainingStyle -> dao.put(profile.copy(trainingStyle = step.pack()))
-                is OnboardingAnswer.Schedule -> dao.put(profile.copy(schedule = step.pack()))
+                is OnboardingAnswer.Schedule -> {
+                    val previous = profile.schedule?.unpack<OnboardingAnswer.Schedule>()
+                    if (step.copy(effectiveFrom = null) != previous?.copy(effectiveFrom = null)) {
+                        dao.put(profile.copy(schedule = step.copy(effectiveFrom = LocalDate.now(store.clock)).pack()))
+                    }
+                }
             }
         }
         if (step is OnboardingAnswer.Gym) refreshGear()
@@ -103,8 +108,9 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     @Volatile private var previewVariant: SessionVariant? = null
     private fun defaultVariant() = defaultVariant(store.profile().profile?.unpack<OnboardingAnswer.Profile>()?.durationMinutes
         ?: EngineConfig.fullMinutes.first)
-    override val next = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", "Workout", "ExercisePain", "DeloadResponse", "ProgressSettings") {
-        store.preview(defaultVariant())
+    override val next = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", "Workout", "ExercisePain", "DeloadResponse", "ProgressSettings",
+        "SetLog", "ActiveCursor", daily = true, scheduleDeadline = true) {
+        store.homePreview(defaultVariant())
     }
     override suspend fun answerDeload(offer: DeloadOffer, accept: Boolean) = store.guardedTransaction(StorageAction.PLAN, false) {
         if (dao.cursor() != null || store.deload().offer != offer) return@guardedTransaction false

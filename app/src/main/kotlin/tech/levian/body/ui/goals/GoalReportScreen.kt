@@ -608,7 +608,7 @@ private fun IndicatorDetailCard(
     val metaText = formatIndicatorMeta(indicator, zoneId)
     val currentText = indicator.current?.let { value ->
         if (isCm) stringResource(R.string.goal_report_current_cm, formatCmFromMm(value))
-        else stringResource(R.string.goal_report_current_kg, formatWeightKg(value))
+        else stringResource(R.string.goal_report_current_kg, formatBodyWeightKg(value))
     }
     val spanText = indicator.span?.let { span ->
         when {
@@ -619,13 +619,13 @@ private fun IndicatorDetailCard(
             )
             span.start == span.target && maintainToleranceGrams != null -> stringResource(
                 R.string.goal_report_span_maintain,
-                formatWeightKg(span.target),
-                formatWeightKg(maintainToleranceGrams),
+                formatBodyWeightKg(span.target),
+                formatBodyWeightKg(maintainToleranceGrams),
             )
             else -> stringResource(
                 R.string.goal_report_span_kg,
-                formatWeightKg(span.start),
-                formatWeightKg(span.target),
+                formatBodyWeightKg(span.start),
+                formatBodyWeightKg(span.target),
             )
         }
     }
@@ -962,7 +962,10 @@ fun GoalFormulaSheet(
                 stringResource(R.string.goal_report_formula_row_excluded, name)
             }
             Text(
-                text = "• $line",
+                text = listOfNotNull("• $line", ind.current?.let { current ->
+                    if (ind.kind == IndicatorKind.WEIGHT) stringResource(R.string.goal_report_current_kg, formatBodyWeightKg(current))
+                    else null
+                }, formatGoalDistanceText(ind)).joinToString("\n"),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (ind.progress != null && weightPct > 0) colors.ink else colors.inkMuted,
             )

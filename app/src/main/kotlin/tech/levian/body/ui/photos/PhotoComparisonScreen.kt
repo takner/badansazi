@@ -26,6 +26,7 @@ import java.time.Duration
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import tech.levian.body.platform.SecurePhotoScreen
 import tech.levian.body.R
 import tech.levian.body.contract.PhotoRepository
 import tech.levian.body.model.Muscle
@@ -61,7 +62,7 @@ fun PhotoComparisonScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SecurePhotoScreenEffect()
+    SecurePhotoScreen()
 
     val colors = BadansaziThemeTokens.colors
     val scope = rememberCoroutineScope()

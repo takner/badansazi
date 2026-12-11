@@ -20,13 +20,13 @@ private const val LRI = "\u2066" // Left-to-Right Isolate
 private const val PDI = "\u2069" // Pop Directional Isolate
 
 /** Converts Latin and Arabic-Indic digits to Persian digits and '.' to Persian decimal separator '٫'. */
-fun toPersianDigits(input: String): String = buildString(input.length) {
+fun toPersianDigits(input: String, numericPunctuation: Boolean = true): String = buildString(input.length) {
     for (ch in input) {
         when (ch) {
             in '0'..'9' -> append(PERSIAN_DIGITS[ch - '0'])
             in '\u0660'..'\u0669' -> append(PERSIAN_DIGITS[ch - '\u0660'])
-            '.' -> append('٫')
-            '-' -> append('−')
+            '.' -> append(if (numericPunctuation) '٫' else ch)
+            '-' -> append(if (numericPunctuation) '−' else ch)
             else -> append(ch)
         }
     }
@@ -44,6 +44,16 @@ fun toLatinDigits(input: String): String = buildString(input.length) {
         }
     }
 }
+
+val PersianNumberTransformation = androidx.compose.ui.text.input.VisualTransformation { value ->
+    androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(toPersianDigits(value.text)),
+        androidx.compose.ui.text.input.OffsetMapping.Identity)
+}
+
+/** Body measurements and goal distances are displayed to the nearest tenth of a kg. */
+fun formatBodyWeightKg(grams: Int): String =
+    toPersianDigits(java.math.BigDecimal.valueOf(grams.toLong(), 3)
+        .setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString())
 
 fun formatPersianInt(value: Int): String {
     val raw = if (value < 0) "$LRI-${abs(value)}$PDI" else value.toString()
@@ -108,7 +118,7 @@ fun storageGramsFromDisplay(
  * Returns null for empty or invalid strings.
  */
 fun parseWeightInputToGrams(input: String, allowNegative: Boolean = false): Int? {
-    val cleaned = toLatinDigits(input).trim().replace(" ", "")
+    val cleaned = toLatinDigits(input).removeSurrounding(LRI, PDI).trim().replace(" ", "")
     if (cleaned.isEmpty() || cleaned == "-" || cleaned == "+" || cleaned == ".") return null
     val kg = cleaned.toDoubleOrNull() ?: return null
     if (!kg.isFinite()) return null
@@ -664,7 +674,7 @@ fun formatCmFromMm(mm: Int): String {
 
 /** Parses user centimetre input (Persian or Latin digits) into integer millimetres. */
 fun parseCmInputToMm(input: String): Int? {
-    val cleaned = toLatinDigits(input).trim().replace(" ", "")
+    val cleaned = toLatinDigits(input).removeSurrounding(LRI, PDI).trim().replace(" ", "")
     if (cleaned.isEmpty() || cleaned == "-" || cleaned == "+" || cleaned == ".") return null
     val cm = cleaned.toDoubleOrNull() ?: return null
     if (!cm.isFinite() || cm <= 0.0) return null
@@ -738,7 +748,7 @@ fun formatGoalDistanceText(context: Context, indicator: Indicator): String? {
     if (indicator.state == IndicatorState.NOT_ENOUGH_DATA) return null
 
     val isCm = indicator.kind == IndicatorKind.WAIST || indicator.kind == IndicatorKind.ARM
-    fun fmt(v: Int) = if (isCm) formatCmFromMm(v) else formatWeightKg(v)
+    fun fmt(v: Int) = if (isCm) formatCmFromMm(v) else formatBodyWeightKg(v)
     val unit = context.getString(if (isCm) R.string.unit_cm else R.string.unit_kg_short)
     val unitAdj = context.getString(if (isCm) R.string.unit_cm_adj else R.string.unit_kg_adj)
 

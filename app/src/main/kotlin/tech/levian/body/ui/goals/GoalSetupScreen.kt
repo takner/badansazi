@@ -31,13 +31,6 @@ import tech.levian.body.ui.format.*
 import tech.levian.body.ui.session.BadansaziBottomSheetOverlay
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
-private val DEFAULT_KEY_LIFT_IDS = listOf(
-    "barbell_bench_press",
-    "barbell_back_squat",
-    "pull_up",
-    "barbell_deadlift",
-)
-
 private val MAINTAIN_TOLERANCE_OPTIONS_GRAMS = listOf(500, 1000, 1500, 2000)
 
 /** Returns true if editing [existing] with [draft] changes any existing start baseline (GOL-01). */
@@ -64,6 +57,7 @@ internal fun hasGoalStartChanged(existing: Goal?, draft: GoalDraft): Boolean {
 @Composable
 fun GoalSetupScreen(
     existingGoal: Goal?,
+    availableKeyLifts: List<LiftSeries>,
     latestWeightGrams: Int?,
     latestWaistMm: Int?,
     latestArmMm: Int?,
@@ -87,11 +81,11 @@ fun GoalSetupScreen(
     }
     var weightStartText by remember(existingGoal, latestWeightGrams) {
         val grams = existingGoal?.weight?.start ?: latestWeightGrams
-        mutableStateOf(grams?.let { formatWeightKg(it) } ?: "")
+        mutableStateOf(grams?.let { formatBodyWeightKg(it) } ?: "")
     }
     var weightTargetText by remember(existingGoal) {
         val grams = existingGoal?.weight?.target
-        mutableStateOf(grams?.let { formatWeightKg(it) } ?: "")
+        mutableStateOf(grams?.let { formatBodyWeightKg(it) } ?: "")
     }
     var maintainTolGrams by remember(existingGoal) {
         mutableIntStateOf(existingGoal?.maintainToleranceGrams ?: 1000)
@@ -116,24 +110,18 @@ fun GoalSetupScreen(
     }
 
     // Step 4: Key lifts (up to 4)
-    val liftIds = remember(existingGoal) {
-        (DEFAULT_KEY_LIFT_IDS + existingGoal?.keyLifts?.keys.orEmpty()).distinct().take(4)
-    }
+    val liftIds = availableKeyLifts.map { it.exerciseId }.distinct()
     var liftEnabled by remember(existingGoal) {
-        mutableStateOf(liftIds.associateWith { id -> existingGoal?.keyLifts?.containsKey(id) == true })
+        mutableStateOf(existingGoal?.keyLifts.orEmpty().keys.associateWith { true })
     }
     var liftStartText by remember(existingGoal) {
         mutableStateOf(
-            liftIds.associateWith { id ->
-                existingGoal?.keyLifts?.get(id)?.start?.let { formatWeightKg(it) } ?: ""
-            },
+            existingGoal?.keyLifts.orEmpty().mapValues { (_, span) -> formatWeightKg(span.start) },
         )
     }
     var liftTargetText by remember(existingGoal) {
         mutableStateOf(
-            liftIds.associateWith { id ->
-                existingGoal?.keyLifts?.get(id)?.target?.let { formatWeightKg(it) } ?: ""
-            },
+            existingGoal?.keyLifts.orEmpty().mapValues { (_, span) -> formatWeightKg(span.target) },
         )
     }
 
@@ -141,10 +129,13 @@ fun GoalSetupScreen(
     var isSaving by remember { mutableStateOf(false) }
     var pendingResetDraft by remember { mutableStateOf<GoalDraft?>(null) }
 
+    fun bodyWeight(text: String, previous: Int?): Int? =
+        previous?.takeIf { formatBodyWeightKg(it) == toPersianDigits(text) } ?: parseWeightInputToGrams(text)
+
     fun validateCurrentStepAndBuild(): GoalDraft? {
         errorRes = null
         val weightSpan: Span? = if (weightEnabled) {
-            val target = parseWeightInputToGrams(weightTargetText, allowNegative = false)
+            val target = bodyWeight(weightTargetText, existingGoal?.weight?.target)
             if (target == null || target <= 0) {
                 errorRes = R.string.goal_setup_invalid_span
                 return null
@@ -154,7 +145,7 @@ fun GoalSetupScreen(
                     ?: target
                 Span(start = start, target = target)
             } else {
-                val start = parseWeightInputToGrams(weightStartText, allowNegative = false)
+                val start = bodyWeight(weightStartText, existingGoal?.weight?.start ?: latestWeightGrams)
                 if (start == null || start <= 0) {
                     errorRes = R.string.goal_setup_invalid_span
                     return null
@@ -184,6 +175,8 @@ fun GoalSetupScreen(
         } else null
 
         val keyLifts = buildMap {
+            // Keep saved targets for temporarily unavailable lifts when editing another field.
+            putAll(existingGoal?.keyLifts.orEmpty().filterKeys { it !in liftIds })
             for (id in liftIds) {
                 if (liftEnabled[id] == true) {
                     val isBw = exerciseLookup(id)?.loadType == LoadType.BODYWEIGHT
@@ -214,12 +207,12 @@ fun GoalSetupScreen(
             0 -> true
             1 -> {
                 if (!weightEnabled) return true
-                val target = parseWeightInputToGrams(weightTargetText, allowNegative = false)
+                val target = bodyWeight(weightTargetText, existingGoal?.weight?.target)
                 if (target == null || target <= 0) {
                     errorRes = R.string.goal_setup_invalid_span
                     false
                 } else if (direction != GoalDirection.MAINTAIN) {
-                    val start = parseWeightInputToGrams(weightStartText, allowNegative = false)
+                    val start = bodyWeight(weightStartText, existingGoal?.weight?.start ?: latestWeightGrams)
                     if (start == null || start <= 0) {
                         errorRes = R.string.goal_setup_invalid_span
                         false
@@ -426,6 +419,7 @@ fun GoalSetupScreen(
                         if (weightEnabled) {
                             if (direction != GoalDirection.MAINTAIN) {
                                 OutlinedTextField(
+                                    visualTransformation = PersianNumberTransformation,
                                     value = weightStartText,
                                     onValueChange = { weightStartText = it },
                                     label = { Text(stringResource(R.string.goal_setup_start_weight)) },
@@ -437,6 +431,7 @@ fun GoalSetupScreen(
                                 )
                             }
                             OutlinedTextField(
+                                visualTransformation = PersianNumberTransformation,
                                 value = weightTargetText,
                                 onValueChange = { weightTargetText = it },
                                 label = { Text(stringResource(R.string.goal_setup_target_weight)) },
@@ -509,6 +504,7 @@ fun GoalSetupScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 OutlinedTextField(
+                                    visualTransformation = PersianNumberTransformation,
                                     value = waistStartText,
                                     onValueChange = { waistStartText = it },
                                     label = { Text(stringResource(R.string.goal_setup_start_waist)) },
@@ -519,6 +515,7 @@ fun GoalSetupScreen(
                                         .testTag("goal_waist_start_input"),
                                 )
                                 OutlinedTextField(
+                                    visualTransformation = PersianNumberTransformation,
                                     value = waistTargetText,
                                     onValueChange = { waistTargetText = it },
                                     label = { Text(stringResource(R.string.goal_setup_target_waist)) },
@@ -543,6 +540,7 @@ fun GoalSetupScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 OutlinedTextField(
+                                    visualTransformation = PersianNumberTransformation,
                                     value = armStartText,
                                     onValueChange = { armStartText = it },
                                     label = { Text(stringResource(R.string.goal_setup_start_arm)) },
@@ -553,6 +551,7 @@ fun GoalSetupScreen(
                                         .testTag("goal_arm_start_input"),
                                 )
                                 OutlinedTextField(
+                                    visualTransformation = PersianNumberTransformation,
                                     value = armTargetText,
                                     onValueChange = { armTargetText = it },
                                     label = { Text(stringResource(R.string.goal_setup_target_arm)) },
@@ -603,6 +602,7 @@ fun GoalSetupScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         OutlinedTextField(
+                                            visualTransformation = PersianNumberTransformation,
                                             value = liftStartText[id].orEmpty(),
                                             onValueChange = { liftStartText = liftStartText + (id to it) },
                                             label = { Text(stringResource(R.string.goal_setup_start_load)) },
@@ -613,6 +613,7 @@ fun GoalSetupScreen(
                                                 .testTag("goal_lift_start_$id"),
                                         )
                                         OutlinedTextField(
+                                            visualTransformation = PersianNumberTransformation,
                                             value = liftTargetText[id].orEmpty(),
                                             onValueChange = { liftTargetText = liftTargetText + (id to it) },
                                             label = { Text(stringResource(R.string.goal_setup_target_load)) },

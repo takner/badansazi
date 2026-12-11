@@ -176,6 +176,7 @@ class E1ScreenshotsTest {
         compose.setContent {
             BadansaziTheme(darkTheme = false) {
                 GoalSetupScreen(
+                    availableKeyLifts = emptyList(),
                     existingGoal = goal,
                     latestWeightGrams = 82_400,
                     latestWaistMm = 890,

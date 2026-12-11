@@ -109,6 +109,8 @@ class E2PhotosAndFocusFlowTest {
                     photoRepository = app.photos,
                     existingPhotos = emptyList(),
                     sessionId = 42L,
+                    today = java.time.LocalDate.now(fixedClock),
+                    zoneId = fixedClock.zone,
                     onSaved = { savedCalled = true },
                     onBack = {},
                     initialPermissionGranted = true,
@@ -159,11 +161,19 @@ class E2PhotosAndFocusFlowTest {
         // Retry save succeeds
         compose.onNodeWithTag("photo_review_save_button").performClick()
         compose.waitForIdle()
-        assertTrue(savedCalled)
+        assertFalse(savedCalled)
+        compose.onNodeWithText("۲ از ۳").assertExists()
         val stored = runBlocking { app.photos.photos.first() }
         assertEquals(1, stored.size)
         assertEquals(PhotoPose.SIDE, stored.first().pose)
         assertEquals(42L, stored.first().sessionId)
+        repeat(2) {
+            compose.onNodeWithTag("camera_capture_button").performClick()
+            compose.onNodeWithTag("photo_review_save_button").performClick()
+            compose.waitForIdle()
+        }
+        assertTrue(savedCalled)
+        assertEquals(PhotoPose.entries.toSet(), runBlocking { app.photos.photos.first() }.map { it.pose }.toSet())
     }
 
     @Test
@@ -178,6 +188,8 @@ class E2PhotosAndFocusFlowTest {
                 PhotoCameraScreen(
                     photoRepository = app.photos,
                     existingPhotos = existing,
+                    today = java.time.LocalDate.now(fixedClock).plusDays(1),
+                    zoneId = fixedClock.zone,
                     onSaved = {},
                     onBack = { backPressed = true },
                     initialPermissionGranted = granted,
@@ -247,6 +259,11 @@ class E2PhotosAndFocusFlowTest {
         compose.onNodeWithTag("home_open_photos_gallery").performScrollTo().performClick()
         compose.onNodeWithTag("photo_gallery_screen").assertExists()
         compose.onNodeWithTag("photo_due_comparison_card").assertExists()
+
+        compose.onNodeWithTag("photo_comparison_reminder").performScrollTo().performClick()
+        compose.onNodeWithTag("photo_due_comparison_card").assertDoesNotExist()
+        assertFalse(runBlocking { app.photos.comparisonReminderEnabled.first() })
+        compose.onNodeWithTag("photo_comparison_reminder").performScrollTo().performClick()
 
         // Open 28-day comparison -> check honest statement & max-2 muscle focus
         compose.onNodeWithTag("photo_due_comparison_button").performScrollTo().performClick()

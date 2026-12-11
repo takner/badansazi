@@ -61,6 +61,7 @@ fun HomeScreen(
     onOpenUpdates: () -> Unit = {},
     goal: Goal? = null,
     goalReport: GoalReport? = null,
+    numbersVisible: Boolean = goalReport?.numbersHidden != true,
     onOpenGoalReport: () -> Unit = {},
     onOpenGoalSetup: () -> Unit = {},
     onQuickAddWeight: () -> Unit = {},
@@ -154,6 +155,7 @@ fun HomeScreen(
                 HomeGoalCard(
                     goal = goal,
                     report = goalReport,
+                    numbersHidden = !numbersVisible,
                     onQuickAddWeight = onQuickAddWeight,
                     onOpenReport = onOpenGoalReport,
                     onOpenSetup = onOpenGoalSetup,
@@ -163,7 +165,6 @@ fun HomeScreen(
                     dueComparison = dueComparison,
                     comparisonDays = comparisonDays,
                     focusMuscles = focusMuscles,
-                    numbersHidden = goalReport?.numbersHidden == true,
                     onOpenGallery = onOpenPhotoGallery,
                     onOpenCamera = onOpenPhotoCamera,
                 )
@@ -208,6 +209,7 @@ fun HomeScreen(
                 HomeGoalCard(
                     goal = goal,
                     report = goalReport,
+                    numbersHidden = !numbersVisible,
                     onQuickAddWeight = onQuickAddWeight,
                     onOpenReport = onOpenGoalReport,
                     onOpenSetup = onOpenGoalSetup,
@@ -219,7 +221,6 @@ fun HomeScreen(
                     dueComparison = dueComparison,
                     comparisonDays = comparisonDays,
                     focusMuscles = focusMuscles,
-                    numbersHidden = goalReport?.numbersHidden == true,
                     onOpenGallery = onOpenPhotoGallery,
                     onOpenCamera = onOpenPhotoCamera,
                 )
@@ -634,17 +635,11 @@ private fun MissedDayCard(
     onStartShort: () -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
-    val plannedSets = preview.slots.sumOf { it.plannedSets }
-    val muscleBreakdown = preview.slots
-        .groupBy { it.exercise.primaryMuscle }
-        .entries
-        .sortedByDescending { entry -> entry.value.sumOf { it.plannedSets } }
-        .take(3)
-        .map { (muscle, slots) ->
-            val sets = slots.sumOf { it.plannedSets }
-            "${formatPersianInt(sets)} ست ${stringResource(muscle.labelRes())}"
-        }
-        .joinToString("، ")
+    val week = preview.missedWeek ?: return
+    val muscleBreakdown = week.remainingSets.entries.sortedByDescending { it.value }
+        .map { (muscle, sets) ->
+            stringResource(R.string.home_muscle_sets, stringResource(muscle.labelRes()), formatPersianInt(sets))
+        }.joinToString("، ")
 
     Column(
         modifier = Modifier
@@ -665,19 +660,24 @@ private fun MissedDayCard(
             text = stringResource(
                 R.string.home_missed_day_body,
                 stringResource(preview.type.labelRes()),
-                formatPersianInt(plannedSets),
+                formatJalaliDate(requireNotNull(preview.missedTrainingDate)),
             ),
             style = MaterialTheme.typography.bodySmall,
             color = colors.warnInk,
         )
-        if (muscleBreakdown.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.home_missed_day_muscles, muscleBreakdown),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.warnInk,
-                fontWeight = FontWeight.Bold,
-            )
+        week.daysSinceSession?.let { days ->
+            Text(stringResource(R.string.home_days_since_session, toPersianDigits(days.toString())),
+                style = MaterialTheme.typography.bodySmall, color = colors.warnInk)
         }
+        Text(stringResource(R.string.home_week_remaining, formatPersianInt(week.daysUntilFriday),
+            formatPersianInt(week.sessionsLeft)), style = MaterialTheme.typography.bodySmall, color = colors.warnInk)
+        Text(
+            text = if (muscleBreakdown.isEmpty()) stringResource(R.string.home_week_no_sets_left)
+                else stringResource(R.string.home_missed_day_muscles, muscleBreakdown),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.warnInk,
+            fontWeight = FontWeight.Bold,
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -829,12 +829,12 @@ private fun TrainingSummaryFooter(
 private fun HomeGoalCard(
     goal: Goal?,
     report: GoalReport?,
+    numbersHidden: Boolean,
     onQuickAddWeight: () -> Unit,
     onOpenReport: () -> Unit,
     onOpenSetup: () -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
-    val numbersHidden = report?.numbersHidden == true
 
     Column(
         modifier = Modifier
@@ -952,7 +952,6 @@ private fun HomePhotoCard(
     dueComparison: PhotoComparison?,
     comparisonDays: Int,
     focusMuscles: Set<Muscle>,
-    numbersHidden: Boolean,
     onOpenGallery: () -> Unit,
     onOpenCamera: () -> Unit,
 ) {
@@ -963,8 +962,8 @@ private fun HomePhotoCard(
             .clip(RoundedCornerShape(12.dp))
             .background(colors.bgElev)
             .border(
-                width = if (dueComparison != null && !numbersHidden) 1.5.dp else 1.dp,
-                color = if (dueComparison != null && !numbersHidden) colors.accent else colors.border,
+                width = if (dueComparison != null) 1.5.dp else 1.dp,
+                color = if (dueComparison != null) colors.accent else colors.border,
                 shape = RoundedCornerShape(12.dp),
             )
             .padding(12.dp)
@@ -992,7 +991,7 @@ private fun HomePhotoCard(
                     color = colors.inkMuted,
                 )
             }
-            if (dueComparison != null && !numbersHidden) {
+            if (dueComparison != null) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))

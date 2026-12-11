@@ -55,7 +55,7 @@ private fun seed(clock: Clock, scenario: FakeScenario): Snapshot {
     if (scenario == FakeScenario.FIRST_RUN) {
         return Snapshot(OnboardingState(), HealthScreening(HealthAnswers()), gym, null, emptyList())
     }
-    val days = setOf(DayOfWeek.SATURDAY, DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY)
+    val days = if (scenario == FakeScenario.MISSED_DAY) setOf(LocalDate.now(clock).minusDays(1).dayOfWeek) else setOf(DayOfWeek.SATURDAY, DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY)
     val onboarding = OnboardingState(
         OnboardingAnswer.Disclaimer(now.minusSeconds(864000)),
         OnboardingAnswer.Profile(GoalType.PERFORMANCE, 32, Experience.INTERMEDIATE, 60),

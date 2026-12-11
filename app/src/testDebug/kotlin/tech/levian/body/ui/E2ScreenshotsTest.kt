@@ -72,6 +72,8 @@ class E2ScreenshotsTest {
                 PhotoCameraScreen(
                     photoRepository = app.photos,
                     existingPhotos = photos,
+                    today = java.time.LocalDate.now(fixedClock).plusDays(1),
+                    zoneId = fixedClock.zone,
                     onSaved = {},
                     onBack = {},
                     initialPermissionGranted = true,
@@ -98,6 +100,8 @@ class E2ScreenshotsTest {
                 PhotoCameraScreen(
                     photoRepository = app.photos,
                     existingPhotos = photos,
+                    today = java.time.LocalDate.now(fixedClock).plusDays(1),
+                    zoneId = fixedClock.zone,
                     onSaved = {},
                     onBack = {},
                     initialPermissionGranted = true,

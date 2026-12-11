@@ -105,7 +105,7 @@ fun OnboardingWizardScreen(
     var weightText by remember(state.profile) {
         mutableStateOf(
             state.profile?.bodyWeightGrams?.let {
-                toLatinDigits(formatWeightKg(it)).replace("\u2066", "").replace("\u2069", "")
+                toLatinDigits(formatBodyWeightKg(it)).replace("\u2066", "").replace("\u2069", "")
             } ?: "",
         )
     }
@@ -446,6 +446,7 @@ fun OnboardingWizardScreen(
                         // Optional body weight (NO height field — ONB-05)
                         Text(stringResource(R.string.onb_weight_optional_label), style = MaterialTheme.typography.titleSmall, color = colors.ink)
                         OutlinedTextField(
+                            visualTransformation = PersianNumberTransformation,
                             value = weightText,
                             onValueChange = { weightText = it },
                             singleLine = true,

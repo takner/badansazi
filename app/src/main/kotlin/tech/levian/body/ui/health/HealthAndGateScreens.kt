@@ -526,7 +526,7 @@ fun HealthManagementScreen(
                         )
                         OutlinedTextField(
                             value = limitNote,
-                            onValueChange = { limitNote = it },
+                            onValueChange = { limitNote = toPersianDigits(it, numericPunctuation = false) },
                             singleLine = true,
                             placeholder = {
                                 Text(

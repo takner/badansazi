@@ -45,8 +45,8 @@ internal class FakePhotos(private val clock: Clock, scenario: FakeScenario, visi
     private var nextId = (photos.value.maxOfOrNull { it.id } ?: 0) + 1
     override val comparisonDays = MutableStateFlow(28)
     private val reminder = MutableStateFlow<Boolean?>(null)
-    private val comparisonEnabled = combine(reminder, visible) { choice, default -> choice ?: default }
-    override val comparison = combine(photos, comparisonDays, comparisonEnabled) { records, days, show ->
+    override val comparisonReminderEnabled = combine(reminder, visible) { choice, default -> choice ?: default }
+    override val comparison = combine(photos, comparisonDays, comparisonReminderEnabled) { records, days, show ->
         if (!show) return@combine null
         val today = clock.instant().atZone(clock.zone).toLocalDate()
         records.filter { it.takenAt.atZone(clock.zone).toLocalDate() == today }.firstNotNullOfOrNull { later ->

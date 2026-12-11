@@ -48,16 +48,25 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         true
     }
 
-    fun <T> observe(vararg tables: String, daily: Boolean = false, read: () -> T): Flow<T> {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun <T> observe(vararg tables: String, daily: Boolean = false, scheduleDeadline: Boolean = false, read: () -> T): Flow<T> {
         val changes = db.invalidationTracker.createFlow(*tables)
-        val snapshots = if (daily) changes.combine(flow {
-            while (true) {
-                emit(Unit)
-                val now = clock.instant()
-                val midnight = now.atZone(clock.zone).toLocalDate().plusDays(1).atStartOfDay(clock.zone).toInstant()
-                kotlinx.coroutines.delay(java.time.Duration.between(now, midnight).toMillis().coerceAtLeast(1))
+        val snapshots = if (daily) changes.flatMapLatest {
+            flow {
+                while (true) {
+                    val now = clock.instant().atZone(clock.zone)
+                    val day = now.toLocalDate()
+                    val (snapshot, time) = transaction {
+                        read() to if (scheduleDeadline) profile().schedule?.unpack<OnboardingAnswer.Schedule>()?.time else null
+                    }
+                    emit(snapshot)
+                    val midnight = day.plusDays(1).atStartOfDay(clock.zone)
+                    val grace = time?.let { day.atTime(it).atZone(clock.zone).plus(EngineConfig.missedDayGrace) }
+                    val next = if (grace != null && grace > now && grace < midnight) grace else midnight
+                    kotlinx.coroutines.delay(java.time.Duration.between(clock.instant(), next.toInstant()).toMillis().coerceAtLeast(1))
+                }
             }
-        }) { _, _ -> transaction(read) } else changes.map { transaction(read) }
+        } else changes.map { transaction(read) }
         return snapshots.recoverReads().distinctUntilChanged()
     }
 
@@ -74,6 +83,13 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             row?.assessed == true)
     }
     fun save(screening: HealthScreening) {
+        val wasClosed = data.healthRules.assess(this.screening()).gate != TrainingGate.Open
+        if (wasClosed && data.healthRules.assess(screening).gate == TrainingGate.Open) {
+            val row = profile()
+            row.schedule?.unpack<OnboardingAnswer.Schedule>()?.let {
+                dao.put(row.copy(schedule = it.copy(effectiveFrom = java.time.LocalDate.now(clock)).pack()))
+            }
+        }
         val now = clock.instant().toString()
         val updated = buildMap {
             screening.answers.conditions.forEach { (tag, answer) -> put(tag.name, answer) }
@@ -140,8 +156,51 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val preview = planner.preview(type, variant, planInputs) ?: return null
         val plan = preview.copy(slots = preview.slots.map { adjusted(it, cycle.active) },
             deloadOffer = cycle.offer, deload = cycle.active)
-        return plan.copy(warmup = warmup(plan, inputs))
+        val fullSets = if (variant == SessionVariant.FULL) plan.slots.setsByMuscle()
+            else fullSets(type, inputs, cycle.active)
+        return plan.copy(warmup = warmup(plan, inputs), fullSetsByMuscle = fullSets)
     }
+
+    private fun fullSets(type: SessionType, inputs: PlanInputs, deload: DeloadCause?): Map<Muscle, Int> {
+        val filtered = if (deload == null) inputs else inputs.copy(focus = emptySet())
+        return planner.preview(type, SessionVariant.FULL, filtered)?.slots.orEmpty()
+            .map { adjusted(it, deload) }.setsByMuscle()
+    }
+
+    fun homePreview(variant: SessionVariant): SessionPreview? {
+        val plan = preview(variant) ?: return null
+        val profile = onboarding()
+        val schedule = profile.schedule ?: return plan
+        if (profile.currentStep != OnboardingStep.COMPLETE || dao.cursor() != null || plan.slots.isEmpty()) return plan
+        val now = clock.instant().atZone(clock.zone)
+        val today = now.toLocalDate()
+        val week = today.trainingWeekStart()
+        val since = schedule.effectiveFrom ?: requireNotNull(profile.disclaimer).acceptedAt.atZone(clock.zone).toLocalDate()
+        fun localDate(utc: String) = Instant.parse(utc).atZone(clock.zone).toLocalDate()
+        val recent = dao.closedSince(week.minusWeeks(1).atStartOfDay(clock.zone).toInstant().toString())
+        val last = dao.lastClosedAt()?.let(::localDate)
+        val visits = recent.map { localDate(requireNotNull(it.endedAt)) }
+        val missed = missedTrainingDate(now, schedule, since, visits.ifEmpty { listOfNotNull(last) }) ?: return plan
+        val thisWeek = recent.filter { localDate(requireNotNull(it.endedAt)) >= week }
+        val completed = thisWeek.filter { it.status == SessionStatus.COMPLETED }
+        val done = thisWeek.flatMap { dao.sets(it.id) }.filter {
+            it.status == SetStatus.DONE && localDate(it.loggedAt) in week..today && !it.token.unpack<SetPosition>().isWarmup
+        }.mapNotNull { muscles[it.exerciseId] }.groupingBy { it }.eachCount()
+        val inputs = inputs()
+        val progress = missedWeekProgress(today, since, schedule, last, completed.map { it.type }, plan.type,
+            fullPlan = { index, type ->
+                val saved = completed.getOrNull(index)?.plan?.unpack<SessionPreview>()
+                saved?.fullSetsByMuscle ?: when {
+                    saved == null -> fullSets(type, inputs, plan.deload)
+                    saved.variant == SessionVariant.FULL -> saved.slots.setsByMuscle()
+                    else -> fullSets(type, inputs, saved.deload)
+                }
+            }, done = done)
+        return plan.copy(missedTrainingDate = missed, missedWeek = progress)
+    }
+
+    private val muscles = data.exercises.associate { it.id to it.primaryMuscle }
+
     fun warmup(plan: SessionPreview, inputs: PlanInputs): WarmupPlan? {
         val first = plan.slots.firstOrNull() ?: return null
         val gear = inputs.equipment.single { it.id == first.equipmentId }

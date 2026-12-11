@@ -360,6 +360,9 @@ fun BackupScreen(
                             .testTag("backup_export_success"),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        if (!info.photosIncluded) {
+                            Text(stringResource(R.string.backup_without_photos), style = MaterialTheme.typography.bodySmall, color = colors.easyInk)
+                        }
                         Text(
                             text = stringResource(R.string.backup_export_success_title),
                             style = MaterialTheme.typography.titleSmall,
@@ -558,6 +561,9 @@ fun BackupScreen(
                             .testTag("backup_inspect_preview"),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (!info.photosIncluded) {
+                            Text(stringResource(R.string.restore_without_photos), style = MaterialTheme.typography.bodySmall, color = colors.warnInk)
+                        }
                         Text(
                             text = stringResource(R.string.backup_preview_title),
                             style = MaterialTheme.typography.titleSmall,
@@ -645,6 +651,9 @@ fun BackupScreen(
                             .testTag("backup_restore_success"),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        if (!info.photosIncluded) {
+                            Text(stringResource(R.string.backup_without_photos), style = MaterialTheme.typography.bodySmall, color = colors.easyInk)
+                        }
                         Text(
                             text = stringResource(R.string.backup_restore_success_title),
                             style = MaterialTheme.typography.titleSmall,

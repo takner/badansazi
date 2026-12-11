@@ -282,7 +282,7 @@ class OnboardingAndGateFlowTest {
         }
 
         compose.onNodeWithTag("home_missed_day_card").assertIsDisplayed()
-        compose.onAllNodesWithText("۲۲ ست", substring = true).onFirst().assertIsDisplayed()
+        compose.onNodeWithText("ست‌های باقی‌ماندهٔ این هفته", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("missed_day_short_button").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("preview_screen").assertIsDisplayed()

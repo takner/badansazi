@@ -195,8 +195,8 @@
     <string name="home_resume_timer_running">تایمر فعال: %1$s</string>
     <string name="home_finish_as_is">پایان با همین ست‌ها</string>
     <string name="home_first_session_empty">هنوز جلسه‌ای ثبت نشده — اولین جلسه‌ات را شروع کن.</string>
-    <string name="home_missed_day_title">جلسهٔ قبلی انجام نشد</string>
-    <string name="home_missed_day_body">جلسهٔ %1$s سر جایش در چرخه مانده و از %2$s ست برنامه‌ریزی‌شده هنوز چیزی ثبت نشده. امروز انجامش می‌دهی یا نسخهٔ کوتاه را برمی‌داری؟</string>
+    <string name="home_missed_day_title">جلسهٔ جاافتاده</string>
+    <string name="home_missed_day_body">تمرین %1$s برای %2$s در برنامه بود. می‌توانی با جلسهٔ کامل یا کوتاه ادامه بدهی.</string>
     <string name="home_first_run_desc">راه‌اندازی اولیه و غربالگری سلامت هنوز کامل نشده است. صفحهٔ کامل راه‌اندازی در مرحلهٔ بعدی اضافه می‌شود.</string>
     <string name="home_gate_closed_desc">بر اساس پاسخ‌های غربالگری سلامت، شروع تمرین تا روشن‌شدن وضعیت یا تأیید متخصص متوقف است.</string>
     <string name="home_all_filtered_desc">با محدودیت‌ها و تجهیزات فعلی هیچ حرکتی در این جلسه باقی نمانده است. تجهیزات یا محدودیت‌ها را بررسی کن.</string>
@@ -483,7 +483,7 @@
     <!-- B3: Finished Home additions -->
     <string name="home_nav_health">سلامت و محدودیت‌ها</string>
     <string name="home_nav_equipment">تجهیزات باشگاه</string>
-    <string name="home_missed_day_muscles">عضله‌های معوق این جلسه: %1$s</string>
+    <string name="home_missed_day_muscles">ست‌های باقی‌ماندهٔ این هفته: %1$s</string>
     <string name="home_missed_day_action_full">امروز کامل انجامش می‌دهم</string>
     <string name="home_missed_day_action_short">نسخهٔ کوتاه (~۲۵ دقیقه)</string>
     <string name="home_history_count">جلسه‌های ثبت‌شده: %1$s</string>
@@ -913,4 +913,13 @@
     <string name="photo_focus_save_btn">ذخیرهٔ اولویت عضلانی</string>
     <string name="photo_focus_saved_banner">اولویت عضلانی ذخیره شد و روی برنامهٔ بعدی اعمال می‌شود.</string>
     <string name="photo_focus_max_two_hint">حداکثر ۲ عضله قابل انتخاب است؛ برای انتخاب مورد جدید، یکی را بردار.</string>
+    <string name="home_week_no_sets_left">از ست‌های برنامهٔ این هفته چیزی باقی نمانده است.</string>
+    <string name="home_muscle_sets">%1$s %2$s ست</string>
+    <string name="home_days_since_session">از آخرین جلسه‌ات %1$s روز گذشته است.</string>
+    <string name="home_week_remaining">تا جمعه %1$s روز و %2$s جلسه مانده است.</string>
+    <string name="photo_comparison_reminder">یادآور مقایسهٔ عکس‌ها</string>
+    <string name="restore_without_photos">این پشتیبان عکس ندارد. با بازیابی، عکس‌های پیشرفت فعلی از برنامه پاک می‌شوند.</string>
+    <string name="backup_without_photos">این پشتیبان شامل عکس‌های پیشرفت نیست.</string>
+    <string name="photo_pose_progress">%1$s از %2$s</string>
+    <string name="photo_camera_finish">پایان</string>
 </resources>

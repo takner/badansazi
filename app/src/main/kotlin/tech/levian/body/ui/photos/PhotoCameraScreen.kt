@@ -1,5 +1,7 @@
 package tech.levian.body.ui.photos
 
+import java.time.LocalDate
+import java.time.ZoneId
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -53,6 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tech.levian.body.platform.SecurePhotoScreen
 import tech.levian.body.R
 import tech.levian.body.contract.PhotoRepository
 import tech.levian.body.model.PhotoInfo
@@ -83,6 +86,8 @@ fun PhotoCameraScreen(
     existingPhotos: List<PhotoInfo>,
     sessionId: Long? = null,
     initialPose: PhotoPose = PhotoPose.FRONT,
+    today: LocalDate = LocalDate.now(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
     onSaved: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -93,7 +98,7 @@ fun PhotoCameraScreen(
         registerCapture: (((ByteArray?) -> Unit) -> Unit) -> Unit,
     ) -> Unit)? = null,
 ) {
-    SecurePhotoScreenEffect()
+    SecurePhotoScreen()
 
     val colors = BadansaziThemeTokens.colors
     val context = LocalContext.current
@@ -126,7 +131,14 @@ fun PhotoCameraScreen(
         }
     }
 
-    var selectedPose by remember(initialPose) { mutableStateOf(initialPose) }
+    val posesToday = remember(existingPhotos, today, zoneId) {
+        existingPhotos.filter { it.takenAt.atZone(zoneId).toLocalDate() == today }.map { it.pose }.toSet()
+    }
+    var savedHere by remember(today) { mutableStateOf(emptySet<PhotoPose>()) }
+    val taken = posesToday + savedHere
+    var selectedPose by remember(initialPose, today) { mutableStateOf(
+        initialPose.takeUnless { it in taken } ?: PhotoPose.entries.firstOrNull { it !in taken } ?: initialPose
+    ) }
     var ghostAlpha by remember { mutableFloatStateOf(0.30f) } // 30% default (PHO-01)
     var timerSeconds by remember { mutableIntStateOf(3) }
     var isFrontCamera by remember { mutableStateOf(true) }
@@ -213,10 +225,11 @@ fun PhotoCameraScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
+                    enabled = !isSaving,
                     onClick = {
                         countdownRemaining = 0
                         capturedBytes = null
-                        onBack()
+                        if (savedHere.isEmpty()) onBack() else onSaved()
                     },
                     modifier = Modifier
                         .heightIn(min = 44.dp)
@@ -227,7 +240,7 @@ fun PhotoCameraScreen(
                 ) {
                     Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            text = stringResource(R.string.preview_back),
+                            text = stringResource(if (savedHere.isEmpty()) R.string.preview_back else R.string.photo_camera_finish),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.ink,
                         )
@@ -267,6 +280,11 @@ fun PhotoCameraScreen(
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
 
+            if (hasPermission) {
+                Text(stringResource(R.string.photo_pose_progress, formatPersianInt((taken + selectedPose).size),
+                    formatPersianInt(PhotoPose.entries.size)), modifier = Modifier.padding(horizontal = 14.dp),
+                    style = MaterialTheme.typography.labelMedium, color = colors.ink)
+            }
             when {
                 // Case 1: Camera permission denied — explain calmly, never block training
                 !hasPermission -> {
@@ -438,7 +456,9 @@ fun PhotoCameraScreen(
                                         when (val result = photoRepository.save(bytes, selectedPose, sessionId)) {
                                             SaveResult.SAVED -> {
                                                 capturedBytes = null
-                                                onSaved()
+                                                savedHere = savedHere + selectedPose
+                                                val next = PhotoPose.entries.firstOrNull { it !in taken && it != selectedPose }
+                                                if (next == null) onSaved() else selectedPose = next
                                             }
                                             else -> {
                                                 errorRes = result.messageRes()

@@ -1,5 +1,7 @@
 package tech.levian.body.testing
 
+import tech.levian.body.engine.setsByMuscle
+import tech.levian.body.engine.missedWeekProgress
 import java.time.LocalDate
 import tech.levian.body.contract.*
 import tech.levian.body.model.*
@@ -124,7 +126,7 @@ internal fun Snapshot.preview(variant: SessionVariant): SessionPreview? {
         if (screening.conditions().any { it == HealthTag.DIABETES || it == HealthTag.GLUCOSE_LOWERING_MED })
             add(HealthNotice.DISCUSS_FASTING_WITH_CLINICIAN)
     }
-    return SessionPreview(SessionType.UPPER_A, variant, slots, removed, notices, if (short) 25..25 else 55..70, missedDate)
+    return SessionPreview(SessionType.UPPER_A, variant, slots, removed, notices, if (short) 25..25 else 55..70)
 }
 
 internal fun Snapshot.substitutes(slots: List<PlannedSlot>, order: Int): List<Exercise> {
@@ -137,7 +139,16 @@ internal class FakePlan(private val store: FakeStore) : PlanRepository {
     private fun Snapshot.defaultVariant() =
         if ((onboarding.profile?.durationMinutes ?: 60) < 55) SessionVariant.SHORT else SessionVariant.FULL
 
-    override val next = store.read { it.preview(it.defaultVariant()) }
+    override val next = store.read { snapshot ->
+        val plan = snapshot.preview(snapshot.defaultVariant()) ?: return@read null
+        val date = snapshot.missedDate ?: return@read plan
+        val today = LocalDate.now(store.clock)
+        val since = requireNotNull(snapshot.onboarding.disclaimer).acceptedAt.atZone(store.clock.zone).toLocalDate()
+        val week = missedWeekProgress(today, since, requireNotNull(snapshot.onboarding.schedule),
+            snapshot.history.firstOrNull()?.endedAt?.atZone(store.clock.zone)?.toLocalDate(), emptyList(),
+            plan.type, { _, _ -> snapshot.preview(SessionVariant.FULL)!!.slots.setsByMuscle() }, emptyMap())
+        plan.copy(missedTrainingDate = date, missedWeek = week)
+    }
     override suspend fun preview(variant: SessionVariant) = store.transaction {
         previewVariant = variant
         it.preview(variant)

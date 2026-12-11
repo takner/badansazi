@@ -14,7 +14,7 @@ internal class FakeGoals(private val store: FakeStore, scenario: FakeScenario) :
         (screening.answers.conditions[HealthTag.EATING_DISORDER] == HealthAnswer.NO)
     override val numbersVisible = combine(data, store.state) { state, gym -> visible(state, gym.screening) }.distinctUntilChanged()
     override val availableKeyLifts = store.state.map { gym ->
-        gym.history.flatMap { it.plannedSlots }.filter { it.order == 0 && it.clusterPattern != null }
+        gym.history.sortedBy { it.type.ordinal }.flatMap { it.plannedSlots }.filter { it.order == 0 && it.clusterPattern != null }
             .map { LiftSeries(it.exercise.id, it.equipmentId, it.exercise.loadType) }.distinct()
     }
     override val report = combine(data, store.state, availableKeyLifts) { state, gym, series ->

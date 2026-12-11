@@ -17,6 +17,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.flowWithLifecycle
+import kotlinx.coroutines.flow.flow
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.launch
@@ -104,14 +109,19 @@ private fun AppRootContent(
     val gate by dependencies.health.gate.collectAsState(initial = null)
     val screening by dependencies.health.screening.collectAsState(initial = HealthScreening(HealthAnswers()))
     val active by dependencies.session.active.collectAsState(initial = null)
-    val nextPreview by dependencies.plan.next.collectAsState(initial = null)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val nextPreview by remember(dependencies.plan, lifecycle) {
+        dependencies.plan.next.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+    }.collectAsState(initial = null)
     val equipment by dependencies.equipment.equipment.collectAsState(initial = emptyList())
     val onboarding by dependencies.onboarding.state.collectAsState(initial = null)
     val historySessions by dependencies.history.sessions.collectAsState(initial = emptyList())
     val backupReminderDue by dependencies.backup.reminderDue.collectAsState(initial = false)
     val latestUpdateCheck by dependencies.updates.latestCheck.collectAsState(initial = null)
     val availableUpdate = (latestUpdateCheck as? UpdateCheck.Available)?.info
+    val keyLifts by dependencies.goals.availableKeyLifts.collectAsState(initial = emptyList())
     val currentGoal by dependencies.goals.goal.collectAsState(initial = null)
+    val numbersVisible by dependencies.goals.numbersVisible.collectAsState(initial = false)
     val currentGoalReport by dependencies.goals.report.collectAsState(initial = null)
     val weightMeasurements by remember(dependencies.goals) {
         dependencies.goals.measurements(MeasureKind.WEIGHT)
@@ -127,9 +137,17 @@ private fun AppRootContent(
     val comparisonDays by dependencies.photos.comparisonDays.collectAsState(initial = 28)
     val focusMuscles by dependencies.focus.focus.collectAsState(initial = emptySet())
 
-    val today = remember(nowProvider, zoneId) {
-        nowProvider().atZone(zoneId).toLocalDate()
-    }
+    val today by remember(nowProvider, zoneId, lifecycle) {
+        flow {
+            while (true) {
+                val now = nowProvider()
+                val date = now.atZone(zoneId).toLocalDate()
+                emit(date)
+                val midnight = date.plusDays(1).atStartOfDay(zoneId).toInstant()
+                kotlinx.coroutines.delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1))
+            }
+        }.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+    }.collectAsState(initial = nowProvider().atZone(zoneId).toLocalDate())
 
     val currentOnboarding = onboarding ?: return
     val dumbbellMode = currentOnboarding.gym?.dumbbellMode ?: DumbbellEntryMode.PER_HAND
@@ -283,6 +301,7 @@ private fun AppRootContent(
                             onOpenUpdates = { push(AppScreen.Updates) },
                             goal = currentGoal,
                             goalReport = currentGoalReport,
+                            numbersVisible = numbersVisible,
                             onOpenGoalReport = { push(AppScreen.GoalReport) },
                             onOpenGoalSetup = { push(AppScreen.GoalSetup) },
                             onQuickAddWeight = { showQuickWeightSheet = true },
@@ -468,7 +487,7 @@ private fun AppRootContent(
                             onSetNumbersVisible = { visible -> dependencies.goals.setNumbersVisible(visible) },
                             onOpenGoalReport = { push(AppScreen.GoalReport) },
                             onOpenGoalSetup = { push(AppScreen.GoalSetup) },
-                            showPhotoOffer = !currentScreen.fromHistory && currentGoalReport?.numbersHidden != true,
+                            showPhotoOffer = !currentScreen.fromHistory && numbersVisible,
                             onTakeSessionPhoto = { push(AppScreen.PhotoCamera(sessionId = currentScreen.summary.id)) },
                             onBackHome = ::pop,
                         )
@@ -567,6 +586,7 @@ private fun AppRootContent(
                     AppScreen.GoalSetup -> {
                         GoalSetupScreen(
                             existingGoal = currentGoal,
+                            availableKeyLifts = keyLifts,
                             latestWeightGrams = weightMeasurements.firstOrNull()?.value,
                             latestWaistMm = waistMeasurements.firstOrNull()?.value,
                             latestArmMm = armMeasurements.firstOrNull()?.value,
@@ -620,6 +640,8 @@ private fun AppRootContent(
                             existingPhotos = photos,
                             sessionId = currentScreen.sessionId,
                             initialPose = currentScreen.initialPose,
+                            today = today,
+                            zoneId = zoneId,
                             onSaved = {
                                 if (backStack.any { it is AppScreen.PhotoGallery }) {
                                     pop()

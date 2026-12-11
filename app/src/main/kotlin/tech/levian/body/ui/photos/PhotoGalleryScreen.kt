@@ -27,6 +27,7 @@ import java.time.Duration
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import tech.levian.body.platform.SecurePhotoScreen
 import tech.levian.body.R
 import tech.levian.body.contract.PhotoRepository
 import tech.levian.body.model.PhotoComparison
@@ -64,7 +65,8 @@ fun PhotoGalleryScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SecurePhotoScreenEffect()
+    SecurePhotoScreen()
+    val reminderEnabled by photoRepository.comparisonReminderEnabled.collectAsState(initial = null)
 
     val colors = BadansaziThemeTokens.colors
     val scope = rememberCoroutineScope()
@@ -237,6 +239,16 @@ fun PhotoGalleryScreen(
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.photo_comparison_reminder), modifier = Modifier.weight(1f),
+                            color = colors.ink, style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Switch(
+                            checked = reminderEnabled == true, enabled = reminderEnabled != null,
+                            onCheckedChange = { enabled -> scope.launch {
+                                errorRes = photoRepository.setComparisonReminderEnabled(enabled).messageRes()
+                            } }, modifier = Modifier.testTag("photo_comparison_reminder"),
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.photo_gallery_interval_label, formatPersianInt(comparisonDays)),
                         style = MaterialTheme.typography.labelMedium,

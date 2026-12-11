@@ -562,7 +562,7 @@ fun PainReportSheet(
             )
             OutlinedTextField(
                 value = note,
-                onValueChange = { note = it },
+                onValueChange = { note = toPersianDigits(it, numericPunctuation = false) },
                 singleLine = true,
                 placeholder = {
                     Text(

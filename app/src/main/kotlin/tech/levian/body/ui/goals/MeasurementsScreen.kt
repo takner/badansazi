@@ -54,7 +54,7 @@ fun QuickWeightSheet(
         mutableIntStateOf(latestWeight?.value ?: 80_000)
     }
     var rawText by remember(latestWeight?.id) {
-        mutableStateOf(formatWeightKg(latestWeight?.value ?: 80_000))
+        mutableStateOf(formatBodyWeightKg(latestWeight?.value ?: 80_000))
     }
     var errorRes by remember { mutableStateOf<Int?>(null) }
     var isSaving by remember { mutableStateOf(false) }
@@ -63,7 +63,7 @@ fun QuickWeightSheet(
         val base = parseWeightInputToGrams(rawText, allowNegative = false) ?: weightGrams
         val updated = (base + deltaGrams).coerceIn(20_000, 300_000)
         weightGrams = updated
-        rawText = formatWeightKg(updated)
+        rawText = formatBodyWeightKg(updated)
         errorRes = null
     }
 
@@ -109,7 +109,7 @@ fun QuickWeightSheet(
             text = if (latestWeight != null) {
                 stringResource(
                     R.string.quick_weight_latest_hint,
-                    formatWeightKg(latestWeight.value),
+                    formatBodyWeightKg(latestWeight.value),
                     formatJalaliDate(latestWeight.at, zoneId),
                 )
             } else {
@@ -134,6 +134,7 @@ fun QuickWeightSheet(
         }
 
         OutlinedTextField(
+            visualTransformation = PersianNumberTransformation,
             value = rawText,
             onValueChange = {
                 rawText = it
@@ -240,7 +241,7 @@ fun MeasurementsScreen(
 
     fun formatValueWithUnit(kind: MeasureKind, value: Int, unitKg: String, unitCm: String): String =
         when (kind) {
-            MeasureKind.WEIGHT -> "${formatWeightKg(value)} $unitKg"
+            MeasureKind.WEIGHT -> "${formatBodyWeightKg(value)} $unitKg"
             MeasureKind.WAIST, MeasureKind.ARM -> "${formatCmFromMm(value)} $unitCm"
         }
 
@@ -349,6 +350,7 @@ fun MeasurementsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     OutlinedTextField(
+                        visualTransformation = PersianNumberTransformation,
                         value = inputText,
                         onValueChange = {
                             inputText = it

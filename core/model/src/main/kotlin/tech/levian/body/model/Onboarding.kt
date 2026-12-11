@@ -27,7 +27,8 @@ sealed interface OnboardingAnswer {
     @Serializable
     data class TrainingStyle(val bodyweight: Boolean, val clusters: Boolean) : OnboardingAnswer
     @Serializable
-    data class Schedule(val days: Set<DayOfWeek>, val time: LocalTime, val canReschedule: Boolean) : OnboardingAnswer
+    data class Schedule(val days: Set<DayOfWeek>, val time: LocalTime, val canReschedule: Boolean,
+        val effectiveFrom: LocalDate? = null) : OnboardingAnswer
 }
 
 data class OnboardingState(

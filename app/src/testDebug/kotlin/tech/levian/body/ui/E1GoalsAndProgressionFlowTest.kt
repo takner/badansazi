@@ -19,6 +19,7 @@ import tech.levian.body.R
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
+import tech.levian.body.ui.format.formatBodyWeightKg
 import tech.levian.body.ui.format.formatGoalDistanceText
 import tech.levian.body.ui.format.formatReason
 import tech.levian.body.ui.goals.GoalReportScreen
@@ -53,6 +54,10 @@ class E1GoalsAndProgressionFlowTest {
             measuredAt = fixedInstant,
         )
         assertEquals("۱ کیلو از فاصلهٔ ۲ کیلویی طی شده", formatGoalDistanceText(context, ownerExample))
+
+        assertEquals("۸۲٫۹", formatBodyWeightKg(82_867))
+        assertEquals("۱٫۱ کیلو از فاصلهٔ ۴ کیلویی طی شده",
+            formatGoalDistanceText(context, ownerExample.copy(current = 82_867, span = Span(84_000, 80_000))))
 
         // Circumference in cm: start 92, target 86, current 89 -> «۳ سانتی‌متر از فاصلهٔ ۶ سانتی‌متری طی شده»
         val waistExample = Indicator(
@@ -211,7 +216,8 @@ class E1GoalsAndProgressionFlowTest {
 
         // Step 2: start 70, target 75
         compose.onNodeWithTag("goal_weight_start_input").performTextReplacement("70")
-        compose.onNodeWithTag("goal_weight_target_input").performTextReplacement("75")
+        compose.onNodeWithTag("goal_weight_target_input").performTextReplacement("۷۵")
+        compose.onNodeWithTag("goal_weight_start_input").assertTextContains("۷۰")
         compose.onNodeWithTag("goal_setup_next_button").performClick()
 
         // Step 3: skip waist/arm (both optional)
