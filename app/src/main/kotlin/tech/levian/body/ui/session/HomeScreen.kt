@@ -59,6 +59,11 @@ fun HomeScreen(
     onOpenSettings: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onOpenUpdates: () -> Unit = {},
+    goal: Goal? = null,
+    goalReport: GoalReport? = null,
+    onOpenGoalReport: () -> Unit = {},
+    onOpenGoalSetup: () -> Unit = {},
+    onQuickAddWeight: () -> Unit = {},
     backupReminderDue: Boolean = false,
     availableUpdate: UpdateInfo? = null,
     finishErrorRes: Int? = null,
@@ -140,6 +145,13 @@ fun HomeScreen(
                     onOpenSpecialistLimits = { onOpenHealth(true) },
                     onEditHealthAnswers = onOpenHealthQuestionnaire,
                 )
+                HomeGoalCard(
+                    goal = goal,
+                    report = goalReport,
+                    onQuickAddWeight = onQuickAddWeight,
+                    onOpenReport = onOpenGoalReport,
+                    onOpenSetup = onOpenGoalSetup,
+                )
             }
             else -> {
                 if (activeSession != null) {
@@ -176,6 +188,15 @@ fun HomeScreen(
                         )
                     }
                 }
+
+                // Calm Goal & Quick Body-Weight entry card (stays below Next Session)
+                HomeGoalCard(
+                    goal = goal,
+                    report = goalReport,
+                    onQuickAddWeight = onQuickAddWeight,
+                    onOpenReport = onOpenGoalReport,
+                    onOpenSetup = onOpenGoalSetup,
+                )
 
                 // BAK-06: Backup reminder after 7 sessions since last backup
                 if (backupReminderDue) {
@@ -774,6 +795,127 @@ private fun TrainingSummaryFooter(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.inkMuted,
             )
+        }
+    }
+}
+
+@Composable
+private fun HomeGoalCard(
+    goal: Goal?,
+    report: GoalReport?,
+    onQuickAddWeight: () -> Unit,
+    onOpenReport: () -> Unit,
+    onOpenSetup: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    val numbersHidden = report?.numbersHidden == true
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.bgElev)
+            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("home_goal_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.home_goal_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.ink,
+                )
+                val subtitle = when {
+                    goal == null -> stringResource(R.string.home_goal_empty)
+                    numbersHidden -> stringResource(R.string.home_goal_hidden_note)
+                    report?.overallPercent != null -> stringResource(
+                        R.string.home_goal_overall_label,
+                        formatPersianInt(report.overallPercent!!),
+                    )
+                    else -> "${stringResource(goal.direction.labelRes())} · ${stringResource(R.string.home_goal_overall_pending)}"
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (report?.overallPercent != null && !numbersHidden) colors.accent else colors.inkMuted,
+                    fontWeight = if (report?.overallPercent != null && !numbersHidden) FontWeight.Bold else FontWeight.Normal,
+                )
+            }
+            if (goal != null && !numbersHidden && report?.overallPercent != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.accentSoft)
+                        .border(1.dp, colors.accent, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .testTag("home_goal_percent_badge"),
+                ) {
+                    Text(
+                        text = "${formatPersianInt(report.overallPercent!!)}٪",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.accent,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                onClick = if (goal == null) onOpenSetup else onOpenReport,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 46.dp)
+                    .testTag("home_open_goals_button"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgSubtle,
+                border = BorderStroke(1.dp, colors.borderStrong),
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(if (goal == null) R.string.home_goal_setup_btn else R.string.home_goal_report_btn),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ink,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (!numbersHidden) {
+                Surface(
+                    onClick = onQuickAddWeight,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = 46.dp)
+                        .testTag("home_quick_weight_button"),
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.accentSoft,
+                    border = BorderStroke(1.dp, colors.accent),
+                ) {
+                    Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.home_quick_weight_btn),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.accent,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -716,19 +716,17 @@ fun ActiveSessionScreen(
                         )
 
                         target?.dropQuestion?.let { question ->
-                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                Text(stringResource(R.string.drop_prompt))
-                                for (choice in DropChoice.entries) {
-                                    val keep = choice == DropChoice.KEEP
-                                    val option = if (keep) question.keep else question.lighter
-                                    androidx.compose.material3.OutlinedButton(onClick = {
-                                        scope.launch { handleLogResult(dependencies.session.answerDrop(renderedPosition, question, choice)) }
-                                    }) {
-                                        Text(stringResource(if (keep) R.string.drop_keep else R.string.drop_lighter,
-                                            formatPersianInt(option.sets)))
+                            RepeatedDropQuestionCard(
+                                question = question,
+                                exercise = slot.exercise,
+                                isCluster = slot.clusterPattern != null,
+                                dumbbellMode = dumbbellMode,
+                                onChoose = { choice ->
+                                    scope.launch {
+                                        handleLogResult(dependencies.session.answerDrop(renderedPosition, question, choice))
                                     }
-                                }
-                            }
+                                },
+                            )
                         }
 
                         // Cluster progress strip when in a cluster set (SES-07)
@@ -1197,7 +1195,7 @@ private fun LastRecordAndReasonStrip(
                     text = formatReason(it, exerciseName, equipmentName),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkMuted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1300,5 +1298,111 @@ private fun CompactActionChip(
                 maxLines = 1,
             )
         }
+    }
+}
+
+@Composable
+private fun RepeatedDropQuestionCard(
+    question: DropQuestion,
+    exercise: Exercise,
+    isCluster: Boolean,
+    dumbbellMode: DumbbellEntryMode,
+    onChoose: (DropChoice) -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.warnBg)
+            .border(1.5.dp, colors.warnBorder, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("drop_question_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.drop_card_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.warnInk,
+        )
+        Text(
+            text = stringResource(R.string.drop_prompt),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.warnInk,
+        )
+
+        listOf(
+            Triple(DropChoice.KEEP, question.keep, "drop_choice_keep"),
+            Triple(DropChoice.LIGHTER, question.lighter, "drop_choice_lighter"),
+        ).forEach { (choice, option, tag) ->
+            val isKeep = choice == DropChoice.KEEP
+            val loadStr = option.loadGrams?.let { grams ->
+                val shortLabel = shortLoadTypeLabel(
+                    loadType = exercise.loadType,
+                    grams = grams,
+                    implementCount = exercise.implementCount,
+                    dumbbellMode = dumbbellMode,
+                )
+                if (exercise.loadType == LoadType.BODYWEIGHT) {
+                    if (grams == 0) shortLabel
+                    else "${formatWeightKg(grams, showPlusSign = true)} ${stringResource(R.string.unit_kg_short)} ($shortLabel)"
+                } else {
+                    val shown = displayGramsForMode(grams, exercise.loadType, exercise.implementCount, dumbbellMode)
+                    "${formatWeightKg(shown)} ${stringResource(R.string.unit_kg_short)} ($shortLabel)"
+                }
+            }
+            val detail = when {
+                loadStr == null -> stringResource(
+                    R.string.drop_option_detail_no_load,
+                    formatPersianInt(option.sets),
+                    formatPersianInt(option.reps),
+                )
+                isCluster -> stringResource(
+                    R.string.drop_option_detail_cluster,
+                    loadStr,
+                    formatPersianInt(option.sets),
+                )
+                else -> stringResource(
+                    R.string.drop_option_detail,
+                    loadStr,
+                    formatPersianInt(option.sets),
+                    formatPersianInt(option.reps),
+                )
+            }
+
+            Surface(
+                onClick = { onChoose(choice) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 54.dp)
+                    .testTag(tag),
+                shape = RoundedCornerShape(10.dp),
+                color = colors.bgElev,
+                border = BorderStroke(1.5.dp, if (isKeep) colors.borderStrong else colors.accent),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(if (isKeep) R.string.drop_keep_title else R.string.drop_lighter_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (isKeep) colors.ink else colors.accent,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkMuted,
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.drop_manual_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.warnInk,
+        )
     }
 }

@@ -639,25 +639,186 @@
     <string name="update_fail_unavailable">به‌روزرسانی خودکار در حال حاضر در دسترس نیست.</string>
     <string name="update_fail_invalid_apk">فایل نصب دریافت‌شده معتبر نیست یا با نسخهٔ فعلی همخوانی ندارد.</string>
     <string name="update_fail_incompatible_sdk">این نسخه به اندروید جدیدتری نیاز دارد و روی گوشی تو قابل نصب نیست.</string>
-    <string name="reason_progress_step">در دو جلسه به هدف رسیدی؛ یک پله وزنه بیشتر پیشنهاد می‌شود.</string>
-    <string name="reason_build_reps">با همین وزنه، برای تکرار بعدی تلاش کن.</string>
-    <string name="reason_large_step">پلهٔ بعدی وزنه بزرگ است؛ فعلاً تکرار را بیشتر کن.</string>
-    <string name="reason_hold_load">برای این ست همان وزنه را نگه دار.</string>
-    <string name="reason_assessment_hold">تا روشن شدن وضعیت سلامت، وزنه را بیشتر نکن.</string>
-    <string name="reason_absence_return">بعد از وقفه، با بار سبک‌تر شروع کن.</string>
-    <string name="reason_bodyweight_minimum">بعد از وقفه به کمترین بار رسیدی؛ می‌توانی تکرار کمتری انجام دهی.</string>
-    <string name="reason_repeated_miss">در دو جلسه به هدف تکرار نرسیدی.</string>
+    <!-- E1: Polished progression reasons (PRG-01..06, 9.2..9.4) -->
+    <string name="reason_progress_step">در دو جلسهٔ پیاپی بدون سختی زیاد به سقف تکرار رسیدی؛ یک پله بالا رفتیم.</string>
+    <string name="reason_build_reps">با همین وزنه بمان؛ امروز برای یک تکرار بیشتر تلاش کن.</string>
+    <string name="reason_large_step">پلهٔ بعدی وزنه پرش بزرگی است؛ اول تکرار را بیشتر کن.</string>
+    <string name="reason_large_step_reps">پلهٔ بعدی وزنه پرش بزرگی است؛ اول تا %1$s تکرار برو.</string>
+    <string name="reason_hold_load">فعلاً همین وزنه می‌ماند تا همهٔ تکرارها کامل شوند.</string>
+    <string name="reason_assessment_hold">تا ثبت محدودیت‌های متخصص، وزنه بالا نمی‌رود.</string>
+    <string name="reason_absence_return">به‌دلیل وقفه از آخرین اجرا، با بار سبک‌تر شروع می‌کنیم.</string>
+    <string name="reason_absence_return_percent">%1$s روز از آخرین اجرای این حرکت گذشته؛ %2$s درصد سبک‌تر شروع می‌کنیم.</string>
+    <string name="reason_absence_return_steps">%1$s روز از آخرین اجرای این حرکت گذشته؛ %2$s پله سبک‌تر شروع می‌کنیم.</string>
+    <string name="reason_bodyweight_minimum">روی کمترین بار موجود است؛ تکرار کمتر هم قبول است.</string>
+    <string name="reason_bodyweight_minimum_days">%1$s روز از آخرین اجرا گذشته و روی کمترین بار موجودی؛ تکرار کمتر هم قبول است.</string>
+    <string name="reason_repeated_miss">در دو جلسهٔ پیاپی به حداقل تکرار نرسیدی؛ انتخاب کن چطور ادامه بدهی.</string>
     <string name="reason_keep_chosen">انتخاب کردی همین وزنه را نگه داری.</string>
-    <string name="reason_lighter_chosen">برای این حرکت ست‌های کمتر و بار سبک‌تر را انتخاب کردی.</string>
-    <string name="reason_deload">در این چرخه، بار و تعداد ست‌ها کمتر است.</string>
-    <string name="reason_resume_load">چرخهٔ سبک تمام شد؛ بار پیش از آن پیشنهاد می‌شود.</string>
-    <string name="reason_cluster_in_progress">این بخش را با وزنهٔ بخش قبلی خوشه ادامه بده.</string>
-    <string name="drop_prompt">خسته‌ای یا شرایط تمرین تغییر کرده؟ برای این حرکت انتخاب کن.</string>
+    <string name="reason_lighter_chosen">بار سبک‌تر و ست‌های کمتر برای این حرکت انتخاب شد.</string>
+    <string name="reason_deload">دور سبک (دیلود): بار و تعداد ست‌ها کمتر است.</string>
+    <string name="reason_deload_weeks">۶ هفتهٔ پیاپی بدون استراحت تمرین کردی؛ این دور با بار و ست کمتر سبک‌تر است.</string>
+    <string name="reason_deload_fatigue">در جلسه‌های اخیر فشار زیاد و افت تکرار دیده شد؛ این دور با بار و ست کمتر سبک‌تر است.</string>
+    <string name="reason_fewer_reps_suffix">روی کمترین بار موجود است؛ تکرار کمتر هم قبول است.</string>
+    <string name="reason_resume_load">دور سبک تمام شد؛ به وزنهٔ پیش از آن برگشتیم.</string>
+    <string name="reason_cluster_in_progress">این بخش را با همان وزنهٔ بخش قبلی خوشه ادامه بده.</string>
+
+    <!-- E1: Repeated-drop question & Deload offer -->
+    <string name="drop_card_title">افت تکرار در دو جلسهٔ پیاپی</string>
+    <string name="drop_prompt">خسته‌ای یا شرایط تمرین (خواب، غذا یا زمان) تغییر کرده؟ برای این حرکت انتخاب کن:</string>
+    <string name="drop_keep_title">همین وزنه بماند</string>
+    <string name="drop_lighter_title">دورهٔ سبک‌تر (بار و ست کمتر)</string>
+    <string name="drop_option_detail">%1$s · %2$s ست × %3$s تکرار</string>
+    <string name="drop_option_detail_cluster">%1$s · %2$s خوشه</string>
+    <string name="drop_option_detail_no_load">%1$s ست × %2$s تکرار</string>
+    <string name="drop_manual_hint">هر زمان می‌توانی وزنه را دستی تغییر بدهی و ثبت کنی.</string>
     <string name="drop_keep">همین وزنه و %1$s ست</string>
     <string name="drop_lighter">بار سبک‌تر و %1$s ست</string>
-    <string name="deload_hard">در جلسه‌های اخیر چند حرکت افت کرده‌اند. یک چرخه با بار و ست کمتر انجام می‌دهی؟</string>
-    <string name="deload_weeks">چند هفته تمرین کرده‌ای. یک چرخه با بار و ست کمتر انجام می‌دهی؟</string>
-    <string name="deload_accept">چرخهٔ سبک را شروع کن</string>
-    <string name="deload_decline">با برنامهٔ معمول ادامه بده</string>
+    <string name="deload_card_title">پیشنهاد دورهٔ سبک (دیلود)</string>
+    <string name="deload_hard">در ۴ جلسهٔ اخیر بسیاری از ست‌ها سنگین بوده و چند حرکت افت کرده‌اند. یک دور ۴ جلسه‌ای با ۱۰٪ بار سبک‌تر و ست‌های کمتر کمک می‌کند خستگی برطرف شود.</string>
+    <string name="deload_weeks">۶ هفتهٔ پیاپی بدون استراحت تمرین کرده‌ای. یک دور ۴ جلسه‌ای با ۱۰٪ بار سبک‌تر و ست‌های کمتر پیشنهاد می‌شود.</string>
+    <string name="deload_accept">شروع دور سبک (۴ جلسه)</string>
+    <string name="deload_decline">ادامه با برنامهٔ معمول</string>
+    <string name="deload_active_banner_weeks">این جلسه بخشی از دور سبک ۴ جلسه‌ای (پس از ۶ هفته تمرین) است؛ بار و تعداد ست‌ها کمترند.</string>
+    <string name="deload_active_banner_hard">این جلسه بخشی از دور سبک ۴ جلسه‌ای (برای رفع خستگی) است؛ بار و تعداد ست‌ها کمترند.</string>
     <string name="choice_failed">انتخابت ذخیره نشد. دوباره تلاش کن.</string>
+
+    <!-- E1: SaveResult & Units -->
+    <string name="save_result_invalid">مقدار واردشده معتبر نیست؛ عدد را بررسی کن.</string>
+    <string name="save_result_not_found">مورد انتخاب‌شده پیدا نشد.</string>
+    <string name="save_result_unavailable">ذخیره روی حافظهٔ گوشی انجام نشد. دوباره تلاش کن.</string>
+    <string name="unit_cm">سانتی‌متر</string>
+    <string name="unit_cm_adj">سانتی‌متری</string>
+    <string name="unit_kg_adj">کیلویی</string>
+
+    <!-- E1: Goal directions & kinds -->
+    <string name="goal_dir_cut">کاهش وزن</string>
+    <string name="goal_dir_cut_desc">حرکت آرام از وزن شروع به سمت وزن هدف پایین‌تر</string>
+    <string name="goal_dir_maintain">حفظ وزن</string>
+    <string name="goal_dir_maintain_desc">ماندن در بازهٔ انتخابی اطراف وزن هدف</string>
+    <string name="goal_dir_gain">افزایش وزن</string>
+    <string name="goal_dir_gain_desc">حرکت تدریجی از وزن شروع به سمت وزن هدف بالاتر</string>
+    <string name="measure_kind_weight">وزن بدن</string>
+    <string name="measure_kind_waist">دور کمر</string>
+    <string name="measure_kind_arm">دور بازو</string>
+    <string name="indicator_kind_weight">وزن بدن</string>
+    <string name="indicator_kind_waist">دور کمر</string>
+    <string name="indicator_kind_arm">دور بازو</string>
+    <string name="indicator_kind_strength">قدرت حرکات کلیدی</string>
+
+    <!-- E1: Indicator states (GOL-04, 9.8) -->
+    <string name="indicator_state_ok">در مسیر هدف</string>
+    <string name="indicator_state_not_enough_data">دادهٔ کافی نیست</string>
+    <string name="indicator_state_stale">دادهٔ قدیمی (کمتر از ۳ ثبت در ۷ روز اخیر)</string>
+    <string name="indicator_state_opposite">فعلاً در جهت مخالف هدف</string>
+    <string name="indicator_state_passed">از هدف گذشتی؛ می‌خواهی هدف را به‌روز کنی؟</string>
+    <string name="indicator_state_in_range">داخل بازهٔ انتخابی</string>
+    <string name="indicator_state_out_of_range">خارج از بازهٔ انتخابی</string>
+
+    <!-- E1: Goal distance plain Persian (GOL-03) -->
+    <string name="goal_distance_progress">%1$s %2$s از فاصلهٔ %3$s %4$s طی شده</string>
+    <string name="goal_distance_exact">دقیقاً روی مقدار هدف</string>
+    <string name="goal_distance_from_target">فاصله از هدف: %1$s %2$s</string>
+    <string name="goal_distance_opposite">تغییر واقعی: %1$s %2$s در جهت مخالف هدف</string>
+    <string name="goal_distance_passed">کل فاصلهٔ %1$s %2$s طی شده (%3$s %4$s فراتر از هدف)</string>
+
+    <!-- E1: Home goal card & Quick weight sheet (GOL-02) -->
+    <string name="home_goal_title">هدف و اندازه‌ها</string>
+    <string name="home_goal_empty">هنوز هدفی تعریف نکرده‌ای. می‌توانی هر زمان هدف وزن، دور بدن یا قدرت را تنظیم کنی.</string>
+    <string name="home_goal_setup_btn">تنظیم هدف</string>
+    <string name="home_goal_report_btn">گزارش هدف</string>
+    <string name="home_quick_weight_btn">ثبت وزن</string>
+    <string name="home_goal_hidden_note">عددهای وزن و هدف مخفی هستند.</string>
+    <string name="home_goal_overall_label">پیشرفت کلی: %1$s٪</string>
+    <string name="home_goal_overall_pending">در انتظار دادهٔ کافی</string>
+    <string name="quick_weight_sheet_title">ثبت سریع وزن بدن</string>
+    <string name="quick_weight_save_btn">ثبت وزن</string>
+    <string name="quick_weight_latest_hint">آخرین ثبت: %1$s کیلو (%2$s)</string>
+    <string name="quick_weight_no_history_hint">اولین ثبت وزن بدن — عدد را تنظیم یا وارد کن.</string>
+    <string name="quick_weight_saved_banner">وزن %1$s کیلو ثبت شد.</string>
+    <string name="quick_weight_more_measures">ثبت دور کمر و بازو یا تاریخچه</string>
+
+    <!-- E1: Goal setup wizard (GOL-01) -->
+    <string name="goal_setup_title">تنظیم هدف</string>
+    <string name="goal_setup_step_counter">مرحلهٔ %1$s از %2$s</string>
+    <string name="goal_setup_step1_title">مسیر کلی هدف چیست؟</string>
+    <string name="goal_setup_step1_desc">همهٔ عددهای مراحل بعد اختیاری هستند؛ هر بخشی را نخواهی می‌توانی خالی بگذاری.</string>
+    <string name="goal_setup_step2_title">هدف وزن بدن (اختیاری)</string>
+    <string name="goal_setup_step2_desc_cut_gain">وزن شروع و وزن هدف را به کیلوگرم وارد کن، یا این بخش را خاموش بگذار.</string>
+    <string name="goal_setup_step2_desc_maintain">وزن هدف و بازهٔ مجاز اطراف آن را به کیلوگرم مشخص کن.</string>
+    <string name="goal_setup_enable_weight">هدف وزن داشته باشم</string>
+    <string name="goal_setup_start_weight">وزن شروع (کیلوگرم)</string>
+    <string name="goal_setup_target_weight">وزن هدف (کیلوگرم)</string>
+    <string name="goal_setup_maintain_tolerance">بازهٔ مجاز حفظ وزن (± کیلوگرم)</string>
+    <string name="goal_setup_step3_title">دور کمر و بازو (اختیاری)</string>
+    <string name="goal_setup_step3_desc">عددها را به سانتی‌متر وارد کن؛ اگر این بخش‌ها را نمی‌خواهی، مستقیم ادامه بده.</string>
+    <string name="goal_setup_enable_waist">هدف دور کمر داشته باشم</string>
+    <string name="goal_setup_start_waist">دور کمر شروع (سانتی‌متر)</string>
+    <string name="goal_setup_target_waist">دور کمر هدف (سانتی‌متر)</string>
+    <string name="goal_setup_enable_arm">هدف دور بازو داشته باشم</string>
+    <string name="goal_setup_start_arm">دور بازو شروع (سانتی‌متر)</string>
+    <string name="goal_setup_target_arm">دور بازو هدف (سانتی‌متر)</string>
+    <string name="goal_setup_step4_title">هدف قدرت در حرکات کلیدی (اختیاری)</string>
+    <string name="goal_setup_step4_desc">برای هر حرکت کلیدی که می‌خواهی، وزنهٔ شروع و هدف را به کیلوگرم وارد کن. برای بارفیکس می‌توانی ۰ یا وزنهٔ اضافه وارد کنی.</string>
+    <string name="goal_setup_start_load">شروع (کیلو)</string>
+    <string name="goal_setup_target_load">هدف (کیلو)</string>
+    <string name="goal_setup_save_btn">ذخیرهٔ هدف</string>
+    <string name="goal_setup_skip_step">رد کردن این بخش</string>
+    <string name="goal_setup_invalid_span">عدد شروع و هدف را معتبر وارد کن.</string>
+    <string name="goal_reset_confirm_title">بازنشانی نقطهٔ شروع هدف؟</string>
+    <string name="goal_reset_confirm_body">مقدار شروع هدف نسبت به هدف قبلی تغییر کرده است. اگر بازنشانی را تأیید کنی، درصد پیشرفت از امروز و با نقطهٔ شروع جدید حساب می‌شود؛ وگرنه فقط عدد هدف تغییر می‌کند و نقطهٔ شروع قبلی حفظ می‌ماند.</string>
+    <string name="goal_reset_confirm_yes">بله، نقطهٔ شروع را بازنشانی کن</string>
+    <string name="goal_reset_confirm_no">نه، نقطهٔ شروع قبلی بماند</string>
+
+    <!-- E1: Measurements screen (GOL-02) -->
+    <string name="measures_screen_title">ثبت و تاریخچهٔ اندازه‌ها</string>
+    <string name="measures_add_weight_label">وزن جدید (کیلوگرم)</string>
+    <string name="measures_add_waist_label">دور کمر جدید (سانتی‌متر)</string>
+    <string name="measures_add_arm_label">دور بازو جدید (سانتی‌متر)</string>
+    <string name="measures_add_placeholder_weight">مثلاً ۸۲٫۴</string>
+    <string name="measures_add_placeholder_cm">مثلاً ۸۹ یا ۳۳٫۵</string>
+    <string name="measures_save_btn">ذخیرهٔ اندازه</string>
+    <string name="measures_list_title">ثبت‌های پیشین</string>
+    <string name="measures_empty">هنوز موردی در این بخش ثبت نشده است.</string>
+    <string name="measures_delete_btn">حذف</string>
+    <string name="measures_delete_confirm_title">حذف این ثبت؟</string>
+    <string name="measures_delete_confirm_body">مقدار %1$s در تاریخ %2$s از لیست حذف می‌شود و گزارش هدف دوباره محاسبه خواهد شد.</string>
+    <string name="measures_delete_confirm_yes">بله، حذف کن</string>
+    <string name="measures_neutral_note">اندازه‌ها فقط روی گوشی خودت ذخیره می‌شوند و صرفاً برای پیگیری فاصله تا هدف هستند.</string>
+
+    <!-- E1: Goal Report screen & Summary card (GOL-03..05) -->
+    <string name="goal_report_title">گزارش هدف و پیشرفت</string>
+    <string name="goal_report_edit_btn">ویرایش هدف</string>
+    <string name="goal_report_measures_btn">ثبت اندازه</string>
+    <string name="goal_report_overall_title">درصد کلی پیشرفت</string>
+    <string name="goal_report_overall_tap_hint">برای دیدن فرمول و اعداد ورودی لمس کن</string>
+    <string name="goal_report_overall_empty">هنوز دادهٔ کافی برای درصد کلی نیست</string>
+    <string name="goal_report_section_weight">وزن بدن (میانگین ۷ روزه)</string>
+    <string name="goal_report_section_circumference">دور بدن</string>
+    <string name="goal_report_section_strength">قدرت حرکات کلیدی</string>
+    <string name="goal_report_section_summary_title">وضعیت هدف پس از این جلسه</string>
+    <string name="goal_report_open_full_page">مشاهدهٔ صفحهٔ کامل هدف و اندازه‌ها</string>
+    <string name="goal_report_current_kg">%1$s کیلو</string>
+    <string name="goal_report_current_cm">%1$s سانتی‌متر</string>
+    <string name="goal_report_span_kg">شروع %1$s ← هدف %2$s کیلو</string>
+    <string name="goal_report_span_maintain">هدف %1$s ± %2$s کیلو</string>
+    <string name="goal_report_span_cm">شروع %1$s ← هدف %2$s سانتی‌متر</string>
+    <string name="goal_report_meta_samples_date">%1$s ثبت · آخرین تاریخ: %2$s</string>
+    <string name="goal_report_meta_sessions_date">%1$s جلسهٔ معتبر · آخرین تاریخ: %2$s</string>
+    <string name="goal_report_meta_no_samples">بدون ثبت معتبر</string>
+    <string name="goal_report_weight_need_3">برای میانگین ۷ روزه دست‌کم ۳ ثبت وزن در ۷ روز اخیر لازم است (فعلاً %1$s ثبت).</string>
+    <string name="goal_report_lift_need_data">هنوز جلسهٔ کاملی با هر ۴ خوشهٔ کامل برای این حرکت ثبت نشده است.</string>
+    <string name="goal_report_circumference_need_data">هنوز اندازه‌ای برای این بخش ثبت نشده است.</string>
+    <string name="goal_report_update_goal_btn">به‌روزرسانی هدف</string>
+    <string name="goal_report_hidden_title">عددهای هدف مخفی هستند</string>
+    <string name="goal_report_hidden_body">به‌خاطر تنظیم آرامش و حریم (یا پاسخ غربالگری سلامت)، عددهای وزن، دور بدن و درصد هدف نمایش داده نمی‌شوند. هر زمان خودت بخواهی می‌توانی آن‌ها را روشن کنی.</string>
+    <string name="goal_report_show_numbers_btn">نمایش عددهای هدف</string>
+    <string name="goal_report_hide_numbers_btn">مخفی کردن عددهای وزن و هدف</string>
+    <string name="goal_report_no_goal_title">هنوز هدفی تنظیم نکرده‌ای</string>
+    <string name="goal_report_no_goal_body">تعیین هدف کاملاً اختیاری است. می‌توانی هدف وزن، دور کمر، دور بازو یا حرکات کلیدی را جداگانه تنظیم کنی.</string>
+    <string name="goal_report_formula_title">فرمول و اعداد ورودی درصد کلی</string>
+    <string name="goal_report_formula_intro">درصد کلی فقط از شاخص‌هایی حساب می‌شود که دادهٔ معتبر دارند. هیچ عددی حدس زده نمی‌شود:</string>
+    <string name="goal_report_formula_equation">درصد کلی = مجموع (وزن هر شاخص × درصد آن) ÷ مجموع وزن شاخص‌های دارای داده</string>
+    <string name="goal_report_formula_row">%1$s: %2$s٪ (سهم %3$s٪)</string>
+    <string name="goal_report_formula_row_excluded">%1$s: در محاسبه نیست (دادهٔ کافی ندارد)</string>
+    <string name="goal_report_formula_result">نتیجهٔ فعلی: %1$s٪</string>
+    <string name="goal_report_formula_none">چون هیچ شاخصی دادهٔ معتبر ندارد، درصد کلی نمایش داده نمی‌شود.</string>
 </resources>

@@ -28,6 +28,10 @@ import tech.levian.body.ui.backup.BackupScreen
 import tech.levian.body.ui.exercise.ExerciseDetailScreen
 import tech.levian.body.ui.format.errorMessageRes
 import tech.levian.body.ui.format.messageRes
+import tech.levian.body.ui.goals.GoalReportScreen
+import tech.levian.body.ui.goals.GoalSetupScreen
+import tech.levian.body.ui.goals.MeasurementsScreen
+import tech.levian.body.ui.goals.QuickWeightSheet
 import tech.levian.body.ui.health.HealthManagementScreen
 import tech.levian.body.ui.health.HealthTab
 import tech.levian.body.ui.history.HistoryScreen
@@ -51,6 +55,9 @@ private sealed interface AppScreen {
     data class Backup(val restoreOnly: Boolean = false) : AppScreen
     data object Updates : AppScreen
     data class ExerciseDetail(val exerciseId: String) : AppScreen
+    data object GoalReport : AppScreen
+    data object GoalSetup : AppScreen
+    data class Measurements(val initialKind: MeasureKind = MeasureKind.WEIGHT) : AppScreen
 }
 
 /**
@@ -98,6 +105,17 @@ private fun AppRootContent(
     val backupReminderDue by dependencies.backup.reminderDue.collectAsState(initial = false)
     val latestUpdateCheck by dependencies.updates.latestCheck.collectAsState(initial = null)
     val availableUpdate = (latestUpdateCheck as? UpdateCheck.Available)?.info
+    val currentGoal by dependencies.goals.goal.collectAsState(initial = null)
+    val currentGoalReport by dependencies.goals.report.collectAsState(initial = null)
+    val weightMeasurements by remember(dependencies.goals) {
+        dependencies.goals.measurements(MeasureKind.WEIGHT)
+    }.collectAsState(initial = emptyList())
+    val waistMeasurements by remember(dependencies.goals) {
+        dependencies.goals.measurements(MeasureKind.WAIST)
+    }.collectAsState(initial = emptyList())
+    val armMeasurements by remember(dependencies.goals) {
+        dependencies.goals.measurements(MeasureKind.ARM)
+    }.collectAsState(initial = emptyList())
 
     val today = remember(nowProvider, zoneId) {
         nowProvider().atZone(zoneId).toLocalDate()
@@ -203,6 +221,7 @@ private fun AppRootContent(
                     AppScreen.Home -> {
                         val session = active
                         var confirmFinish by remember(session?.id) { mutableStateOf(false) }
+                        var showQuickWeightSheet by remember { mutableStateOf(false) }
                         val finishFromHome: () -> Unit = {
                             scope.launch {
                                 val summary = dependencies.session.finish()
@@ -252,6 +271,11 @@ private fun AppRootContent(
                             onOpenSettings = { push(AppScreen.Settings) },
                             onOpenBackup = { push(AppScreen.Backup()) },
                             onOpenUpdates = { push(AppScreen.Updates) },
+                            goal = currentGoal,
+                            goalReport = currentGoalReport,
+                            onOpenGoalReport = { push(AppScreen.GoalReport) },
+                            onOpenGoalSetup = { push(AppScreen.GoalSetup) },
+                            onQuickAddWeight = { showQuickWeightSheet = true },
                             backupReminderDue = backupReminderDue,
                             availableUpdate = availableUpdate,
                         )
@@ -260,6 +284,19 @@ private fun AppRootContent(
                                 confirmFinish = false
                                 finishFromHome()
                             }, onDismiss = { confirmFinish = false })
+                        }
+                        if (showQuickWeightSheet) {
+                            QuickWeightSheet(
+                                latestWeight = weightMeasurements.firstOrNull(),
+                                zoneId = zoneId,
+                                onSaveWeight = { grams ->
+                                    dependencies.goals.addMeasurement(MeasureKind.WEIGHT, grams, nowProvider())
+                                },
+                                onOpenFullMeasurements = {
+                                    push(AppScreen.Measurements(MeasureKind.WEIGHT))
+                                },
+                                onDismiss = { showQuickWeightSheet = false },
+                            )
                         }
                     }
 
@@ -408,6 +445,13 @@ private fun AppRootContent(
                                 R.string.summary_back_home
                             },
                             onOpenExercise = { exerciseId -> push(AppScreen.ExerciseDetail(exerciseId)) },
+                            goal = currentGoal,
+                            goalReport = currentGoalReport,
+                            showGoalReport = !currentScreen.fromHistory,
+                            zoneId = zoneId,
+                            onSetNumbersVisible = { visible -> dependencies.goals.setNumbersVisible(visible) },
+                            onOpenGoalReport = { push(AppScreen.GoalReport) },
+                            onOpenGoalSetup = { push(AppScreen.GoalSetup) },
                             onBackHome = ::pop,
                         )
                     }
@@ -483,6 +527,56 @@ private fun AppRootContent(
                             dumbbellMode = dumbbellMode,
                             reduceMotion = reduceMotion,
                             zoneId = zoneId,
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.GoalReport -> {
+                        GoalReportScreen(
+                            goal = currentGoal,
+                            report = currentGoalReport,
+                            dumbbellMode = dumbbellMode,
+                            zoneId = zoneId,
+                            exerciseLookup = dependencies.catalog::exercise,
+                            equipmentLookup = { id -> equipment.firstOrNull { it.id == id } },
+                            onSetNumbersVisible = { visible -> dependencies.goals.setNumbersVisible(visible) },
+                            onOpenGoalSetup = { push(AppScreen.GoalSetup) },
+                            onOpenMeasurements = { kind -> push(AppScreen.Measurements(kind)) },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.GoalSetup -> {
+                        GoalSetupScreen(
+                            existingGoal = currentGoal,
+                            latestWeightGrams = weightMeasurements.firstOrNull()?.value,
+                            latestWaistMm = waistMeasurements.firstOrNull()?.value,
+                            latestArmMm = armMeasurements.firstOrNull()?.value,
+                            exerciseLookup = dependencies.catalog::exercise,
+                            onSaveGoal = { draft, resetStart -> dependencies.goals.save(draft, resetStart) },
+                            onSaved = {
+                                if (backStack.any { it is AppScreen.GoalReport }) {
+                                    pop()
+                                } else {
+                                    replaceTop(AppScreen.GoalReport)
+                                }
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    is AppScreen.Measurements -> {
+                        MeasurementsScreen(
+                            initialKind = currentScreen.initialKind,
+                            weights = weightMeasurements,
+                            waists = waistMeasurements,
+                            arms = armMeasurements,
+                            zoneId = zoneId,
+                            nowProvider = nowProvider,
+                            onAddMeasurement = { kind, value, at ->
+                                dependencies.goals.addMeasurement(kind, value, at)
+                            },
+                            onDeleteMeasurement = { id -> dependencies.goals.deleteMeasurement(id) },
                             onBack = ::pop,
                         )
                     }
