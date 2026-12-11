@@ -143,7 +143,8 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     private val goals = RoomGoals(store)
     private val photos = RoomPhotos(store)
     fun container(backup: BackupService) = AppContainer(this, this, this, this, this, timer, this, catalog, backup, PendingUpdates,
-        goals = goals, photos = photos, focus = goals, storageFailures = storageFailures)
+        goals = goals, photos = photos, focus = goals, food = PendingFood, streak = PendingStreak,
+        reminders = PendingReminders, storageFailures = storageFailures)
 }
 
 suspend fun openGym(context: Context, clock: Clock = Clock.systemDefaultZone()): AppContainer =

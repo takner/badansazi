@@ -122,6 +122,7 @@ data class AppContainer(
     val timer: RestTimer, val history: HistoryRepository, val catalog: CatalogRepository,
     val backup: BackupService, val updates: UpdateService,
     val goals: GoalRepository, val photos: PhotoRepository, val focus: FocusRepository,
+    val food: FoodRepository, val streak: StreakRepository, val reminders: ReminderRepository,
     val storageFailures: Flow<StorageAction> = kotlinx.coroutines.flow.emptyFlow(),
     val restAlerts: RestAlerts? = null,
 )

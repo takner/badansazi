@@ -12,4 +12,20 @@
     <string name="fixture_first_photo">اولین عکس</string>
     <string name="fixture_due_comparison">زمان مقایسهٔ عکس‌ها</string>
     <string name="fixture_progress_save_failure">خطا در ذخیرهٔ اطلاعات پیشرفت</string>
+    <string name="fixture_no_food_profile">بدون الگوی غذا</string>
+    <string name="fixture_food_inside_window">تمرین بین دو وعده</string>
+    <string name="fixture_food_fasted">تمرین پیش از پنجرهٔ غذا</string>
+    <string name="fixture_food_after_window">تمرین پس از پنجرهٔ غذا</string>
+    <string name="fixture_food_rest_day">غذا در روز استراحت</string>
+    <string name="fixture_dairy_allergy">حساسیت به لبنیات</string>
+    <string name="fixture_food_all_filtered">بدون غذای سازگار</string>
+    <string name="fixture_food_referral">ارجاع تغذیه</string>
+    <string name="fixture_protein_target_with_shake">هدف انتخابی با شیک</string>
+    <string name="fixture_third_meal">سه وعدهٔ انتخابی</string>
+    <string name="fixture_week_on_track">هفته طبق برنامه</string>
+    <string name="fixture_shield_used">هفته با سپر</string>
+    <string name="fixture_travel_pause">وقفهٔ سفر</string>
+    <string name="fixture_week_at_risk">هفته در خطر</string>
+    <string name="fixture_session_moved">جلسهٔ جابه‌جاشده</string>
+    <string name="fixture_reminders_no_permission">یادآور بدون مجوز</string>
 </resources>
