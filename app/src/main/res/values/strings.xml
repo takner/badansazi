@@ -821,4 +821,96 @@
     <string name="goal_report_formula_row_excluded">%1$s: در محاسبه نیست (دادهٔ کافی ندارد)</string>
     <string name="goal_report_formula_result">نتیجهٔ فعلی: %1$s٪</string>
     <string name="goal_report_formula_none">چون هیچ شاخصی دادهٔ معتبر ندارد، درصد کلی نمایش داده نمی‌شود.</string>
+
+    <!-- E2: Progress Photos, Camera, Ghost Overlay, Gallery, Comparison & Focus (PHO-01..06, PLN-06) -->
+    <string name="photo_pose_front">جلو</string>
+    <string name="photo_pose_side">پهلو</string>
+    <string name="photo_pose_back">پشت</string>
+    <string name="photo_pose_all">همه</string>
+
+    <!-- Home photo card & post-session quiet offer -->
+    <string name="home_photo_title">عکس‌های پیشرفت</string>
+    <string name="home_photo_empty">خصوصی و آفلاین روی همین گوشی؛ هیچ عکسی به گالری یا اینترنت نمی‌رود.</string>
+    <string name="home_photo_count">%1$s عکس ذخیره شده</string>
+    <string name="home_photo_due_badge">مقایسهٔ %1$s روزه آماده است</string>
+    <string name="home_photo_focus_summary">اولویت عضلانی فعلی: %1$s</string>
+    <string name="home_photo_gallery_btn">گالری و مقایسه</string>
+    <string name="home_photo_capture_btn">عکس جدید</string>
+
+    <string name="summary_photo_offer_title">ثبت عکس پیشرفت (اختیاری)</string>
+    <string name="summary_photo_offer_body">نور، مکان و فاصله از گوشی را ثابت نگه دار. رد کردن عکس هیچ اثری روی جلسه یا درصد هدف ندارد.</string>
+    <string name="summary_photo_offer_take">گرفتن عکس</string>
+    <string name="summary_photo_offer_skip">فعلاً نه</string>
+
+    <!-- Camera screen (PHO-01..03) -->
+    <string name="photo_camera_title">ثبت عکس پیشرفت</string>
+    <string name="photo_camera_advice">نور، مکان و فاصله از گوشی را در همهٔ عکس‌ها ثابت نگه دار.</string>
+    <string name="photo_camera_first_guide_hint">اولین عکس این ژست: بدنت را با خط راهنمای ثابت تراز کن.</string>
+    <string name="photo_camera_ghost_label">شفافیت عکس قبلی: %1$s٪</string>
+    <string name="photo_camera_timer_label">تایمر:</string>
+    <string name="photo_camera_timer_off">فوری</string>
+    <string name="photo_camera_timer_sec">%1$s ثانیه</string>
+    <string name="photo_camera_switch_front">دوربین جلو</string>
+    <string name="photo_camera_switch_back">دوربین عقب</string>
+    <string name="photo_camera_capture_btn">گرفتن عکس</string>
+    <string name="photo_camera_capture_timer_btn">شروع تایمر %1$s ثانیه‌ای</string>
+    <string name="photo_camera_cancel_timer">لغو شمارش</string>
+    <string name="photo_camera_capturing">در حال ثبت عکس…</string>
+    <string name="photo_camera_capture_failed">گرفتن عکس انجام نشد؛ دوباره امتحان کن.</string>
+    <string name="photo_camera_unavailable">دوربین روی این گوشی در دسترس نیست.</string>
+    <string name="photo_camera_permission_title">اجازهٔ دوربین لازم است</string>
+    <string name="photo_camera_permission_body">برای گرفتن عکس پیشرفت باید اجازهٔ دوربین را بدهی. بدون دوربین هم تمرین، ثبت ست و بقیهٔ بخش‌های اپ کامل کار می‌کنند.</string>
+    <string name="photo_camera_permission_request">دادن اجازهٔ دوربین</string>
+    <string name="photo_camera_permission_settings">باز کردن تنظیمات گوشی</string>
+    <string name="photo_review_title">بررسی عکس پیش از ذخیره</string>
+    <string name="photo_review_subtitle">فقط در فضای خصوصی اپ ذخیره می‌شود و در گالری گوشی دیده نمی‌شود.</string>
+    <string name="photo_review_show_ghost">نمایش عکس قبلی روی تصویر</string>
+    <string name="photo_review_save_btn">ذخیرهٔ عکس</string>
+    <string name="photo_review_retake_btn">عکاسی دوباره</string>
+    <string name="photo_review_saving">در حال ذخیره…</string>
+
+    <!-- Gallery screen (PHO-04, PHO-06) -->
+    <string name="photo_gallery_title">گالری عکس‌های پیشرفت</string>
+    <string name="photo_gallery_privacy_note">عکس‌ها فقط در حافظهٔ خصوصی اپ هستند و در گالری گوشی یا اسکرین‌شات نمایش داده نمی‌شوند.</string>
+    <string name="photo_gallery_due_title">مقایسهٔ %1$s روزه آماده است</string>
+    <string name="photo_gallery_due_body">ژست %1$s · %2$s در کنار %3$s (%4$s روز فاصله)</string>
+    <string name="photo_gallery_due_open_btn">مشاهدهٔ مقایسهٔ کنار هم</string>
+    <string name="photo_gallery_interval_label">بازهٔ برجسته‌سازی مقایسه: هر %1$s روز</string>
+    <string name="photo_gallery_select_compare_hint">برای مقایسهٔ دستی، هر دو عکسی را که می‌خواهی انتخاب کن (%1$s از ۲).</string>
+    <string name="photo_gallery_compare_selected_btn">مقایسهٔ ۲ عکس انتخاب‌شده</string>
+    <string name="photo_gallery_select_btn">انتخاب</string>
+    <string name="photo_gallery_selected_btn">انتخاب‌شده</string>
+    <string name="photo_gallery_view_btn">مشاهده</string>
+    <string name="photo_gallery_empty_title">هنوز عکسی ثبت نشده است</string>
+    <string name="photo_gallery_empty_body">می‌توانی در سه ژست جلو، پهلو و پشت عکس بگیری تا در بازه‌های ۴ هفته‌ای کنار هم مقایسه کنی.</string>
+    <string name="photo_gallery_need_two_hint">برای مقایسهٔ کنار هم دست‌کم ۲ عکس لازم است.</string>
+    <string name="photo_gallery_missing_file">فایل این عکس پیدا نشد</string>
+    <string name="photo_gallery_delete_all_btn">حذف همهٔ عکس‌ها</string>
+    <string name="photo_gallery_delete_one_btn">حذف این عکس</string>
+    <string name="photo_delete_one_title">حذف این عکس؟</string>
+    <string name="photo_delete_one_body">عکس ژست %1$s از تاریخ %2$s به‌طور کامل از حافظه پاک می‌شود و قابل برگشت نیست.</string>
+    <string name="photo_delete_one_confirm">بله، این عکس را حذف کن</string>
+    <string name="photo_delete_all_title">حذف همهٔ عکس‌ها؟</string>
+    <string name="photo_delete_all_body">همهٔ %1$s عکس و بندانگشتی آن‌ها به‌طور کامل از حافظهٔ گوشی پاک می‌شوند و قابل برگشت نیستند.</string>
+    <string name="photo_delete_all_confirm">بله، همه را حذف کن</string>
+    <string name="photo_detail_sheet_title">عکس ژست %1$s</string>
+    <string name="photo_detail_compare_btn">مقایسه با عکس دیگر</string>
+
+    <!-- Comparison & Muscle Focus screen (PHO-04, PHO-05, PLN-06) -->
+    <string name="photo_compare_title">مقایسهٔ کنار هم</string>
+    <string name="photo_compare_gap_days">%1$s روز فاصله</string>
+    <string name="photo_compare_earlier_label">عکس قبلی</string>
+    <string name="photo_compare_later_label">عکس جدیدتر</string>
+    <string name="photo_compare_change_photo">تغییر عکس</string>
+    <string name="photo_compare_pick_earlier_title">انتخاب عکس قبلی</string>
+    <string name="photo_compare_pick_later_title">انتخاب عکس جدیدتر</string>
+    <string name="photo_compare_variability_note">پمپ عضله بعد از تمرین، نور محیط و آب بدن ظاهر روزبه‌روز را تغییر می‌دهند؛ مقایسه در بازه‌های چند‌هفته‌ای دقیق‌تر است.</string>
+    <string name="photo_focus_title">انتخاب اولویت عضلانی برای برنامهٔ بعدی</string>
+    <string name="photo_focus_honest_statement">اپ عکس را تحلیل نمی‌کند؛ انتخاب با خودت است.</string>
+    <string name="photo_focus_desc">حداکثر ۲ گروه عضلانی را برای تمرکز انتخاب کن (یا هیچ‌کدام). به هر عضلهٔ انتخاب‌شده در سقف مجاز تا ۲ ست هفتگی اضافه می‌شود.</string>
+    <string name="photo_focus_selected_count">انتخاب‌شده: %1$s از ۲</string>
+    <string name="photo_focus_none_btn">بدون اولویت (هیچ‌کدام)</string>
+    <string name="photo_focus_save_btn">ذخیرهٔ اولویت عضلانی</string>
+    <string name="photo_focus_saved_banner">اولویت عضلانی ذخیره شد و روی برنامهٔ بعدی اعمال می‌شود.</string>
+    <string name="photo_focus_max_two_hint">حداکثر ۲ عضله قابل انتخاب است؛ برای انتخاب مورد جدید، یکی را بردار.</string>
 </resources>

@@ -64,6 +64,12 @@ fun HomeScreen(
     onOpenGoalReport: () -> Unit = {},
     onOpenGoalSetup: () -> Unit = {},
     onQuickAddWeight: () -> Unit = {},
+    photoCount: Int = 0,
+    dueComparison: PhotoComparison? = null,
+    comparisonDays: Int = 28,
+    focusMuscles: Set<Muscle> = emptySet(),
+    onOpenPhotoGallery: () -> Unit = {},
+    onOpenPhotoCamera: () -> Unit = {},
     backupReminderDue: Boolean = false,
     availableUpdate: UpdateInfo? = null,
     finishErrorRes: Int? = null,
@@ -152,6 +158,15 @@ fun HomeScreen(
                     onOpenReport = onOpenGoalReport,
                     onOpenSetup = onOpenGoalSetup,
                 )
+                HomePhotoCard(
+                    photoCount = photoCount,
+                    dueComparison = dueComparison,
+                    comparisonDays = comparisonDays,
+                    focusMuscles = focusMuscles,
+                    numbersHidden = goalReport?.numbersHidden == true,
+                    onOpenGallery = onOpenPhotoGallery,
+                    onOpenCamera = onOpenPhotoCamera,
+                )
             }
             else -> {
                 if (activeSession != null) {
@@ -196,6 +211,17 @@ fun HomeScreen(
                     onQuickAddWeight = onQuickAddWeight,
                     onOpenReport = onOpenGoalReport,
                     onOpenSetup = onOpenGoalSetup,
+                )
+
+                // Calm Progress Photos & Muscle Focus card
+                HomePhotoCard(
+                    photoCount = photoCount,
+                    dueComparison = dueComparison,
+                    comparisonDays = comparisonDays,
+                    focusMuscles = focusMuscles,
+                    numbersHidden = goalReport?.numbersHidden == true,
+                    onOpenGallery = onOpenPhotoGallery,
+                    onOpenCamera = onOpenPhotoCamera,
                 )
 
                 // BAK-06: Backup reminder after 7 sessions since last backup
@@ -914,6 +940,134 @@ private fun HomeGoalCard(
                             textAlign = TextAlign.Center,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomePhotoCard(
+    photoCount: Int,
+    dueComparison: PhotoComparison?,
+    comparisonDays: Int,
+    focusMuscles: Set<Muscle>,
+    numbersHidden: Boolean,
+    onOpenGallery: () -> Unit,
+    onOpenCamera: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.bgElev)
+            .border(
+                width = if (dueComparison != null && !numbersHidden) 1.5.dp else 1.dp,
+                color = if (dueComparison != null && !numbersHidden) colors.accent else colors.border,
+                shape = RoundedCornerShape(12.dp),
+            )
+            .padding(12.dp)
+            .testTag("home_photo_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.home_photo_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.ink,
+                )
+                Text(
+                    text = if (photoCount == 0) {
+                        stringResource(R.string.home_photo_empty)
+                    } else {
+                        stringResource(R.string.home_photo_count, formatPersianInt(photoCount))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                )
+            }
+            if (dueComparison != null && !numbersHidden) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.accentSoft)
+                        .border(1.dp, colors.accent, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .testTag("home_photo_due_badge"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_photo_due_badge, formatPersianInt(comparisonDays)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accent,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        if (focusMuscles.isNotEmpty()) {
+            val names = focusMuscles.map { stringResource(it.labelRes()) }.joinToString("، ")
+            Text(
+                text = stringResource(R.string.home_photo_focus_summary, names),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.accent,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("home_photo_focus_summary"),
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                onClick = onOpenGallery,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 46.dp)
+                    .testTag("home_open_photos_gallery"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgSubtle,
+                border = BorderStroke(1.dp, colors.borderStrong),
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_photo_gallery_btn),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ink,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            Surface(
+                onClick = onOpenCamera,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 46.dp)
+                    .testTag("home_open_photos_camera"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgSubtle,
+                border = BorderStroke(1.dp, colors.border),
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_photo_capture_btn),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ink,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

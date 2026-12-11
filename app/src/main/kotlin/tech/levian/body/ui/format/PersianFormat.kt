@@ -721,6 +721,13 @@ fun IndicatorState.labelRes(): Int = when (this) {
     IndicatorState.OUT_OF_RANGE -> R.string.indicator_state_out_of_range
 }
 
+@StringRes
+fun PhotoPose.labelRes(): Int = when (this) {
+    PhotoPose.FRONT -> R.string.photo_pose_front
+    PhotoPose.SIDE -> R.string.photo_pose_side
+    PhotoPose.BACK -> R.string.photo_pose_back
+}
+
 /**
  * Formats an indicator's distance to goal in plain Persian words (GOL-03, GOL-04),
  * e.g. «۱ کیلو از فاصلهٔ ۲ کیلویی طی شده».

@@ -37,6 +37,9 @@ import tech.levian.body.ui.health.HealthTab
 import tech.levian.body.ui.history.HistoryScreen
 import tech.levian.body.ui.onboarding.EquipmentEditorScreen
 import tech.levian.body.ui.onboarding.OnboardingWizardScreen
+import tech.levian.body.ui.photos.PhotoCameraScreen
+import tech.levian.body.ui.photos.PhotoComparisonScreen
+import tech.levian.body.ui.photos.PhotoGalleryScreen
 import tech.levian.body.ui.session.*
 import tech.levian.body.ui.settings.SettingsScreen
 import tech.levian.body.ui.theme.BadansaziTheme
@@ -58,6 +61,9 @@ private sealed interface AppScreen {
     data object GoalReport : AppScreen
     data object GoalSetup : AppScreen
     data class Measurements(val initialKind: MeasureKind = MeasureKind.WEIGHT) : AppScreen
+    data object PhotoGallery : AppScreen
+    data class PhotoCamera(val sessionId: Long? = null, val initialPose: PhotoPose = PhotoPose.FRONT) : AppScreen
+    data class PhotoComparison(val earlierId: Long, val laterId: Long) : AppScreen
 }
 
 /**
@@ -116,6 +122,10 @@ private fun AppRootContent(
     val armMeasurements by remember(dependencies.goals) {
         dependencies.goals.measurements(MeasureKind.ARM)
     }.collectAsState(initial = emptyList())
+    val photos by dependencies.photos.photos.collectAsState(initial = emptyList())
+    val dueComparison by dependencies.photos.comparison.collectAsState(initial = null)
+    val comparisonDays by dependencies.photos.comparisonDays.collectAsState(initial = 28)
+    val focusMuscles by dependencies.focus.focus.collectAsState(initial = emptySet())
 
     val today = remember(nowProvider, zoneId) {
         nowProvider().atZone(zoneId).toLocalDate()
@@ -276,6 +286,12 @@ private fun AppRootContent(
                             onOpenGoalReport = { push(AppScreen.GoalReport) },
                             onOpenGoalSetup = { push(AppScreen.GoalSetup) },
                             onQuickAddWeight = { showQuickWeightSheet = true },
+                            photoCount = photos.size,
+                            dueComparison = dueComparison,
+                            comparisonDays = comparisonDays,
+                            focusMuscles = focusMuscles,
+                            onOpenPhotoGallery = { push(AppScreen.PhotoGallery) },
+                            onOpenPhotoCamera = { push(AppScreen.PhotoCamera()) },
                             backupReminderDue = backupReminderDue,
                             availableUpdate = availableUpdate,
                         )
@@ -452,6 +468,8 @@ private fun AppRootContent(
                             onSetNumbersVisible = { visible -> dependencies.goals.setNumbersVisible(visible) },
                             onOpenGoalReport = { push(AppScreen.GoalReport) },
                             onOpenGoalSetup = { push(AppScreen.GoalSetup) },
+                            showPhotoOffer = !currentScreen.fromHistory && currentGoalReport?.numbersHidden != true,
+                            onTakeSessionPhoto = { push(AppScreen.PhotoCamera(sessionId = currentScreen.summary.id)) },
                             onBackHome = ::pop,
                         )
                     }
@@ -577,6 +595,51 @@ private fun AppRootContent(
                                 dependencies.goals.addMeasurement(kind, value, at)
                             },
                             onDeleteMeasurement = { id -> dependencies.goals.deleteMeasurement(id) },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.PhotoGallery -> {
+                        PhotoGalleryScreen(
+                            photoRepository = dependencies.photos,
+                            photos = photos,
+                            dueComparison = dueComparison,
+                            comparisonDays = comparisonDays,
+                            zoneId = zoneId,
+                            onOpenCamera = { pose -> push(AppScreen.PhotoCamera(initialPose = pose)) },
+                            onOpenComparison = { earlierId, laterId ->
+                                push(AppScreen.PhotoComparison(earlierId, laterId))
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    is AppScreen.PhotoCamera -> {
+                        PhotoCameraScreen(
+                            photoRepository = dependencies.photos,
+                            existingPhotos = photos,
+                            sessionId = currentScreen.sessionId,
+                            initialPose = currentScreen.initialPose,
+                            onSaved = {
+                                if (backStack.any { it is AppScreen.PhotoGallery }) {
+                                    pop()
+                                } else {
+                                    replaceTop(AppScreen.PhotoGallery)
+                                }
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    is AppScreen.PhotoComparison -> {
+                        PhotoComparisonScreen(
+                            photoRepository = dependencies.photos,
+                            allPhotos = photos,
+                            initialEarlierId = currentScreen.earlierId,
+                            initialLaterId = currentScreen.laterId,
+                            savedFocus = focusMuscles,
+                            zoneId = zoneId,
+                            onSaveFocus = { chosen -> dependencies.focus.setFocus(chosen) },
                             onBack = ::pop,
                         )
                     }
