@@ -1,6 +1,5 @@
 package tech.levian.body.engine
 
-import java.time.LocalDate
 import tech.levian.body.model.*
 
 data class PlanInputs(
@@ -9,7 +8,6 @@ data class PlanInputs(
     val bodyweight: Boolean = true,
     val clusters: Boolean = true,
     val pain: Map<String, PainState> = emptyMap(),
-    val missedTrainingDate: LocalDate? = null,
     /** Optional apparatus chosen for an exercise when the gym has several of the same type. */
     val selectedEquipment: Map<String, String> = emptyMap(),
     val focus: Set<Muscle> = emptySet(),
@@ -116,8 +114,8 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
             }
         }
         return SessionPreview(type, variant, slots, removed, filters.health.notices,
-            if (short) EngineConfig.shortMinutes else EngineConfig.fullMinutes, inputs.missedTrainingDate,
-            slots.firstOrNull()?.let { warmup(it, filters, history) }, followUps)
+            if (short) EngineConfig.shortMinutes else EngineConfig.fullMinutes,
+            warmup = slots.firstOrNull()?.let { warmup(it, filters, history) }, painFollowUps = followUps)
     }
 
     /** Restored live slots can still drive actions, including substitutions indexed by template order. */

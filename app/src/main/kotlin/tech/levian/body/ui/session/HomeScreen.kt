@@ -59,6 +59,18 @@ fun HomeScreen(
     onOpenSettings: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onOpenUpdates: () -> Unit = {},
+    goal: Goal? = null,
+    goalReport: GoalReport? = null,
+    numbersVisible: Boolean = goalReport?.numbersHidden != true,
+    onOpenGoalReport: () -> Unit = {},
+    onOpenGoalSetup: () -> Unit = {},
+    onQuickAddWeight: () -> Unit = {},
+    photoCount: Int = 0,
+    dueComparison: PhotoComparison? = null,
+    comparisonDays: Int = 28,
+    focusMuscles: Set<Muscle> = emptySet(),
+    onOpenPhotoGallery: () -> Unit = {},
+    onOpenPhotoCamera: () -> Unit = {},
     backupReminderDue: Boolean = false,
     availableUpdate: UpdateInfo? = null,
     finishErrorRes: Int? = null,
@@ -140,6 +152,22 @@ fun HomeScreen(
                     onOpenSpecialistLimits = { onOpenHealth(true) },
                     onEditHealthAnswers = onOpenHealthQuestionnaire,
                 )
+                HomeGoalCard(
+                    goal = goal,
+                    report = goalReport,
+                    numbersHidden = !numbersVisible,
+                    onQuickAddWeight = onQuickAddWeight,
+                    onOpenReport = onOpenGoalReport,
+                    onOpenSetup = onOpenGoalSetup,
+                )
+                HomePhotoCard(
+                    photoCount = photoCount,
+                    dueComparison = dueComparison,
+                    comparisonDays = comparisonDays,
+                    focusMuscles = focusMuscles,
+                    onOpenGallery = onOpenPhotoGallery,
+                    onOpenCamera = onOpenPhotoCamera,
+                )
             }
             else -> {
                 if (activeSession != null) {
@@ -176,6 +204,26 @@ fun HomeScreen(
                         )
                     }
                 }
+
+                // Calm Goal & Quick Body-Weight entry card (stays below Next Session)
+                HomeGoalCard(
+                    goal = goal,
+                    report = goalReport,
+                    numbersHidden = !numbersVisible,
+                    onQuickAddWeight = onQuickAddWeight,
+                    onOpenReport = onOpenGoalReport,
+                    onOpenSetup = onOpenGoalSetup,
+                )
+
+                // Calm Progress Photos & Muscle Focus card
+                HomePhotoCard(
+                    photoCount = photoCount,
+                    dueComparison = dueComparison,
+                    comparisonDays = comparisonDays,
+                    focusMuscles = focusMuscles,
+                    onOpenGallery = onOpenPhotoGallery,
+                    onOpenCamera = onOpenPhotoCamera,
+                )
 
                 // BAK-06: Backup reminder after 7 sessions since last backup
                 if (backupReminderDue) {
@@ -587,17 +635,11 @@ private fun MissedDayCard(
     onStartShort: () -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
-    val plannedSets = preview.slots.sumOf { it.plannedSets }
-    val muscleBreakdown = preview.slots
-        .groupBy { it.exercise.primaryMuscle }
-        .entries
-        .sortedByDescending { entry -> entry.value.sumOf { it.plannedSets } }
-        .take(3)
-        .map { (muscle, slots) ->
-            val sets = slots.sumOf { it.plannedSets }
-            "${formatPersianInt(sets)} ست ${stringResource(muscle.labelRes())}"
-        }
-        .joinToString("، ")
+    val week = preview.missedWeek ?: return
+    val muscleBreakdown = week.remainingSets.entries.sortedByDescending { it.value }
+        .map { (muscle, sets) ->
+            stringResource(R.string.home_muscle_sets, stringResource(muscle.labelRes()), formatPersianInt(sets))
+        }.joinToString("، ")
 
     Column(
         modifier = Modifier
@@ -618,19 +660,24 @@ private fun MissedDayCard(
             text = stringResource(
                 R.string.home_missed_day_body,
                 stringResource(preview.type.labelRes()),
-                formatPersianInt(plannedSets),
+                formatJalaliDate(requireNotNull(preview.missedTrainingDate)),
             ),
             style = MaterialTheme.typography.bodySmall,
             color = colors.warnInk,
         )
-        if (muscleBreakdown.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.home_missed_day_muscles, muscleBreakdown),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.warnInk,
-                fontWeight = FontWeight.Bold,
-            )
+        week.daysSinceSession?.let { days ->
+            Text(stringResource(R.string.home_days_since_session, toPersianDigits(days.toString())),
+                style = MaterialTheme.typography.bodySmall, color = colors.warnInk)
         }
+        Text(stringResource(R.string.home_week_remaining, formatPersianInt(week.daysUntilFriday),
+            formatPersianInt(week.sessionsLeft)), style = MaterialTheme.typography.bodySmall, color = colors.warnInk)
+        Text(
+            text = if (muscleBreakdown.isEmpty()) stringResource(R.string.home_week_no_sets_left)
+                else stringResource(R.string.home_missed_day_muscles, muscleBreakdown),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.warnInk,
+            fontWeight = FontWeight.Bold,
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -774,6 +821,254 @@ private fun TrainingSummaryFooter(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.inkMuted,
             )
+        }
+    }
+}
+
+@Composable
+private fun HomeGoalCard(
+    goal: Goal?,
+    report: GoalReport?,
+    numbersHidden: Boolean,
+    onQuickAddWeight: () -> Unit,
+    onOpenReport: () -> Unit,
+    onOpenSetup: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.bgElev)
+            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("home_goal_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.home_goal_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.ink,
+                )
+                val subtitle = when {
+                    goal == null -> stringResource(R.string.home_goal_empty)
+                    numbersHidden -> stringResource(R.string.home_goal_hidden_note)
+                    report?.overallPercent != null -> stringResource(
+                        R.string.home_goal_overall_label,
+                        formatPersianInt(report.overallPercent!!),
+                    )
+                    else -> "${stringResource(goal.direction.labelRes())} · ${stringResource(R.string.home_goal_overall_pending)}"
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (report?.overallPercent != null && !numbersHidden) colors.accent else colors.inkMuted,
+                    fontWeight = if (report?.overallPercent != null && !numbersHidden) FontWeight.Bold else FontWeight.Normal,
+                )
+            }
+            if (goal != null && !numbersHidden && report?.overallPercent != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.accentSoft)
+                        .border(1.dp, colors.accent, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .testTag("home_goal_percent_badge"),
+                ) {
+                    Text(
+                        text = "${formatPersianInt(report.overallPercent!!)}٪",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.accent,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                onClick = if (goal == null) onOpenSetup else onOpenReport,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 46.dp)
+                    .testTag("home_open_goals_button"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgSubtle,
+                border = BorderStroke(1.dp, colors.borderStrong),
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(if (goal == null) R.string.home_goal_setup_btn else R.string.home_goal_report_btn),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ink,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (!numbersHidden) {
+                Surface(
+                    onClick = onQuickAddWeight,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = 46.dp)
+                        .testTag("home_quick_weight_button"),
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.accentSoft,
+                    border = BorderStroke(1.dp, colors.accent),
+                ) {
+                    Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.home_quick_weight_btn),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.accent,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomePhotoCard(
+    photoCount: Int,
+    dueComparison: PhotoComparison?,
+    comparisonDays: Int,
+    focusMuscles: Set<Muscle>,
+    onOpenGallery: () -> Unit,
+    onOpenCamera: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.bgElev)
+            .border(
+                width = if (dueComparison != null) 1.5.dp else 1.dp,
+                color = if (dueComparison != null) colors.accent else colors.border,
+                shape = RoundedCornerShape(12.dp),
+            )
+            .padding(12.dp)
+            .testTag("home_photo_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.home_photo_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.ink,
+                )
+                Text(
+                    text = if (photoCount == 0) {
+                        stringResource(R.string.home_photo_empty)
+                    } else {
+                        stringResource(R.string.home_photo_count, formatPersianInt(photoCount))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                )
+            }
+            if (dueComparison != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.accentSoft)
+                        .border(1.dp, colors.accent, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .testTag("home_photo_due_badge"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_photo_due_badge, formatPersianInt(comparisonDays)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accent,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        if (focusMuscles.isNotEmpty()) {
+            val names = focusMuscles.map { stringResource(it.labelRes()) }.joinToString("، ")
+            Text(
+                text = stringResource(R.string.home_photo_focus_summary, names),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.accent,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("home_photo_focus_summary"),
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                onClick = onOpenGallery,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 46.dp)
+                    .testTag("home_open_photos_gallery"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgSubtle,
+                border = BorderStroke(1.dp, colors.borderStrong),
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_photo_gallery_btn),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ink,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            Surface(
+                onClick = onOpenCamera,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 46.dp)
+                    .testTag("home_open_photos_camera"),
+                shape = RoundedCornerShape(8.dp),
+                color = colors.bgSubtle,
+                border = BorderStroke(1.dp, colors.border),
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.home_photo_capture_btn),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ink,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         }
     }
 }

@@ -17,6 +17,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.flowWithLifecycle
+import kotlinx.coroutines.flow.flow
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.launch
@@ -28,11 +33,18 @@ import tech.levian.body.ui.backup.BackupScreen
 import tech.levian.body.ui.exercise.ExerciseDetailScreen
 import tech.levian.body.ui.format.errorMessageRes
 import tech.levian.body.ui.format.messageRes
+import tech.levian.body.ui.goals.GoalReportScreen
+import tech.levian.body.ui.goals.GoalSetupScreen
+import tech.levian.body.ui.goals.MeasurementsScreen
+import tech.levian.body.ui.goals.QuickWeightSheet
 import tech.levian.body.ui.health.HealthManagementScreen
 import tech.levian.body.ui.health.HealthTab
 import tech.levian.body.ui.history.HistoryScreen
 import tech.levian.body.ui.onboarding.EquipmentEditorScreen
 import tech.levian.body.ui.onboarding.OnboardingWizardScreen
+import tech.levian.body.ui.photos.PhotoCameraScreen
+import tech.levian.body.ui.photos.PhotoComparisonScreen
+import tech.levian.body.ui.photos.PhotoGalleryScreen
 import tech.levian.body.ui.session.*
 import tech.levian.body.ui.settings.SettingsScreen
 import tech.levian.body.ui.theme.BadansaziTheme
@@ -51,6 +63,12 @@ private sealed interface AppScreen {
     data class Backup(val restoreOnly: Boolean = false) : AppScreen
     data object Updates : AppScreen
     data class ExerciseDetail(val exerciseId: String) : AppScreen
+    data object GoalReport : AppScreen
+    data object GoalSetup : AppScreen
+    data class Measurements(val initialKind: MeasureKind = MeasureKind.WEIGHT) : AppScreen
+    data object PhotoGallery : AppScreen
+    data class PhotoCamera(val sessionId: Long? = null, val initialPose: PhotoPose = PhotoPose.FRONT) : AppScreen
+    data class PhotoComparison(val earlierId: Long, val laterId: Long) : AppScreen
 }
 
 /**
@@ -91,17 +109,45 @@ private fun AppRootContent(
     val gate by dependencies.health.gate.collectAsState(initial = null)
     val screening by dependencies.health.screening.collectAsState(initial = HealthScreening(HealthAnswers()))
     val active by dependencies.session.active.collectAsState(initial = null)
-    val nextPreview by dependencies.plan.next.collectAsState(initial = null)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val nextPreview by remember(dependencies.plan, lifecycle) {
+        dependencies.plan.next.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+    }.collectAsState(initial = null)
     val equipment by dependencies.equipment.equipment.collectAsState(initial = emptyList())
     val onboarding by dependencies.onboarding.state.collectAsState(initial = null)
     val historySessions by dependencies.history.sessions.collectAsState(initial = emptyList())
     val backupReminderDue by dependencies.backup.reminderDue.collectAsState(initial = false)
     val latestUpdateCheck by dependencies.updates.latestCheck.collectAsState(initial = null)
     val availableUpdate = (latestUpdateCheck as? UpdateCheck.Available)?.info
+    val keyLifts by dependencies.goals.availableKeyLifts.collectAsState(initial = emptyList())
+    val currentGoal by dependencies.goals.goal.collectAsState(initial = null)
+    val numbersVisible by dependencies.goals.numbersVisible.collectAsState(initial = false)
+    val currentGoalReport by dependencies.goals.report.collectAsState(initial = null)
+    val weightMeasurements by remember(dependencies.goals) {
+        dependencies.goals.measurements(MeasureKind.WEIGHT)
+    }.collectAsState(initial = emptyList())
+    val waistMeasurements by remember(dependencies.goals) {
+        dependencies.goals.measurements(MeasureKind.WAIST)
+    }.collectAsState(initial = emptyList())
+    val armMeasurements by remember(dependencies.goals) {
+        dependencies.goals.measurements(MeasureKind.ARM)
+    }.collectAsState(initial = emptyList())
+    val photos by dependencies.photos.photos.collectAsState(initial = emptyList())
+    val dueComparison by dependencies.photos.comparison.collectAsState(initial = null)
+    val comparisonDays by dependencies.photos.comparisonDays.collectAsState(initial = 28)
+    val focusMuscles by dependencies.focus.focus.collectAsState(initial = emptySet())
 
-    val today = remember(nowProvider, zoneId) {
-        nowProvider().atZone(zoneId).toLocalDate()
-    }
+    val today by remember(nowProvider, zoneId, lifecycle) {
+        flow {
+            while (true) {
+                val now = nowProvider()
+                val date = now.atZone(zoneId).toLocalDate()
+                emit(date)
+                val midnight = date.plusDays(1).atStartOfDay(zoneId).toInstant()
+                kotlinx.coroutines.delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1))
+            }
+        }.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+    }.collectAsState(initial = nowProvider().atZone(zoneId).toLocalDate())
 
     val currentOnboarding = onboarding ?: return
     val dumbbellMode = currentOnboarding.gym?.dumbbellMode ?: DumbbellEntryMode.PER_HAND
@@ -203,6 +249,7 @@ private fun AppRootContent(
                     AppScreen.Home -> {
                         val session = active
                         var confirmFinish by remember(session?.id) { mutableStateOf(false) }
+                        var showQuickWeightSheet by remember { mutableStateOf(false) }
                         val finishFromHome: () -> Unit = {
                             scope.launch {
                                 val summary = dependencies.session.finish()
@@ -252,6 +299,18 @@ private fun AppRootContent(
                             onOpenSettings = { push(AppScreen.Settings) },
                             onOpenBackup = { push(AppScreen.Backup()) },
                             onOpenUpdates = { push(AppScreen.Updates) },
+                            goal = currentGoal,
+                            goalReport = currentGoalReport,
+                            numbersVisible = numbersVisible,
+                            onOpenGoalReport = { push(AppScreen.GoalReport) },
+                            onOpenGoalSetup = { push(AppScreen.GoalSetup) },
+                            onQuickAddWeight = { showQuickWeightSheet = true },
+                            photoCount = photos.size,
+                            dueComparison = dueComparison,
+                            comparisonDays = comparisonDays,
+                            focusMuscles = focusMuscles,
+                            onOpenPhotoGallery = { push(AppScreen.PhotoGallery) },
+                            onOpenPhotoCamera = { push(AppScreen.PhotoCamera()) },
                             backupReminderDue = backupReminderDue,
                             availableUpdate = availableUpdate,
                         )
@@ -260,6 +319,19 @@ private fun AppRootContent(
                                 confirmFinish = false
                                 finishFromHome()
                             }, onDismiss = { confirmFinish = false })
+                        }
+                        if (showQuickWeightSheet) {
+                            QuickWeightSheet(
+                                latestWeight = weightMeasurements.firstOrNull(),
+                                zoneId = zoneId,
+                                onSaveWeight = { grams ->
+                                    dependencies.goals.addMeasurement(MeasureKind.WEIGHT, grams, nowProvider())
+                                },
+                                onOpenFullMeasurements = {
+                                    push(AppScreen.Measurements(MeasureKind.WEIGHT))
+                                },
+                                onDismiss = { showQuickWeightSheet = false },
+                            )
                         }
                     }
 
@@ -408,6 +480,15 @@ private fun AppRootContent(
                                 R.string.summary_back_home
                             },
                             onOpenExercise = { exerciseId -> push(AppScreen.ExerciseDetail(exerciseId)) },
+                            goal = currentGoal,
+                            goalReport = currentGoalReport,
+                            showGoalReport = !currentScreen.fromHistory,
+                            zoneId = zoneId,
+                            onSetNumbersVisible = { visible -> dependencies.goals.setNumbersVisible(visible) },
+                            onOpenGoalReport = { push(AppScreen.GoalReport) },
+                            onOpenGoalSetup = { push(AppScreen.GoalSetup) },
+                            showPhotoOffer = !currentScreen.fromHistory && numbersVisible,
+                            onTakeSessionPhoto = { push(AppScreen.PhotoCamera(sessionId = currentScreen.summary.id)) },
                             onBackHome = ::pop,
                         )
                     }
@@ -483,6 +564,104 @@ private fun AppRootContent(
                             dumbbellMode = dumbbellMode,
                             reduceMotion = reduceMotion,
                             zoneId = zoneId,
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.GoalReport -> {
+                        GoalReportScreen(
+                            goal = currentGoal,
+                            report = currentGoalReport,
+                            dumbbellMode = dumbbellMode,
+                            zoneId = zoneId,
+                            exerciseLookup = dependencies.catalog::exercise,
+                            equipmentLookup = { id -> equipment.firstOrNull { it.id == id } },
+                            onSetNumbersVisible = { visible -> dependencies.goals.setNumbersVisible(visible) },
+                            onOpenGoalSetup = { push(AppScreen.GoalSetup) },
+                            onOpenMeasurements = { kind -> push(AppScreen.Measurements(kind)) },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.GoalSetup -> {
+                        GoalSetupScreen(
+                            existingGoal = currentGoal,
+                            availableKeyLifts = keyLifts,
+                            latestWeightGrams = weightMeasurements.firstOrNull()?.value,
+                            latestWaistMm = waistMeasurements.firstOrNull()?.value,
+                            latestArmMm = armMeasurements.firstOrNull()?.value,
+                            exerciseLookup = dependencies.catalog::exercise,
+                            onSaveGoal = { draft, resetStart -> dependencies.goals.save(draft, resetStart) },
+                            onSaved = {
+                                if (backStack.any { it is AppScreen.GoalReport }) {
+                                    pop()
+                                } else {
+                                    replaceTop(AppScreen.GoalReport)
+                                }
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    is AppScreen.Measurements -> {
+                        MeasurementsScreen(
+                            initialKind = currentScreen.initialKind,
+                            weights = weightMeasurements,
+                            waists = waistMeasurements,
+                            arms = armMeasurements,
+                            zoneId = zoneId,
+                            nowProvider = nowProvider,
+                            onAddMeasurement = { kind, value, at ->
+                                dependencies.goals.addMeasurement(kind, value, at)
+                            },
+                            onDeleteMeasurement = { id -> dependencies.goals.deleteMeasurement(id) },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    AppScreen.PhotoGallery -> {
+                        PhotoGalleryScreen(
+                            photoRepository = dependencies.photos,
+                            photos = photos,
+                            dueComparison = dueComparison,
+                            comparisonDays = comparisonDays,
+                            zoneId = zoneId,
+                            onOpenCamera = { pose -> push(AppScreen.PhotoCamera(initialPose = pose)) },
+                            onOpenComparison = { earlierId, laterId ->
+                                push(AppScreen.PhotoComparison(earlierId, laterId))
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    is AppScreen.PhotoCamera -> {
+                        PhotoCameraScreen(
+                            photoRepository = dependencies.photos,
+                            existingPhotos = photos,
+                            sessionId = currentScreen.sessionId,
+                            initialPose = currentScreen.initialPose,
+                            today = today,
+                            zoneId = zoneId,
+                            onSaved = {
+                                if (backStack.any { it is AppScreen.PhotoGallery }) {
+                                    pop()
+                                } else {
+                                    replaceTop(AppScreen.PhotoGallery)
+                                }
+                            },
+                            onBack = ::pop,
+                        )
+                    }
+
+                    is AppScreen.PhotoComparison -> {
+                        PhotoComparisonScreen(
+                            photoRepository = dependencies.photos,
+                            allPhotos = photos,
+                            initialEarlierId = currentScreen.earlierId,
+                            initialLaterId = currentScreen.laterId,
+                            savedFocus = focusMuscles,
+                            zoneId = zoneId,
+                            onSaveFocus = { chosen -> dependencies.focus.setFocus(chosen) },
                             onBack = ::pop,
                         )
                     }

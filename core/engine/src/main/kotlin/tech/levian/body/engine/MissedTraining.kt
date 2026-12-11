@@ -1,0 +1,56 @@
+package tech.levian.body.engine
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
+import tech.levian.body.model.*
+
+fun LocalDate.trainingWeekStart(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY))
+
+private fun scheduledDates(week: LocalDate, schedule: OnboardingAnswer.Schedule, since: LocalDate) =
+    (0L..6L).map(week::plusDays).filter { it > since && it.dayOfWeek in schedule.days }
+
+/** All closed visits count as attendance, including incomplete or painful sessions. */
+fun missedTrainingDate(
+    now: ZonedDateTime, schedule: OnboardingAnswer.Schedule, since: LocalDate, visits: List<LocalDate>,
+): LocalDate? {
+    val today = now.toLocalDate()
+    val last = maxOf(since, visits.maxOrNull() ?: since)
+    val thisWeek = today.trainingWeekStart()
+    // With a repeating weekly schedule, an older uncovered day can only be relevant
+    // if the intervening week had no visits. That week already contains a newer miss.
+    for (week in listOf(thisWeek, thisWeek.minusWeeks(1))) {
+        val due = scheduledDates(week, schedule, since).filter {
+            it < today || it == today && now >= it.atTime(schedule.time).atZone(now.zone).plus(EngineConfig.missedDayGrace)
+        }
+        val weekVisits = visits.filter { it.trainingWeekStart() == week && it >= since }
+        if (schedule.canReschedule && weekVisits.size >= due.size) continue
+        due.lastOrNull { it > last }?.let { return it }
+    }
+    return null
+}
+
+fun List<PlannedSlot>.setsByMuscle() = groupBy { it.exercise.primaryMuscle }
+    .mapValues { (_, slots) -> slots.sumOf { it.plannedSets } }
+
+fun missedWeekProgress(
+    today: LocalDate, since: LocalDate, schedule: OnboardingAnswer.Schedule,
+    lastVisit: LocalDate?, completedTypes: List<SessionType>, nextType: SessionType,
+    fullPlan: (index: Int, type: SessionType) -> Map<Muscle, Int>, done: Map<Muscle, Int>,
+): MissedWeek {
+    val week = today.trainingWeekStart()
+    val required = scheduledDates(week, schedule, since).size
+    val planned = mutableMapOf<Muscle, Int>()
+    repeat(required) { index ->
+        val type = completedTypes.getOrNull(index) ?: SessionType.entries[
+            (nextType.ordinal + index - completedTypes.size) % SessionType.entries.size]
+        for ((muscle, sets) in fullPlan(index, type)) {
+            planned[muscle] = planned.getOrDefault(muscle, 0) + sets
+        }
+    }
+    val debt = planned.mapValues { (muscle, sets) -> sets - done.getOrDefault(muscle, 0) }.filterValues { it > 0 }
+    return MissedWeek(debt, ChronoUnit.DAYS.between(today, week.plusDays(6)).toInt(),
+        (required - completedTypes.size).coerceAtLeast(0), lastVisit?.let { ChronoUnit.DAYS.between(it, today) })
+}

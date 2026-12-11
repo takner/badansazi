@@ -62,6 +62,41 @@ class RealRoomEndToEndTest {
         appContext.deleteDatabase("gym.db")
     }
 
+    @Test fun homeRechecksRealScheduleOnResumeAfter29Days() {
+        var now = fixedInstant
+        val clock = object : Clock() {
+            override fun instant() = now
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId) = fixed(now, zone)
+        }
+        val gym = runBlocking {
+            openGym(appContext, clock).also {
+                seedOnboarding(it, allNoHealthAnswers())
+                assertTrue(it.session.start(SessionVariant.SHORT, emptyMap()) is StartResult.Started)
+                assertEquals(SessionStatus.INCOMPLETE, it.session.finish()!!.status)
+            }
+        }
+        lateinit var lifecycle: androidx.lifecycle.LifecycleRegistry
+        compose.setContent {
+            lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle as androidx.lifecycle.LifecycleRegistry
+            AppRoot(gym, nowProvider = clock::instant, zoneId = clock.zone)
+        }
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("home_screen").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home_missed_day_card").assertDoesNotExist()
+        compose.runOnIdle {
+            lifecycle.currentState = androidx.lifecycle.Lifecycle.State.STARTED
+        }
+        compose.runOnIdle {
+            now = now.plus(java.time.Duration.ofDays(29))
+            lifecycle.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+        }
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("home_missed_day_card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("از آخرین جلسه‌ات ۲۹ روز گذشته است.").assertExists()
+        compose.onNodeWithTag("missed_day_full_button").assertExists()
+        compose.onNodeWithTag("missed_day_short_button").performScrollTo().performClick()
+        compose.onNodeWithTag("preview_start_button").assertExists()
+    }
+
     @Test fun onboardingToUpperAWithClusterNormalSetRecreateResumeFinishAndHistory() {
         val initialContainer = runBlocking { openGym(appContext, fixedClock) }
         var containerState by mutableStateOf<AppContainer>(initialContainer)

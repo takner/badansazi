@@ -42,6 +42,7 @@ internal fun GymStore.validateBackup() {
                 plan.slots.isNotEmpty() && plan.slots.map { it.order }.distinct().size == plan.slots.size &&
                 plan.slots.all { it.plannedSets > 0 && (it.clusterPattern == null ||
                     (!it.clusterPattern.isNullOrEmpty() && it.intraClusterSeconds != null)) })
+            checkBackup(plan.fullSetsByMuscle.orEmpty().values.all { it in 1..tech.levian.body.engine.EngineConfig.maxSessionSets })
             Instant.parse(row.startedAt)
             row.endedAt?.let(Instant::parse)
             checkBackup((row.status == SessionStatus.ACTIVE) == (row.endedAt == null) &&

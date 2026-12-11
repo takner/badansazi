@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import tech.levian.body.R
 import tech.levian.body.model.*
 import tech.levian.body.ui.components.BadansaziPrimaryButton
+import tech.levian.body.ui.components.BadansaziSecondaryButton
 import tech.levian.body.ui.components.LoadMeaningText
 import tech.levian.body.ui.format.*
 import tech.levian.body.ui.theme.BadansaziThemeTokens
@@ -164,15 +165,65 @@ fun SessionPreviewScreen(
             }
 
             preview.deloadOffer?.let { offer ->
-                Text(stringResource(when (offer.cause) {
-                    DeloadCause.HARD_SETS_AND_REGRESSIONS -> R.string.deload_hard
-                    DeloadCause.TRAINING_WEEKS -> R.string.deload_weeks
-                }))
-                androidx.compose.material3.Button(onClick = { onAnswerDeload(offer, true) }) {
-                    Text(stringResource(R.string.deload_accept))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.accentSoft)
+                        .border(1.5.dp, colors.accent, RoundedCornerShape(12.dp))
+                        .padding(14.dp)
+                        .testTag("preview_deload_offer_card"),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.deload_card_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.ink,
+                    )
+                    Text(
+                        text = stringResource(
+                            when (offer.cause) {
+                                DeloadCause.HARD_SETS_AND_REGRESSIONS -> R.string.deload_hard
+                                DeloadCause.TRAINING_WEEKS -> R.string.deload_weeks
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.ink,
+                    )
+                    BadansaziPrimaryButton(
+                        text = stringResource(R.string.deload_accept),
+                        onClick = { onAnswerDeload(offer, true) },
+                        modifier = Modifier.testTag("deload_accept_button"),
+                    )
+                    BadansaziSecondaryButton(
+                        text = stringResource(R.string.deload_decline),
+                        onClick = { onAnswerDeload(offer, false) },
+                        modifier = Modifier.testTag("deload_decline_button"),
+                    )
                 }
-                androidx.compose.material3.OutlinedButton(onClick = { onAnswerDeload(offer, false) }) {
-                    Text(stringResource(R.string.deload_decline))
+            }
+
+            if (preview.deload != null && preview.deloadOffer == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.accentSoft)
+                        .border(1.dp, colors.accent, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .testTag("preview_deload_active_banner"),
+                ) {
+                    Text(
+                        text = stringResource(
+                            when (preview.deload!!) {
+                                DeloadCause.HARD_SETS_AND_REGRESSIONS -> R.string.deload_active_banner_hard
+                                DeloadCause.TRAINING_WEEKS -> R.string.deload_active_banner_weeks
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.ink,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
 
@@ -498,43 +549,39 @@ private fun PreviewSlotRow(
                 color = colors.ink,
             )
             val pattern = slot.clusterPattern
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (pattern != null) {
-                        stringResource(
-                            R.string.preview_slot_sets_cluster,
-                            formatPersianInt(slot.plannedSets),
-                            formatClusterReps(pattern),
-                        )
-                    } else {
-                        stringResource(
-                            R.string.preview_slot_sets_normal,
-                            formatPersianInt(slot.plannedSets),
-                            formatPersianInt(slot.exercise.repMin),
-                            formatPersianInt(slot.exercise.repMax),
-                        )
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted,
-                )
-                if (pattern != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(colors.clusterSoft)
-                            .border(1.dp, colors.clusterAccent, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.preview_cluster_badge, formatClusterReps(pattern)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.clusterAccent,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+            Text(
+                text = if (pattern != null) {
+                    stringResource(
+                        R.string.preview_slot_sets_cluster,
+                        formatPersianInt(slot.plannedSets),
+                        formatClusterReps(pattern),
+                    )
+                } else {
+                    stringResource(
+                        R.string.preview_slot_sets_normal,
+                        formatPersianInt(slot.plannedSets),
+                        formatPersianInt(slot.exercise.repMin),
+                        formatPersianInt(slot.exercise.repMax),
+                    )
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+            )
+            if (pattern != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.clusterSoft)
+                        .border(1.dp, colors.clusterAccent, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.preview_cluster_badge, formatClusterReps(pattern)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.clusterAccent,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
                 }
             }
             LoadMeaningText(

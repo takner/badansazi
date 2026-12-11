@@ -21,6 +21,7 @@ interface GoalRepository {
 interface PhotoRepository {
     val photos: Flow<List<PhotoInfo>>
     val comparison: Flow<PhotoComparison?>
+    val comparisonReminderEnabled: Flow<Boolean>
     val comparisonDays: Flow<Int>
     suspend fun save(jpeg: ByteArray, pose: PhotoPose, sessionId: Long?): SaveResult
     suspend fun full(id: Long): ByteArray?

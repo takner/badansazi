@@ -20,13 +20,13 @@ private const val LRI = "\u2066" // Left-to-Right Isolate
 private const val PDI = "\u2069" // Pop Directional Isolate
 
 /** Converts Latin and Arabic-Indic digits to Persian digits and '.' to Persian decimal separator '٫'. */
-fun toPersianDigits(input: String): String = buildString(input.length) {
+fun toPersianDigits(input: String, numericPunctuation: Boolean = true): String = buildString(input.length) {
     for (ch in input) {
         when (ch) {
             in '0'..'9' -> append(PERSIAN_DIGITS[ch - '0'])
             in '\u0660'..'\u0669' -> append(PERSIAN_DIGITS[ch - '\u0660'])
-            '.' -> append('٫')
-            '-' -> append('−')
+            '.' -> append(if (numericPunctuation) '٫' else ch)
+            '-' -> append(if (numericPunctuation) '−' else ch)
             else -> append(ch)
         }
     }
@@ -44,6 +44,16 @@ fun toLatinDigits(input: String): String = buildString(input.length) {
         }
     }
 }
+
+val PersianNumberTransformation = androidx.compose.ui.text.input.VisualTransformation { value ->
+    androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(toPersianDigits(value.text)),
+        androidx.compose.ui.text.input.OffsetMapping.Identity)
+}
+
+/** Body measurements and goal distances are displayed to the nearest tenth of a kg. */
+fun formatBodyWeightKg(grams: Int): String =
+    toPersianDigits(java.math.BigDecimal.valueOf(grams.toLong(), 3)
+        .setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString())
 
 fun formatPersianInt(value: Int): String {
     val raw = if (value < 0) "$LRI-${abs(value)}$PDI" else value.toString()
@@ -108,7 +118,7 @@ fun storageGramsFromDisplay(
  * Returns null for empty or invalid strings.
  */
 fun parseWeightInputToGrams(input: String, allowNegative: Boolean = false): Int? {
-    val cleaned = toLatinDigits(input).trim().replace(" ", "")
+    val cleaned = toLatinDigits(input).removeSurrounding(LRI, PDI).trim().replace(" ", "")
     if (cleaned.isEmpty() || cleaned == "-" || cleaned == "+" || cleaned == ".") return null
     val kg = cleaned.toDoubleOrNull() ?: return null
     if (!kg.isFinite()) return null
@@ -370,15 +380,61 @@ fun formatReason(
     }
     ReasonCode.PROGRESS_STEP -> stringResource(R.string.reason_progress_step)
     ReasonCode.BUILD_REPS -> stringResource(R.string.reason_build_reps)
-    ReasonCode.LARGE_STEP -> stringResource(R.string.reason_large_step)
+    ReasonCode.LARGE_STEP -> {
+        val ceiling = reason.args.filterIsInstance<ReasonArg.Reps>().firstOrNull()?.count
+        if (ceiling != null) {
+            stringResource(R.string.reason_large_step_reps, formatPersianInt(ceiling))
+        } else {
+            stringResource(R.string.reason_large_step)
+        }
+    }
     ReasonCode.HOLD_LOAD -> stringResource(R.string.reason_hold_load)
     ReasonCode.ASSESSMENT_HOLD -> stringResource(R.string.reason_assessment_hold)
-    ReasonCode.ABSENCE_RETURN -> stringResource(R.string.reason_absence_return)
-    ReasonCode.BODYWEIGHT_MINIMUM -> stringResource(R.string.reason_bodyweight_minimum)
+    ReasonCode.ABSENCE_RETURN -> {
+        val days = reason.args.filterIsInstance<ReasonArg.Days>().firstOrNull()?.count
+        val percent = reason.args.filterIsInstance<ReasonArg.Percent>().firstOrNull()?.value
+        val steps = reason.args.filterIsInstance<ReasonArg.Steps>().firstOrNull()?.count
+        when {
+            days != null && percent != null -> stringResource(
+                R.string.reason_absence_return_percent,
+                toPersianDigits(days.toString()),
+                formatPersianInt(percent),
+            )
+            days != null && steps != null -> stringResource(
+                R.string.reason_absence_return_steps,
+                toPersianDigits(days.toString()),
+                formatPersianInt(steps),
+            )
+            else -> stringResource(R.string.reason_absence_return)
+        }
+    }
+    ReasonCode.BODYWEIGHT_MINIMUM -> {
+        val days = reason.args.filterIsInstance<ReasonArg.Days>().firstOrNull()?.count
+        if (days != null) {
+            stringResource(R.string.reason_bodyweight_minimum_days, toPersianDigits(days.toString()))
+        } else {
+            stringResource(R.string.reason_bodyweight_minimum)
+        }
+    }
     ReasonCode.REPEATED_MISS -> stringResource(R.string.reason_repeated_miss)
     ReasonCode.KEEP_CHOSEN -> stringResource(R.string.reason_keep_chosen)
-    ReasonCode.LIGHTER_CHOSEN -> stringResource(R.string.reason_lighter_chosen)
-    ReasonCode.DELOAD -> stringResource(R.string.reason_deload)
+    ReasonCode.LIGHTER_CHOSEN -> {
+        val base = stringResource(R.string.reason_lighter_chosen)
+        if (reason.args.any { it is ReasonArg.FewerRepsAllowed }) {
+            "$base ${stringResource(R.string.reason_fewer_reps_suffix)}"
+        } else base
+    }
+    ReasonCode.DELOAD -> {
+        val cause = reason.args.filterIsInstance<ReasonArg.Cycle>().firstOrNull()?.cause
+        val base = when (cause) {
+            DeloadCause.TRAINING_WEEKS -> stringResource(R.string.reason_deload_weeks)
+            DeloadCause.HARD_SETS_AND_REGRESSIONS -> stringResource(R.string.reason_deload_fatigue)
+            null -> stringResource(R.string.reason_deload)
+        }
+        if (reason.args.any { it is ReasonArg.FewerRepsAllowed }) {
+            "$base ${stringResource(R.string.reason_fewer_reps_suffix)}"
+        } else base
+    }
     ReasonCode.RESUME_LOAD -> stringResource(R.string.reason_resume_load)
     ReasonCode.CLUSTER_IN_PROGRESS -> stringResource(R.string.reason_cluster_in_progress)
     ReasonCode.PREVIOUS_SET_THIS_SESSION -> stringResource(R.string.reason_previous_set_this_session)
@@ -605,4 +661,137 @@ fun InstallerResult.messageRes(): Int = when (this) {
     InstallerResult.INVALID_APK -> R.string.update_installer_invalid_apk
     InstallerResult.UNAVAILABLE -> R.string.update_installer_unavailable
 }
+
+/** Formats integer millimetres as Persian centimetres (e.g. 890 -> "۸۹", 895 -> "۸۹٫۵"). */
+fun formatCmFromMm(mm: Int): String {
+    val absMm = abs(mm)
+    val whole = absMm / 10
+    val frac = absMm % 10
+    val number = if (frac == 0) whole.toString() else "$whole.$frac"
+    val signed = if (mm < 0) "$LRI-$number$PDI" else number
+    return toPersianDigits(signed)
+}
+
+/** Parses user centimetre input (Persian or Latin digits) into integer millimetres. */
+fun parseCmInputToMm(input: String): Int? {
+    val cleaned = toLatinDigits(input).removeSurrounding(LRI, PDI).trim().replace(" ", "")
+    if (cleaned.isEmpty() || cleaned == "-" || cleaned == "+" || cleaned == ".") return null
+    val cm = cleaned.toDoubleOrNull() ?: return null
+    if (!cm.isFinite() || cm <= 0.0) return null
+    val mm = (cm * 10.0).roundToInt()
+    if (mm !in 100..2500) return null // 10 cm .. 250 cm sanity bound
+    return mm
+}
+
+@StringRes
+fun SaveResult.messageRes(): Int? = when (this) {
+    SaveResult.SAVED -> null
+    SaveResult.INVALID_INPUT -> R.string.save_result_invalid
+    SaveResult.NOT_FOUND -> R.string.save_result_not_found
+    SaveResult.UNAVAILABLE -> R.string.save_result_unavailable
+}
+
+@StringRes
+fun GoalDirection.labelRes(): Int = when (this) {
+    GoalDirection.CUT -> R.string.goal_dir_cut
+    GoalDirection.MAINTAIN -> R.string.goal_dir_maintain
+    GoalDirection.GAIN -> R.string.goal_dir_gain
+}
+
+@StringRes
+fun GoalDirection.descRes(): Int = when (this) {
+    GoalDirection.CUT -> R.string.goal_dir_cut_desc
+    GoalDirection.MAINTAIN -> R.string.goal_dir_maintain_desc
+    GoalDirection.GAIN -> R.string.goal_dir_gain_desc
+}
+
+@StringRes
+fun MeasureKind.labelRes(): Int = when (this) {
+    MeasureKind.WEIGHT -> R.string.measure_kind_weight
+    MeasureKind.WAIST -> R.string.measure_kind_waist
+    MeasureKind.ARM -> R.string.measure_kind_arm
+}
+
+@StringRes
+fun IndicatorKind.labelRes(): Int = when (this) {
+    IndicatorKind.WEIGHT -> R.string.indicator_kind_weight
+    IndicatorKind.WAIST -> R.string.indicator_kind_waist
+    IndicatorKind.ARM -> R.string.indicator_kind_arm
+    IndicatorKind.STRENGTH -> R.string.indicator_kind_strength
+}
+
+@StringRes
+fun IndicatorState.labelRes(): Int = when (this) {
+    IndicatorState.OK -> R.string.indicator_state_ok
+    IndicatorState.NOT_ENOUGH_DATA -> R.string.indicator_state_not_enough_data
+    IndicatorState.STALE -> R.string.indicator_state_stale
+    IndicatorState.OPPOSITE_DIRECTION -> R.string.indicator_state_opposite
+    IndicatorState.PASSED_TARGET -> R.string.indicator_state_passed
+    IndicatorState.IN_RANGE -> R.string.indicator_state_in_range
+    IndicatorState.OUT_OF_RANGE -> R.string.indicator_state_out_of_range
+}
+
+@StringRes
+fun PhotoPose.labelRes(): Int = when (this) {
+    PhotoPose.FRONT -> R.string.photo_pose_front
+    PhotoPose.SIDE -> R.string.photo_pose_side
+    PhotoPose.BACK -> R.string.photo_pose_back
+}
+
+/**
+ * Formats an indicator's distance to goal in plain Persian words (GOL-03, GOL-04),
+ * e.g. «۱ کیلو از فاصلهٔ ۲ کیلویی طی شده».
+ */
+fun formatGoalDistanceText(context: Context, indicator: Indicator): String? {
+    val current = indicator.current ?: return null
+    val span = indicator.span ?: return null
+    if (indicator.state == IndicatorState.NOT_ENOUGH_DATA) return null
+
+    val isCm = indicator.kind == IndicatorKind.WAIST || indicator.kind == IndicatorKind.ARM
+    fun fmt(v: Int) = if (isCm) formatCmFromMm(v) else formatBodyWeightKg(v)
+    val unit = context.getString(if (isCm) R.string.unit_cm else R.string.unit_kg_short)
+    val unitAdj = context.getString(if (isCm) R.string.unit_cm_adj else R.string.unit_kg_adj)
+
+    if (span.start == span.target) {
+        val diff = abs(current - span.target)
+        return if (diff == 0) {
+            context.getString(R.string.goal_distance_exact)
+        } else {
+            context.getString(R.string.goal_distance_from_target, fmt(diff), unit)
+        }
+    }
+
+    val totalDist = abs(span.target - span.start)
+    val signedDelta = current - span.start
+    val towardTarget = if (span.target > span.start) signedDelta else -signedDelta
+
+    return when {
+        towardTarget < 0 -> context.getString(
+            R.string.goal_distance_opposite,
+            fmt(abs(towardTarget)),
+            unit,
+        )
+        towardTarget > totalDist -> context.getString(
+            R.string.goal_distance_passed,
+            fmt(totalDist),
+            unitAdj,
+            fmt(towardTarget - totalDist),
+            unit,
+        )
+        else -> context.getString(
+            R.string.goal_distance_progress,
+            fmt(towardTarget),
+            unit,
+            fmt(totalDist),
+            unitAdj,
+        )
+    }
+}
+
+@Composable
+fun formatGoalDistanceText(indicator: Indicator): String? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return formatGoalDistanceText(context, indicator)
+}
+
 

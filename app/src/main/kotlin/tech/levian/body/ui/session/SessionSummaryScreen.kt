@@ -12,7 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,10 +20,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.time.ZoneId
 import tech.levian.body.R
 import tech.levian.body.model.*
 import tech.levian.body.ui.components.BadansaziPrimaryButton
 import tech.levian.body.ui.format.*
+import tech.levian.body.ui.goals.GoalFormulaSheet
+import tech.levian.body.ui.goals.GoalReportSummaryCard
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
 /**
@@ -40,18 +43,30 @@ fun SessionSummaryScreen(
     modifier: Modifier = Modifier,
     @StringRes backButtonTextRes: Int = R.string.summary_back_home,
     onOpenExercise: ((String) -> Unit)? = null,
+    goal: Goal? = null,
+    goalReport: GoalReport? = null,
+    showGoalReport: Boolean = false,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+    onSetNumbersVisible: suspend (Boolean) -> SaveResult = { SaveResult.SAVED },
+    onOpenGoalReport: () -> Unit = {},
+    onOpenGoalSetup: () -> Unit = {},
+    showPhotoOffer: Boolean = false,
+    onTakeSessionPhoto: () -> Unit = {},
 ) {
     val colors = BadansaziThemeTokens.colors
     val isCompleted = summary.status == SessionStatus.COMPLETED
     val warmupCount = summary.records.count { it.position.isWarmup && it.status == SetStatus.DONE }
     val groupedByExercise = summary.records.groupBy { it.exerciseId }
+    var showFormulaSheet by remember { mutableStateOf(false) }
+    var photoOfferDismissed by remember(summary.id) { mutableStateOf(false) }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.bg)
             .testTag("summary_screen"),
     ) {
+        Column(modifier = Modifier.fillMaxSize()) {
         // Header
         Row(
             modifier = Modifier
@@ -237,6 +252,91 @@ fun SessionSummaryScreen(
                 }
             }
 
+            // Goal Report card on finished session summary (GOL-03)
+            if (showGoalReport) {
+                GoalReportSummaryCard(
+                    goal = goal,
+                    report = goalReport,
+                    zoneId = zoneId,
+                    onSetNumbersVisible = onSetNumbersVisible,
+                    onOpenGoalReport = onOpenGoalReport,
+                    onOpenGoalSetup = onOpenGoalSetup,
+                    onOpenFormula = { showFormulaSheet = true },
+                )
+            }
+
+            // Quiet, skippable post-session photo offer (PHO-03)
+            if (showPhotoOffer && !photoOfferDismissed) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.bgElev)
+                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                        .testTag("summary_photo_offer_card"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.summary_photo_offer_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.ink,
+                    )
+                    Text(
+                        text = stringResource(R.string.summary_photo_offer_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkMuted,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            onClick = onTakeSessionPhoto,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 46.dp)
+                                .testTag("summary_photo_offer_take_button"),
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.accentSoft,
+                            border = BorderStroke(1.dp, colors.accent),
+                        ) {
+                            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = stringResource(R.string.summary_photo_offer_take),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.accent,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = { photoOfferDismissed = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 46.dp)
+                                .testTag("summary_photo_offer_skip_button"),
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.bgSubtle,
+                            border = BorderStroke(1.dp, colors.border),
+                        ) {
+                            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = stringResource(R.string.summary_photo_offer_skip),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.inkMuted,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Exercise details
             if (groupedByExercise.isNotEmpty()) {
                 Column(
@@ -322,6 +422,14 @@ fun SessionSummaryScreen(
                 text = stringResource(backButtonTextRes),
                 onClick = onBackHome,
                 modifier = Modifier.testTag("summary_home_button"),
+            )
+        }
+        }
+
+        if (showFormulaSheet && goalReport != null && !goalReport.numbersHidden) {
+            GoalFormulaSheet(
+                report = goalReport,
+                onDismiss = { showFormulaSheet = false },
             )
         }
     }

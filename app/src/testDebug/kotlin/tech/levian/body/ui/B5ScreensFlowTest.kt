@@ -232,6 +232,7 @@ class B5ScreensFlowTest {
         compose.onNodeWithTag("backup_export_error").assertIsDisplayed()
         assertNull(capturedTarget)
 
+        compose.onNodeWithTag("backup_include_photos_toggle").performScrollTo().performClick()
         // Matching passwords export cleanly
         compose.onNodeWithTag("backup_export_password_2").performScrollTo().performTextClearance()
         compose.onNodeWithTag("backup_export_password_2").performTextInput("secret123")
@@ -239,8 +240,9 @@ class B5ScreensFlowTest {
         compose.waitForIdle()
 
         assertEquals("content://test/badansazi.bsbak", capturedTarget)
-        assertEquals(true, capturedIncludePhotos)
+        assertEquals(false, capturedIncludePhotos)
         compose.onNodeWithTag("backup_export_success").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("این پشتیبان شامل عکس‌های پیشرفت نیست.").assertExists()
         compose.onNodeWithText("۱۴۲ ست", substring = true).assertIsDisplayed()
     }
 
@@ -249,7 +251,8 @@ class B5ScreensFlowTest {
             createdAt = fixedInstant,
             sessionCount = 5,
             setCount = 96,
-            photoCount = 2,
+            photoCount = 0,
+            photosIncluded = false,
             schemaVersion = 2,
             appVersionCode = 1,
         )
@@ -299,6 +302,7 @@ class B5ScreensFlowTest {
         compose.onNodeWithTag("backup_inspect_button").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("backup_inspect_preview").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("عکس‌های پیشرفت فعلی", substring = true).assertExists()
         compose.onNodeWithText("۹۶", substring = true).assertIsDisplayed()
 
         compose.onNodeWithTag("backup_confirm_restore_button").performScrollTo().performClick()

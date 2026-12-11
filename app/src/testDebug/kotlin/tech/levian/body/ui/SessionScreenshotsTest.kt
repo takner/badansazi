@@ -152,7 +152,7 @@ class SessionScreenshotsTest {
         val container = base.copy(session = controller)
         compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }) }
         compose.onNodeWithTag("home_resume_button").performClick()
-        val button = compose.onNodeWithText("بار سبک‌تر و ۲ ست")
+        val button = compose.onNodeWithTag("drop_choice_lighter")
         button.performScrollTo()
         compose.onRoot().captureRoboImage("src/test/screenshots/d1-drop-dark-130.png")
         button.performClick()
@@ -179,7 +179,7 @@ class SessionScreenshotsTest {
         compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }) }
         compose.onNodeWithTag("home_preview_button").performClick()
         compose.onRoot().captureRoboImage("src/test/screenshots/d1-deload-light-130.png")
-        compose.onNodeWithText("چرخهٔ سبک را شروع کن").performClick()
+        compose.onNodeWithTag("deload_accept_button").performScrollTo().performClick()
         org.junit.Assert.assertEquals(offer.cause, state.value.deload)
     }
 

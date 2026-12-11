@@ -99,6 +99,10 @@ internal interface GymDao {
     @Update fun update(row: Workout)
     @Query("SELECT * FROM Workout WHERE id=:id") fun workout(id: Long): Workout
     @Query("SELECT * FROM Workout WHERE endedAt IS NOT NULL ORDER BY id DESC") fun closed(): List<Workout>
+    @Query("SELECT endedAt FROM Workout WHERE endedAt IS NOT NULL ORDER BY julianday(endedAt) DESC, id DESC LIMIT 1")
+    fun lastClosedAt(): String?
+    @Query("SELECT * FROM Workout WHERE endedAt IS NOT NULL AND julianday(endedAt) >= julianday(:since) ORDER BY id")
+    fun closedSince(since: String): List<Workout>
     @Query("SELECT type FROM Workout WHERE status='COMPLETED' ORDER BY id DESC LIMIT 1") fun lastCompleted(): SessionType?
     @Query("SELECT * FROM ActiveCursor WHERE id=1") fun cursor(): ActiveCursor?
     @Query("SELECT * FROM ActiveCursor WHERE id=1") fun watchCursor(): Flow<ActiveCursor?>

@@ -44,6 +44,7 @@ object EngineConfig {
     const val warmupRestSeconds = 60
     const val firstLogRepsInReserve = 3
     val estimatedRir = mapOf(SetRating.EASY to 4, SetRating.OK to 2, SetRating.HARD to 1)
+    val missedDayGrace: Duration = Duration.ofHours(3)
     val resumeConfirmationAfter: Duration = Duration.ofHours(12)
     const val progressSuccesses = 2
     const val maxJumpPercent = 15

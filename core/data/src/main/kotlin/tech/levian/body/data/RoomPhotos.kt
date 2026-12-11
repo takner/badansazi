@@ -21,10 +21,11 @@ internal class RoomPhotos(private val store: GymStore) : PhotoRepository {
 
     override val photos = store.observe("Photo", read = ::list)
     override val comparisonDays = store.observe("ProgressSettings") { store.settings().comparisonDays }
+    private fun reminderEnabled() = store.settings().comparisonReminder ?: (dao.eatingDisorderAnswer() == HealthAnswer.NO)
+    override val comparisonReminderEnabled = store.observe("ProgressSettings", "AnswerRow", read = ::reminderEnabled)
     override val comparison = store.observe("Photo", "ProgressSettings", "AnswerRow", daily = true) {
         val settings = store.settings()
-        val enabled = settings.comparisonReminder ?: (dao.eatingDisorderAnswer() == HealthAnswer.NO)
-        if (!enabled) return@observe null
+        if (!reminderEnabled()) return@observe null
         val records = list()
         val today = LocalDate.now(store.clock)
         val days = Duration.ofDays(settings.comparisonDays.toLong())

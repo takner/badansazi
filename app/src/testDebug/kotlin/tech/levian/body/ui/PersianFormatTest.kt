@@ -33,6 +33,7 @@ class PersianFormatTest {
         assertEquals(52_500, parseWeightInputToGrams("52,5"))
         assertEquals(-20_000, parseWeightInputToGrams("-20", allowNegative = true))
         assertEquals(-20_000, parseWeightInputToGrams("−۲۰", allowNegative = true))
+        assertEquals(-20_000, parseWeightInputToGrams(formatWeightKg(-20_000), allowNegative = true))
         assertNull(parseWeightInputToGrams("-20", allowNegative = false))
         assertNull(parseWeightInputToGrams(""))
         assertNull(parseWeightInputToGrams("abc"))

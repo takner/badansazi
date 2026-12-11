@@ -51,6 +51,15 @@ data class SessionPreview(
     val dropAnswers: List<DropAnswer> = emptyList(),
     val deloadOffer: DeloadOffer? = null,
     val deload: DeloadCause? = null,
+    val missedWeek: MissedWeek? = null,
+    /** Full prescription at start, before shortening or swapping; older workouts have no snapshot. */
+    val fullSetsByMuscle: Map<Muscle, Int>? = null,
+)
+
+@Serializable
+data class MissedWeek(
+    val remainingSets: Map<Muscle, Int>, val daysUntilFriday: Int, val sessionsLeft: Int,
+    val daysSinceSession: Long?,
 )
 
 enum class PainFollowUpKind { ASK_IF_STILL_IN_PAIN, DISCUSS_REPEATED_PAIN_WITH_CLINICIAN }
