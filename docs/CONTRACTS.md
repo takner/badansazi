@@ -172,5 +172,67 @@ interface UpdateService {
    limits are recorded (PRD HLT-10).
 6. `restore` changes nothing unless the whole file has been validated.
 
-Contracts for P2 (goal, photos, streak, notifications) and P3 (nutrition) are added by the
-lead before those phases start.
+## Version 0.2: goal, measurements, photos, muscle focus
+
+The sketch fixes meaning; D1 may improve names and must list every change.
+
+```kotlin
+enum class GoalDirection { CUT, MAINTAIN, GAIN }
+enum class MeasureKind { WEIGHT, WAIST, ARM }          // grams for WEIGHT, millimetres otherwise
+enum class PhotoPose { FRONT, SIDE, BACK }
+
+data class Measurement(val id: Long, val kind: MeasureKind, val value: Int, val at: Instant)
+data class Goal(                                        // every target is optional and chosen by the owner
+    val direction: GoalDirection, val weight: Span?, val maintainToleranceGrams: Int?,
+    val waist: Span?, val arm: Span?, val keyLifts: Map<String, Span>, val createdAt: Instant,
+)
+data class Span(val start: Int, val target: Int)
+/** One indicator. progress is null when there is not enough data; never guess. */
+data class Indicator(val kind: IndicatorKind, val current: Int?, val span: Span?, val progress: Double?,
+    val state: IndicatorState, val samples: Int, val measuredAt: Instant?)
+// IndicatorState: OK | NOT_ENOUGH_DATA | STALE | OPPOSITE_DIRECTION | PASSED_TARGET | IN_RANGE | OUT_OF_RANGE
+data class GoalReport(val indicators: List<Indicator>, val lifts: List<Indicator>,
+    val overallPercent: Int?, val weights: Map<IndicatorKind, Double>, val numbersHidden: Boolean)
+
+interface GoalRepository {
+    val goal: Flow<Goal?>
+    val report: Flow<GoalReport?>
+    /** resetStart is true only after the owner confirmed it explicitly (GOL-01). */
+    suspend fun save(goal: GoalDraft, resetStart: Boolean): SaveResult
+    fun measurements(kind: MeasureKind): Flow<List<Measurement>>
+    suspend fun addMeasurement(kind: MeasureKind, value: Int, at: Instant): SaveResult
+    suspend fun deleteMeasurement(id: Long): SaveResult
+    /** Eating-disorder history hides numbers by default; only the owner turns them on. */
+    suspend fun setNumbersVisible(visible: Boolean): SaveResult
+}
+
+data class PhotoInfo(val id: Long, val pose: PhotoPose, val takenAt: Instant, val sessionId: Long?)
+interface PhotoRepository {
+    val photos: Flow<List<PhotoInfo>>
+    val comparison: Flow<PhotoComparison?>              // due pair per PHO-04, or null
+    suspend fun save(jpeg: ByteArray, pose: PhotoPose, sessionId: Long?): SaveResult
+    suspend fun full(id: Long): ByteArray?
+    suspend fun thumbnail(id: Long): ByteArray?
+    suspend fun delete(id: Long): SaveResult
+    suspend fun deleteAll(): SaveResult
+    suspend fun setComparisonDays(days: Int): SaveResult    // 14..42, default 28
+}
+interface FocusRepository {
+    val focus: Flow<Set<Muscle>>                        // at most 2, chosen by the owner
+    suspend fun setFocus(muscles: Set<Muscle>): SaveResult
+}
+```
+
+Guarantees:
+
+1. Photos stay in the app's private storage, never in MediaStore, logs, notifications or the
+   recents screen. All metadata, including location, is removed before saving. No network code
+   can reach them. A backup contains them only when the owner includes them.
+2. Deleting a photo removes the original and the thumbnail from disk, including free database
+   pages (`secure_delete`).
+3. The app never derives anything from a photo and no text claims an amount of muscle or fat.
+4. Every displayed number can be recomputed from stored records and carries its date and count.
+5. An update from version 0.1 keeps every session, set, answer and setting. A backup made with
+   0.1 restores in 0.2.
+
+Contracts for streak, notifications and nutrition are added by the lead before they start.
