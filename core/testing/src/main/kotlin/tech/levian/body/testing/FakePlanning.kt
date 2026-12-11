@@ -145,7 +145,7 @@ internal class FakePlan(private val store: FakeStore) : PlanRepository {
         val today = LocalDate.now(store.clock)
         val since = requireNotNull(snapshot.onboarding.disclaimer).acceptedAt.atZone(store.clock.zone).toLocalDate()
         val week = missedWeekProgress(today, since, requireNotNull(snapshot.onboarding.schedule),
-            snapshot.history.firstOrNull()?.endedAt?.atZone(store.clock.zone)?.toLocalDate(), emptyList(),
+            snapshot.history.map { it.endedAt.atZone(store.clock.zone).toLocalDate() }, emptyList(),
             plan.type, { _, _ -> snapshot.preview(SessionVariant.FULL)!!.slots.setsByMuscle() }, emptyMap())
         plan.copy(missedTrainingDate = date, missedWeek = week)
     }
