@@ -1,10 +1,8 @@
 package tech.levian.body.testing
 
 import java.security.MessageDigest
-import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import tech.levian.body.contract.*
 import tech.levian.body.model.*
@@ -13,16 +11,7 @@ internal fun TimerState.runningAt(now: Instant) = this is TimerState.Running && 
 
 internal class FakeTimer(private val store: FakeStore) : RestTimer {
     @OptIn(ExperimentalCoroutinesApi::class)
-    override val state = store.read { it.timer }.transformLatest { timer ->
-        if (timer is TimerState.Running) {
-            val remaining = Duration.between(store.clock.instant(), timer.endsAt)
-            if (!remaining.isNegative && !remaining.isZero) {
-                emit(timer)
-                delay(remaining.toMillis().coerceAtLeast(1))
-            }
-            emit(TimerState.Finished(timer.kind))
-        } else emit(timer)
-    }
+    override val state = store.read { it.timer }.flatMapLatest { it.untilExpiry(store.clock) }
     override suspend fun adjust(seconds: Int) = store.transaction {
         val timer = it.timer
         val now = store.clock.instant()

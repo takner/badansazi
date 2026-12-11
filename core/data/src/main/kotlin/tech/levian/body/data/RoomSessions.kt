@@ -3,7 +3,7 @@ package tech.levian.body.data
 import android.database.sqlite.SQLiteException
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import tech.levian.body.contract.withRestExpiry
 import tech.levian.body.contract.StorageAction
 import tech.levian.body.contract.SessionController
 import tech.levian.body.engine.*
@@ -25,14 +25,12 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         return ActiveSession(workout.id, started, plan, cursor.position?.unpack(),
             store.target(cursor, plan, records), records, events,
             cursor.pendingReps?.unpack() ?: emptyList(), cursor.undoToken?.unpack(), cursor.awaitingPain,
-            clock.instant() >= lastActivity.plus(EngineConfig.resumeConfirmationAfter))
+            clock.instant() >= lastActivity.plus(EngineConfig.resumeConfirmationAfter), timer = cursor.timer())
     }
 
     private val snapshot = store.observe("Workout", "ActiveCursor", "SetLog", "PainRow", "ProfileRow",
         "EquipmentRow", "ScreeningRow", "ExercisePain", read = ::render)
-    override val active: Flow<ActiveSession?> = combine(snapshot, StoredTimer(store).state) { session, timer ->
-        if (session?.undoPosition != null && timer !is TimerState.Running) session.copy(undoPosition = null) else session
-    }
+    override val active: Flow<ActiveSession?> = snapshot.withRestExpiry(clock)
 
     override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>): StartResult = try {
         store.transaction {

@@ -274,6 +274,44 @@ class RealRoomEndToEndTest {
         compose.onNodeWithTag("history_session_${savedSession.id}").assertIsDisplayed()
     }
 
+    @Test fun delayedSessionObserverCannotMoveTheTimerSkipTarget() {
+        val real = runBlocking {
+            openGym(appContext, fixedClock).also { gym ->
+                seedOnboarding(gym, allNoHealthAnswers())
+                assertTrue(gym.session.start(SessionVariant.FULL, emptyMap()) is StartResult.Started)
+                while (true) {
+                    val at = requireNotNull(gym.session.active.first()?.position)
+                    if (!at.isWarmup) break
+                    assertEquals(LogResult.Saved(at), gym.session.logWarmup(at, 5000, 8))
+                    gym.timer.skip()
+                }
+            }
+        }
+        val delayed = kotlinx.coroutines.flow.MutableStateFlow(realSession(real))
+        val session = object : tech.levian.body.contract.SessionController by real.session {
+            override val active = delayed
+        }
+        val container = real.copy(session = session)
+        compose.setContent { AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.waitUntil(5_000L) { compose.onAllNodesWithTag("home_resume_button").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        val original = requireNotNull(delayed.value.position)
+        runBlocking { assertEquals(LogResult.Saved(original), real.session.logClusterPart(original, 20_000, 2)) }
+
+        // Room has committed rest, but the UI still has the previous cursor.
+        assertTrue(runBlocking { real.timer.state.first() } is TimerState.Running)
+        compose.onNodeWithTag("timer_skip").assertDoesNotExist()
+        delayed.value = realSession(real)
+        compose.onNodeWithTag("timer_undo").assertIsDisplayed()
+        compose.onNodeWithTag("timer_skip").performClick()
+        compose.waitUntil(5_000L) { runBlocking { real.timer.state.first() } == TimerState.Idle }
+        delayed.value = realSession(real)
+        compose.onNodeWithTag("timer_skip").assertDoesNotExist()
+        assertEquals(original.copy(clusterPart = 1), delayed.value.position)
+    }
+
+    private fun realSession(real: AppContainer) = runBlocking { requireNotNull(real.session.active.first()) }
+
     private fun allNoHealthAnswers(): HealthAnswers = HealthAnswers(
         conditions = HealthTag.entries.associateWith { HealthAnswer.NO },
         redFlags = RedFlag.entries.associateWith { HealthAnswer.NO },

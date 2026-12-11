@@ -1,30 +1,22 @@
 package tech.levian.body.data
 
-import java.time.Duration
 import java.time.Instant
-import kotlinx.coroutines.delay
+import tech.levian.body.contract.untilExpiry
 import kotlinx.coroutines.flow.*
 import tech.levian.body.contract.StorageAction
 import tech.levian.body.contract.RestTimer
 import tech.levian.body.model.TimerState
 
+internal fun ActiveCursor?.timer(): TimerState {
+    val kind = this?.timerKind ?: return TimerState.Idle
+    return TimerState.Running(kind, Instant.parse(endsAt), Instant.parse(timerStartedAt))
+}
+
 internal class StoredTimer(private val store: GymStore) : RestTimer {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    override val state = with(store) { dao.watchCursor().recoverReads() }.map { Triple(it?.timerKind, it?.endsAt, it?.timerStartedAt) }.distinctUntilChanged()
-        .transformLatest { (kind, end, start) ->
-            if (kind == null || end == null || start == null) {
-                emit(TimerState.Idle)
-            } else {
-                val deadline = Instant.parse(end)
-                if (deadline > store.clock.instant()) {
-                    emit(TimerState.Running(kind, deadline, Instant.parse(start)))
-                    while (deadline > store.clock.instant()) {
-                        delay(Duration.between(store.clock.instant(), deadline).toMillis().coerceIn(1, 1000))
-                    }
-                }
-                emit(TimerState.Finished(kind))
-            }
-        }
+    override val state = with(store) { dao.watchCursor().recoverReads() }
+        .map { it.timer() }.distinctUntilChanged().flatMapLatest { it.untilExpiry(store.clock) }
+
     override suspend fun adjust(seconds: Int) = store.guardedTransaction(StorageAction.TIMER, Unit) {
         val cursor = store.dao.cursor() ?: return@guardedTransaction
         val now = store.clock.instant()

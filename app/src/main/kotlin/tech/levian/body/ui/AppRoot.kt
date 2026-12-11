@@ -91,7 +91,6 @@ private fun AppRootContent(
     val gate by dependencies.health.gate.collectAsState(initial = null)
     val screening by dependencies.health.screening.collectAsState(initial = HealthScreening(HealthAnswers()))
     val active by dependencies.session.active.collectAsState(initial = null)
-    val timerState by dependencies.timer.state.collectAsState(initial = TimerState.Idle)
     val nextPreview by dependencies.plan.next.collectAsState(initial = null)
     val equipment by dependencies.equipment.equipment.collectAsState(initial = emptyList())
     val onboarding by dependencies.onboarding.state.collectAsState(initial = null)
@@ -220,7 +219,7 @@ private fun AppRootContent(
                             screening = screening,
                             onboarding = currentOnboarding,
                             activeSession = active,
-                            timerState = timerState,
+                            timerState = active?.timer ?: TimerState.Idle,
                             preview = nextPreview,
                             historyCount = historySessions.size,
                             nowProvider = nowProvider,
@@ -382,7 +381,7 @@ private fun AppRootContent(
                             ActiveSessionScreen(
                                 dependencies = dependencies,
                                 active = session,
-                                timerState = timerState,
+                                timerState = session.timer,
                                 equipment = equipment,
                                 dumbbellMode = dumbbellMode,
                                 nowProvider = nowProvider,

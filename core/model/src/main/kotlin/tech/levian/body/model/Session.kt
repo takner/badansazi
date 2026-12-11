@@ -49,6 +49,8 @@ data class ActiveSession(
     /** Pain stops logging here until swap or skipSlot resolves this position. */
     val awaitingPainDecision: Boolean,
     val resumeConfirmationRequired: Boolean = false,
+    /** From the same committed cursor as position and undoPosition. */
+    val timer: TimerState = TimerState.Idle,
 ) {
     val doneWorkSets get() = records.count { !it.position.isWarmup && it.status == SetStatus.DONE }
     val plannedWorkSets get() = preview.slots.sumOf { it.plannedSets }
