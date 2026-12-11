@@ -9,6 +9,9 @@ interface FoodRepository {
     val today: Flow<FoodDay?>
     val catalog: Flow<List<FoodItem>>
     suspend fun save(profile: FoodProfile): SaveResult
+    /** Explicit times for this date only. Null training is a rest day. A third meal requires a third time. */
+    suspend fun setDayTimes(date: LocalDate, meals: List<java.time.LocalTime>, trainingTime: java.time.LocalTime?): SaveResult =
+        SaveResult.UNAVAILABLE
     suspend fun choose(choice: DayChoice, date: LocalDate): SaveResult
     suspend fun replace(meal: Int, dishId: String, date: LocalDate): SaveResult
     fun log(from: LocalDate): Flow<List<MealLog>>

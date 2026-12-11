@@ -59,16 +59,36 @@ class SessionRecoveryTest {
         return at
     }
 
-    @Test fun homeRollsOverOnSaturdayWithNoDatabaseWrite() = runBlocking {
-        gym.finish()
+    private fun reopenAt(start: Instant): java.util.concurrent.atomic.AtomicReference<Instant> {
         db.close()
-        val beforeMidnight = Instant.parse("2026-01-09T23:59:59.800Z")
-        val current = java.util.concurrent.atomic.AtomicReference(beforeMidnight)
+        val current = java.util.concurrent.atomic.AtomicReference(start)
         open(object : Clock() {
             override fun instant() = current.get()
             override fun getZone() = ZoneOffset.UTC
             override fun withZone(zone: ZoneId) = fixed(instant(), zone)
         })
+        return current
+    }
+
+    @Test fun homeObservesLastNightsGraceDeadlineWithoutADatabaseWrite() = runBlocking {
+        gym.finish()
+        gym.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.MONDAY), LocalTime.of(22, 30), true))
+        val deadline = Instant.parse("2026-01-06T01:30:00Z")
+        val current = reopenAt(deadline.minusMillis(200))
+        val misses = mutableListOf<LocalDate?>()
+        withTimeout(5000) {
+            gym.next.take(2).collect {
+                misses += requireNotNull(it).missedTrainingDate
+                current.set(deadline)
+            }
+        }
+        assertEquals(listOf(null, LocalDate.parse("2026-01-05")), misses)
+    }
+
+    @Test fun homeRollsOverOnSaturdayWithNoDatabaseWrite() = runBlocking {
+        gym.finish()
+        val beforeMidnight = Instant.parse("2026-01-09T23:59:59.800Z")
+        val current = reopenAt(beforeMidnight)
         val weeks = mutableListOf<MissedWeek>()
         withTimeout(5000) {
             gym.next.take(2).collect {
@@ -76,7 +96,7 @@ class SessionRecoveryTest {
                 current.set(beforeMidnight.plusSeconds(1))
             }
         }
-        assertEquals(listOf(0, 6), weeks.map { it.daysUntilFriday })
+        assertEquals(listOf(1, 7), weeks.map { it.daysUntilFriday })
         assertEquals(listOf(7L, 8L), weeks.map { it.daysSinceSession })
         assertEquals(weeks.first().remainingSets, weeks.last().remainingSets)
     }
@@ -107,7 +127,7 @@ class SessionRecoveryTest {
         val thursday = gym.next.first()!!
         val week = requireNotNull(thursday.missedWeek)
         assertEquals(monday.plusDays(2), thursday.missedTrainingDate)
-        assertEquals(1, week.daysUntilFriday)
+        assertEquals(2, week.daysUntilFriday)
         assertEquals(2L, week.daysSinceSession)
         // The one working set counts for its recorded muscle; warmups and skips earn no sets.
         val data = TrainingData.load(context.assets)

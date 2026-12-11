@@ -50,3 +50,9 @@ val checkRoomMigrations = tasks.register("checkRoomMigrations") {
     }
 }
 tasks.named("preBuild").configure { dependsOn(checkRoomMigrations) }
+
+val checkFoodCatalog = tasks.register<Exec>("checkFoodCatalog") {
+    inputs.files("src/main/assets/foods.json", rootProject.fileTree("tools/food"))
+    commandLine("python3", rootProject.file("tools/food/check.py"))
+}
+tasks.named("preBuild").configure { dependsOn(checkFoodCatalog) }

@@ -916,7 +916,7 @@
     <string name="home_week_no_sets_left">از ست‌های برنامهٔ این هفته چیزی باقی نمانده است.</string>
     <string name="home_muscle_sets">%1$s %2$s ست</string>
     <string name="home_days_since_session">از آخرین جلسه‌ات %1$s روز گذشته است.</string>
-    <string name="home_week_remaining">تا جمعه %1$s روز و %2$s جلسه مانده است.</string>
+    <string name="home_week_remaining">با امروز %1$s روز تا پایان جمعه فرصت داری. %2$s جلسه مانده است.</string>
     <string name="photo_comparison_reminder">یادآور مقایسهٔ عکس‌ها</string>
     <string name="restore_without_photos">این پشتیبان عکس ندارد. با بازیابی، عکس‌های پیشرفت فعلی از برنامه پاک می‌شوند.</string>
     <string name="backup_without_photos">این پشتیبان شامل عکس‌های پیشرفت نیست.</string>

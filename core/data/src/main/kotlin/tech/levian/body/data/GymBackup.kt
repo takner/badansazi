@@ -32,7 +32,7 @@ internal class SafFiles(private val context: Context) : BackupFiles {
 internal class GymBackup(private val context: Context, private val store: GymStore, private val versionCode: Int,
     private val files: BackupFiles, private val replace: suspend (GymDatabase) -> Unit) : BackupService {
     override val reminderDue = store.observe("Workout", "BackupLog") {
-        store.dao.closedCount() - (store.dao.backupLog()?.sessionCountAtBackup ?: 0) >= 7
+        store.dao.closedCount() - (store.dao.backupLog()?.sessionCountAtBackup ?: 0) >= tech.levian.body.engine.EngineConfig.backupSessionInterval
     }
 
     private var inspected: Pair<String, String>? = null

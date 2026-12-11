@@ -13,7 +13,8 @@ internal val versionOneTables = listOf("ProfileRow", "ScreeningRow", "AnswerRow"
     "ExercisePain", "Workout", "ActiveCursor", "LogReceipt", "SetLog", "PainRow")
 internal val versionTwoTables = versionOneTables + listOf("BackupLog", "Photo", "PhotoPart")
 internal val versionFourTables = versionTwoTables + "DeloadResponse"
-internal val backupTables = versionFourTables + listOf("GoalRow", "ProgressSettings", "MeasureRow", "PhotoThumb")
+internal val versionFiveTables = versionFourTables + listOf("GoalRow", "ProgressSettings", "MeasureRow", "PhotoThumb")
+internal val backupTables = versionFiveTables + listOf("PastSchedule", "FoodSettings", "FoodEdit", "MealEntry", "PauseRow", "ReminderRow", "MoveRow", "ReminderSent")
 internal const val photoPartSize = 64 * 1024
 
 private data class Column(val name: String, val type: String, val nullable: Boolean)

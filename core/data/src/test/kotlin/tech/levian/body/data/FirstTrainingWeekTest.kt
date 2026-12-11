@@ -67,7 +67,7 @@ class FirstTrainingWeekTest {
                 val preview = requireNotNull(home.next.first())
                 assertEquals(case, saturday.plusDays(2), preview.missedTrainingDate)
                 assertEquals(case, SessionType.LOWER_A, preview.type)
-                assertEquals(case, MissedWeek(expectedDebt, 3, 3, 3), preview.missedWeek)
+                assertEquals(case, MissedWeek(expectedDebt, 4, 3, 3), preview.missedWeek)
             }
         } finally {
             db.close()

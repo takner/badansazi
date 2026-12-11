@@ -8,6 +8,7 @@ import tech.levian.body.platform.RestFeedback
 import tech.levian.body.platform.update.AndroidUpdates
 
 open class GymApplication : Application() {
+    internal val trainingReminders by lazy { tech.levian.body.platform.TrainingReminders(this) }
     internal val restFeedback by lazy { RestFeedback(this) }
     internal val restDelivery by lazy { RestDelivery(this, { dependencies.await().timer }, restFeedback::play) }
     internal val updates by lazy { AndroidUpdates(this) }

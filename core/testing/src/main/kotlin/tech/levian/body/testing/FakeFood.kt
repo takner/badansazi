@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tech.levian.body.contract.FoodRepository
 import tech.levian.body.model.*
+import tech.levian.body.engine.isValid
 
 internal class FakeFood(private val store: FakeStore, scenario: FakeScenario) : FoodRepository {
     private val writes = Mutex()
@@ -41,6 +42,15 @@ internal class FakeFood(private val store: FakeStore, scenario: FakeScenario) : 
 
     private fun dayEdits(day: LocalDate) = if (day != date) null else edits.value?.takeIf { it.date == day }
         ?: profile.value?.let { DayEdits(day, it, false, emptyMap()) }
+
+    override suspend fun setDayTimes(date: LocalDate, meals: List<java.time.LocalTime>, trainingTime: java.time.LocalTime?) =
+        writes.withLock {
+            val current = dayEdits(date) ?: return@withLock SaveResult.NOT_FOUND
+            val profile = current.profile.copy(meals = meals, trainingTime = trainingTime)
+            if (!profile.isValid()) return@withLock SaveResult.INVALID_INPUT
+            edits.value = current.copy(profile = profile, choiceMade = false, dishes = current.dishes.filterKeys { it in meals.indices })
+            SaveResult.SAVED
+        }
 
     override suspend fun choose(choice: DayChoice, date: LocalDate): SaveResult = writes.withLock {
         val current = dayEdits(date) ?: return@withLock SaveResult.NOT_FOUND

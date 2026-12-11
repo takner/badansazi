@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(TimeText::class)
+
 package tech.levian.body.model
 
 import java.time.LocalDate
@@ -14,6 +16,7 @@ data class WeekStatus(val done: Int, val required: Int, val daysLeft: Int, val s
     val reasons: List<WeekReason>, val pendingSession: SessionType?, val movedTo: LocalDate?, val asOf: LocalDate)
 
 enum class ReminderKind { TRAINING_DAY, MISSED, WEEK_AT_RISK, PHOTO, BACKUP }
+@kotlinx.serialization.Serializable
 data class ReminderSettings(
     val enabled: Set<ReminderKind> = emptySet(), val trainingTime: LocalTime? = null,
     val quietStart: LocalTime = LocalTime.of(22, 0), val quietEnd: LocalTime = LocalTime.of(8, 0),

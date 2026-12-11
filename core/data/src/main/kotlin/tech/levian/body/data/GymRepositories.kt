@@ -9,7 +9,7 @@ import tech.levian.body.contract.*
 import tech.levian.body.engine.*
 import tech.levian.body.model.*
 
-internal class GymRepositories(private val store: GymStore) : OnboardingRepository, HealthRepository,
+internal class GymRepositories(private val store: GymStore, permissionCheck: () -> Boolean? = { null }) : OnboardingRepository, HealthRepository,
     EquipmentRepository, PlanRepository, SessionController by RoomSessions(store), HistoryRepository {
     constructor(db: GymDatabase, data: TrainingData, clock: Clock) : this(GymStore(db, data, clock))
     private val dao = store.dao
@@ -38,7 +38,7 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
                 is OnboardingAnswer.Schedule -> {
                     val previous = profile.schedule?.unpack<OnboardingAnswer.Schedule>()
                     if (step.copy(effectiveFrom = null) != previous?.copy(effectiveFrom = null)) {
-                        dao.put(profile.copy(schedule = step.copy(effectiveFrom = LocalDate.now(store.clock)).pack()))
+                        store.saveSchedule(profile, step)
                     }
                 }
             }
@@ -109,7 +109,7 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     private fun defaultVariant() = defaultVariant(store.profile().profile?.unpack<OnboardingAnswer.Profile>()?.durationMinutes
         ?: EngineConfig.fullMinutes.first)
     override val next = store.observe("ProfileRow", "ScreeningRow", "EquipmentRow", "Workout", "ExercisePain", "DeloadResponse", "ProgressSettings",
-        "SetLog", "ActiveCursor", daily = true, scheduleDeadline = true) {
+        "SetLog", "ActiveCursor", "PauseRow", "MoveRow", "AnswerRow", "LimitRow", daily = true, scheduleDeadline = true) {
         store.homePreview(defaultVariant())
     }
     override suspend fun answerDeload(offer: DeloadOffer, accept: Boolean) = store.guardedTransaction(StorageAction.PLAN, false) {
@@ -140,17 +140,23 @@ internal class GymRepositories(private val store: GymStore) : OnboardingReposito
     override fun exercise(id: String) = with(store) { dao.exerciseLogs(id).map { rows -> rows.map(SetLog::record) }.recoverReads() }
 
     val storageFailures get() = store.storageFailures
+    private val week = RoomWeek(store, permissionCheck)
     private val goals = RoomGoals(store)
     private val photos = RoomPhotos(store)
     fun container(backup: BackupService) = AppContainer(this, this, this, this, this, timer, this, catalog, backup, PendingUpdates,
-        goals = goals, photos = photos, focus = goals, food = PendingFood, streak = PendingStreak,
-        reminders = PendingReminders, storageFailures = storageFailures)
+        goals = goals, photos = photos, focus = goals, food = RoomFood(store), streak = week,
+        reminders = week, storageFailures = storageFailures)
 }
 
-suspend fun openGym(context: Context, clock: Clock = Clock.systemDefaultZone()): AppContainer =
+suspend fun openGym(context: Context, clock: Clock = DeviceClock): AppContainer =
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         GymBackup.clearAbandonedStaging(context)
-        val repositories = GymRepositories(GymDatabase.open(context), TrainingData.load(context.assets), clock)
+        val repositories = GymRepositories(GymStore(GymDatabase.open(context), TrainingData.load(context.assets), clock)) {
+            val manager = context.getSystemService(android.app.NotificationManager::class.java)
+            (android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED) && manager.areNotificationsEnabled() &&
+                manager.getNotificationChannel("training_reminders")?.importance != android.app.NotificationManager.IMPORTANCE_NONE
+        }
         repositories.initializeGear(context)
         @Suppress("DEPRECATION")
         val versionCode = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
@@ -160,4 +166,10 @@ suspend fun openGym(context: Context, clock: Clock = Clock.systemDefaultZone()):
 private object PendingUpdates : UpdateService {
     override suspend fun check() = UpdateCheck.Failed(UpdateFailure.UNAVAILABLE)
     override suspend fun download(info: UpdateInfo) = DownloadResult.Failed(UpdateFailure.UNAVAILABLE)
+}
+
+private object DeviceClock : Clock() {
+    override fun instant(): Instant = Instant.now()
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+    override fun withZone(zone: ZoneId): Clock = Clock.system(zone)
 }

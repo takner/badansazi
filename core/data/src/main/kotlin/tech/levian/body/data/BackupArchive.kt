@@ -82,6 +82,7 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
             1 -> versionOneTables
             2, 3 -> versionTwoTables
             4 -> versionFourTables
+            5 -> versionFiveTables
             else -> backupTables
         }
         val counts = storage.decodeFromJsonElement<Map<String, Int>>(manifest.getValue("recordCounts"))

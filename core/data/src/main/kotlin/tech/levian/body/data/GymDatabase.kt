@@ -73,11 +73,15 @@ internal data class PainRow(
     childColumns = ["afterSessionId"], onDelete = ForeignKey.CASCADE)])
 internal data class DeloadResponse(@PrimaryKey val afterSessionId: Long, val cause: DeloadCause, val accepted: Boolean)
 
+internal data class VisitRow(val endedAt: String, val status: SessionStatus)
+
 @Dao
 internal interface GymDao {
     @Insert fun insert(row: DeloadResponse)
     @Query("SELECT * FROM DeloadResponse ORDER BY afterSessionId DESC LIMIT 1") fun latestDeloadResponse(): DeloadResponse?
     @Query("SELECT * FROM Workout WHERE status='COMPLETED' ORDER BY id DESC") fun completed(): List<Workout>
+    @Query("SELECT EXISTS(SELECT 1 FROM Workout WHERE julianday(endedAt)>=julianday(:start) AND julianday(endedAt)<julianday(:end))")
+    fun trainedBetween(start: String, end: String): Boolean
     @Query("SELECT COUNT(*) FROM Workout WHERE endedAt IS NOT NULL") fun closedCount(): Int
     @Query("SELECT * FROM BackupLog WHERE id=1") fun backupLog(): BackupLog?
     @Upsert fun put(log: BackupLog)
@@ -98,6 +102,7 @@ internal interface GymDao {
     @Insert fun insert(row: Workout): Long
     @Update fun update(row: Workout)
     @Query("SELECT * FROM Workout WHERE id=:id") fun workout(id: Long): Workout
+    @Query("SELECT endedAt,status FROM Workout WHERE endedAt IS NOT NULL ORDER BY id") fun visits(): List<VisitRow>
     @Query("SELECT * FROM Workout WHERE endedAt IS NOT NULL ORDER BY id DESC") fun closed(): List<Workout>
     @Query("SELECT endedAt FROM Workout WHERE endedAt IS NOT NULL ORDER BY julianday(endedAt) DESC, id DESC LIMIT 1")
     fun lastClosedAt(): String?
@@ -112,6 +117,7 @@ internal interface GymDao {
     @Query("SELECT EXISTS(SELECT 1 FROM LogReceipt WHERE sessionId=:id AND token=:token)") fun logged(id: Long, token: String): Boolean
     @Insert fun put(row: LogReceipt)
     @Query("DELETE FROM LogReceipt WHERE sessionId=:id AND token=:token") fun forget(id: Long, token: String)
+    @Query("SELECT * FROM SetLog WHERE status='DONE' AND julianday(loggedAt)>=julianday(:since)") fun workingSetsSince(since: String): List<SetLog>
     @Insert fun insert(row: SetLog)
     @Update fun update(row: SetLog)
     @Query("DELETE FROM SetLog WHERE id=:id") fun deleteSet(id: Long)
@@ -132,9 +138,11 @@ internal interface GymDao {
 }
 
 @Database(entities = [ProfileRow::class, ScreeningRow::class, AnswerRow::class, LimitRow::class, EquipmentRow::class, ExercisePain::class,
-    Workout::class, ActiveCursor::class, LogReceipt::class, SetLog::class, PainRow::class, BackupLog::class, Photo::class, PhotoPart::class, PhotoThumb::class, GoalRow::class, MeasureRow::class, ProgressSettings::class, DeloadResponse::class], version = GYM_VERSION, exportSchema = true)
+    Workout::class, ActiveCursor::class, LogReceipt::class, SetLog::class, PainRow::class, BackupLog::class, Photo::class, PhotoPart::class, PhotoThumb::class, GoalRow::class, MeasureRow::class, ProgressSettings::class, DeloadResponse::class,
+    PastSchedule::class, FoodSettings::class, FoodEdit::class, MealEntry::class, PauseRow::class, ReminderRow::class, MoveRow::class, ReminderSent::class], version = GYM_VERSION, exportSchema = true)
 internal abstract class GymDatabase : RoomDatabase() {
     abstract fun progress(): ProgressDao
+    abstract fun days(): DayDao
     abstract fun gym(): GymDao
     companion object {
         fun open(context: Context, name: String = "gym.db") =
@@ -146,6 +154,6 @@ internal abstract class GymDatabase : RoomDatabase() {
                         db.query("PRAGMA journal_mode=TRUNCATE").use { check(it.moveToFirst() && it.getString(0).equals("truncate", true)) }
                         db.query("PRAGMA secure_delete=ON").use { check(it.moveToFirst() && it.getInt(0) == 1) }
                     }
-                }).addMigrations(fromVersionOne, fromVersionTwo, fromVersionThree, fromVersionFour).build()
+                }).addMigrations(fromVersionOne, fromVersionTwo, fromVersionThree, fromVersionFour, fromVersionFive).build()
     }
 }

@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(TimeText::class)
+
 package tech.levian.body.model
 
 import java.time.LocalDate
@@ -9,6 +11,7 @@ enum class DayShape { INSIDE_WINDOW, FASTED, AFTER_WINDOW, REST_DAY }
 
 /** Owner inputs. Meal indices are zero-based. Null availability means unrestricted, empty means none.
  * shakeMeal selects one serving with that meal. A missing product label never implies zero grams. */
+@kotlinx.serialization.Serializable
 data class FoodProfile(
     val windowStart: LocalTime, val windowEnd: LocalTime, val meals: List<LocalTime>,
     val trainingTime: LocalTime?, val allergens: Set<Allergen>, val dislikes: Set<String>,
