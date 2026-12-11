@@ -95,7 +95,7 @@ Do not add server or Traefik configuration.
 | D2 | Goal report, measurements, photo storage, muscle focus in the plan | GOL, PHO, PLN-06, 9.5, 9.8 | D1 | done |
 | E1 | Texts and choices for suggestions, goal screens, measurements | PRG, GOL | D1 | done |
 | E2 | Camera with ghost overlay, gallery, comparison, focus choice | PHO | D1 | done |
-| L3 | Upgrade test from 0.1 and signed release 0.2 | UPD-04 | D2, E1, E2 | doing |
+| L3 | Upgrade test from 0.1 and signed release 0.2 | UPD-04 | D2, E1, E2 | done |
 
 Version 0.1 was delivered to the owner on 2026-12-11 (tag `v0.1`, database schema 3). From now on
 every release must install over it without losing data. The owner chose photos and goals as the
