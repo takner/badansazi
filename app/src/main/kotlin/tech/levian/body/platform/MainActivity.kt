@@ -2,10 +2,18 @@ package tech.levian.body.platform
 
 import android.os.Bundle
 import android.content.Intent
+import android.view.View
 import androidx.compose.runtime.mutableStateOf
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.Modifier
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,11 +74,20 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState != null) readEntry(savedInstanceState)
         else if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) readEntry(intent.extras)
         enableEdgeToEdge()
+        // Constrain the host itself so scrolling controls and their touch targets end above system navigation.
+        val host = findViewById<View>(android.R.id.content)
+        ViewCompat.setOnApplyWindowInsetsListener(host) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
         setContent {
-            FoundationHost { dependencies ->
-                AppRoot(dependencies, entry = pendingEntry.value, onEntryConsumed = { consumed ->
-                    if (pendingEntry.value === consumed) pendingEntry.value = null
-                })
+            Box(Modifier.consumeWindowInsets(WindowInsets.navigationBars)) {
+                FoundationHost { dependencies ->
+                    AppRoot(dependencies, entry = pendingEntry.value, onEntryConsumed = { consumed ->
+                        if (pendingEntry.value === consumed) pendingEntry.value = null
+                    })
+                }
             }
         }
     }

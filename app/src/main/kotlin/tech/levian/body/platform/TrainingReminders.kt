@@ -59,6 +59,8 @@ internal class TrainingReminders(private val app: GymApplication,
         val gym = dependencies()
         val delivery = gym.reminders as ReminderDelivery
         delivery.refreshPermission()
+        if (intent.action == Intent.ACTION_TIME_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED)
+            delivery.clockChanged()
         if (intent.action == MOVE) {
             val date = intent.localDate("date")
             val target = intent.localDate("move")

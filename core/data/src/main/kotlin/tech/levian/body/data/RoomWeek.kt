@@ -13,6 +13,7 @@ data class ReminderSchedule(val settings: ReminderSettings, val suppressed: Bool
 interface ReminderDelivery {
     val scheduleChanges: Flow<ReminderSchedule>
     fun refreshPermission()
+    fun clockChanged()
     suspend fun claim(missedOnly: Boolean = false): ReminderMessage?
     suspend fun schedule(): ReminderSchedule
     suspend fun act(date: LocalDate, completed: Int, kind: ReminderKind, expectedMovedTo: LocalDate?, moveTo: LocalDate?): Boolean
@@ -41,6 +42,7 @@ internal class RoomWeek(private val store: GymStore, private val permissionCheck
     override val settings = store.observe("ReminderRow", read = ::preferences)
     override val permission = MutableStateFlow(permissionCheck())
     override fun refreshPermission() { permission.value = permissionCheck() }
+    override fun clockChanged() = store.clockChanged()
     override suspend fun save(settings: ReminderSettings) = store.saveProgress {
         dao.put(ReminderRow(settings = settings.pack()))
         SaveResult.SAVED

@@ -31,6 +31,9 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     private val failures = MutableSharedFlow<StorageAction>(extraBufferCapacity = 16,
         onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     val storageFailures = failures.asSharedFlow()
+    private val clockRevision = MutableStateFlow(0L)
+
+    fun clockChanged() = clockRevision.update { it + 1 }
 
     suspend fun <T> action(kind: StorageAction, fallback: T, block: suspend () -> T): T = try {
         block()
@@ -52,7 +55,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun <T> observe(vararg tables: String, daily: Boolean = false, scheduleDeadline: Boolean = false, read: () -> T): Flow<T> {
         val changes = db.invalidationTracker.createFlow(*tables)
-        val snapshots = if (daily) changes.flatMapLatest {
+        val snapshots = if (daily) changes.combine(clockRevision) { _, _ -> Unit }.flatMapLatest {
             flow {
                 while (true) {
                     val now = clock.instant().atZone(clock.zone)

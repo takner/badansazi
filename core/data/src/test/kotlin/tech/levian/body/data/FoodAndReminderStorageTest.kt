@@ -5,6 +5,9 @@ import androidx.room.Room
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -36,6 +39,26 @@ class FoodAndReminderStorageTest {
         gym.save(OnboardingAnswer.Schedule(days,training,true))
     }
     @After fun close() = db.close()
+
+    @Test fun openWeekRefreshesWhenTheDeviceClockChanges() = runBlocking {
+        setup()
+        val instant = java.util.concurrent.atomic.AtomicReference(clock.instant())
+        val deviceClock = object : Clock() {
+            override fun instant() = instant.get()
+            override fun getZone() = clock.zone
+            override fun withZone(zone: ZoneId) = Clock.fixed(instant(), zone)
+        }
+        val week = reminders(deviceClock)
+        val days = withTimeout(5_000) {
+            week.week.onEach { status ->
+                if (status?.asOf == monday) {
+                    instant.set(clock.instant().plus(Duration.ofDays(1)))
+                    week.clockChanged()
+                }
+            }.take(2).toList().map { it?.asOf }
+        }
+        assertEquals(listOf(monday, monday.plusDays(1)), days)
+    }
 
     @Test fun dayEditsExpireAndReferralLeavesPlainMealLogsAccessible() = runBlocking {
         setup()
