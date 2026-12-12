@@ -15,7 +15,7 @@ interface ReminderDelivery {
     fun refreshPermission()
     suspend fun claim(missedOnly: Boolean = false): ReminderMessage?
     suspend fun schedule(): ReminderSchedule
-    suspend fun act(date: LocalDate, completed: Int, kind: ReminderKind, moveTo: LocalDate?): Boolean
+    suspend fun act(date: LocalDate, completed: Int, kind: ReminderKind, expectedMovedTo: LocalDate?, moveTo: LocalDate?): Boolean
 }
 
 internal class RoomWeek(private val store: GymStore, private val permissionCheck: () -> Boolean?) :
@@ -60,10 +60,11 @@ internal class RoomWeek(private val store: GymStore, private val permissionCheck
         periods().none { today in it.period.firstDay..it.period.lastDay } &&
         store.data.healthRules.assess(store.screening()).gate == TrainingGate.Open
 
-    override suspend fun act(date: LocalDate, completed: Int, kind: ReminderKind, moveTo: LocalDate?): Boolean =
+    override suspend fun act(date: LocalDate, completed: Int, kind: ReminderKind, expectedMovedTo: LocalDate?, moveTo: LocalDate?): Boolean =
         store.db.withTransaction {
             val status = store.week()?.status ?: return@withTransaction false
-            if (status.asOf != date || status.done != completed || status.pendingSession == null || !allowed(date) ||
+            if (status.asOf != date || status.done != completed || status.movedTo != expectedMovedTo ||
+                status.pendingSession == null || !allowed(date) ||
                 kind !in preferences().enabled || dao.sent(date.toString()).none { it.date == date.toString() && it.receipt().kind == kind })
                 return@withTransaction false
             if (moveTo == null) RoomSessions(store).start(SessionVariant.SHORT, emptyMap()) is StartResult.Started

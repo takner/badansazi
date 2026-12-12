@@ -97,6 +97,8 @@ class TrainingReminderTest {
             assertNotEquals(ShadowAlarmManager.WINDOW_EXACT,alarms.scheduledAlarms.single().windowLengthMs)
         }
         val notification = notifications.activeNotifications.single().notification
+        assertTrue(notification.flags and Notification.FLAG_LOCAL_ONLY != 0)
+        assertTrue(notification.publicVersion.flags and Notification.FLAG_LOCAL_ONLY != 0)
         assertEquals(Notification.VISIBILITY_PRIVATE,notification.visibility)
         assertEquals(app.getString(R.string.gym_reminder_public),notification.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertTrue(notification.publicVersion.actions.isNullOrEmpty())

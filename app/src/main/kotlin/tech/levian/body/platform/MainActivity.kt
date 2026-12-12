@@ -62,7 +62,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         (application as GymApplication).trainingReminders.observe(lifecycleScope)
         if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        readEntry(savedInstanceState ?: intent.extras)
+        // Recents may relaunch the original notification intent without a saved bundle.
+        if (savedInstanceState != null) readEntry(savedInstanceState)
+        else if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) readEntry(intent.extras)
         enableEdgeToEdge()
         setContent {
             FoundationHost { dependencies ->

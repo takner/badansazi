@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
@@ -760,6 +761,13 @@ class RealReminderEntryEndToEndTest {
         compose.waitUntil(5000) { manager.activeNotifications.isEmpty() }
 
         val moved = missAt("2026-12-15T19:00:00Z")
+        // A delayed tap from the original notice must neither move today's workout nor dismiss its notice.
+        assertNotEquals(first.actions.last().actionIntent, moved.actions.last().actionIntent)
+        first.actions.last().actionIntent.send()
+        val staleMove = Shadows.shadowOf(app).broadcastIntents.last { it.action == move.action }
+        runBlocking { app.trainingReminders.receive(staleMove) }
+        assertEquals(LocalDate.parse("2026-12-15"), runBlocking { gym.streak.week.first()?.movedTo })
+        assertEquals(1, manager.activeNotifications.size)
         moved.actions.first().actionIntent.send()
         val shortIntent = Shadows.shadowOf(app).nextStartedActivity
         assertEquals(ShortWorkoutActivity::class.java.name, shortIntent.component!!.className)
@@ -796,5 +804,10 @@ class RealReminderEntryEndToEndTest {
         reopened.newIntent(route(AppRoutes.BACKUP))
         waitFor("backup_screen")
         reopened.pause().stop().destroy()
+        val history = route(AppRoutes.PHOTOS).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        val recents = Robolectric.buildActivity(MainActivity::class.java, history).setup()
+        waitFor("home_screen")
+        compose.onNodeWithTag("photo_gallery_screen").assertDoesNotExist()
+        recents.pause().stop().destroy()
     }
 }
