@@ -14,20 +14,13 @@ The owner's weekly Claude limit is nearly used up. The workers run on their own 
 
 ## Where things stand
 
-- The owner has **0.2** (tag `v0.2`, schema 5). `main` has F1 and F2 for 0.3 (schema 6, versionCode 3).
-- Screens G1 and G2 are finished on `antigravity/g1-g2-food-week` (pushed, merged with main at 535b620), reviewed only as screenshots with sample data.
-- The integration task was **interrupted half-way**. It is in `~/Projects/badansazi-codex` on `codex/v03-integration`: uncommitted changes in about 22 files, some tests failing. Task text: `~/.cache/badansazi/v03-integration-task.md`. Codex session to resume: `01a26415-0236-77e1-b7bb-f5e50c3ad536`.
+- **0.3 is built** (tag `v0.3`, schema 6, versionCode 3), signed with the permanent key (same certificate as 0.2). APK and `version.json`: `/run/media/kian/Archive/badansazi-releases/0.3/`.
+- Codex review and emulator acceptance passed on 2026-12-12 (updates from 0.1 and 0.2, both old backups, dairy filter, reminders incl. reboot, dark + 130%, no crash). Not tested: the owner's real phone, which must not be touched by workers.
 
-## Next steps for 0.3
+## Next steps
 
-1. Resume that Codex session: finish, all checks green, commit.
-2. In the same or a fresh Codex run, test the signed release build on the emulator:
-   - update from 0.1 and from 0.2, also in the middle of a session; every set, goal and photo stays; old backups restore;
-   - food with a dairy allergy: no dairy in meals, alternatives or ingredients; training at 18:00 and 09:00; fasted and late training; referral state shows no number;
-   - reminders with the clock moved: usual time 18:00 and 20:00, the missed reminder arrives once (evening or next morning), both actions work, nothing comes after training, in a pause or in quiet hours, and after a reboot it still works;
-   - dark theme, 130% font, no button under the system bar, no crash in `adb logcat -b crash`.
-3. Lead: merge, build with the permanent key, send the APK, tag `v0.3`, update TASKS.
-4. Make a printable Persian sheet for the dietitian from `tools/food/review-sheet/dishes.md` (task L5).
+1. The owner installs `body-3.apk` over 0.2 and tries it in the gym.
+2. L5: printable Persian sheet for the dietitian from `tools/food/review-sheet/dishes.md`.
 
 Later: the download site and deployment on `body.levian.tech` (B6, L1), and the specialist's health review (L0), which is still needed before serious training.
 

@@ -100,7 +100,7 @@ Do not add server or Traefik configuration.
 | F2 | `foods.json` with sources, food rules, streak, pauses, reminders | NUT, STK, NTF, 9.9, 9.10 | F1 | done |
 | G1 | Food setup, today's meals, choices, meal log | NUT | F1 | review |
 | G2 | Streak on home, pauses, reminder settings, moving a session | STK, NTF | F1 | review |
-| L4 | Update test from 0.1 and 0.2, signed release 0.3 | UPD-04 | F2, G1, G2 | todo |
+| L4 | Update test from 0.1 and 0.2, signed release 0.3 | UPD-04 | F2, G1, G2 | done |
 | L5 | A dietitian reviews dishes, portions and referral texts | NUT-06 | F2 | todo |
 
 Version 0.1 was delivered to the owner on 2026-12-11 (tag `v0.1`, database schema 3). From now on
