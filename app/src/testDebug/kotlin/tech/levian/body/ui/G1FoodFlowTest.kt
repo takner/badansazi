@@ -1,5 +1,7 @@
 package tech.levian.body.ui
 
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import java.time.Clock
 import java.time.Instant
@@ -217,6 +219,11 @@ class G1FoodFlowTest {
         compose.onNodeWithTag("food_timing_choices_card").assertDoesNotExist()
         compose.onNodeWithTag("food_meal_dish_name_0").performScrollTo().assertExists()
 
+        compose.onAllNodes(SemanticsMatcher("contains displayed digits") { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                .any { label -> label.text.any(Char::isDigit) }
+        }, useUnmergedTree = true).assertCountEquals(0)
+
         // Log a short note in referral mode
         compose.onNodeWithTag("food_log_add_custom_button").performScrollTo().performClick()
         compose.onNodeWithTag("food_log_sheet_note_input").performTextInput("عدس‌پلو ساده")
@@ -226,6 +233,14 @@ class G1FoodFlowTest {
         val logs = runBlocking { app.food.log(LocalDate.of(2026, 12, 15)).first() }
         assertEquals(1, logs.size)
         assertEquals("عدس‌پلو ساده", logs.first().noteFa)
+
+        compose.onNodeWithTag("food_today_edit_setup").performClick()
+        compose.onNodeWithTag("food_training_time_value").assertDoesNotExist()
+        compose.onNodeWithTag("food_target_toggle").assertDoesNotExist()
+        compose.onNodeWithTag("food_setup_next_button").assertDoesNotExist()
+        compose.onNodeWithTag("food_allergen_DAIRY").performScrollTo().performClick()
+        compose.onNodeWithTag("food_setup_save_button").performClick()
+        compose.onNodeWithTag("food_referral_card").assertExists()
     }
 
     @Test

@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import tech.levian.body.R
 import tech.levian.body.contract.AppContainer
 import tech.levian.body.contract.StorageAction
+import tech.levian.body.engine.foodReferral
 import tech.levian.body.model.*
 import tech.levian.body.ui.backup.BackupScreen
 import tech.levian.body.ui.exercise.ExerciseDetailScreen
@@ -865,6 +866,7 @@ private fun AppRootContent(
                     AppScreen.FoodSetup -> {
                         FoodSetupScreen(
                             existingProfile = foodProfile,
+                            referral = foodReferral(screening.answers.conditions),
                             catalog = foodCatalog,
                             scheduleTrainingTime = currentOnboarding.schedule?.time,
                             onSaveProfile = { updated -> dependencies.food.save(updated) },

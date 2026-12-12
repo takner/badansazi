@@ -58,11 +58,14 @@ fun FoodSetupScreen(
     onSaved: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    referral: Boolean = false,
 ) {
     val colors = BadansaziThemeTokens.colors
     val scope = rememberCoroutineScope()
 
-    var step by remember { mutableIntStateOf(0) } // 0..2
+    val firstStep = if (referral) 1 else 0
+    val lastStep = if (referral) 1 else 2
+    var step by remember(referral) { mutableIntStateOf(firstStep) }
     var windowStart by remember(existingProfile) {
         mutableStateOf(existingProfile?.windowStart ?: LocalTime.of(12, 0))
     }
@@ -144,6 +147,9 @@ fun FoodSetupScreen(
     }
 
     fun buildAndValidateProfile(): FoodProfile? {
+        if (referral && existingProfile != null) return existingProfile.copy(
+            allergens = allergens, dislikes = dislikes, available = availableIds.takeIf { limitAvailable },
+        )
         if (!validateTiming()) return null
         val parsedShakeGrams = if (hasShake && shakeGramsText.isNotBlank()) {
             parsePositiveIntInput(shakeGramsText) ?: run {
@@ -194,7 +200,7 @@ fun FoodSetupScreen(
             Surface(
                 onClick = {
                     errorRes = null
-                    if (step > 0) step -= 1 else onBack()
+                    if (step > firstStep) step -= 1 else onBack()
                 },
                 modifier = Modifier
                     .heightIn(min = 44.dp)
@@ -205,7 +211,7 @@ fun FoodSetupScreen(
             ) {
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        text = stringResource(if (step > 0) R.string.onb_back else R.string.preview_back),
+                        text = stringResource(if (step > firstStep) R.string.onb_back else R.string.preview_back),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.ink,
                     )
@@ -217,7 +223,7 @@ fun FoodSetupScreen(
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.ink,
                 )
-                Text(
+                if (!referral) Text(
                     text = stringResource(
                         R.string.food_setup_step_counter,
                         formatPersianInt(step + 1),
@@ -230,7 +236,7 @@ fun FoodSetupScreen(
         }
 
         // Progress bar
-        Box(Modifier.fillMaxWidth().height(3.dp).background(colors.border)) {
+        if (!referral) Box(Modifier.fillMaxWidth().height(3.dp).background(colors.border)) {
             Box(
                 Modifier
                     .fillMaxWidth((step + 1) / 3f)
@@ -391,7 +397,7 @@ fun FoodSetupScreen(
                         color = colors.ink,
                     )
                     Text(
-                        text = stringResource(R.string.food_setup_step2_desc),
+                        text = stringResource(if (referral) R.string.food_referral_body else R.string.food_setup_step2_desc),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.inkMuted,
                     )
@@ -617,7 +623,7 @@ fun FoodSetupScreen(
                 .imePadding()
                 .padding(14.dp),
         ) {
-            if (step < 2) {
+            if (step < lastStep) {
                 BadansaziPrimaryButton(
                     text = stringResource(R.string.onb_next),
                     onClick = {

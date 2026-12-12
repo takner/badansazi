@@ -71,7 +71,7 @@ fun FoodTodayScreen(
     val colors = BadansaziThemeTokens.colors
     val scope = rememberCoroutineScope()
 
-    var sourceSheetDish by remember { mutableStateOf<Dish?>(null) }
+    var sourceSheetDish by remember(day) { mutableStateOf<Dish?>(null) }
     var logSheetDraft by remember { mutableStateOf<LogSheetDraft?>(null) }
     var feedbackBannerRes by remember { mutableStateOf<Int?>(null) }
     var errorRes by remember { mutableStateOf<Int?>(null) }
@@ -120,7 +120,7 @@ fun FoodTodayScreen(
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.ink,
                     )
-                    Text(
+                    if (day?.referral == false) Text(
                         text = formatJalaliDate(effectiveDate),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.inkMuted,
@@ -726,20 +726,20 @@ private fun MealPlanCard(
             // Ingredients with approximate amounts
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = stringResource(R.string.food_meal_ingredients_title),
+                    text = stringResource(if (referral) R.string.food_meal_ingredients_only else R.string.food_meal_ingredients_title),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.inkMuted,
                 )
                 dish.portions.forEach { portion ->
-                    val line = if (!referral && portion.grams != null) {
-                        stringResource(
+                    val line = when {
+                        referral -> portion.food.nameFa
+                        portion.grams != null -> stringResource(
                             R.string.food_meal_portion_grams,
                             portion.food.nameFa,
                             portion.amountFa,
                             formatPersianInt(portion.grams!!),
                         )
-                    } else {
-                        stringResource(R.string.food_meal_portion_plain, portion.food.nameFa, portion.amountFa)
+                        else -> stringResource(R.string.food_meal_portion_plain, portion.food.nameFa, portion.amountFa)
                     }
                     Text(
                         text = "• $line",
