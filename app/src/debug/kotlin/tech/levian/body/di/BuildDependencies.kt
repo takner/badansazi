@@ -18,7 +18,7 @@ internal fun BuildDependencies(real: AppContainer, content: @Composable (AppCont
     var selected by rememberSaveable { mutableStateOf<FakeScenario?>(null) }
     val app = remember(selected, real) { selected?.let { fakeApp(it) } ?: real }
     Box(Modifier.fillMaxSize()) {
-        key(app) { content(app) }
+        key(selected) { content(app) }
         Box(Modifier.align(androidx.compose.ui.Alignment.CenterEnd)) {
             ScenarioMenu { selected = it }
         }

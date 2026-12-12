@@ -190,7 +190,7 @@ class SessionRecoveryTest {
         gym.finish()
         gym.save(OnboardingAnswer.Gym(defaultGear(context, TrainingData.load(context.assets)), DumbbellEntryMode.PER_HAND))
         gym.save(OnboardingAnswer.TrainingStyle(true, false))
-        gym.start(SessionVariant.SHORT, emptyMap())
+        gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true)
         warmup()
         val at = position()
         assertEquals(LogResult.Saved(at), gym.logSet(at, 260_000, 8, SetRating.OK))
@@ -199,7 +199,7 @@ class SessionRecoveryTest {
         gym.finish()
         val ramp = requireNotNull(gym.preview(SessionVariant.SHORT)?.warmup).ramp
         assertEquals(listOf(22_500, 35_000, 47_500), ramp.map { it.loadGrams })
-        gym.start(SessionVariant.SHORT, emptyMap())
+        gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true)
         val station = gym.equipment.first().single { it.type == "barbell" }
         gym.update(station.copy(stepGrams = 10_000))
         assertEquals(20_000, session().target!!.loadGrams)
@@ -388,7 +388,7 @@ class SessionRecoveryTest {
         val gear = gym.equipment.first().filter { it.type in setOf("barbell", "rack", "bench") }
         gym.save(OnboardingAnswer.Gym(gear, DumbbellEntryMode.PER_HAND))
         for (count in 1..2) {
-            assertTrue(gym.start(SessionVariant.FULL, emptyMap()) is StartResult.Started)
+            assertTrue(gym.start(SessionVariant.FULL, emptyMap(), confirmedSameDay = true) is StartResult.Started)
             warmup()
             repeat(count) {
                 cluster()
@@ -437,7 +437,7 @@ class SessionRecoveryTest {
     @Test fun progressionRoundsTheActualEditedLoadAndAdvancesEditedReps() = runBlocking {
         gym.finish()
         gym.save(OnboardingAnswer.TrainingStyle(true, false))
-        gym.start(SessionVariant.SHORT, emptyMap())
+        gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true)
         warmup()
         assertNull(session().target!!.loadGrams)
         val at = position()
@@ -451,7 +451,7 @@ class SessionRecoveryTest {
         assertEquals(LogResult.Saved(second), gym.undo(second))
         assertEquals(22000, session().target!!.loadGrams)
         gym.finish()
-        gym.start(SessionVariant.SHORT, emptyMap())
+        gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true)
         warmup()
         assertEquals(20000, session().target!!.loadGrams)
         assertEquals(10, session().target!!.reps)
@@ -466,7 +466,7 @@ class SessionRecoveryTest {
         gym.finish()
         gym.save(OnboardingAnswer.TrainingStyle(true, false))
         suspend fun startBench() {
-            assertTrue(gym.start(SessionVariant.SHORT, emptyMap()) is StartResult.Started)
+            assertTrue(gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true) is StartResult.Started)
             warmup()
         }
         suspend fun recordBench(rating: SetRating) {
@@ -510,7 +510,7 @@ class SessionRecoveryTest {
         gym.finish()
         gym.save(OnboardingAnswer.TrainingStyle(true, false))
         repeat(2) {
-            gym.start(SessionVariant.SHORT, emptyMap())
+            gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true)
             warmup()
             for (reps in listOf(8, 8, 5)) {
                 val at = position()
@@ -519,7 +519,7 @@ class SessionRecoveryTest {
             }
             assertEquals(SessionStatus.INCOMPLETE, gym.finish()!!.status)
         }
-        gym.start(SessionVariant.SHORT, emptyMap())
+        gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true)
         warmup()
         val at = position()
         val before = session().target!!
@@ -562,7 +562,7 @@ class SessionRecoveryTest {
         gym.answerStillInPain(exercise, true)
         assertFalse(gym.preview(SessionVariant.SHORT)!!.slots.any { it.exercise.id == exercise })
         gym.answerStillInPain(exercise, false)
-        gym.start(SessionVariant.SHORT, emptyMap())
+        gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true)
         warmup()
         assertEquals(exercise, session().currentSlot!!.exercise.id)
         assertEquals(35000, session().target!!.loadGrams)

@@ -81,8 +81,9 @@ class FoodAndReminderStorageTest {
             assertNull(usual,early.claim())
             val late = reminders(Clock.offset(due,Duration.ofMinutes(37)))
             val notice = requireNotNull(late.claim()) { usual }
-            assertEquals(day,notice.missed!!.date)
-            assertNull(notice.missed.closedWeek)
+            val missed = requireNotNull(notice.missed)
+            assertEquals(day,missed.date)
+            assertNull(missed.closedWeek)
             assertEquals(deliveryDay,notice.week.asOf)
             assertNull(usual,reminders(at(day.plusDays(1),LocalTime.NOON)).claim())
         }
@@ -143,8 +144,13 @@ class FoodAndReminderStorageTest {
         setup(LocalTime.NOON, setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY))
         val wake = reminders(at(monday.plusDays(1), LocalTime.of(19, 0)))
         wake.save(missedOnly)
-        assertEquals(monday, wake.claim()!!.missed!!.date)
-        assertEquals(monday.plusDays(1), wake.claim()!!.missed!!.date)
+        val before = wake.examples.first().getValue(ReminderKind.MISSED)
+        for (expected in listOf(monday, monday.plusDays(1))) {
+            val notice = requireNotNull(wake.claim())
+            assertEquals(expected, notice.missed!!.date)
+            assertEquals(notice, wake.examples.first().getValue(ReminderKind.MISSED))
+            if (expected == monday) assertEquals(before, notice)
+        }
         assertNull(wake.claim())
     }
 
@@ -182,8 +188,9 @@ class FoodAndReminderStorageTest {
         assertNull(lateFriday.claim())
         val saturday = reminders(at(friday.plusDays(1),LocalTime.of(10,30)))
         val notice = requireNotNull(saturday.claim())
-        assertEquals(friday,notice.missed!!.date)
-        val closed = requireNotNull(notice.missed.closedWeek)
+        val missed = requireNotNull(notice.missed)
+        assertEquals(friday,missed.date)
+        val closed = requireNotNull(missed.closedWeek)
         assertEquals(1,closed.done)
         assertEquals(2,closed.required)
         assertEquals(0,notice.week.done)

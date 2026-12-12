@@ -49,6 +49,12 @@ internal class FakeWeek(clock: Clock, scenario: FakeScenario, plan: PlanReposito
             missed?.remainingSets ?: mapOf(Muscle.BACK to 4), until, reasons,
             (if (missed != null) preview?.type else SessionType.LOWER_B).takeIf { done < required && !shield }, movedTo, day)
     }
+    override val examples = combine(week, plan.next) { status, preview ->
+        ReminderKind.entries.associateWith { kind ->
+            ReminderMessage(kind, status, false, null, if (kind == ReminderKind.MISSED)
+                status.pendingSession?.let { MissedNotice(preview?.missedTrainingDate ?: status.asOf, null) } else null)
+        }.filterValues { it.kind != ReminderKind.MISSED || it.missed != null }
+    }
     override val settings = MutableStateFlow(ReminderSettings())
     override val permission = flowOf(scenario != FakeScenario.REMINDERS_NO_PERMISSION)
 

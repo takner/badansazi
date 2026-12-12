@@ -32,7 +32,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         "EquipmentRow", "ScreeningRow", "ExercisePain", read = ::render)
     override val active: Flow<ActiveSession?> = snapshot.withRestExpiry(clock)
 
-    override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>): StartResult = try {
+    override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>, confirmedSameDay: Boolean): StartResult = try {
         store.transaction {
             val inputs = store.inputs()
             val gate = store.data.healthRules.assess(inputs.screening).gate
@@ -40,6 +40,9 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             dao.cursor()?.let { return@transaction StartResult.AlreadyActive(it.sessionId) }
             val step = store.onboarding().currentStep
             if (step != OnboardingStep.COMPLETE) return@transaction StartResult.OnboardingIncomplete(step)
+            val day = java.time.LocalDate.now(clock)
+            if (!confirmedSameDay && dao.trainedBetween(day.atStartOfDay(clock.zone).toInstant().toString(),
+                    day.plusDays(1).atStartOfDay(clock.zone).toInstant().toString())) return@transaction StartResult.ConfirmSameDay
             var plan = requireNotNull(store.preview(variant))
             if (plan.slots.isEmpty()) return@transaction StartResult.NoAllowedExercises
             for ((order, id) in swaps.toSortedMap()) {

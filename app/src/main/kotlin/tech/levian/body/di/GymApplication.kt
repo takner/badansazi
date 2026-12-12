@@ -12,7 +12,8 @@ open class GymApplication : Application() {
     internal val restFeedback by lazy { RestFeedback(this) }
     internal val restDelivery by lazy { RestDelivery(this, { dependencies.await().timer }, restFeedback::play) }
     internal val updates by lazy { AndroidUpdates(this) }
+    internal open suspend fun openContainer() = openGym(this)
     internal val dependencies = CoroutineScope(SupervisorJob() + Dispatchers.IO).async(start = CoroutineStart.LAZY) {
-        openGym(this@GymApplication).copy(updates = updates)
+        openContainer().copy(updates = updates)
     }
 }

@@ -916,7 +916,6 @@
     <string name="home_week_no_sets_left">از ست‌های برنامهٔ این هفته چیزی باقی نمانده است.</string>
     <string name="home_muscle_sets">%1$s %2$s ست</string>
     <string name="home_days_since_session">از آخرین جلسه‌ات %1$s روز گذشته است.</string>
-    <string name="home_week_remaining">با امروز %1$s روز تا پایان جمعه فرصت داری. %2$s جلسه مانده است.</string>
     <string name="photo_comparison_reminder">یادآور مقایسهٔ عکس‌ها</string>
     <string name="restore_without_photos">این پشتیبان عکس ندارد. با بازیابی، عکس‌های پیشرفت فعلی از برنامه پاک می‌شوند.</string>
     <string name="backup_without_photos">این پشتیبان شامل عکس‌های پیشرفت نیست.</string>
@@ -1077,21 +1076,17 @@
     <string name="home_section_tracking">تغذیه و پیگیری</string>
     <string name="home_week_strip_title">این هفته: %1$s از %2$s جلسه</string>
     <string name="home_week_strip_neutral">هفتهٔ خنثی (در وقفه)</string>
-    <string name="home_week_strip_left">%1$s جلسه مانده · %2$s روز تا جمعه</string>
-    <string name="home_week_strip_complete_days">کامل شد · %1$s روز تا پایان هفته</string>
     <string name="home_week_strip_streak_shields">زنجیره: %1$s هفته · سپر: %2$s</string>
     <string name="home_week_strip_paused_until">در وقفه تا %1$s</string>
     <string name="home_week_strip_moved_to">جابه‌جاشده به %1$s</string>
     <string name="home_week_open_streak_btn">زنجیره و وقفه‌ها</string>
     <string name="home_week_move_session_btn">جابه‌جایی جلسه</string>
     <string name="home_missed_day_moved_note">این جلسه فعلاً به %1$s جابه‌جا شده است؛ هر وقت بخواهی می‌توانی همین امروز انجامش بدهی یا روزش را عوض کنی.</string>
-    <string name="home_missed_day_streak_line">زنجیره: %1$s هفته · سپر: %2$s</string>
     <string name="home_missed_day_action_move">جابه‌جایی به روز دیگر</string>
 
     <!-- Streak, Pauses & Volume Debt screen -->
     <string name="streak_screen_title">زنجیره و وضعیت هفته</string>
     <string name="streak_week_progress">%1$s از %2$s جلسه انجام شده</string>
-    <string name="streak_days_until_friday">%1$s روز تا جمعه (با احتساب امروز)</string>
     <string name="streak_stat_weeks_label">زنجیرهٔ فعلی</string>
     <string name="streak_stat_weeks_value">%1$s هفته</string>
     <string name="streak_stat_shields_label">سپر زنجیره</string>
@@ -1157,25 +1152,18 @@
 
     <string name="reminder_kind_training_day_title">یادآور روز تمرین</string>
     <string name="reminder_kind_training_day_desc">فقط در روزهای تمرینی که هنوز جلسه‌ای ثبت نکرده‌ای، با دکمهٔ یک‌لمسی جابه‌جایی یا نسخهٔ کوتاه.</string>
-    <string name="reminder_example_training_day">امروز روز تمرین است — %1$s در برنامه است. می‌توانی شروع کنی، نسخهٔ کوتاه را باز کنی یا جلسه را جابه‌جا کنی.</string>
 
     <string name="reminder_kind_missed_title">یادآور جلسهٔ جاافتاده</string>
     <string name="reminder_kind_missed_desc">عصر روز تمرینی بدون جلسه، فقط با اعداد واقعی همین هفته.</string>
-    <string name="reminder_example_missed_with_debt">این هفته %1$s جلسه از %2$s جلسه را انجام دادی. %3$s باقی مانده، %4$s و تا جمعه %5$s روز وقت داری. امروز انجامش می‌دهی یا جابه‌جایش می‌کنی؟</string>
-    <string name="reminder_example_missed_no_debt">این هفته %1$s جلسه از %2$s جلسه را انجام دادی. %3$s باقی مانده و تا جمعه %4$s روز وقت داری. امروز انجامش می‌دهی یا جابه‌جایش می‌کنی؟</string>
-    <string name="reminder_example_debt_phrase">%1$s ست %2$s هنوز انجام نشده</string>
 
     <string name="reminder_kind_at_risk_title">هشدار هفته در خطر</string>
     <string name="reminder_kind_at_risk_desc">وقتی جلسه‌های مانده برابر یا بیشتر از روزهای مانده تا جمعه باشد.</string>
-    <string name="reminder_example_at_risk">تا جمعه %1$s روز و %2$s جلسه مانده است. برای حفظ زنجیرهٔ %3$s هفته‌ای (سپر: %4$s)، می‌توانی امروز یک جلسه انجام بدهی.</string>
 
     <string name="reminder_kind_photo_title">یادآور مقایسهٔ عکس</string>
     <string name="reminder_kind_photo_desc">حداکثر یک بار در هفته، وقتی بازهٔ مقایسه رسیده باشد.</string>
-    <string name="reminder_example_photo">%1$s روز از عکس قبلی گذشته است؛ اگر مایل بودی می‌توانی عکس تازه بگیری و کنار هم مقایسه کنی.</string>
 
     <string name="reminder_kind_backup_title">یادآور پشتیبان‌گیری</string>
     <string name="reminder_kind_backup_desc">حداکثر یک بار در هفته، پس از ۷ جلسه از آخرین فایل پشتیبان.</string>
-    <string name="reminder_example_backup">۷ جلسه از آخرین نسخهٔ پشتیبان گذشته است؛ برای امنیت داده‌ها یک فایل پشتیبان رمزشده بساز.</string>
 
     <string name="reminders_section_schedule">زمان‌بندی و ساعت سکوت</string>
     <string name="reminders_time_label">ساعت یادآور روز تمرین</string>
@@ -1202,4 +1190,8 @@
     <string name="settings_item_reminders_desc">خاموش یا روشن کردن هر یادآور، ساعت سکوت و جزئیات صفحهٔ قفل</string>
     <string name="settings_item_streak_title">زنجیره، وقفه‌ها و بدهی هفته</string>
     <string name="settings_item_streak_desc">ثبت وقفهٔ بیماری، آسیب یا سفر و مشاهدهٔ قواعد زنجیره</string>
+    <string name="home_sessions_left">%1$s جلسه مانده است.</string>
+    <string name="reminder_example_unavailable">برای وضعیت فعلی هفته نمونه‌ای وجود ندارد.</string>
+    <string name="second_session_question">امروز یک جلسه ثبت کرده‌ای. جلسهٔ دیگری شروع می‌کنی؟</string>
+    <string name="second_session_confirm">شروع جلسهٔ دوم</string>
 </resources>

@@ -1,5 +1,17 @@
 package tech.levian.body.ui
 
+import android.Manifest
+import android.app.NotificationManager
+import android.app.Notification
+import android.content.Intent
+import android.os.Bundle
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import org.robolectric.Robolectric
+import org.robolectric.Shadows
+import tech.levian.body.platform.startTestWorkout
+import tech.levian.body.platform.ACTIVE_SESSION_ENTRY
+import tech.levian.body.platform.ShortWorkoutActivity
+import tech.levian.body.platform.ReminderReceiver
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -309,6 +321,103 @@ class RealRoomEndToEndTest {
         compose.onNodeWithTag("history_session_${savedSession.id}").assertIsDisplayed()
     }
 
+    private fun click(tag: String) {
+        waitForTag(tag)
+        val scrollable = hasTestTag(tag) and hasAnyAncestor(hasScrollAction())
+        if (compose.onAllNodes(scrollable).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag(tag).performScrollTo()
+        }
+        compose.onNodeWithTag(tag).performClick()
+    }
+
+    @Test fun foodFiltersSwapsLogsAndMorningTrainingSurviveReopen() {
+        var gym by mutableStateOf(runBlocking {
+            openGym(appContext, fixedClock).also { seedOnboarding(it, allNoHealthAnswers()) }
+        })
+        compose.setContent { key(gym) { AppRoot(gym, nowProvider = fixedClock::instant, zoneId = fixedClock.zone) } }
+        click("home_open_food_button")
+        click("food_window_start_plus")
+        click("food_setup_next_button")
+        click("food_allergen_DAIRY")
+        click("food_setup_next_button")
+        click("food_setup_save_button")
+
+        fun readDay() = runBlocking { requireNotNull(gym.food.today.first()) }
+        fun checkMeals(day: FoodDay) {
+            assertEquals(2, day.meals.size)
+            day.meals.forEachIndexed { index, meal ->
+                val dish = requireNotNull(meal.dish)
+                compose.onNodeWithTag("food_meal_dish_name_$index").assertTextContains(dish.nameFa)
+                assertTrue(meal.alternatives.isNotEmpty())
+                (meal.alternatives + dish).forEach { option ->
+                    assertTrue(option.portions.isNotEmpty())
+                    assertTrue(option.portions.all { Allergen.DAIRY !in requireNotNull(it.food.allergens) })
+                }
+            }
+        }
+        waitForTag("food_meal_dish_name_0")
+        val initial = readDay()
+        checkMeals(initial)
+        assertEquals(MealMoment.BEFORE_TRAINING, initial.meals.first().moment)
+        val replacement = initial.meals.first().alternatives.first()
+        click("food_swap_0_${replacement.id}")
+        compose.waitUntil(5000) { readDay().meals.first().dish == replacement }
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasTestTag("food_meal_dish_name_0") and hasText(replacement.nameFa))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        click("food_meal_log_btn_0")
+        click("food_log_sheet_save_button")
+        val log = runBlocking { gym.food.log(initial.date).first { it.isNotEmpty() }.single() }
+        assertEquals(replacement.id, log.dishId)
+        click("food_today_edit_setup")
+        repeat(18) { click("food_training_time_minus") }
+        compose.onNodeWithTag("food_training_time_value").assertTextContains("۰۹:۰۰", substring = true)
+        click("food_setup_next_button")
+        click("food_setup_next_button")
+        click("food_setup_save_button")
+        waitForTag("food_timing_choices_card")
+        val morning = readDay()
+        assertEquals(LocalTime.of(9, 0), morning.trainingTime)
+        assertEquals(MealMoment.AFTER_TRAINING, morning.meals.first().moment)
+        checkMeals(morning)
+        click("food_day_choice_${morning.choices.indexOf(DayChoice.KeepPlan)}")
+        compose.waitUntil(5000) { readDay().choices.isEmpty() }
+        val reopened = runBlocking { openGym(appContext, fixedClock) }
+        compose.runOnIdle { gym = reopened }
+        click("home_open_food_button")
+        waitForTag("food_meal_dish_name_0")
+        checkMeals(readDay())
+        assertEquals(LocalTime.of(9, 0), readDay().trainingTime)
+        assertEquals(setOf(Allergen.DAIRY), runBlocking { gym.food.profile.first()!!.allergens })
+        compose.onNodeWithTag("food_log_delete_${log.id}").performScrollTo().assertIsDisplayed()
+        assertEquals(log, runBlocking { gym.food.log(morning.date).first().single() })
+    }
+
+    @Test fun weekMoveAndPauseUseTheSameRoomCalendar() {
+        val gym = runBlocking {
+            val setup = openGym(appContext, Clock.offset(fixedClock, java.time.Duration.ofDays(-7)))
+            seedOnboarding(setup, allNoHealthAnswers())
+            openGym(appContext, fixedClock)
+        }
+        compose.setContent { AppRoot(gym, nowProvider = fixedClock::instant, zoneId = fixedClock.zone) }
+        val today = fixedInstant.atZone(fixedClock.zone).toLocalDate()
+        click("home_open_streak_button")
+        click("streak_move_session_button")
+        click("move_day_${today.plusDays(1)}")
+        waitForTag("move_session_saved_banner")
+        assertEquals(today.plusDays(1), runBlocking { gym.streak.week.first()!!.movedTo })
+        click("move_session_done_button")
+        click("streak_add_pause_button")
+        click("pause_kind_TRAVEL")
+        click("pause_save_button")
+        val pause = runBlocking { gym.streak.pauses.first { it.isNotEmpty() }.single() }
+        assertEquals(PauseKind.TRAVEL, pause.period.kind)
+        click("streak_end_pause_${pause.id}")
+        click("pause_end_confirm_button")
+        compose.waitUntil(5000) { runBlocking { gym.streak.pauses.first().single().period.lastDay == today } }
+    }
+
     @Test fun delayedSessionObserverCannotMoveTheTimerSkipTarget() {
         val real = runBlocking {
             openGym(appContext, fixedClock).also { gym ->
@@ -343,6 +452,10 @@ class RealRoomEndToEndTest {
         delayed.value = realSession(real)
         compose.onNodeWithTag("timer_skip").assertDoesNotExist()
         assertEquals(original.copy(clusterPart = 1), delayed.value.position)
+    }
+
+    private fun waitForTag(tag: String) = compose.waitUntil(10_000L) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
 
     private fun realSession(real: AppContainer) = runBlocking { requireNotNull(real.session.active.first()) }
@@ -427,7 +540,7 @@ class RealRoomEndToEndTest {
         val seenTypes = mutableSetOf<SessionType>()
         val openedExerciseIds = mutableSetOf<String>()
 
-        repeat(4) {
+        repeat(4) { index ->
             compose.waitUntil(5_000L) {
                 compose.onAllNodesWithTag("home_preview_button").fetchSemanticsNodes().isNotEmpty()
             }
@@ -464,8 +577,20 @@ class RealRoomEndToEndTest {
                 }
             }
 
-            // Start the session from Preview in UI and verify ActiveSessionScreen renders
+            // Only the first workout on this local date starts immediately.
             compose.onNodeWithTag("preview_start_button").performClick()
+            if (index > 0) {
+                waitForTag("confirm_second_session")
+                assertNull(runBlocking { container.session.active.first() })
+                if (index == 1) {
+                    compose.onNodeWithText(appContext.getString(tech.levian.body.R.string.cancel)).performClick()
+                    compose.onNodeWithTag("preview_screen").assertExists()
+                    assertNull(runBlocking { container.session.active.first() })
+                    compose.onNodeWithTag("preview_start_button").performClick()
+                    waitForTag("confirm_second_session")
+                }
+                compose.onNodeWithTag("confirm_second_session").performClick()
+            }
             compose.waitUntil(5_000L) {
                 compose.onAllNodesWithTag("active_session_screen").fetchSemanticsNodes().isNotEmpty()
             }
@@ -563,5 +688,113 @@ class RealAppLaunchEndToEndTest {
         compose.onNodeWithText("راه‌اندازی اولیه").assertIsDisplayed()
         compose.onNodeWithTag("onb_disclaimer_checkbox").assertIsDisplayed()
         compose.onNodeWithTag("onb_continue_button").assertIsNotEnabled()
+    }
+}
+
+/** Real activity, receiver, alarm actions and Room. Only the clock and Android OS are simulated. */
+class ClockedGymApplication : OfflineGymApplication() {
+    @Volatile var now: Instant = Instant.parse("2026-12-11T12:00:00Z")
+    val clock = object : Clock() {
+        override fun instant() = now
+        override fun getZone() = ZoneOffset.UTC
+        override fun withZone(zone: java.time.ZoneId) = fixed(now, zone)
+    }
+    override suspend fun openContainer() = openGym(this, clock)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = ClockedGymApplication::class, sdk = [35], qualifiers = "fa-rIR-w360dp-h800dp-port-mdpi")
+class RealReminderEntryEndToEndTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val app get() = ApplicationProvider.getApplicationContext<ClockedGymApplication>()
+
+    private fun route(name: String) = Intent(app, MainActivity::class.java)
+        .putExtra(AppRoutes.EXTRA_ROUTE, name)
+
+    private fun waitFor(tag: String) = compose.waitUntil(10_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test fun missedReminderActionsAndActivityRecreation() {
+        val gym = runBlocking { app.dependencies.await() }
+        runBlocking {
+            startTestWorkout(gym)
+            gym.session.finish()
+        }
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val manager = app.getSystemService(NotificationManager::class.java)
+        Shadows.shadowOf(manager).setNotificationsEnabled(true)
+
+        val controller = Robolectric.buildActivity(MainActivity::class.java, route(AppRoutes.REMINDERS)).setup()
+        waitFor("reminders_screen")
+        waitFor("reminders_permission_granted_banner")
+        compose.onNodeWithTag("reminder_kind_MISSED").performScrollTo().performClick()
+        compose.onNodeWithTag("reminders_save_button").performClick()
+        compose.waitUntil(5000) { runBlocking { ReminderKind.MISSED in gym.reminders.settings.first().enabled } }
+
+        fun missAt(iso: String): Notification {
+            app.now = Instant.parse(iso)
+            runBlocking { app.trainingReminders.receive(Intent(Intent.ACTION_TIME_CHANGED)) }
+            compose.waitUntil(10_000) { manager.activeNotifications.isNotEmpty() }
+            return manager.activeNotifications.single().notification
+        }
+        val first = missAt("2026-12-14T19:00:00Z")
+        val posted = first.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("reminder_kind_MISSED") and hasText(posted)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("reminder_kind_MISSED").performScrollTo().assertTextContains(posted)
+        first.contentIntent.send()
+        val body = Shadows.shadowOf(app).nextStartedActivity
+        assertEquals(AppRoutes.HOME, body.getStringExtra(AppRoutes.EXTRA_ROUTE))
+        controller.newIntent(body)
+        waitFor("home_screen")
+        first.actions.last().actionIntent.send()
+        // Robolectric records the OS broadcast. Dispatch its actual payload to the receiver's handler.
+        val move = Shadows.shadowOf(app).broadcastIntents.last {
+            it.component?.className == ReminderReceiver::class.java.name
+        }
+        runBlocking { app.trainingReminders.receive(move) }
+        compose.waitUntil(10_000) { runBlocking { gym.streak.week.first()?.movedTo.toString() == "2026-12-15" } }
+        compose.waitUntil(5000) { manager.activeNotifications.isEmpty() }
+
+        val moved = missAt("2026-12-15T19:00:00Z")
+        moved.actions.first().actionIntent.send()
+        val shortIntent = Shadows.shadowOf(app).nextStartedActivity
+        assertEquals(ShortWorkoutActivity::class.java.name, shortIntent.component!!.className)
+        val action = Robolectric.buildActivity(ShortWorkoutActivity::class.java,
+            shortIntent).setup()
+        compose.waitUntil(10_000) {
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            action.get().isFinishing
+        }
+        val launch = Shadows.shadowOf(app).nextStartedActivity
+        action.pause().stop().destroy()
+        controller.newIntent(launch)
+        waitFor("active_session_screen")
+        val running = runBlocking { requireNotNull(gym.session.active.first()) }
+        assertEquals(SessionVariant.SHORT, running.preview.variant)
+        assertEquals(running.id, launch.getLongExtra(ACTIVE_SESSION_ENTRY, -1))
+
+        // Restore using the same launch intent and saved bundle Android would hand a new process.
+        val state = Bundle()
+        controller.pause().saveInstanceState(state).stop().destroy()
+        val restored = Robolectric.buildActivity(MainActivity::class.java, launch)
+            .create(state).start().restoreInstanceState(state).postCreate(state).resume().visible()
+        waitFor("active_session_screen")
+        restored.newIntent(route(AppRoutes.PHOTOS))
+        waitFor("photo_gallery_screen")
+        restored.get().onBackPressedDispatcher.onBackPressed()
+        waitFor("home_screen")
+        val afterBack = Bundle()
+        restored.pause().saveInstanceState(afterBack).stop().destroy()
+        val reopened = Robolectric.buildActivity(MainActivity::class.java, route(AppRoutes.PHOTOS))
+            .create(afterBack).start().restoreInstanceState(afterBack).postCreate(afterBack).resume().visible()
+        waitFor("home_screen")
+        compose.onNodeWithTag("photo_gallery_screen").assertDoesNotExist()
+        reopened.newIntent(route(AppRoutes.BACKUP))
+        waitFor("backup_screen")
+        reopened.pause().stop().destroy()
     }
 }

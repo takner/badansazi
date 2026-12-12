@@ -53,12 +53,15 @@ private fun Snapshot.target(session: ActiveSession, partialLoad: Int? = null): S
 internal class FakeSession(private val store: FakeStore) : SessionController {
     override val active = store.read { it.session?.copy(timer = it.timer) }.withRestExpiry(store.clock)
 
-    override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>) = store.transaction { state ->
+    override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>, confirmedSameDay: Boolean) = store.transaction { state ->
         val gate = state.screening.gate()
         if (gate != TrainingGate.Open) return@transaction StartResult.GateClosed(gate)
         state.session?.let { return@transaction StartResult.AlreadyActive(it.id) }
         val step = state.onboarding.currentStep
         if (step != OnboardingStep.COMPLETE) return@transaction StartResult.OnboardingIncomplete(step)
+        val today = java.time.LocalDate.now(store.clock)
+        if (!confirmedSameDay && state.history.any { it.endedAt.atZone(store.clock.zone).toLocalDate() == today })
+            return@transaction StartResult.ConfirmSameDay
         val plan = requireNotNull(state.preview(variant))
         if (plan.slots.isEmpty()) return@transaction StartResult.NoAllowedExercises
         var slots = plan.slots

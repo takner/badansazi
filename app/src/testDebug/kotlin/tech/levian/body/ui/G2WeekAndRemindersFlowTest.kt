@@ -46,17 +46,17 @@ class G2WeekAndRemindersFlowTest {
         }
         compose.waitForIdle()
 
-        // Missed-day card is present and agrees with WeekStatus (2 sessions left, 5 days until Friday)
-        compose.onNodeWithTag("home_missed_day_card").assertExists()
-        compose.onNodeWithTag("missed_day_remaining_text")
-            .assertTextContains("۵ روز و ۲ جلسه", substring = true)
-
-        // Week strip shows the exact same numbers (never contradicts missed-day card)
+        val context = RuntimeEnvironment.getApplication()
+        val expectedDays = context.getString(tech.levian.body.R.string.gym_days_through_friday,
+            tech.levian.body.ui.format.formatPersianInt(week.daysLeft))
+        compose.onNodeWithTag("missed_day_remaining_text").assertTextContains(expectedDays, substring = true)
+        compose.onNodeWithTag("missed_day_remaining_text").assertTextContains(context.getString(tech.levian.body.R.string.home_sessions_left,
+                tech.levian.body.ui.format.formatPersianInt(expectedLeft)), substring = true)
         compose.onNodeWithTag("home_week_strip_card").performScrollTo().assertExists()
-        compose.onNodeWithTag("home_week_left_text")
-            .assertTextContains("۲ جلسه مانده · ۵ روز تا جمعه", substring = true)
-        assertEquals(2, expectedLeft)
-        assertEquals(5, week.daysLeft)
+        compose.onNodeWithTag("home_week_left_text").assertDoesNotExist()
+        compose.onNodeWithTag("home_preview_button").assertDoesNotExist()
+        assertEquals(1, expectedLeft)
+        assertEquals(4, week.daysLeft)
     }
 
     @Test
@@ -192,7 +192,7 @@ class G2WeekAndRemindersFlowTest {
         val saved = runBlocking { app.reminders.settings.first() }
         assertTrue(ReminderKind.MISSED in saved.enabled)
         assertTrue(ReminderKind.WEEK_AT_RISK in saved.enabled)
-        assertEquals(LocalTime.of(18, 0), saved.trainingTime)
+        assertEquals(LocalTime.of(18, 30), saved.trainingTime)
         assertTrue(saved.lockScreenDetail)
     }
 

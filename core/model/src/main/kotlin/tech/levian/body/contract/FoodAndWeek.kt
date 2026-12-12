@@ -27,6 +27,7 @@ interface StreakRepository {
 }
 
 interface ReminderRepository {
+    val examples: Flow<Map<ReminderKind, ReminderMessage>>
     val settings: Flow<ReminderSettings>
     /** Null until the platform permission has been read. False means permission was checked. */
     val permission: Flow<Boolean?>

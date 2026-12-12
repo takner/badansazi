@@ -203,12 +203,13 @@ fun HomeScreen(
                     )
                 }
 
-                if (preview != null) {
-                    val showMissedCard = activeSession == null &&
+                val showMissedCard = preview != null && (weekStatus != null || preview.missedWeek != null) &&
+                        activeSession == null &&
                         preview.slots.isNotEmpty() &&
                         weekStatus?.pausedUntil == null &&
                         (weekStatus == null || weekStatus.done < weekStatus.required) &&
                         (preview.missedTrainingDate != null || (weekStatus != null && WeekReason.MISSED in weekStatus.reasons))
+                if (preview != null) {
                     if (showMissedCard) {
                         MissedDayCard(
                             preview = preview,
@@ -224,7 +225,7 @@ fun HomeScreen(
                             onOpenHealth = { onOpenHealth(false) },
                             onOpenEquipment = onOpenEquipment,
                         )
-                    } else {
+                    } else if (!showMissedCard) {
                         NextSessionCard(
                             preview = preview,
                             showFirstSessionHint = historyCount == 0 && activeSession == null,
@@ -237,7 +238,8 @@ fun HomeScreen(
                 if (weekStatus != null) {
                     HomeWeekStripCard(
                         weekStatus = weekStatus,
-                        allowMoveSession = activeSession == null,
+                        compact = showMissedCard,
+                        allowMoveSession = activeSession == null && !showMissedCard,
                         onOpenStreak = onOpenStreak,
                         onOpenMoveSession = onOpenMoveSession,
                     )
@@ -736,25 +738,13 @@ private fun MissedDayCard(
             )
         }
         Text(
-            text = stringResource(
-                R.string.home_week_remaining,
-                formatPersianInt(daysUntilFriday),
-                formatPersianInt(sessionsLeft),
-            ),
+            text = context.daysThroughFridayText(daysUntilFriday) + " " +
+                stringResource(R.string.home_sessions_left, formatPersianInt(sessionsLeft)),
             style = MaterialTheme.typography.bodySmall,
             color = colors.warnInk,
             modifier = Modifier.testTag("missed_day_remaining_text"),
         )
         if (weekStatus != null) {
-            Text(
-                text = stringResource(
-                    R.string.home_missed_day_streak_line,
-                    formatPersianInt(weekStatus.streakWeeks),
-                    formatPersianInt(weekStatus.shields),
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.warnInk,
-            )
             weekStatus.movedTo?.let { movedDate ->
                 Text(
                     text = stringResource(
@@ -866,6 +856,7 @@ private fun HomeSectionHeader(title: String) {
 private fun HomeWeekStripCard(
     weekStatus: WeekStatus,
     allowMoveSession: Boolean,
+    compact: Boolean = false,
     onOpenStreak: () -> Unit,
     onOpenMoveSession: () -> Unit,
 ) {
@@ -920,22 +911,15 @@ private fun HomeWeekStripCard(
                     color = colors.ink,
                     modifier = Modifier.testTag("home_week_progress_text"),
                 )
-                Text(
-                    text = if (left > 0) {
-                        stringResource(
-                            R.string.home_week_strip_left,
-                            formatPersianInt(left),
-                            formatPersianInt(weekStatus.daysLeft),
-                        )
-                    } else {
-                        stringResource(R.string.home_week_strip_complete_days, formatPersianInt(weekStatus.daysLeft))
-                    },
+                if (!compact) Text(
+                    text = context.daysThroughFridayText(weekStatus.daysLeft) +
+                        if (left > 0) " " + stringResource(R.string.home_sessions_left, formatPersianInt(left)) else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
                     modifier = Modifier.testTag("home_week_left_text"),
                 )
             }
-            if (primaryReason != null) {
+            if (!compact && primaryReason != null) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -986,7 +970,7 @@ private fun HomeWeekStripCard(
                     append(" · ")
                     append(stringResource(R.string.home_week_strip_paused_until, formatJalaliDate(until)))
                 }
-                weekStatus.movedTo?.let { moved ->
+                weekStatus.movedTo?.takeUnless { compact }?.let { moved ->
                     append(" · ")
                     append(
                         stringResource(

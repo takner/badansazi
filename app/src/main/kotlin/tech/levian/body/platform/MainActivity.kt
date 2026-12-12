@@ -11,17 +11,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import tech.levian.body.di.FoundationHost
 import tech.levian.body.di.GymApplication
+import tech.levian.body.ui.AppEntry
+import tech.levian.body.ui.AppRoute
+import tech.levian.body.ui.AppRoutes
 import tech.levian.body.ui.AppRoot
 
 class MainActivity : ComponentActivity() {
-    private val requestedSession = mutableStateOf<Long?>(null)
-    private fun readEntry(intent: Intent) {
-        requestedSession.value = intent.getLongExtra(ACTIVE_SESSION_ENTRY, -1).takeIf { it > 0 }
+    private val pendingEntry = mutableStateOf<AppEntry?>(null)
+
+    private fun readEntry(extras: Bundle?) {
+        val id = extras?.getLong(ACTIVE_SESSION_ENTRY)?.takeIf { it > 0 }
+        val route = AppRoute.fromWireName(extras?.getString(AppRoutes.EXTRA_ROUTE))
+            ?: id?.let { AppRoute.SHORT_SESSION } ?: return
+        pendingEntry.value = AppEntry(route, id)
     }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingEntry.value?.let { entry ->
+            outState.putString(AppRoutes.EXTRA_ROUTE, entry.route.wireName)
+            entry.requestedActiveSessionId?.let { outState.putLong(ACTIVE_SESSION_ENTRY, it) }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        readEntry(intent)
+        readEntry(intent.extras)
     }
     private val restDelivery get() = (application as GymApplication).restDelivery
     override fun onStart() {
@@ -46,8 +62,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         (application as GymApplication).trainingReminders.observe(lifecycleScope)
         if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        readEntry(intent)
+        readEntry(savedInstanceState ?: intent.extras)
         enableEdgeToEdge()
-        setContent { FoundationHost { dependencies -> AppRoot(dependencies.copy(requestedActiveSessionId = requestedSession.value)) } }
+        setContent {
+            FoundationHost { dependencies ->
+                AppRoot(dependencies, entry = pendingEntry.value, onEntryConsumed = { consumed ->
+                    if (pendingEntry.value === consumed) pendingEntry.value = null
+                })
+            }
+        }
     }
 }

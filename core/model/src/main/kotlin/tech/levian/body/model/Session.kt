@@ -80,6 +80,7 @@ sealed interface StartResult {
     data class AlreadyActive(val sessionId: Long) : StartResult
     data class GateClosed(val gate: TrainingGate) : StartResult
     data class OnboardingIncomplete(val step: OnboardingStep) : StartResult
+    data object ConfirmSameDay : StartResult
     data object NoAllowedExercises : StartResult
     data class InvalidSwap(val slotOrder: Int) : StartResult
     data object SaveFailed : StartResult

@@ -48,9 +48,7 @@ fun ReminderSettingsScreen(
     settings: ReminderSettings,
     permission: Boolean?,
     defaultTrainingTime: LocalTime,
-    weekStatus: WeekStatus?,
-    nextSessionType: SessionType?,
-    comparisonDays: Int,
+    examples: Map<ReminderKind, ReminderMessage>,
     restAlerts: RestAlerts?,
     onSave: suspend (ReminderSettings) -> SaveResult,
     onBack: () -> Unit,
@@ -254,15 +252,8 @@ fun ReminderSettingsScreen(
 
             ReminderKind.entries.forEach { kind ->
                 val checked = kind in enabledKinds
-                val exampleText = remember(kind, weekStatus, nextSessionType, comparisonDays) {
-                    formatReminderExample(
-                        kind = kind,
-                        weekStatus = weekStatus,
-                        nextSessionType = nextSessionType,
-                        comparisonDays = comparisonDays,
-                        context = context,
-                    )
-                }
+                val exampleText = examples[kind]?.let { reminderText(context, it) }
+                    ?: stringResource(R.string.reminder_example_unavailable)
                 ReminderKindCard(
                     kind = kind,
                     checked = checked,

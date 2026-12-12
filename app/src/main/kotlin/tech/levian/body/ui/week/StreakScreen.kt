@@ -251,7 +251,7 @@ private fun WeekOverviewCard(
         )
 
         Text(
-            text = stringResource(R.string.streak_days_until_friday, formatPersianInt(weekStatus.daysLeft)),
+            text = context.daysThroughFridayText(weekStatus.daysLeft),
             style = MaterialTheme.typography.bodySmall,
             color = colors.inkMuted,
         )

@@ -1,14 +1,19 @@
 package tech.levian.body.ui
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.first
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,13 +66,6 @@ import tech.levian.body.ui.week.MoveSessionScreen
 import tech.levian.body.ui.week.ReminderSettingsScreen
 import tech.levian.body.ui.week.StreakScreen
 
-/**
- * Public entry routes for notification PendingIntents and MainActivity deep links.
- *
- * Worker A may target any route either by setting string extra [EXTRA_ROUTE] on MainActivity's
- * launching Intent (e.g., `intent.putExtra(AppRoutes.EXTRA_ROUTE, AppRoutes.MOVE_SESSION)`)
- * or by passing `initialRoute = AppRoute.MOVE_SESSION` directly to [AppRoot].
- */
 object AppRoutes {
     const val EXTRA_ROUTE = "tech.levian.body.ROUTE"
     const val HOME = "home"
@@ -98,16 +96,13 @@ enum class AppRoute(val wireName: String) {
 private const val UI_PREFS_NAME = "badansazi_ui_prefs"
 private const val KEY_REMINDER_OFFER_SEEN = "reminder_offer_seen"
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
+/** One external delivery. Repeated taps on the same route are distinct entries. */
+class AppEntry(val route: AppRoute, val requestedActiveSessionId: Long? = null)
 
 private sealed interface AppScreen {
     data object Home : AppScreen
     data class Preview(val variant: SessionVariant) : AppScreen
-    data object Active : AppScreen
+    data class Active(val sessionId: Long) : AppScreen
     data class Summary(val summary: SessionSummary, val fromHistory: Boolean = false) : AppScreen
     data class Health(val tab: HealthTab, val fromSpecialist: Boolean) : AppScreen
     data object Equipment : AppScreen
@@ -129,6 +124,30 @@ private sealed interface AppScreen {
     data object Reminders : AppScreen
 }
 
+// Notification destinations contain no user data. Restore the destination without replaying the intent.
+private val entryScreens = mapOf(
+    AppRoutes.MOVE_SESSION to AppScreen.MoveSession,
+    AppRoutes.SHORT_SESSION to AppScreen.Preview(SessionVariant.SHORT),
+    AppRoutes.REMINDERS to AppScreen.Reminders,
+    AppRoutes.STREAK to AppScreen.Streak,
+    AppRoutes.FOOD to AppScreen.FoodToday,
+    "food_setup" to AppScreen.FoodSetup,
+    AppRoutes.PHOTOS to AppScreen.PhotoGallery,
+    AppRoutes.BACKUP to AppScreen.Backup(),
+)
+private val stackSaver = Saver<List<AppScreen>, String>(
+    save = { stack ->
+        when (val screen = stack.last()) {
+            is AppScreen.Active -> "active/${screen.sessionId}"
+            else -> entryScreens.entries.find { it.value == screen }?.key ?: AppRoutes.HOME
+        }
+    },
+    restore = { key ->
+        val active = key.substringAfter("active/", "").toLongOrNull()?.let(AppScreen::Active)
+        listOfNotNull(AppScreen.Home, active ?: entryScreens[key])
+    },
+)
+
 /**
  * Root Compose UI wired against AppContainer.
  * Home stays the centre with Settings and History one tap away; Back always navigates naturally
@@ -143,7 +162,14 @@ fun AppRoot(
     reduceMotion: Boolean? = null,
     zoneId: ZoneId = ZoneId.systemDefault(),
     initialRoute: AppRoute? = null,
+    entry: AppEntry? = null,
+    onEntryConsumed: (AppEntry) -> Unit = {},
 ) {
+    val id = dependencies.requestedActiveSessionId
+    val initialEntry = remember(initialRoute, id) {
+        (initialRoute ?: id?.let { AppRoute.SHORT_SESSION })?.let { AppEntry(it, id) }
+    }
+    var initialConsumed by rememberSaveable(initialRoute, id) { mutableStateOf(false) }
     BadansaziTheme(darkTheme = darkTheme) {
         AppRootContent(
             dependencies = dependencies,
@@ -151,7 +177,11 @@ fun AppRoot(
             armingDelayMs = armingDelayMs,
             reduceMotion = reduceMotion,
             zoneId = zoneId,
-            initialRoute = initialRoute,
+            entry = entry ?: initialEntry?.takeUnless { initialConsumed },
+            onEntryConsumed = { consumed ->
+                initialConsumed = true
+                onEntryConsumed(consumed)
+            },
         )
     }
 }
@@ -163,7 +193,8 @@ private fun AppRootContent(
     armingDelayMs: Long,
     reduceMotion: Boolean?,
     zoneId: ZoneId,
-    initialRoute: AppRoute?,
+    entry: AppEntry?,
+    onEntryConsumed: (AppEntry) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -235,7 +266,7 @@ private fun AppRootContent(
     val currentOnboarding = onboarding ?: return
     val dumbbellMode = currentOnboarding.gym?.dumbbellMode ?: DumbbellEntryMode.PER_HAND
 
-    var backStack by remember { mutableStateOf<List<AppScreen>>(listOf(AppScreen.Home)) }
+    var backStack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf<List<AppScreen>>(listOf(AppScreen.Home)) }
     val currentScreen = backStack.last()
 
     fun push(dest: AppScreen) {
@@ -278,45 +309,39 @@ private fun AppRootContent(
         }
     }
 
-    // If an observed active session disappears (e.g. closed externally), remove Active from the stack.
-    // Never pop before a newly started Room session emits its first non-null ActiveSession!
-    var previousActive by remember { mutableStateOf<ActiveSession?>(null) }
-    LaunchedEffect(active) {
-        if (previousActive != null && active == null && backStack.any { it is AppScreen.Active }) {
-            backStack = backStack.filterNot { it is AppScreen.Active }.ifEmpty { listOf(AppScreen.Home) }
+    val activeScreen = backStack.filterIsInstance<AppScreen.Active>().lastOrNull()
+    LaunchedEffect(activeScreen, dependencies.session) {
+        if (activeScreen != null) {
+            dependencies.session.active.filter { it?.id != activeScreen.sessionId }.take(1).collect {
+                backStack = backStack - activeScreen
+            }
         }
-        previousActive = active
     }
 
     // While onboarding is incomplete, show OnboardingWizard (unless user opened specialist limits from closed gate)
     val inOnboarding = currentOnboarding.currentStep != OnboardingStep.COMPLETE
 
-    // Consume external / notification intent route once onboarding is finished
-    val intentRoute = remember(context, initialRoute) {
-        initialRoute ?: AppRoute.fromWireName(context.findActivity()?.intent?.getStringExtra(AppRoutes.EXTRA_ROUTE))
-    }
-    var consumedRoute by remember { mutableStateOf<AppRoute?>(null) }
-    LaunchedEffect(intentRoute, inOnboarding, gate) {
-        if (intentRoute != null && intentRoute != consumedRoute && !inOnboarding) {
-            if (intentRoute == AppRoute.SHORT_SESSION && gate == null) {
-                // Wait for health gate to load before deciding whether SHORT_SESSION is permitted
-                return@LaunchedEffect
+    LaunchedEffect(entry, inOnboarding) {
+        if (entry == null || inOnboarding) return@LaunchedEffect
+        val target = when (entry.route) {
+            AppRoute.SHORT_SESSION -> {
+                val running = dependencies.session.active.first()
+                when {
+                    dependencies.health.gate.first() != TrainingGate.Open -> null
+                    entry.requestedActiveSessionId != null ->
+                        running?.takeIf { it.id == entry.requestedActiveSessionId }?.let { AppScreen.Active(it.id) }
+                    running != null -> AppScreen.Active(running.id)
+                    else -> AppScreen.Preview(SessionVariant.SHORT)
+                }
             }
-            consumedRoute = intentRoute
-            val target: AppScreen? = when (intentRoute) {
-                AppRoute.HOME -> null
-                AppRoute.MOVE_SESSION -> AppScreen.MoveSession
-                AppRoute.SHORT_SESSION -> if (gate == TrainingGate.Open) AppScreen.Preview(SessionVariant.SHORT) else null
-                AppRoute.REMINDERS -> AppScreen.Reminders
-                AppRoute.STREAK -> AppScreen.Streak
-                AppRoute.FOOD -> if (foodToday != null) AppScreen.FoodToday else AppScreen.FoodSetup
-                AppRoute.PHOTOS -> AppScreen.PhotoGallery
-                AppRoute.BACKUP -> AppScreen.Backup()
-            }
-            if (target != null) {
-                backStack = listOf(AppScreen.Home, target)
-            }
+            AppRoute.FOOD -> if (dependencies.food.profile.first() == null) AppScreen.FoodSetup else AppScreen.FoodToday
+            else -> entryScreens[entry.route.wireName]
         }
+        previewSwaps = emptyMap()
+        previewSwapTarget = null
+        previewErrorRes = null
+        backStack = listOfNotNull(AppScreen.Home, target)
+        onEntryConsumed(entry)
     }
 
     BackHandler(
@@ -383,7 +408,7 @@ private fun AppRootContent(
                             nowProvider = nowProvider,
                             onResumeSession = {
                                 homeFinishErrorRes = null
-                                push(AppScreen.Active)
+                                session?.let { push(AppScreen.Active(it.id)) }
                             },
                             onFinishActiveSession = {
                                 if (session?.hasUnfinishedWork == true) confirmFinish = true else finishFromHome()
@@ -492,6 +517,38 @@ private fun AppRootContent(
                     is AppScreen.Preview -> {
                         val preview = previewModel ?: nextPreview
                         if (preview != null) {
+                            var confirmSecond by remember(currentScreen) { mutableStateOf(false) }
+                            fun start(confirmed: Boolean) {
+                                scope.launch {
+                                    val swaps = previewSwaps.mapValues { it.value.id }
+                                    when (val result = dependencies.session.start(currentScreen.variant, swaps, confirmed)) {
+                                        is StartResult.Started -> replaceTop(AppScreen.Active(result.sessionId))
+                                        is StartResult.AlreadyActive -> replaceTop(AppScreen.Active(result.sessionId))
+                                        StartResult.ConfirmSameDay -> confirmSecond = true
+                                        else -> previewErrorRes = result.errorMessageRes()
+                                    }
+                                }
+                            }
+                            if (confirmSecond) {
+                                AlertDialog(
+                                    onDismissRequest = { confirmSecond = false },
+                                    text = { Text(stringResource(R.string.second_session_question)) },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            confirmSecond = false
+                                            start(true)
+                                        },
+                                            modifier = Modifier.testTag("confirm_second_session")) {
+                                            Text(stringResource(R.string.second_session_confirm))
+                                        }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { confirmSecond = false }) {
+                                            Text(stringResource(R.string.cancel))
+                                        }
+                                    },
+                                )
+                            }
                             SessionPreviewScreen(
                                 preview = preview,
                                 swaps = previewSwaps,
@@ -530,20 +587,7 @@ private fun AppRootContent(
                                     }
                                 },
                                 onOpenExercise = { exerciseId -> push(AppScreen.ExerciseDetail(exerciseId)) },
-                                onStart = {
-                                    scope.launch {
-                                        val swapIds = previewSwaps.mapValues { it.value.id }
-                                        when (val result = dependencies.session.start(preview.variant, swapIds)) {
-                                            is StartResult.Started, is StartResult.AlreadyActive -> {
-                                                previewErrorRes = null
-                                                replaceTop(AppScreen.Active)
-                                            }
-                                            else -> {
-                                                previewErrorRes = result.errorMessageRes()
-                                            }
-                                        }
-                                    }
-                                },
+                                onStart = { start(false) },
                                 onBack = ::pop,
                             )
 
@@ -564,8 +608,8 @@ private fun AppRootContent(
                         }
                     }
 
-                    AppScreen.Active -> {
-                        val session = active
+                    is AppScreen.Active -> {
+                        val session = active?.takeIf { it.id == currentScreen.sessionId }
                         if (session != null) {
                             ActiveSessionScreen(
                                 dependencies = dependencies,
@@ -868,9 +912,7 @@ private fun AppRootContent(
                             settings = reminderSettings,
                             permission = reminderPermission,
                             defaultTrainingTime = currentOnboarding.schedule?.time ?: LocalTime.of(18, 0),
-                            weekStatus = weekStatus,
-                            nextSessionType = nextPreview?.type,
-                            comparisonDays = comparisonDays,
+                            examples = dependencies.reminders.examples.collectAsState(initial = emptyMap()).value,
                             restAlerts = dependencies.restAlerts,
                             onSave = { updated -> dependencies.reminders.save(updated) },
                             onBack = ::pop,

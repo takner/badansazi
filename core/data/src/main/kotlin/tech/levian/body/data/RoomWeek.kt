@@ -9,9 +9,6 @@ import tech.levian.body.engine.*
 import tech.levian.body.model.*
 
 /** The platform claims a delivery in one Room transaction before posting its notification. */
-data class ReminderMessage(val kind: ReminderKind, val week: WeekStatus, val detail: Boolean, val moveTo: LocalDate?,
-    val missed: MissedNotice? = null, val sessionsToSaveStreak: Int = 0)
-data class MissedNotice(val date: LocalDate, val closedWeek: WeekStatus?)
 data class ReminderSchedule(val settings: ReminderSettings, val suppressed: Boolean, val nextCheck: Instant?)
 interface ReminderDelivery {
     val scheduleChanges: Flow<ReminderSchedule>
@@ -86,7 +83,6 @@ internal class RoomWeek(private val store: GymStore, private val permissionCheck
 
     private fun missedNotice(view: GymStore.WeekView, now: ZonedDateTime, prefs: ReminderSettings,
         schedule: OnboardingAnswer.Schedule, pauses: List<Pause>, sent: List<ReminderReceipt>): MissedNotice? {
-        if (ReminderKind.MISSED !in prefs.enabled) return null
         val today = now.toLocalDate()
         val start = today.trainingWeekStart()
         val yesterday = today.minusDays(1)
@@ -116,6 +112,34 @@ internal class RoomWeek(private val store: GymStore, private val permissionCheck
         return (week.required - week.done - week.shields).coerceAtLeast(0)
     }
 
+    private fun message(kind: ReminderKind, week: WeekStatus, prefs: ReminderSettings,
+        pauses: List<Pause>, missed: MissedNotice?): ReminderMessage {
+        val move = (1L until week.daysLeft.toLong()).map(week.asOf::plusDays).firstOrNull { day ->
+            pauses.none { day in it.period.firstDay..it.period.lastDay }
+        }
+        return ReminderMessage(kind, week, prefs.lockScreenDetail, move, missed.takeIf { kind == ReminderKind.MISSED },
+            sessionsToSaveStreak(week, pauses))
+    }
+
+    override val examples = store.observe("ReminderRow", "ReminderSent", "ActiveCursor", "Workout", "SetLog",
+        "ProfileRow", "PauseRow", "MoveRow", "ProgressSettings", "ExercisePain", "EquipmentRow", "LimitRow",
+        "AnswerRow", "ScreeningRow", "DeloadResponse", daily = true, scheduleDeadline = true) {
+        val now = ZonedDateTime.now(store.clock)
+        val view = store.week(now = now) ?: return@observe emptyMap()
+        val prefs = preferences()
+        val pauses = periods()
+        val sent = dao.sent(view.status.asOf.minusWeeks(1).toString()).map(ReminderSent::receipt)
+        val schedule = requireNotNull(store.onboarding().schedule)
+        // Rebuild the most recently posted occurrence even if a second miss is already eligible.
+        val latest = sent.filter { it.date == view.status.asOf && it.kind == ReminderKind.MISSED }
+            .maxByOrNull { requireNotNull(it.missedOn) }
+        val missed = missedNotice(view, now, prefs, schedule, pauses, sent.filterNot { it == latest })
+            // A hypothetical miss can illustrate today's actual pending workout before the reminder is due.
+            ?: view.status.pendingSession?.let { MissedNotice(view.missed ?: view.status.asOf, null) }
+        ReminderKind.entries.filter { it != ReminderKind.MISSED || missed != null }
+            .associateWith { kind -> message(kind, view.status, prefs, pauses, missed) }
+    }
+
     override suspend fun claim(missedOnly: Boolean): ReminderMessage? = store.transaction {
         val prefs = preferences()
         if (prefs.enabled.isEmpty() || permissionCheck() != true) return@transaction null
@@ -134,17 +158,13 @@ internal class RoomWeek(private val store: GymStore, private val permissionCheck
         val scheduled = week.movedTo?.let { it == today } ?: (today.dayOfWeek in schedule.days && schedule.effectiveFrom != today)
         val pauses = periods()
         val sent = dao.sent(today.minusWeeks(1).toString()).map(ReminderSent::receipt)
-        val missed = missedNotice(view, now, prefs, schedule, pauses, sent)
+        val missed = if (ReminderKind.MISSED in prefs.enabled) missedNotice(view, now, prefs, schedule, pauses, sent) else null
         val facts = ReminderFacts(week, scheduled, false, false, true, schedule.time,
             missed?.date, photoDue, backupDue)
         val kind = reminderDue(prefs, now.toLocalTime(), facts, sent) ?: return@transaction null
         if (missedOnly && kind != ReminderKind.MISSED) return@transaction null
         dao.insert(ReminderSent.of(today, kind, missed?.date))
-        val move = (1L until week.daysLeft.toLong()).map(today::plusDays).firstOrNull { day ->
-            pauses.none { day in it.period.firstDay..it.period.lastDay }
-        }
-        ReminderMessage(kind, week, prefs.lockScreenDetail, move, missed.takeIf { kind == ReminderKind.MISSED },
-            sessionsToSaveStreak(week, pauses))
+        message(kind, week, prefs, pauses, missed)
     }
     override suspend fun schedule() = store.transaction { scheduleSnapshot() }
     private fun nextCheck(prefs: ReminderSettings): Instant? {
