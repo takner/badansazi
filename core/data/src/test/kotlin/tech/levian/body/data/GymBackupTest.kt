@@ -94,7 +94,7 @@ class GymBackupTest {
         gym.skipSlot(active().position!!)
         gym.reportPain(active().position!!, BodyArea.OTHER, null)
         gym.finish()
-        assertTrue(gym.start(SessionVariant.SHORT, emptyMap()) is StartResult.Started)
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true) is StartResult.Started)
         while (active().position?.isWarmup == true) {
             val point = active().position!!
             assertEquals(LogResult.Saved(point), gym.logWarmup(point, 12_500, 8))
@@ -216,7 +216,7 @@ class GymBackupTest {
         assertEquals(offer.cause, lighter.deload)
         assertNull(lighter.deloadOffer)
         assertTrue(lighter.slots.all { it.plannedSets == 2 })
-        assertTrue(gym.start(SessionVariant.FULL, emptyMap()) is StartResult.Started)
+        assertTrue(gym.start(SessionVariant.FULL, emptyMap(), confirmedSameDay = true) is StartResult.Started)
         assertEquals(lighter, active().preview)
     }
 
@@ -400,7 +400,7 @@ class GymBackupTest {
         start()
         repeat(7) {
             gym.finish()
-            gym.start(SessionVariant.SHORT, emptyMap())
+            gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true)
         }
         assertTrue(backup.reminderDue.first())
         var deleted = false

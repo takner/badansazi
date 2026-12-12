@@ -52,6 +52,9 @@ fun SessionSummaryScreen(
     onOpenGoalSetup: () -> Unit = {},
     showPhotoOffer: Boolean = false,
     onTakeSessionPhoto: () -> Unit = {},
+    showReminderOffer: Boolean = false,
+    onOpenReminders: () -> Unit = {},
+    onDismissReminderOffer: () -> Unit = {},
 ) {
     val colors = BadansaziThemeTokens.colors
     val isCompleted = summary.status == SessionStatus.COMPLETED
@@ -59,6 +62,7 @@ fun SessionSummaryScreen(
     val groupedByExercise = summary.records.groupBy { it.exerciseId }
     var showFormulaSheet by remember { mutableStateOf(false) }
     var photoOfferDismissed by remember(summary.id) { mutableStateOf(false) }
+    var reminderOfferDismissed by remember(summary.id) { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -327,6 +331,84 @@ fun SessionSummaryScreen(
                             Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                                 Text(
                                     text = stringResource(R.string.summary_photo_offer_skip),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.inkMuted,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Quiet, one-time reminder offer after 2nd finished session (G2)
+            if (showReminderOffer && !reminderOfferDismissed) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.bgElev)
+                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                        .testTag("summary_reminder_offer_card"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.summary_reminder_offer_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.ink,
+                    )
+                    Text(
+                        text = stringResource(R.string.summary_reminder_offer_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkMuted,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            onClick = {
+                                reminderOfferDismissed = true
+                                onOpenReminders()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 46.dp)
+                                .testTag("summary_reminder_offer_open"),
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.accentSoft,
+                            border = BorderStroke(1.dp, colors.accent),
+                        ) {
+                            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = stringResource(R.string.summary_reminder_offer_open),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.accent,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = {
+                                reminderOfferDismissed = true
+                                onDismissReminderOffer()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 46.dp)
+                                .testTag("summary_reminder_offer_dismiss"),
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.bgSubtle,
+                            border = BorderStroke(1.dp, colors.border),
+                        ) {
+                            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = stringResource(R.string.summary_reminder_offer_dismiss),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.inkMuted,
                                     fontWeight = FontWeight.Bold,

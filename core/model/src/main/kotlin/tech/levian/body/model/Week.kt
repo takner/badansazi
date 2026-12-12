@@ -22,3 +22,7 @@ data class ReminderSettings(
     val quietStart: LocalTime = LocalTime.of(22, 0), val quietEnd: LocalTime = LocalTime.of(8, 0),
     val lockScreenDetail: Boolean = false,
 )
+
+data class ReminderMessage(val kind: ReminderKind, val week: WeekStatus, val detail: Boolean, val moveTo: LocalDate?,
+    val missed: MissedNotice? = null, val sessionsToSaveStreak: Int = 0)
+data class MissedNotice(val date: LocalDate, val closedWeek: WeekStatus?)

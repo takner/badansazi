@@ -5,6 +5,9 @@ import androidx.room.Room
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -36,6 +39,26 @@ class FoodAndReminderStorageTest {
         gym.save(OnboardingAnswer.Schedule(days,training,true))
     }
     @After fun close() = db.close()
+
+    @Test fun openWeekRefreshesWhenTheDeviceClockChanges() = runBlocking {
+        setup()
+        val instant = java.util.concurrent.atomic.AtomicReference(clock.instant())
+        val deviceClock = object : Clock() {
+            override fun instant() = instant.get()
+            override fun getZone() = clock.zone
+            override fun withZone(zone: ZoneId) = Clock.fixed(instant(), zone)
+        }
+        val week = reminders(deviceClock)
+        val days = withTimeout(5_000) {
+            week.week.onEach { status ->
+                if (status?.asOf == monday) {
+                    instant.set(clock.instant().plus(Duration.ofDays(1)))
+                    week.clockChanged()
+                }
+            }.take(2).toList().map { it?.asOf }
+        }
+        assertEquals(listOf(monday, monday.plusDays(1)), days)
+    }
 
     @Test fun dayEditsExpireAndReferralLeavesPlainMealLogsAccessible() = runBlocking {
         setup()
@@ -81,8 +104,9 @@ class FoodAndReminderStorageTest {
             assertNull(usual,early.claim())
             val late = reminders(Clock.offset(due,Duration.ofMinutes(37)))
             val notice = requireNotNull(late.claim()) { usual }
-            assertEquals(day,notice.missed!!.date)
-            assertNull(notice.missed.closedWeek)
+            val missed = requireNotNull(notice.missed)
+            assertEquals(day,missed.date)
+            assertNull(missed.closedWeek)
             assertEquals(deliveryDay,notice.week.asOf)
             assertNull(usual,reminders(at(day.plusDays(1),LocalTime.NOON)).claim())
         }
@@ -143,8 +167,13 @@ class FoodAndReminderStorageTest {
         setup(LocalTime.NOON, setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY))
         val wake = reminders(at(monday.plusDays(1), LocalTime.of(19, 0)))
         wake.save(missedOnly)
-        assertEquals(monday, wake.claim()!!.missed!!.date)
-        assertEquals(monday.plusDays(1), wake.claim()!!.missed!!.date)
+        val before = wake.examples.first().getValue(ReminderKind.MISSED)
+        for (expected in listOf(monday, monday.plusDays(1))) {
+            val notice = requireNotNull(wake.claim())
+            assertEquals(expected, notice.missed!!.date)
+            assertEquals(notice, wake.examples.first().getValue(ReminderKind.MISSED))
+            if (expected == monday) assertEquals(before, notice)
+        }
         assertNull(wake.claim())
     }
 
@@ -182,8 +211,9 @@ class FoodAndReminderStorageTest {
         assertNull(lateFriday.claim())
         val saturday = reminders(at(friday.plusDays(1),LocalTime.of(10,30)))
         val notice = requireNotNull(saturday.claim())
-        assertEquals(friday,notice.missed!!.date)
-        val closed = requireNotNull(notice.missed.closedWeek)
+        val missed = requireNotNull(notice.missed)
+        assertEquals(friday,missed.date)
+        val closed = requireNotNull(missed.closedWeek)
         assertEquals(1,closed.done)
         assertEquals(2,closed.required)
         assertEquals(0,notice.week.done)
@@ -209,7 +239,9 @@ class FoodAndReminderStorageTest {
         assertEquals(notice.week.debt,preview.missedWeek!!.remainingSets)
         assertEquals(notice.week.required-notice.week.done,preview.missedWeek!!.sessionsLeft)
         assertEquals(monday,preview.missedTrainingDate)
-        assertEquals(SaveResult.SAVED,week.moveSession(requireNotNull(notice.moveTo)))
+        assertTrue(week.act(monday,0,notice.kind,null,requireNotNull(notice.moveTo)))
+        assertFalse(week.act(monday,0,notice.kind,null,null))
+        assertFalse(week.act(monday,0,notice.kind,null,notice.moveTo))
         assertNull(GymRepositories(store).next.first()!!.missedWeek)
         assertEquals(notice.week.done,week.week.first()!!.done)
         assertNull(RoomWeek(store) { true }.claim())
@@ -218,10 +250,10 @@ class FoodAndReminderStorageTest {
         assertEquals(SaveResult.SAVED,tomorrow.save(ReminderSettings(setOf(ReminderKind.TRAINING_DAY))))
         assertEquals(ReminderKind.TRAINING_DAY,tomorrow.claim()!!.kind)
         val gym = GymRepositories(next)
-        assertTrue(tomorrow.act(monday.plusDays(1),0,ReminderKind.TRAINING_DAY,null))
+        assertTrue(tomorrow.act(monday.plusDays(1),0,ReminderKind.TRAINING_DAY,notice.moveTo,null))
         assertEquals(SessionVariant.SHORT,gym.active.first()!!.preview.variant)
-        assertFalse(tomorrow.act(monday.plusDays(1),0,ReminderKind.TRAINING_DAY,null))
+        assertFalse(tomorrow.act(monday.plusDays(1),0,ReminderKind.TRAINING_DAY,notice.moveTo,null))
         gym.finish()
-        assertFalse(tomorrow.act(monday.plusDays(1),0,ReminderKind.TRAINING_DAY,null))
+        assertFalse(tomorrow.act(monday.plusDays(1),0,ReminderKind.TRAINING_DAY,notice.moveTo,null))
     }
 }

@@ -360,6 +360,7 @@ fun StartResult.errorMessageRes(): Int? = when (this) {
     is StartResult.Started, is StartResult.AlreadyActive -> null
     is StartResult.GateClosed -> R.string.start_fail_gate_closed
     is StartResult.OnboardingIncomplete -> R.string.start_fail_onboarding
+    StartResult.ConfirmSameDay -> R.string.second_session_question
     StartResult.NoAllowedExercises -> R.string.start_fail_no_exercises
     is StartResult.InvalidSwap -> R.string.start_fail_invalid_swap
     StartResult.SaveFailed -> R.string.start_fail_save
@@ -794,4 +795,165 @@ fun formatGoalDistanceText(indicator: Indicator): String? {
     return formatGoalDistanceText(context, indicator)
 }
 
+/**
+ * Normalizes a numeric field value so typed ASCII/Arabic digits always render as Persian digits.
+ */
+fun normalizePersianNumericInput(input: String, allowDecimal: Boolean = false): String {
+    val latin = toLatinDigits(input)
+    var sawDecimal = false
+    val filtered = buildString(latin.length) {
+        for (ch in latin) {
+            when {
+                ch in '0'..'9' -> append(ch)
+                allowDecimal && ch == '.' && !sawDecimal -> {
+                    sawDecimal = true
+                    append('.')
+                }
+            }
+        }
+    }
+    return toPersianDigits(filtered)
+}
 
+fun parsePositiveIntInput(input: String): Int? {
+    val cleaned = toLatinDigits(input).trim()
+    if (cleaned.isEmpty()) return null
+    return cleaned.toIntOrNull()?.takeIf { it > 0 }
+}
+
+fun formatDoublePersian(value: Double): String {
+    val tenths = (value * 10.0).roundToInt()
+    val whole = tenths / 10
+    val frac = abs(tenths % 10)
+    val raw = if (frac == 0) whole.toString() else "$whole.$frac"
+    return toPersianDigits(raw)
+}
+
+fun formatMinutesAsPersianDuration(minutes: Int, context: Context): String {
+    val safe = minutes.coerceAtLeast(0)
+    val hours = safe / 60
+    val rem = safe % 60
+    return when {
+        hours > 0 && rem > 0 -> context.getString(
+            R.string.food_duration_hours_minutes,
+            formatPersianInt(hours),
+            formatPersianInt(rem),
+        )
+        hours > 0 -> context.getString(R.string.food_duration_hours, formatPersianInt(hours))
+        else -> context.getString(R.string.food_duration_minutes, formatPersianInt(rem))
+    }
+}
+
+fun formatMealIndexLabel(index: Int, context: Context): String = when (index) {
+    0 -> context.getString(R.string.food_meal_first)
+    1 -> context.getString(R.string.food_meal_second)
+    2 -> context.getString(R.string.food_meal_third)
+    else -> context.getString(R.string.food_meal_numbered, formatPersianInt(index + 1))
+}
+
+@Composable
+fun mealIndexLabel(index: Int): String = formatMealIndexLabel(index, androidx.compose.ui.platform.LocalContext.current)
+
+@StringRes
+fun Allergen.labelRes(): Int = when (this) {
+    Allergen.DAIRY -> R.string.allergen_dairy
+    Allergen.EGG -> R.string.allergen_egg
+    Allergen.GLUTEN -> R.string.allergen_gluten
+    Allergen.PEANUT -> R.string.allergen_peanut
+    Allergen.TREE_NUT -> R.string.allergen_tree_nut
+    Allergen.SOY -> R.string.allergen_soy
+    Allergen.FISH -> R.string.allergen_fish
+    Allergen.SHELLFISH -> R.string.allergen_shellfish
+    Allergen.SESAME -> R.string.allergen_sesame
+}
+
+@StringRes
+fun MealMoment.labelRes(): Int = when (this) {
+    MealMoment.BEFORE_TRAINING -> R.string.meal_moment_before
+    MealMoment.AFTER_TRAINING -> R.string.meal_moment_after
+    MealMoment.REGULAR -> R.string.meal_moment_regular
+}
+
+@StringRes
+fun DayShape.labelRes(): Int = when (this) {
+    DayShape.INSIDE_WINDOW -> R.string.day_shape_inside
+    DayShape.FASTED -> R.string.day_shape_fasted
+    DayShape.AFTER_WINDOW -> R.string.day_shape_after
+    DayShape.REST_DAY -> R.string.day_shape_rest
+}
+
+@StringRes
+fun FoodReason.labelRes(): Int = when (this) {
+    FoodReason.BEFORE_TRAINING -> R.string.food_reason_before
+    FoodReason.AFTER_TRAINING -> R.string.food_reason_after
+    FoodReason.REGULAR_MEAL -> R.string.food_reason_regular
+    FoodReason.NO_MATCH -> R.string.food_reason_no_match
+    FoodReason.NO_ALTERNATIVE -> R.string.food_reason_no_alternative
+    FoodReason.SPECIALIST_REFERRAL -> R.string.food_reason_referral
+    FoodReason.FASTED_TRAINING -> R.string.food_reason_fasted
+    FoodReason.LATE_TRAINING -> R.string.food_reason_late
+    FoodReason.SHORT_FASTING_WINDOW -> R.string.food_reason_short_fasting
+    FoodReason.UNREVIEWED -> R.string.food_reason_unreviewed
+}
+
+fun formatDayChoiceLabel(choice: DayChoice, context: Context): String = when (choice) {
+    is DayChoice.MoveWindow -> context.getString(
+        R.string.food_choice_move_window,
+        formatTimeHhMm(choice.start),
+        formatTimeHhMm(choice.end),
+    )
+    is DayChoice.MoveMeal -> context.getString(
+        R.string.food_choice_move_meal,
+        formatMealIndexLabel(choice.meal, context),
+        formatTimeHhMm(choice.to),
+    )
+    is DayChoice.MoveTraining -> context.getString(
+        R.string.food_choice_move_training,
+        formatTimeHhMm(choice.to),
+    )
+    DayChoice.KeepPlan -> context.getString(R.string.food_choice_keep_plan)
+}
+
+@StringRes
+fun WeekReason.labelRes(): Int = when (this) {
+    WeekReason.ON_TRACK -> R.string.week_reason_on_track
+    WeekReason.COMPLETE -> R.string.week_reason_complete
+    WeekReason.SHIELD_USED -> R.string.week_reason_shield_used
+    WeekReason.SHIELD_EARNED -> R.string.week_reason_shield_earned
+    WeekReason.STREAK_RESET -> R.string.week_reason_streak_reset
+    WeekReason.PAUSED -> R.string.week_reason_paused
+    WeekReason.AT_RISK -> R.string.week_reason_at_risk
+    WeekReason.MISSED -> R.string.week_reason_missed
+    WeekReason.SESSION_MOVED -> R.string.week_reason_session_moved
+}
+
+@StringRes
+fun PauseKind.labelRes(): Int = when (this) {
+    PauseKind.ILLNESS -> R.string.pause_kind_illness
+    PauseKind.INJURY -> R.string.pause_kind_injury
+    PauseKind.TRAVEL -> R.string.pause_kind_travel
+}
+
+@StringRes
+fun ReminderKind.titleRes(): Int = when (this) {
+    ReminderKind.TRAINING_DAY -> R.string.reminder_kind_training_day_title
+    ReminderKind.MISSED -> R.string.reminder_kind_missed_title
+    ReminderKind.WEEK_AT_RISK -> R.string.reminder_kind_at_risk_title
+    ReminderKind.PHOTO -> R.string.reminder_kind_photo_title
+    ReminderKind.BACKUP -> R.string.reminder_kind_backup_title
+}
+
+@StringRes
+fun ReminderKind.descRes(): Int = when (this) {
+    ReminderKind.TRAINING_DAY -> R.string.reminder_kind_training_day_desc
+    ReminderKind.MISSED -> R.string.reminder_kind_missed_desc
+    ReminderKind.WEEK_AT_RISK -> R.string.reminder_kind_at_risk_desc
+    ReminderKind.PHOTO -> R.string.reminder_kind_photo_desc
+    ReminderKind.BACKUP -> R.string.reminder_kind_backup_desc
+}
+
+/** Formats a LocalDate with Persian weekday name + Jalali date, e.g. "سه‌شنبه ۲۵ آذر ۱۴۰۵". */
+fun formatPersianWeekdayAndJalaliDate(date: LocalDate, context: Context): String {
+    val weekday = context.getString(date.dayOfWeek.persianLabelRes())
+    return "$weekday ${formatJalaliDate(date)}"
+}

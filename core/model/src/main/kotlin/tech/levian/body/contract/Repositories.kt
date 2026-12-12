@@ -41,7 +41,7 @@ interface SessionController {
     /** Optional at the first work set. Logging a manually entered load always remains available. */
     suspend fun answerDrop(at: SetPosition, question: DropQuestion, choice: DropChoice): LogResult = LogResult.Failed(LogFailure.WRONG_ACTION)
     val active: Flow<ActiveSession?>                // everything the session screen renders
-    suspend fun start(variant: SessionVariant, swaps: Map<Int, String>): StartResult
+    suspend fun start(variant: SessionVariant, swaps: Map<Int, String>, confirmedSameDay: Boolean = false): StartResult
     /** Copy the token from the last render. A retry of a committed token returns AlreadyLogged.
      * Other out-of-date tokens return StalePosition. Neither changes the next set. */
     suspend fun logSet(at: SetPosition, loadGrams: Int, reps: Int, rating: SetRating): LogResult

@@ -12,6 +12,8 @@ import org.junit.runner.RunWith
 import org.robolectric.*
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import tech.levian.body.ui.AppRoutes
+import tech.levian.body.ui.format.reminderText
 import tech.levian.body.R
 import tech.levian.body.data.*
 import tech.levian.body.model.*
@@ -19,6 +21,21 @@ import tech.levian.body.model.*
 @RunWith(RobolectricTestRunner::class)
 @Config(application = OfflineGymApplication::class, sdk = [35])
 class TrainingReminderTest {
+    @Test fun eachReminderBodyKeepsItsDestinationEvenAfterAnotherIsPosted() {
+        val app = RuntimeEnvironment.getApplication()
+        val routes = mapOf(ReminderKind.TRAINING_DAY to AppRoutes.HOME, ReminderKind.MISSED to AppRoutes.HOME,
+            ReminderKind.WEEK_AT_RISK to AppRoutes.HOME, ReminderKind.PHOTO to AppRoutes.PHOTOS,
+            ReminderKind.BACKUP to AppRoutes.BACKUP)
+        val pending = ReminderKind.entries.associateWith { reminderBodyIntent(app, it) }
+        for ((kind, tap) in pending) {
+            tap.send()
+            val intent = Shadows.shadowOf(app).nextStartedActivity
+            assertEquals(MainActivity::class.java.name, intent.component!!.className)
+            assertEquals(routes.getValue(kind), intent.getStringExtra(AppRoutes.EXTRA_ROUTE))
+            assertTrue(intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP != 0)
+        }
+    }
+
     @Test fun allThreeCollapsedLeadsUseTheLargestDebtAndOnlyActualStreaks() {
         val app = RuntimeEnvironment.getApplication()
         val leads = mutableSetOf<String>()
@@ -80,6 +97,8 @@ class TrainingReminderTest {
             assertNotEquals(ShadowAlarmManager.WINDOW_EXACT,alarms.scheduledAlarms.single().windowLengthMs)
         }
         val notification = notifications.activeNotifications.single().notification
+        assertTrue(notification.flags and Notification.FLAG_LOCAL_ONLY != 0)
+        assertTrue(notification.publicVersion.flags and Notification.FLAG_LOCAL_ONLY != 0)
         assertEquals(Notification.VISIBILITY_PRIVATE,notification.visibility)
         assertEquals(app.getString(R.string.gym_reminder_public),notification.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertTrue(notification.publicVersion.actions.isNullOrEmpty())

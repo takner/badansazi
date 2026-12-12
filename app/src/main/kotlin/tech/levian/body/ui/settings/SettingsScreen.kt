@@ -52,6 +52,9 @@ fun SettingsScreen(
     onSaveSchedule: (OnboardingAnswer.Schedule) -> Unit,
     onOpenEquipment: () -> Unit,
     onOpenHealth: () -> Unit,
+    onOpenFoodSetup: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
+    onOpenStreak: () -> Unit = {},
     onOpenBackup: () -> Unit,
     onOpenUpdates: () -> Unit,
     onBack: () -> Unit,
@@ -395,6 +398,24 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.settings_item_health_desc),
                     tag = "settings_open_health",
                     onClick = onOpenHealth,
+                )
+                SettingsNavRow(
+                    title = stringResource(R.string.settings_item_food_title),
+                    subtitle = stringResource(R.string.settings_item_food_desc),
+                    tag = "settings_open_food",
+                    onClick = onOpenFoodSetup,
+                )
+                SettingsNavRow(
+                    title = stringResource(R.string.settings_item_reminders_title),
+                    subtitle = stringResource(R.string.settings_item_reminders_desc),
+                    tag = "settings_open_reminders",
+                    onClick = onOpenReminders,
+                )
+                SettingsNavRow(
+                    title = stringResource(R.string.settings_item_streak_title),
+                    subtitle = stringResource(R.string.settings_item_streak_desc),
+                    tag = "settings_open_streak",
+                    onClick = onOpenStreak,
                 )
                 SettingsNavRow(
                     title = stringResource(R.string.settings_item_backup_title),

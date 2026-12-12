@@ -4,7 +4,8 @@ import android.annotation.SuppressLint
 import android.app.*
 import android.content.*
 import androidx.lifecycle.lifecycleScope
-import tech.levian.body.ui.format.labelRes
+import tech.levian.body.ui.AppRoutes
+import tech.levian.body.ui.format.reminderText
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -15,7 +16,6 @@ import kotlinx.coroutines.sync.withLock
 import tech.levian.body.R
 import tech.levian.body.contract.AppContainer
 import tech.levian.body.data.ReminderDelivery
-import tech.levian.body.data.ReminderMessage
 import tech.levian.body.di.GymApplication
 import tech.levian.body.model.*
 
@@ -59,12 +59,16 @@ internal class TrainingReminders(private val app: GymApplication,
         val gym = dependencies()
         val delivery = gym.reminders as ReminderDelivery
         delivery.refreshPermission()
+        if (intent.action == Intent.ACTION_TIME_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED)
+            delivery.clockChanged()
         if (intent.action == MOVE) {
             val date = intent.localDate("date")
             val target = intent.localDate("move")
             val kind = intent.reminderKind()
-            if (date != null && target != null && kind != null) delivery.act(date, intent.getIntExtra("done", -1), kind, target)
-            notifications.cancel(NOTICE)
+            if (date != null && target != null && kind != null &&
+                delivery.act(date, intent.getIntExtra("done", -1), kind, intent.localDate("movedFrom"), target)) {
+                notifications.cancel(NOTICE)
+            }
         } else {
             if (delivery.schedule().suppressed) notifications.cancel(NOTICE)
             else delivery.claim()?.let(::show)
@@ -77,16 +81,26 @@ internal class TrainingReminders(private val app: GymApplication,
         notifications.createNotificationChannel(NotificationChannel(CHANNEL,
             app.getString(R.string.gym_reminder), NotificationManager.IMPORTANCE_DEFAULT))
         fun builder() = Notification.Builder(app, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setLocalOnly(true)
             .setContentTitle(app.getString(R.string.gym_reminder)).setAutoCancel(true)
-        val notice = builder().setContentIntent(PendingIntent.getActivity(app, NOTICE,
-            Intent(app, MainActivity::class.java), flags))
+        val notice = builder().setContentIntent(reminderBodyIntent(app, message.kind))
         val text = reminderText(app, message)
         notice.setContentText(if (message.missed != null) text.substringBefore('.') + "." else text).setStyle(Notification.BigTextStyle().bigText(text))
         if (message.detail) notice.setVisibility(Notification.VISIBILITY_PUBLIC)
         else notice.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(builder()
             .setContentText(app.getString(R.string.gym_reminder_public)).build())
         if (message.missed?.closedWeek == null && message.kind in setOf(ReminderKind.TRAINING_DAY, ReminderKind.MISSED, ReminderKind.WEEK_AT_RISK)) {
-            fun token(intent: Intent) = intent.putExtra("kind", message.kind.name).putExtra("date", message.week.asOf.toString()).putExtra("done", message.week.done)
+            fun token(intent: Intent): Intent {
+                val week = message.week
+                // Extras are excluded from PendingIntent identity. Keep older taps tied to their own workout.
+                val occurrence = android.net.Uri.Builder().scheme("badansazi").authority("reminder")
+                    .appendPath(message.kind.name).appendPath(week.asOf.toString()).appendPath(week.done.toString())
+                    .appendPath(week.movedTo?.toString().orEmpty()).appendPath(message.missed?.date?.toString().orEmpty())
+                    .build()
+                return intent.setData(occurrence).putExtra("kind", message.kind.name)
+                    .putExtra("date", week.asOf.toString()).putExtra("done", week.done)
+                    .putExtra("movedFrom", week.movedTo?.toString())
+            }
             notice.addAction(Notification.Action.Builder(null, app.getString(R.string.gym_reminder_short),
                 PendingIntent.getActivity(app, NOTICE + 1, token(Intent(app, ShortWorkoutActivity::class.java)), flags)).build())
             message.moveTo?.let { target ->
@@ -99,50 +113,16 @@ internal class TrainingReminders(private val app: GymApplication,
     }
 }
 
-internal fun reminderText(context: Context, message: ReminderMessage): String {
-    fun number(i: Int) = java.text.NumberFormat.getIntegerInstance(fa).format(i)
-    val week = message.week
-    val missed = message.missed
-    if (missed != null) {
-        missed.closedWeek?.let { return context.getString(R.string.gym_missed_closed, number(it.done), number(it.required)) }
-        val session = context.getString(requireNotNull(week.pendingSession).labelRes())
-        val whenFa = when (missed.date) {
-            week.asOf -> context.getString(R.string.gym_missed_today)
-            week.asOf.minusDays(1) -> context.getString(R.string.gym_missed_yesterday)
-            else -> missed.date.dayOfWeek.getDisplayName(TextStyle.FULL, fa)
-        }
-        val largest = week.debt.filterValues { it > 0 }.entries.sortedBy { it.key.ordinal }.maxByOrNull { it.value }
-        val variant = Math.floorMod(missed.date.toEpochDay(), 3L).toInt()
-        val lead = if (largest == null) {
-            val titles = listOf(R.string.gym_missed_session_a, R.string.gym_missed_session_b, R.string.gym_missed_session_c)
-            context.getString(titles[variant], session, whenFa)
-        } else {
-            val titles = listOf(R.string.gym_missed_loss_a, R.string.gym_missed_loss_b, R.string.gym_missed_loss_c)
-            context.getString(titles[variant], session, whenFa, number(largest.value), context.getString(largest.key.labelRes()))
-        }
-        return buildList {
-            add(lead)
-            add(context.getString(R.string.gym_days_through_friday, number(week.daysLeft)))
-            if (message.sessionsToSaveStreak > 0) add(context.getString(R.string.gym_missed_save,
-                number(message.sessionsToSaveStreak), number(week.streakWeeks)))
-            else if (week.streakWeeks > 0) add(context.getString(R.string.gym_missed_alive, number(week.streakWeeks)))
-        }.joinToString(" ")
+internal fun reminderBodyIntent(context: Context, kind: ReminderKind): PendingIntent {
+    val route = when (kind) {
+        ReminderKind.PHOTO -> AppRoutes.PHOTOS
+        ReminderKind.BACKUP -> AppRoutes.BACKUP
+        ReminderKind.MISSED, ReminderKind.TRAINING_DAY, ReminderKind.WEEK_AT_RISK -> AppRoutes.HOME
     }
-    val lead = when (message.kind) {
-        ReminderKind.TRAINING_DAY -> context.getString(R.string.gym_reminder_training)
-        ReminderKind.MISSED -> error("A missed reminder requires an occurrence")
-        ReminderKind.WEEK_AT_RISK -> if (message.sessionsToSaveStreak > 0) context.getString(R.string.gym_missed_save,
-            number(message.sessionsToSaveStreak), number(week.streakWeeks))
-            else context.getString(R.string.gym_reminder_risk, number(week.required - week.done))
-        ReminderKind.PHOTO -> return context.getString(R.string.gym_reminder_photo)
-        ReminderKind.BACKUP -> return context.getString(R.string.gym_reminder_backup)
-    }
-    return buildList {
-        add(lead)
-        add(context.getString(R.string.gym_reminder_progress, number(week.done), number(week.required)))
-        add(context.getString(R.string.gym_days_through_friday, number(week.daysLeft)))
-        week.pendingSession?.let { add(context.getString(R.string.gym_reminder_next, context.getString(it.labelRes()))) }
-    }.joinToString(" ")
+    val intent = Intent(context, MainActivity::class.java).putExtra(AppRoutes.EXTRA_ROUTE, route)
+        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    return PendingIntent.getActivity(context, NOTICE + kind.ordinal, intent,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
 
 private fun Intent.reminderKind() = ReminderKind.entries.find { it.name == getStringExtra("kind") }
@@ -167,10 +147,12 @@ class ShortWorkoutActivity : androidx.activity.ComponentActivity() {
             val date = intent.localDate("date")
             val kind = intent.reminderKind()
             val started = date != null && kind != null &&
-                (gym.reminders as ReminderDelivery).act(date, intent.getIntExtra("done", -1), kind, null)
+                (gym.reminders as ReminderDelivery).act(date, intent.getIntExtra("done", -1), kind, intent.localDate("movedFrom"), null)
             val home = Intent(this@ShortWorkoutActivity, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            if (started) gym.session.active.first()?.id?.let { home.putExtra(ACTIVE_SESSION_ENTRY, it) }
+            val id = if (started) gym.session.active.first()?.id else null
+            home.putExtra(AppRoutes.EXTRA_ROUTE, if (id != null) AppRoutes.SHORT_SESSION else AppRoutes.HOME)
+            if (id != null) home.putExtra(ACTIVE_SESSION_ENTRY, id)
             startActivity(home)
             finish()
         }
