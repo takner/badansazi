@@ -144,8 +144,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
                 grams > 0 && slot.exercise.equipmentType == ASSISTED_STATION -> LogFailure.INVALID_LOAD
                 grams < 0 && slot.exercise.loadType != LoadType.BODYWEIGHT -> LogFailure.INVALID_LOAD
                 cursor.pendingLoad != null && grams != cursor.pendingLoad -> LogFailure.INVALID_LOAD
-                // Already open legacy splits may finish. Keep all health checks for their saved lifts.
-                !store.planner.canPerform(slot, store.inputs().copy(web = store.flexibleVisits && plan.type !in splitCycle)) -> LogFailure.EXERCISE_UNAVAILABLE
+                !store.planner.canPerform(slot, store.inputs()) -> LogFailure.EXERCISE_UNAVAILABLE
                 else -> null
             }
             if (error != null) return@atPosition LogResult.Failed(error)
