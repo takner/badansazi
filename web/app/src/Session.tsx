@@ -189,7 +189,7 @@ function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
         const update = (value: string) => setValues(values.map((old, j) => (i === j ? value : old)))
         return (
           <div className="row" key={i}>
-            <span>{title}</span>
+            <span className="edit-label">{title}</span>
             <button aria-label={s.cd_increase_reps} onClick={() => update(fa((count(v) ?? 0) + 1))}>
               +
             </button>

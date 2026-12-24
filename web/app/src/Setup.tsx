@@ -1,7 +1,6 @@
 import { useBack } from './back'
 import { useState } from 'react'
 import type {
-  DayOfWeek,
   Equipment,
   DumbbellEntryMode,
   Experience,
@@ -17,9 +16,18 @@ import { Gate, Notices, Questionnaire } from './Health'
 import { Picture } from './Picture'
 import { w } from './web'
 
-type Save = (step: OnboardingAnswer) => void
-const steps: OnboardingStep[] = ['DISCLAIMER', 'PROFILE', 'HEALTH', 'EQUIPMENT', 'TRAINING_STYLE', 'SCHEDULE']
-const days: DayOfWeek[] = ['SATURDAY', 'SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY']
+// Older engine bundles still require the last step to complete onboarding.
+// Only expose it when that engine explicitly supplies a schedule field.
+type LegacySchedule = {
+  type: 'Schedule'
+  days: string[]
+  time: string
+  canReschedule: boolean
+  effectiveFrom: null
+}
+type Save = (step: OnboardingAnswer | LegacySchedule) => void
+const standardSteps: OnboardingStep[] = ['DISCLAIMER', 'PROFILE', 'HEALTH', 'EQUIPMENT', 'TRAINING_STYLE']
+const days = ['SATURDAY', 'SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY']
 function Profile({ save }: { save: Save }) {
   const {
     state: {
@@ -342,12 +350,8 @@ function Gym({ save, editing }: { save: Save; editing: boolean }) {
   )
 }
 function Schedule({ save }: { save: Save }) {
-  const {
-    state: {
-      onboarding: { schedule },
-    },
-  } = useApp()
-  const [selected, set] = useState<DayOfWeek[]>(
+  const { schedule } = useApp().state.onboarding as { schedule?: LegacySchedule }
+  const [selected, set] = useState<string[]>(
     schedule?.days ?? ['SATURDAY', 'MONDAY', 'WEDNESDAY', 'THURSDAY'],
   )
   const [time, setTime] = useState(schedule?.time.slice(0, 5) ?? '18:00'),
@@ -400,13 +404,15 @@ function Schedule({ save }: { save: Save }) {
     </>
   )
 }
-export function Setup({ edit }: { edit?: OnboardingStep }) {
+export function Setup({ edit }: { edit?: OnboardingStep | 'SCHEDULE' }) {
   const {
     state: { onboarding: o, gate, screening, equipment, newEquipment },
     send,
     go,
     back,
   } = useApp()
+  const legacy = 'schedule' in o
+  const steps: string[] = legacy ? [...standardSteps, 'SCHEDULE'] : standardSteps
   const [index, set] = useState(steps.indexOf(edit ?? o.currentStep))
   const [checked, accept] = useState(!!o.disclaimer),
     [bodyweight, toggle] = useState(o.style?.bodyweight ?? true)
@@ -415,8 +421,9 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
   const title = edit === 'EQUIPMENT' ? s.equip_screen_title : label('onb_' + name + '_title')
   const blocked = !edit && index > 2 && gate.type !== 'Open'
   useBack('onboarding', !edit && index > 0 && !blocked, () => set(index - 1))
-  async function save(answer: OnboardingAnswer) {
-    if (!(await send({ type: 'save', step: answer }))) return
+  async function save(answer: OnboardingAnswer | LegacySchedule) {
+    if (answer.type === 'Schedule' && !legacy) return
+    if (!(await send({ type: 'save', step: answer as OnboardingAnswer }))) return
     if (edit) back()
     else if (index < steps.length - 1) set(index + 1)
   }
@@ -518,7 +525,7 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
                         className="primary"
                         onClick={() => save({ type: 'TrainingStyle', bodyweight, clusters: false })}
                       >
-                        {s.onb_next}
+                        {legacy || edit ? s.onb_next : s.onb_finish}
                       </button>
                     </Dock>
                   </>

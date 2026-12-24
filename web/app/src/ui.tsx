@@ -33,7 +33,7 @@ export type Page =
   | 'catalog'
   | { exercise: string }
   | { summary: SessionSummary }
-  | { edit: OnboardingStep }
+  | { edit: OnboardingStep | 'SCHEDULE' }
 export type UI = {
   state: CoreState
   busy: boolean

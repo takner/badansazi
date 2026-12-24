@@ -485,10 +485,11 @@ test('push permission is requested only from a tap and only the deadline is sche
   await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt', 'DELETE '])
 })
 
-test('onboarding resumes from the provided step and saves schedule', async ({ page }) => {
+test('legacy onboarding resumes from the provided step and saves schedule', async ({ page }) => {
   await start(page, 'home')
   await page.evaluate(() => {
     const state = window.snapshot!()
+    Object.assign(state.onboarding, { schedule: { days:['SATURDAY'], time:'12:00', canReschedule:true } })
     state.onboarding.currentStep = 'EQUIPMENT'
     window.stage!(state)
   })
@@ -545,4 +546,18 @@ test('swap sheet shows the supplied alternatives and sends the exact selection',
   await expect(page.locator('dialog .swap .picture')).toHaveCount(1)
   await button(page,s.sub_sheet_select).tap()
   expect(await page.evaluate(()=>window.commands.at(-1))).toMatchObject({type:'swap',exerciseId:id})
+})
+
+test('flexible onboarding finishes after training style with no weekday prompt',async({page})=>{
+  await start(page,'home')
+  await page.evaluate(()=>{
+    const state=window.snapshot!()
+    state.onboarding.currentStep='TRAINING_STYLE'
+    window.stage!(state)
+  })
+  await button(page,s.onb_finish).tap()
+  await expect(page.locator('.start')).toBeVisible()
+  expect(await page.evaluate(()=>window.commands.map(c=>c.type==='save'?c.step.type:c.type))).toEqual(['TrainingStyle'])
+  await button(page,s.home_nav_settings).tap()
+  await expect(button(page,s.settings_schedule_edit)).toHaveCount(0)
 })

@@ -41,7 +41,7 @@ export async function fixture(): Promise<Core> {
       if (c.type !== 'inspect') window.commands.push(c)
       if (c.type === 'logSet' && window.failSave) throw new DOMException('', 'QuotaExceededError')
       if (c.type === 'substitutes' && window.alternatives)
-        return {type:'Substitutes',exercises:window.alternatives.map(id=>state.catalog[id].exercise)}
+        return { type: 'Substitutes', exercises: window.alternatives.map((id) => state.catalog[id].exercise) }
       const scripted = window.scripted?.shift()
       if (scripted) {
         publish(scripted)
@@ -53,15 +53,18 @@ export async function fixture(): Promise<Core> {
       const r = await fake.dispatch(c)
       let next = fake.getState()
       if (c.type === 'save') {
-        const steps: Record<typeof c.step.type, OnboardingStep> = {
+        const steps: Record<typeof c.step.type | 'Schedule', OnboardingStep | 'SCHEDULE'> = {
           Disclaimer: 'PROFILE',
           Profile: 'HEALTH',
           Health: 'EQUIPMENT',
           Gym: 'TRAINING_STYLE',
-          TrainingStyle: 'SCHEDULE',
+          TrainingStyle: 'schedule' in state.onboarding ? 'SCHEDULE' : 'COMPLETE',
           Schedule: 'COMPLETE',
         }
-        next = { ...state, onboarding: { ...state.onboarding, currentStep: steps[c.step.type] } }
+        next = {
+          ...state,
+          onboarding: { ...state.onboarding, currentStep: steps[c.step.type] as OnboardingStep },
+        }
       } else if (next === before) return r
       publish(present(next))
       if (c.type === 'logSet' && window.delaySave)

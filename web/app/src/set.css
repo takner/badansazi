@@ -120,3 +120,4 @@
   .shell:has(.timer) .stepper input { font-size: 2rem; }
   .timer { gap: 6px; }
 }
+.edit-label { flex: none; }
