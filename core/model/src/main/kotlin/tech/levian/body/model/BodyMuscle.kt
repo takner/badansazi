@@ -21,9 +21,12 @@ data class MuscleStatus(
 data class Suggestion(val exerciseId: String, val helper: Boolean, val lastLoadGrams: Int?, val parts: Set<MusclePart> = emptySet())
 
 @Serializable
+enum class DayWhy { FIRST_WHILE_FRESH, AFTER_PRESSES, AFTER_PULLS, SMALL_AFTER_BIG, TRUNK_LAST }
+
+@Serializable
 data class DayMuscle(
     val muscle: BodyMuscle, val level: Int, val daysSince: Int?,
-    val suggestions: List<Suggestion>, val picked: List<String>,
+    val suggestions: List<Suggestion>, val picked: List<String>, val why: DayWhy,
 )
 
 @Serializable

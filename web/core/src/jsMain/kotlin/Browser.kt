@@ -39,7 +39,9 @@ private fun SessionSummary.summary(rows: List<ExtraRow>): dynamic {
     return result
 }
 
-internal val training by lazy { TrainingData.load(Context().assets) }
+internal val training by lazy { TrainingData.load(Context().assets).let { data ->
+    data.copy(exercises = data.exercises.map { it.forMuscleDay() })
+} }
 
 private class Browser(val db: GymDatabase, val clock: Clock) {
     val store = GymStore(db, training, clock, flexibleVisits = true, closedCache = mutableMapOf())
@@ -81,6 +83,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
     }
 
     private var variant: SessionVariant? = null
+    private var focus: DayFocus? = null
     private var picks: List<DayPick>? = null
 
     private fun decision(inputs: PlanInputs, closed: List<SessionSummary>) =
@@ -178,7 +181,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val today = decision(inputs, closed)
         val mode = variant ?: user.profile?.let { defaultVariant(it.durationMinutes) } ?: SessionVariant.FULL
         val selected = if (store.step() != OnboardingStep.COMPLETE) null else
-            today.select(mode, picks) ?: today.select(mode, null)
+            today.select(mode, picks, focus) ?: today.select(mode, null)
         val plan = selected?.let {
             val preview = preview(mode, inputs, it)
             json("trainedDays" to today.trainedDays.wire(), "daysInRow" to today.daysInRow,
@@ -253,7 +256,9 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 val mode = decode<SessionVariant>(c.variant)
                 val requested = decode<List<DayPick>?>(c.picks)
                 require(store.step() == OnboardingStep.COMPLETE)
-                requireNotNull(decision(store.inputs(), store.history()).select(mode, requested))
+                val next = if (c.focus == null) null else DayFocus.valueOf(c.focus as String)
+                requireNotNull(decision(store.inputs(), store.history()).select(mode, requested, next))
+                focus = next
                 variant = mode
                 picks = requested
                 Unit
@@ -266,7 +271,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "start" -> RoomSessions(store).startChecked(decode(c.confirmedSameDay), onStart = ::startExtras) { inputs ->
                 val mode = decode<SessionVariant>(c.variant)
                 val requested = decode<List<DayPick>?>(c.picks)
-                decision(inputs, store.history()).select(mode, requested)?.let { preview(mode, inputs, it) }
+                decision(inputs, store.history()).select(mode, requested, focus)?.let { preview(mode, inputs, it) }
             }
             "logWarmup" -> gym.logWarmup(position(), grams(), reps())
             "logClusterPart" -> gym.logClusterPart(position(), grams(), reps())
@@ -291,6 +296,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                     }
                 }
                 picks = null
+                focus = null
                 variant = null
                 return json("type" to "Finished", "summary" to finished?.summary(store.dao.extras().filter { it.sessionId == finished.id }))
             }

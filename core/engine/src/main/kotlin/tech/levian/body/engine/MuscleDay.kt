@@ -18,12 +18,14 @@ internal fun distinctParts(m: BodyMuscle, a: Exercise, b: Exercise): Boolean {
 }
 
 val legs = setOf(BodyMuscle.KNEE_QUADS, BodyMuscle.QUADS, BodyMuscle.HAMSTRINGS, BodyMuscle.CALVES, BodyMuscle.GLUTES)
-private val backs = listOf(BodyMuscle.LATS, BodyMuscle.UPPER_BACK, BodyMuscle.LOWER_BACK)
 enum class DayAdvice { NONE, SMALLER_DAY, REST_ADVISED, WEEK_FULL }
-enum class DayFocus { UPPER, KNEE_AND_BACK }
+fun Exercise.forMuscleDay(): Exercise {
+    val (range, _) = Config.prescription(this)
+    return copy(repMin = range.first, repMax = range.last)
+}
 internal fun daySlot(order: Int, target: BodyMuscle, exercise: Exercise, filters: Filters, reason: Reason) =
-    PlannedSlot(order, exercise, requireNotNull(filters.equipment(exercise)).id, Config.ordinarySets, null,
-        normalRest(exercise.id), null, reason, target)
+    PlannedSlot(order, exercise.forMuscleDay(), requireNotNull(filters.equipment(exercise)).id, Config.ordinarySets, null,
+        Config.prescription(exercise).second, null, reason, target)
 
 data class DaySelection(val muscles: List<DayMuscle>, val slots: List<PlannedSlot>, val followUps: List<PainFollowUp>,
     val advice: DayAdvice, val focus: DayFocus)
@@ -57,6 +59,8 @@ class MuscleDay(
     val daysSinceSession: Int? get() = lastSessionAt?.let { age(it).coerceAtLeast(0) }
     val statuses: List<MuscleStatus>
     private val kneeDue: Boolean
+    private val calfTurn: Boolean
+    private val lastSplit: DayFocus?
     private val places: Int
 
     init {
@@ -78,7 +82,7 @@ class MuscleDay(
                 if (days < Config.volumeDays) total++
                 val ex = byId[set.exerciseId] ?: continue
                 val muscle = requireNotNull(ex.muscle)
-                if (muscle in legs) visit += ex.id
+                visit += ex.id
                 span = maxOf(span, days + 1)
                 fun count(map: MutableMap<BodyMuscle, MutableMap<Int, Int>>, m: BodyMuscle) {
                     val daily = map.getOrPut(m) { mutableMapOf() }
@@ -106,7 +110,11 @@ class MuscleDay(
             daysInRow >= Config.shrinkAfter -> Config.smallerSlots
             else -> Config.dayMuscles
         }
-        val lastKnee = visits.filterValues { it.size >= Config.kneeExercises }.keys.minOrNull()
+        val worked = visits.mapValues { (_, ids) -> ids.map { requireNotNull(byId.getValue(it).muscle) } }
+        val types = worked.mapValues { trainedFocus(it.value) }
+        lastSplit = types.filterValues { it in circle }.minByOrNull { it.key }?.value
+        val lastKnee = types.filterValues { it == DayFocus.KNEE_AND_BACK }.keys.minOrNull()
+        calfTurn = lastKnee != null && BodyMuscle.CALVES !in worked.getValue(lastKnee)
         val upper = visits.keys.count { it > 0 && (lastKnee == null || it < lastKnee) }
         kneeDue = upper >= Config.upperVisits ||
             (upper >= Config.minUpperVisits && (lastKnee ?: span - 1) >= Config.volumeDays)
@@ -115,7 +123,11 @@ class MuscleDay(
         statuses = BodyMuscle.entries.map { muscle ->
             val level = levels[muscle] ?: muscle.defaultLevel
             val sets = direct[muscle].orEmpty()
-            val interval = if (muscle in quick) Config.quickRecoveryDays else Config.recoveryDays
+            val interval = when (muscle) {
+                in quick -> Config.quickRecoveryDays
+                BodyMuscle.LOWER_BACK -> Config.lowerBackRecoveryDays
+                else -> Config.recoveryDays
+            }
             val rest = sets.filterValues { it >= Config.recoverySets }.keys.minOrNull()
                 ?.let { (interval - it).coerceAtLeast(0) } ?: 0
             val helperRest = helped[muscle].orEmpty().filterValues { it >= Config.helperRecoverySets }.keys.minOrNull()
@@ -129,7 +141,9 @@ class MuscleDay(
             val options = muscleOptions(muscle, allowed)
             val ranked = options.sortedWith(compareBy<Exercise> { it.muscle != muscle }
                 .thenBy { ex -> parts.indexOfFirst { it.part in ex.parts }.let { if (it < 0) Int.MAX_VALUE else it } }
-                .thenByDescending { comparable[it.id]?.loggedAt }.thenBy { used[it.id] })
+                .thenBy { it.loadType == LoadType.PER_HAND && it.bodyPosition != BodyPosition.SUPPORTED }
+                .thenByDescending { comparable[it.id]?.loggedAt }
+                .thenByDescending { it.compound }.thenBy { used[it.id] })
             val diverse = mutableListOf<Exercise>()
             for (part in parts) if (diverse.none { part.part in it.parts })
                 ranked.firstOrNull { part.part in it.parts }?.let { diverse += it }
@@ -140,99 +154,93 @@ class MuscleDay(
         }
     }
 
-    private fun suggested(count: Int): List<DayPick> {
+    private fun rotation(): List<DayFocus> {
+        val start = (circle.indexOf(lastSplit) + 1) % circle.size
+        val order = circle.drop(start) + circle.take(start)
+        fun ready(f: DayFocus) = placesByFocus.getValue(f).map { statuses[it.ordinal].ready }
+        val first = order.firstOrNull { ready(it).take(Config.firstPlaces).all { r -> r } }
+            ?: order.maxBy { ready(it).count { r -> r } }
+        return listOf(first) + (order - first)
+    }
+
+    private fun suggested(focus: DayFocus, count: Int): List<DayPick> {
         val projected = volume.toMutableMap()
-        val picks = mutableMapOf<BodyMuscle, List<String>>()
         val chosen = mutableListOf<Exercise>()
-        fun fits(ex: Exercise): Boolean {
-            val primary = statuses[requireNotNull(ex.muscle).ordinal]
-            if (!primary.ready || primary.level == 0 || ex in chosen) return false
-            val cap = Config.maxWeeklyMuscleSets * Config.directHalfSets
-            return (projected[primary.muscle] ?: 0) + Config.ordinarySets * Config.directHalfSets <= cap &&
-                ex.helpers.all { (projected[it] ?: 0) + Config.ordinarySets * Config.helperHalfSets <= cap }
-        }
+        val picks = mutableMapOf<BodyMuscle, List<String>>()
+        val knee = focus == DayFocus.KNEE_AND_BACK
+        val needPosture = focus == DayFocus.PULL || focus == DayFocus.SHOULDERS_ARMS
+        val cap = Config.maxWeeklyMuscleSets * Config.directHalfSets
+        val cost = Config.ordinarySets * Config.directHalfSets
         fun room() = chosen.size < count && total + (chosen.size + 1) * Config.ordinarySets <= Config.weekSets
-        fun add(m: BodyMuscle, ex: Exercise) {
+        fun option(m: BodyMuscle): Exercise? {
+            val s = statuses[m.ordinal]
+            if (!s.ready || s.level == 0) return null
+            val group = picks[m].orEmpty()
+            if (group.size >= Config.maxPicksPerMuscle || (group.isNotEmpty() && s.level > 2 && m != BodyMuscle.KNEE_QUADS)) return null
+            val load = projected[m] ?: 0
+            val due = s.level <= 3 && s.parts.any { p -> p.blocked == null &&
+                (p.daysSince ?: span) >= Config.coverageDays && chosen.none { p.part in it.parts } }
+            if (!knee && !due && load + cost > if (s.level <= 2) Config.fillSets * Config.directHalfSets else s.targetHalfSets) return null
+            val options = s.exerciseIds.map(byId::getValue).filter { ex ->
+                ex.muscle == m && ex !in chosen && load + cost <= cap &&
+                    group.all { distinctParts(m, byId.getValue(it), ex) } &&
+                    ex.helpers.all { (projected[it] ?: 0) + Config.ordinarySets * Config.helperHalfSets <= cap }
+            }
+            if (needPosture && m == BodyMuscle.REAR_DELT && chosen.none { it.id in postureLifts })
+                options.firstOrNull { it.id in postureLifts }?.let { return it }
+            if (m == BodyMuscle.KNEE_QUADS && group.isEmpty())
+                options.firstOrNull { MusclePart.RECTUS_FEMORIS in it.parts }?.let { return it }
+            return options.firstOrNull()
+        }
+        fun add(m: BodyMuscle): Boolean {
+            if (!room()) return false
+            val ex = option(m) ?: return false
             picks[m] = picks[m].orEmpty() + ex.id
             chosen += ex
             ex.credit(projected, Config.ordinarySets)
+            return true
         }
-        fun options(m: BodyMuscle): List<Exercise> {
-            val status = statuses[m.ordinal]
-            if (!status.ready || status.level == 0) return emptyList()
-            val previous = picks[m]?.firstOrNull()?.let(byId::getValue)
-            return status.exerciseIds.map(byId::getValue).filter {
-                fits(it) && (previous == null || distinctParts(m, previous, it))
-            }
+        val fixed = placesByFocus.getValue(focus).toMutableList()
+        if (knee) {
+            if (calfTurn) fixed[Config.fullLegSlots - 1] = BodyMuscle.CALVES
+            if (count == Config.smallerSlots) fixed.removeAt(Config.fullLegSlots - 1)
         }
-        if (kneeDue && count > Config.shortSlots) {
-            val legSlots = if (count == Config.dayMuscles) Config.fullLegSlots else Config.smallLegSlots
-            fun leg(m: BodyMuscle, part: MusclePart? = null) {
-                if (!room() || chosen.size == legSlots) return
-                val choices = options(m)
-                val ex = choices.firstOrNull { part != null && part in it.parts } ?: choices.firstOrNull() ?: return
-                add(m, ex)
-            }
-            leg(BodyMuscle.KNEE_QUADS, MusclePart.RECTUS_FEMORIS)
-            leg(BodyMuscle.KNEE_QUADS, MusclePart.VASTUS_LATERALIS)
-            leg(BodyMuscle.HAMSTRINGS)
-            for (m in listOf(BodyMuscle.QUADS, BodyMuscle.CALVES).sortedBy { projected[it] ?: 0 }) leg(m)
-            if (chosen.size >= Config.kneeExercises) {
-                for (m in backs.sortedBy { projected[it] ?: 0 }.take(count - legSlots))
-                    if (room()) options(m).firstOrNull { it.muscle !in legs }?.let { add(m, it) }
-                return picks.map { DayPick(it.key, it.value) }
-            }
-            if (chosen.isNotEmpty()) {
-                chosen.clear()
-                picks.clear()
-                projected.clear()
-                projected.putAll(volume)
-            }
+        for (muscle in fixed) if (room()) add(muscle)
+        fun deficit(m: BodyMuscle): Double {
+            val s = statuses[m.ordinal]
+            return (s.targetHalfSets - (projected[m] ?: 0)).toDouble() / s.targetHalfSets * Config.needWeights[s.level - 1]
         }
         while (room()) {
-            val candidates = statuses.mapNotNull { s ->
-                val m = s.muscle
-                if (m in legs || s.level == 0 || (m in picks && (s.level > 2 || picks.getValue(m).size >= Config.maxPicksPerMuscle))) return@mapNotNull null
-                val options = options(m).filter { it.muscle !in legs }
-                // Avoid crowding out a later direct lift with incidental work.
-                val first = options.firstOrNull() ?: return@mapNotNull null
-                val focusParts = first.parts.filter { it.parent == m }
-                val ex = options.firstOrNull { lift -> lift.parts.containsAll(focusParts) && lift.helpers.none { helper ->
-                    val other = statuses[helper.ordinal]
-                    val reserve = if (other.parts.size >= Config.reserveParts && other.level in 1..2)
-                        Config.reserveSets else 0
-                    (projected[helper] ?: 0) >= (Config.fillSets - reserve) * Config.directHalfSets
-                } } ?: first
-                val load = projected[m] ?: 0
-                val deficit = s.targetHalfSets - load
-                val oldest = s.parts.filter { it.blocked == null && chosen.none { ex -> it.part in ex.parts } }
-                    .maxOfOrNull { it.daysSince ?: span } ?: 0
-                val overdue = s.level <= 3 && oldest >= Config.coverageDays
-                val pressure = s.level <= 3 && oldest >= Config.partLeadDays &&
-                    (deficit > 0 || s.parts.size >= Config.reserveParts)
-                val score = when {
-                    s.level == 1 && deficit > 0 -> Config.priorityBonus + deficit.toDouble()
-                    overdue || pressure -> Config.coverageBonus + oldest.toDouble() +
-                        if (m !in picks && s.parts.count { (it.daysSince ?: span) >= Config.coverageDays } > 1) Config.multiPartBonus else 0
-                    s.level >= 3 && deficit < Config.ordinarySets * Config.directHalfSets -> return@mapNotNull null
-                    deficit > 0 -> deficit.toDouble() * Config.needWeights[s.level - 1] / s.targetHalfSets
-                    s.level <= 2 && load + Config.ordinarySets * Config.directHalfSets <= Config.fillSets * Config.directHalfSets -> -s.level.toDouble()
-                    else -> return@mapNotNull null
-                }
-                Triple(m, ex, score)
-            }
-            val best = candidates.maxWithOrNull(compareBy<Triple<BodyMuscle, Exercise, Double>> { it.third }
-                .thenBy { statuses[it.first.ordinal].daysSince ?: Int.MAX_VALUE }) ?: break
-            add(best.first, best.second)
+            val spare = spares.getValue(focus).filter { option(it) != null }
+                .maxWithOrNull(compareBy<BodyMuscle> { deficit(it) }
+                    .thenBy { statuses[it.ordinal].daysSince ?: Int.MAX_VALUE }) ?: break
+            add(spare)
         }
         return picks.map { DayPick(it.key, it.value) }
     }
 
     /** Invalid or stale picks reject the entire request. An explicit empty list stays empty. */
-    fun select(variant: SessionVariant, picks: List<DayPick>?): DaySelection? {
+    fun select(variant: SessionVariant, picks: List<DayPick>?, focus: DayFocus? = null): DaySelection? {
         if (filters.health.gate != TrainingGate.Open) return null
         val short = variant == SessionVariant.SHORT
-        val chosen = picks ?: suggested(if (short) Config.shortSlots else places)
+        val count = if (short) Config.shortSlots else places
+        val order = rotation()
+        val candidates = buildList {
+            if (focus != null && focus != DayFocus.CUSTOM && (focus != DayFocus.KNEE_AND_BACK || count > Config.shortSlots)) add(focus)
+            if (kneeDue && count > Config.shortSlots) add(DayFocus.KNEE_AND_BACK)
+            if (trainedDays.size <= Config.sparseVisits) add(DayFocus.FULL_UPPER)
+            addAll(order)
+            add(DayFocus.FULL_UPPER)
+        }.distinct()
+        var focusOfDay = DayFocus.CUSTOM
+        val chosen = picks ?: candidates.firstNotNullOfOrNull { type ->
+            val proposed = suggested(type, count)
+            if (type == DayFocus.KNEE_AND_BACK &&
+                proposed.filter { it.muscle in legs }.sumOf { it.exerciseIds.size } < Config.kneeExercises) return@firstNotNullOfOrNull null
+            if (proposed.isEmpty() && type != focus) return@firstNotNullOfOrNull null
+            focusOfDay = type
+            proposed
+        }.orEmpty()
         val picked = chosen.associate { it.muscle to it.exerciseIds }
         val ids = chosen.flatMap { it.exerciseIds }
         if (picked.size != chosen.size || ids.size > Config.maxDayExercises || ids.size != ids.distinct().size ||
@@ -241,8 +249,6 @@ class MuscleDay(
             if (group.size == 2 && !distinctParts(muscle, byId[group.first()] ?: return null, byId[group.last()] ?: return null)) return null
             if (group.size > Config.maxPicksPerMuscle || !statuses[muscle.ordinal].exerciseIds.containsAll(group)) return null
         }
-        val focusOfDay = if (ids.count { byId.getValue(it).muscle in legs } >= Config.kneeExercises)
-            DayFocus.KNEE_AND_BACK else DayFocus.UPPER
         val occupied = ids.toMutableSet()
         val groups = statuses.filter { it.muscle in picked || (it.level > 0 && it.blocked != null) }.map { status ->
             val muscle = status.muscle
@@ -252,19 +258,31 @@ class MuscleDay(
                 if (shown.size >= Config.suggestions) break
                 val ex = byId.getValue(id)
                 if (statuses[requireNotNull(ex.muscle).ordinal].level == 0) continue
-                if (picks == null && focusOfDay == DayFocus.UPPER && ex.muscle in legs) continue
+                if (picks == null && focusOfDay != DayFocus.KNEE_AND_BACK && ex.muscle in legs) continue
                 if (occupied.add(id)) shown += id
             }
             val suggestions = shown.map {
                 Suggestion(it, byId.getValue(it).muscle != muscle, comparable[it]?.loadGrams, byId.getValue(it).parts)
             }
-            DayMuscle(muscle, status.level, status.daysSince, suggestions, group)
+            DayMuscle(muscle, status.level, status.daysSince, suggestions, group, muscle.why())
         }
         val reason = Reason(if (short) ReasonCode.SHORT_SESSION else ReasonCode.PLANNED)
-        val slots = groups.flatMap { group -> group.picked.map { group.muscle to byId.getValue(it) } }
-            .sortedWith(compareBy<Pair<BodyMuscle, Exercise>> { statuses[it.first.ordinal].level }
-                .thenByDescending { it.second.compound })
-            .mapIndexed { index, (target, ex) -> daySlot(index, target, ex, filters, reason) }
+        val knee = focusOfDay == DayFocus.KNEE_AND_BACK || ids.count { byId.getValue(it).muscle in legs } >= Config.kneeExercises
+        val lifts = chosen.flatMap { group -> group.exerciseIds.map { group.muscle to byId.getValue(it) } }
+        // Group by the actual lift, including a helper picked under another heading.
+        val byMuscle = lifts.groupBy { requireNotNull(it.second.muscle) }
+        val sorted = byMuscle.keys.sortedWith(compareBy<BodyMuscle> {
+            if (knee && it in legs) legsAndBack.indexOf(it) - legsAndBack.size else it.phase()
+        }.thenBy { if (it.phase() == 1) statuses[it.ordinal].level else 0 }
+            .thenByDescending { byMuscle.getValue(it).any { lift -> lift.second.compound } })
+            .flatMap { m -> byMuscle.getValue(m).sortedByDescending { it.second.compound } }.toMutableList()
+        // The explicit knee-day sequence puts the curl between the two knee exercises.
+        if (knee && sorted.count { it.second.muscle == BodyMuscle.KNEE_QUADS } == 2 &&
+            sorted.any { it.second.muscle == BodyMuscle.HAMSTRINGS }) {
+            val second = sorted.removeAt(sorted.indexOfLast { it.second.muscle == BodyMuscle.KNEE_QUADS })
+            sorted.add(sorted.indexOfLast { it.second.muscle == BodyMuscle.HAMSTRINGS } + 1, second)
+        }
+        val slots = sorted.mapIndexed { index, (target, ex) -> daySlot(index, target, ex, filters, reason) }
         val followUps = catalog.mapIndexedNotNull { order, ex ->
             val kind = when (filters.inputs.pain[ex.id]?.status) {
                 PainStatus.NEEDS_CHECK -> PainFollowUpKind.ASK_IF_STILL_IN_PAIN
@@ -273,10 +291,10 @@ class MuscleDay(
             }
             PainFollowUp(order, ex.id, kind)
         }
-        val ordered = groups.sortedWith(compareBy<DayMuscle> { it.level }.thenBy {
+        val ordered = groups.sortedBy {
             val first = slots.indexOfFirst { slot -> slot.targetMuscle == it.muscle }
             if (first == -1) Int.MAX_VALUE else first
-        })
+        }
         val advice = when {
             daysInRow >= Config.restAfter -> DayAdvice.REST_ADVISED
             picks == null && slots.size < Config.shortSlots -> DayAdvice.WEEK_FULL
