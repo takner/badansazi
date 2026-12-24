@@ -18,6 +18,7 @@
 !web/app/playwright.config.ts
 !web/app/src/**
 !web/app/tests/fixture.ts
+!web/app/tests/pictures.ts
 !web/app/icons/**
 !web/app/retired/**
 !web/app/scripts/**
