@@ -30,13 +30,13 @@ def export(items, media, directory):
             draw.text((x + 12, y + 247), spec['id'], fill='#181d23', font=ImageFont.load_default(size=18))
         image.save(directory / f'new-{1 + start // 8:02}.png')
 
-    page = Image.new('RGB', (5 * 228, ((len(items) + 4) // 5) * 124), '#e4e9ef')
+    page = Image.new('RGB', (5 * 228, ((len(items) + 4) // 5) * 138), '#e4e9ef')
     draw = ImageDraw.Draw(page)
     for i, (spec, _, _) in enumerate(items):
         key = spec['id']
-        x, y = (i % 5) * 228, (i // 5) * 124
+        x, y = (i % 5) * 228, (i // 5) * 138
         with Image.open(media / (key + '.poster.webp')) as frame:
             for dark in range(2):
-                tile(page, frame, x + 10 + dark * 104, y, 104, 100, dark)
-        draw.text((x + 10, y + 104), key, fill='#181d23', font=ImageFont.load_default(size=11))
+                tile(page, frame, x + 10 + dark * 104, y, 104, 114, dark)
+        draw.text((x + 10, y + 118), key, fill='#181d23', font=ImageFont.load_default(size=11))
     page.save(directory / 'posters.png')

@@ -7,6 +7,7 @@ import io
 import json
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 from bisect import bisect_right
 from concurrent.futures import ThreadPoolExecutor
 from itertools import accumulate
@@ -105,8 +106,11 @@ def decode(path, spec):
     with Image.open(poster) as still:
         assert still.format == 'WEBP' and still.n_frames == 1 and still.width >= 104
         assert still.getchannel('A').getextrema() == (0, 255), poster
-        assert any(r-g >= 30 and g-b >= 65 and a > 200
-                   for r,g,b,a in still.getdata()), f'{poster}: highlight'
+        assert any(
+            r - g >= 30 and g - b >= 65 and a > 200
+            for _, (r, g, b, a) in still.getcolors(still.width * still.height)
+        ), f'{poster}: highlight'
+
 
     print(
         f'{path.name}: {len(frames)} frames, {total} ms, {fps:.2f} fps, {path.stat().st_size} bytes',
@@ -182,6 +186,17 @@ def source_record(spec, path):
     }
 
 
+def check_figure(targets):
+    body = ASSETS / 'body'
+    svg = (body / 'figure.svg').read_bytes()
+    record = json.loads((body / 'figure.source.json').read_text())
+    assert record['file'] == 'figure.svg' and record['sha256'] == hashlib.sha256(svg).hexdigest()
+    root = ET.fromstring(svg)
+    assert root.get('viewBox') and [g.get('data-side') for g in root] == ['front', 'back']
+    muscles = [path.get('data-muscle') for path in root.findall('.//*[@data-muscle]')]
+    assert len(muscles) == 21 and set(muscles) == {m for group in targets.values() for m in group}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ids', nargs='*', help='pose ids to render, default all')
@@ -208,7 +223,8 @@ def main():
             assert entry['muscle'] == targets[key][0] and set(entry['helpers']) == set(targets[key][1:])
         if 'muscle' in spec and entry:
             assert spec['muscle'] == entry['primaryMuscle']
-        spec['nameEn'] = entry.get('nameEn', key.replace('_', ' ').title())
+        # New captions and ordering must reproduce before and after the catalog merge.
+        spec['nameEn'] = entry['nameEn'] if 'muscle' in spec else key.replace('_', ' ').title()
         specs[path.stem] = spec
     if args.preview:
         args.preview.mkdir(parents=True, exist_ok=True)
@@ -239,8 +255,11 @@ def main():
     assert files <= specs.keys()
     assert {p.name.removesuffix('.poster.webp') for p in MEDIA.glob('*.poster.webp')} == files
     if args.check:
+        check_figure(targets)
         assert files == specs.keys() == targets.keys() and catalog.keys() <= files
-    keys = [key for key in dict.fromkeys([*catalog, *targets]) if key in files]
+    approved = json.loads((ROOT / 'approved-motion.json').read_text())
+    legacy = [k for k in catalog if k in approved]
+    keys = [key for key in dict.fromkeys([*legacy, *targets]) if key in files]
 
     def inspect(key):
         path = MEDIA / (key + '.webp')
