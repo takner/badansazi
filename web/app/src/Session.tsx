@@ -274,9 +274,7 @@ function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
         </strong>
       </div>
       <progress max={timer.totalSeconds} value={left} aria-label={s.timer_rest_label} />
-      {!a.painEvents.length && a.restMove?.kind === 'POSTURE' && a.restMove.state === 'OPEN' && (
-        <Posture item={a.restMove} />
-      )}
+      {a.restMove && <Posture key={a.restMove.id} item={a.restMove} />}
       <div className="row adjust-time">
         <button onClick={() => send({ type: 'adjust', seconds: -30 })}>{s.timer_minus_30}</button>
         <button onClick={() => send({ type: 'adjust', seconds: 30 })}>{s.timer_plus_30}</button>
@@ -646,19 +644,16 @@ export function Session({ a }: { a: ActiveSession }) {
     at && submit({ type: 'substitutes', sessionType: preview.type, slotOrder: at.slotOrder, swaps: {} })
   const skip = () => at && submit({ type: 'skipSlot', at })
   const work = a.records.filter((r) => !r.position.isWarmup && r.status === 'DONE')
-  // Kotlin supplies the ordered, filtered blocks. Never interrupt a warm-up,
-  // rest or pain decision. Only stretching follows the last work set.
-  const paused = a.painEvents.length > 0
-  const extra =
-    !paused &&
-    a.extras?.find(
-      (item) =>
-        item.state === 'OPEN' &&
-        (!state.catalog[item.moveId] || available(state, item.moveId)) &&
-        (at ? item.kind === 'BALANCE' || item.kind === 'SPEED' : item.kind === 'STRETCH'),
+  // The core owns eligibility, timing and order, even across reloads.
+  const extra = a.extras.find((item) => item.state === 'OPEN')
+  if (extra)
+    return (
+      <>
+        <ExtraScreen key={extra.id} item={extra} duringRest={left > 0} />
+        {left > 0 && <Rest a={a} edit={set} />}
+        {panel && typeof panel === 'object' && !Array.isArray(panel) && <Edit record={panel} close={close} />}
+      </>
     )
-  if (extra && !at?.isWarmup && !left && !a.awaitingPainDecision && (!at || !work.length))
-    return <ExtraScreen key={extra.id} item={extra} />
   const sets = <button onClick={() => set('sets')}>{s.session_history_btn}</button>
   const actions = (
     <div className="row actions">
@@ -669,9 +664,9 @@ export function Session({ a }: { a: ActiveSession }) {
       <button onClick={() => set('skip')}>{s.session_skip_btn}</button>
       {target && sets}
       {target && !at?.isWarmup && prefs.notifications !== 'ON' && (
-        <button aria-label={s.timer_alerts_compact} onClick={() => go('settings')}>
+        <button aria-label="تنظیمات هشدار" onClick={() => go('settings')}>
           <Icon name="Bell" />
-          هشدار
+          تنظیمات هشدار
         </button>
       )}
     </div>
@@ -679,7 +674,7 @@ export function Session({ a }: { a: ActiveSession }) {
   return (
     <>
       <header className="sessionBar">
-        <button className="bare" aria-label={s.session_home_btn} onClick={home}>
+        <button className="bare" aria-label={w.backToday} onClick={home}>
           <Icon name="ArrowForwardRtl" />
         </button>
         <div className="grow">
@@ -698,7 +693,7 @@ export function Session({ a }: { a: ActiveSession }) {
         )}
       </header>
       <progress aria-label={w.progress} max={a.plannedWorkSets || 1} value={a.doneWorkSets} />
-      {paused && <small className="pause-note">{w.painPause}</small>}
+      {a.painEvents.length > 0 && <small className="pause-note">{w.painPause}</small>}
       {!at || !slot ? (
         <>
           <main className="empty">

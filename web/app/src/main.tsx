@@ -62,6 +62,7 @@ function Shell({
   const page = stack.at(-1)!
   const { sync, active, gate } = state
   const mismatch = sync.status === 'SCHEMA_CONFLICT'
+  const refused = sync.pending > 0 && (sync.status === 'ERROR' || sync.status === 'TOO_LARGE')
   const go = (next: Page) => {
     notify('')
     setStack((prev) =>
@@ -160,6 +161,11 @@ function Shell({
     announce('')
     try {
       const result = await core.dispatch(command)
+      // Backup must also revoke the local confirmation when a write races the tap.
+      if (command.type === 'restore' && result.type === 'Failed' && result.cause === 'EXPORT_OUTDATED') {
+        publish(core.getState())
+        return result
+      }
       const message = failure(result)
       if (message) {
         publish(core.getState())
@@ -212,6 +218,15 @@ function Shell({
     location.reload()
   }
   const [reopening, setReopening] = useState(false)
+  const syncNotice = refused ? (
+    <aside className="row sync-error">
+      <div className="grow">
+        {w.syncLabels[sync.status]}
+        <small>{w.retrySync}</small>
+      </div>
+      <button onClick={syncNow}>{w.retry}</button>
+    </aside>
+  ) : null
   const version = (
     <aside className="version">
       {w.syncLabels.SCHEMA_CONFLICT}
@@ -259,9 +274,13 @@ function Shell({
       return (
         <main className="empty">
           <Icon name="Info" />
-          <aside>{w.first}</aside>
-          <p>{w.syncLabels[sync.status]}</p>
-          <button onClick={syncNow}>{w.retry}</button>
+          {syncNotice ?? (
+            <>
+              <aside>{w.first}</aside>
+              <p>{w.syncLabels[sync.status]}</p>
+              <button onClick={syncNow}>{w.retry}</button>
+            </>
+          )}
         </main>
       )
     if (typeof page === 'object') {
@@ -345,7 +364,8 @@ function Shell({
           </aside>
         )}
         {sync.ready && mismatch && version}
-        {sync.ready && ['OFFLINE', 'ERROR', 'TOO_LARGE'].includes(sync.status) && (
+        {sync.ready && syncNotice}
+        {sync.ready && !refused && ['OFFLINE', 'ERROR', 'TOO_LARGE'].includes(sync.status) && (
           <aside className="row">
             <Icon name="Info" />
             {w.syncLabels[sync.status]}

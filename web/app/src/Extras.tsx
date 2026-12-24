@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import type { Extra, ExtraKind } from './core/contract'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ActiveSession, Extra, ExtraKind } from './core/contract'
+import { w } from './web'
 import { alarm } from './browser'
 import { clock, fa, kg } from './input'
 import { Picture } from './Picture'
@@ -154,7 +155,7 @@ export function HomeRoundScreen() {
           <Icon name="Check" />
           <h2>تمرین خانه تمام شد</h2>
           <button className="soft" onClick={back}>
-            برگشت به امروز
+            {w.backToday}
           </button>
         </main>
       </>
@@ -162,15 +163,34 @@ export function HomeRoundScreen() {
   return <ExtraScreen item={next} key={next.id} sub={'حرکت ' + fa(index + 1) + ' از ' + fa(moves.length)} />
 }
 
-export function Posture({ item }: { item: Extra }) {
+export function Posture({ item }: { item: NonNullable<ActiveSession['restMove']> }) {
   const { busy, send } = useApp()
   const name = useMove(item)
+  const strip = useRef<HTMLDivElement>(null)
+  const height = useRef(0)
+  // Keep the rest controls stationary when the illustrated offer expires.
+  // Measure the actual wrapped Persian text, including font scaling.
+  useLayoutEffect(() => {
+    const el = strip.current!
+    if (item.confirmOnly) {
+      el.style.minHeight = height.current + 'px'
+      return
+    }
+    el.style.minHeight = ''
+    const measure = () => {
+      height.current = el.getBoundingClientRect().height
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [item.confirmOnly])
   return (
-    <div className="posture row">
-      <Picture id={item.moveId} />
+    <div ref={strip} className="posture row">
+      {!item.confirmOnly && <Picture id={item.moveId} />}
       <span className="grow">
         {name}
-        <small>{amount(item)}</small>
+        <small>{item.confirmOnly ? 'انجامش دادی؟' : amount(item)}</small>
       </span>
       <button
         className="soft"
@@ -191,7 +211,15 @@ export function Posture({ item }: { item: Extra }) {
   )
 }
 
-export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
+export function ExtraScreen({
+  item,
+  sub,
+  duringRest = false,
+}: {
+  item: Extra
+  sub?: string
+  duringRest?: boolean
+}) {
   const { state, send, busy } = useApp()
   const name = useMove(item)
   const [easy, setEasy] = useState(false)
@@ -209,6 +237,16 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
       localStorage.removeItem('extra-timer')
     }
   }
+  const actions = (
+    <>
+      <button className="primary" disabled={busy} onClick={() => complete(false)}>
+        انجام شد
+      </button>
+      <button disabled={busy} onClick={() => complete(true)}>
+        امروز نه
+      </button>
+    </>
+  )
   return (
     <>
       <Header title={titles[item.kind]} sub={sub} />
@@ -249,15 +287,9 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
         {(atHome || item.kind === 'BALANCE') && (
           <Toggle title="راحت بود" on={easy} toggle={() => setEasy(!easy)} />
         )}
+        {duringRest && <div className="stack">{actions}</div>}
       </main>
-      <Dock>
-        <button className="primary" disabled={busy} onClick={() => complete(false)}>
-          انجام شد
-        </button>
-        <button disabled={busy} onClick={() => complete(true)}>
-          امروز نه
-        </button>
-      </Dock>
+      {!duringRest && <Dock>{actions}</Dock>}
     </>
   )
 }

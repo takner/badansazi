@@ -65,7 +65,10 @@ async function site(t) {
     app.server.emit('close')
   }
   await start()
+  const profiles = new Set()
   t.after(async () => {
+    // Chrome can still write to a persistent profile while the test directory is removed.
+    for (const context of profiles) await context.close()
     if (server.listening) await stop()
     rmSync(work, { recursive: true, force: true })
     assert.deepEqual(errors, [])
@@ -77,7 +80,10 @@ async function site(t) {
     const context = profile
       ? await chromium.launchPersistentContext(join(work, profile), { ...launch, ...options, offline })
       : await browser.newContext(options)
-    t.after(async () => { if (context.pages().length) await context.close() })
+    if (profile) {
+      profiles.add(context)
+      context.on('close', () => profiles.delete(context))
+    } else t.after(async () => { if (context.pages().length) await context.close() })
     context.on('request', r => requests.push({ url: r.url(), body: r.postDataBuffer() }))
     const page = context.pages()[0] ?? await context.newPage()
     page.setDefaultTimeout(8000)
@@ -144,7 +150,7 @@ async function onboard(p, answer = 'no') {
   await tap(p, s.equip_save_changes)
   await p.getByText(s.onb_style_title,{exact:true}).waitFor()
   await expect(p.getByText('روزها و ساعت معمول تمرین')).toHaveCount(0)
-  await tap(p, s.onb_finish)
+  await tap(p, w.saveToday)
   await p.locator('.start').waitFor()
 }
 async function begin(p) {
@@ -885,7 +891,7 @@ test('logout closes sibling views and login recovers the shared unsent set', asy
   await b.route('**/api/sync',r=>r.abort())
   await step(b)
   await b.getByText(w.syncLabels.OFFLINE,{exact:true}).waitFor()
-  await tap(a,s.session_home_btn)
+  await tap(a,w.backToday)
   await tap(a,s.home_nav_settings)
   await tap(a,w.logout)
   await tap(a.getByRole('dialog'),w.logout)
@@ -995,7 +1001,7 @@ test('an expired session can still sign out locally with its queue intact', asyn
   host.db.exec('UPDATE sessions SET expires=1')
   await step(p)
   await p.getByText(w.expired,{exact:false}).waitFor()
-  await tap(p,s.session_home_btn)
+  await tap(p,w.backToday)
   await tap(p,s.home_nav_settings)
   await tap(p,w.logout)
   await tap(p.getByRole('dialog'),w.logout)
@@ -1225,4 +1231,63 @@ test('short knee day keeps the explicit focus and the five core picks', async t 
   await expect(p.locator('.shorter')).toHaveAttribute('aria-checked','true')
   await expect(p.locator('.pick[aria-pressed=true]')).toHaveCount(5)
   await expect(p.locator('.start')).toBeEnabled()
+})
+
+test('repeated refused uploads keep a working set until the owner retries', async t => {
+  const host = await site(t), p = await setup(host)
+  const before = allSets(host).length
+  let refused = 0
+  await p.route('**/api/sync', route => {
+    if (!route.request().postDataJSON().transactions.length) return route.continue()
+    refused++
+    return route.fulfill({ status: 400, json: {error:'invalid_input'} })
+  })
+  await step(p)
+  await expect(p.getByText(w.retrySync)).toBeVisible()
+  const pending = await local(p)
+  assert.ok(pending.outbox.length)
+  assert.equal(pending.rows.filter(x => x.table === 'SetLog').length, before + 1)
+  const attempts = refused
+  await tap(p, w.retry)
+  await expect.poll(() => refused).toBeGreaterThan(attempts)
+  await expect(p.getByText(w.retrySync)).toBeVisible()
+  assert.deepEqual((await local(p)).outbox,pending.outbox)
+  assert.equal(allSets(host).length,before)
+  await p.unroute('**/api/sync')
+  await tap(p, w.retry)
+  await synced(p,host)
+  await expect(p.getByText(w.retrySync)).toHaveCount(0)
+  assert.equal(allSets(host).length,before + 1)
+})
+
+test('a second device receiving two sets revokes an already confirmed export', async t => {
+  const host = await site(t), a = await setup(host), b = await host.device()
+  await host.login(b)
+  await synced(b, host)
+  await tap(b,s.home_nav_settings)
+  await tap(b,s.settings_item_backup_title)
+  await b.getByLabel(s.backup_pick_file_button).setInputFiles(parity + 'cluster.bsbak')
+  await b.getByLabel(s.backup_restore_password_label).fill(fixtureKey)
+  await tap(b,s.backup_inspect_button)
+  const confirm = b.getByRole('checkbox')
+  const restoreButton = button(b, s.backup_confirm_restore_button)
+  await expect(confirm).toBeDisabled()
+  const [file] = await Promise.all([b.waitForEvent('download'),tap(b,w.export)])
+  const saved = JSON.parse(readFileSync(await file.path(),'utf8')).rows
+  await confirm.check()
+  await expect(restoreButton).toBeEnabled()
+  await a.context().setOffline(true)
+  await step(a)
+  await step(a)
+  await online(a)
+  await synced(a,host)
+  const added = allSets(host).filter(set => !saved.some(x => x.table === set.table && x.key === set.key))
+  assert.equal(added.length,2)
+  await online(b)
+  await expect(b.getByText(w.outdated)).toBeInViewport()
+  await expect(confirm).not.toBeChecked()
+  await expect(confirm).toBeDisabled()
+  await expect(restoreButton).toBeDisabled()
+  const {rows} = await synced(b,host)
+  for (const set of added) assert.deepEqual(rows.find(x => x.table === set.table && x.key === set.key),set)
 })

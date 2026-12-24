@@ -187,14 +187,12 @@ test('short focus stays selected or the picker stays open with the core explanat
 })
 
 test('pain closes the optional blocks without leaving an empty heading', async ({ page }) => {
-  await open(page, 'pain')
-  await button(page, s.resume).tap()
+  await open(page, 'normal')
   await page.evaluate(() => {
-    const st = window.snapshot!(),
-      a = st.active!
+    const st = window.snapshot!()
+    const a = st.active!
     a.position = null
     a.currentSlot = null
-    a.awaitingPainDecision = false
     a.extras = [
       {
         id: 'extra',
@@ -204,12 +202,36 @@ test('pain closes the optional blocks without leaving an empty heading', async (
         sets: 1,
         seconds: 20,
         reps: null,
-        restSeconds: null,
         step: 1,
+        restSeconds: null,
         perSide: false,
         loadGrams: null,
       },
     ]
+    window.stage!(st)
+  })
+  await button(page, s.resume).tap()
+  await expect(page.locator('.drill')).toBeVisible()
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    const a = st.active!
+    a.painEvents = [
+      {
+        exerciseId: 'demo',
+        area: 'WRIST',
+        createdAt: a.startedAt,
+        position: {
+          sessionId: a.id,
+          slotOrder: 0,
+          isWarmup: false,
+          setIndex: 0,
+          clusterPart: null,
+          revision: 0,
+        },
+        noteFa: null,
+      },
+    ]
+    a.extras[0].state = 'SKIPPED'
     window.stage!(st)
   })
   await expect(page.getByText(w.painPause)).toHaveCount(1)
@@ -231,4 +253,219 @@ test('reopening an old tab installs the new shell before navigating', async ({ p
   await expect
     .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
     .toBe(false)
+})
+
+async function preview(page: Page) {
+  await open(page)
+  await button(page, s.home_nav_settings).tap()
+  await button(page, s.settings_item_backup_title).tap()
+  await page.getByLabel(s.backup_pick_file_button).setInputFiles({
+    name: 'demo.bsbak',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('fixture'),
+  })
+  await page.getByLabel(s.backup_restore_password_label).fill('fixture')
+  await button(page, s.backup_inspect_button).tap()
+  await expect(page.getByRole('checkbox')).toBeDisabled()
+}
+async function download(page: Page) {
+  const [file] = await Promise.all([page.waitForEvent('download'), button(page, w.export).tap()])
+  expect(await file.failure()).toBeNull()
+}
+
+test('only a current export with no unsent changes can authorize restore', async ({ page }) => {
+  await preview(page)
+  const versions = ['demo-1', 'incoming']
+  await page.route('**/api/export', (route) =>
+    route.fulfill({ headers: { 'X-Restore-Revision': versions.shift()! }, json: { rows: [] } }),
+  )
+  const restore = button(page, s.backup_confirm_restore_button)
+  const confirm = page.getByRole('checkbox')
+  await download(page)
+  await confirm.check()
+  await expect(restore).toBeEnabled()
+  await page.evaluate(() => window.stage!({ ...window.snapshot!(), restoreRevision: 'incoming' }))
+  await expect(page.getByText(w.outdated)).toBeInViewport()
+  await expect(restore).toBeDisabled()
+  await expect(confirm).not.toBeChecked()
+  await expect(confirm).toBeDisabled()
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.sync.pending = 2
+    window.stage!(state)
+  })
+  await expect(button(page, w.export)).toBeDisabled()
+  await expect(page.getByText(w.exportScope)).toBeVisible()
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.sync.pending = 0
+    window.stage!(state)
+  })
+  await expect(restore).toBeDisabled()
+  await download(page)
+  await expect(page.getByText(w.outdated)).toHaveCount(0)
+  await expect(confirm).not.toBeChecked()
+  await confirm.check()
+  await restore.tap()
+  expect(await page.evaluate(() => window.commands.at(-1))).toEqual({
+    type: 'restore',
+    confirmed: true,
+    exportedRevision: 'incoming',
+  })
+})
+
+test('a new revision while exporting or on the final tap sends the owner back to export', async ({
+  page,
+}) => {
+  await preview(page)
+  const versions = ['demo-1', 'during-download']
+  await page.route('**/api/export', async (route) => {
+    await page.evaluate(() => window.stage!({ ...window.snapshot!(), restoreRevision: 'during-download' }))
+    await route.fulfill({ headers: { 'X-Restore-Revision': versions.shift()! }, json: { rows: [] } })
+  })
+  await download(page)
+  await expect(page.getByText(w.outdated)).toBeInViewport()
+  await expect(page.getByRole('checkbox')).toBeDisabled()
+  await download(page)
+  await page.getByRole('checkbox').check()
+  await page.evaluate(() => (window.scripted = [{ ...window.snapshot!(), restoreRevision: 'during-tap' }]))
+  const restore = button(page, s.backup_confirm_restore_button)
+  await restore.tap()
+  await expect(page.getByText(w.outdated)).toBeInViewport()
+  await expect(page.getByRole('checkbox')).not.toBeChecked()
+  await expect(restore).toBeDisabled()
+  await expect(page.getByText(s.backup_restore_success_title)).toHaveCount(0)
+})
+
+test('the first open block comes from the core even when earlier work is recorded', async ({ page }) => {
+  await open(page, 'resting')
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    const a = st.active!
+    st.timer = a.timer = { type: 'Idle' }
+    const block = {
+      id: 'speed',
+      kind: 'SPEED',
+      moveId: 'demo',
+      state: 'OPEN',
+      step: 1,
+      sets: 3,
+      reps: 5,
+      seconds: null,
+      restSeconds: 90,
+      perSide: false,
+      loadGrams: 15000,
+    } as const
+    a.extras = [
+      { ...block, id: 'old', kind: 'BALANCE', state: 'DONE' },
+      { ...block, id: 'skip', state: 'SKIPPED' },
+      block,
+    ]
+    window.stage!(st)
+    const done = structuredClone(st)
+    done.active!.extras[2].state = 'DONE'
+    window.scripted = [done]
+  })
+  await button(page, s.resume).tap()
+  await expect(page.locator('.drill')).toContainText('۱۵ کیلو')
+  await button(page, 'انجام شد').tap()
+  await expect(page.locator('.entry')).toBeVisible()
+  expect(await page.evaluate(() => window.commands)).toEqual([
+    { type: 'finishExtra', id: 'speed', easy: false },
+  ])
+})
+
+for (const done of [true, false])
+  test(
+    'late posture confirmation ' + (done ? 'finishes' : 'closes') + ' without restarting rest',
+    async ({ page }) => {
+      await open(page, 'resting')
+      const deadline = await page.evaluate(() => {
+        const st = window.snapshot!()
+        st.moves = [
+          {
+            id: 'chin_tuck',
+            kind: 'POSTURE',
+            nameFa: 'چانه عقب، گردن بلند',
+            muscles: [],
+            tags: [],
+            cuesFa: [],
+            careful: null,
+          },
+        ]
+        st.active!.restMove = {
+          id: 'posture',
+          kind: 'POSTURE',
+          moveId: 'chin_tuck',
+          state: 'OPEN',
+          step: 1,
+          sets: 1,
+          reps: 8,
+          seconds: 3,
+          restSeconds: null,
+          perSide: false,
+          loadGrams: null,
+          confirmOnly: true,
+        }
+        window.stage!(st)
+        const closed = structuredClone(st)
+        closed.active!.restMove = null
+        window.scripted = [closed]
+        return st.timer
+      })
+      await button(page, s.resume).tap()
+      const strip = page.locator('.posture')
+      await expect(strip).toContainText('چانه عقب، گردن بلند')
+      await expect(strip).toContainText('انجامش دادی؟')
+      await expect(strip).not.toContainText('تکرار')
+      await expect(strip.locator('.picture')).toHaveCount(0)
+      await strip.getByRole('button', { name: done ? 'انجام شد' : 'امروز نه' }).tap()
+      await expect(strip).toHaveCount(0)
+      await expect(page.getByRole('timer')).toBeVisible()
+      expect(await page.evaluate(() => window.snapshot!().timer)).toEqual(deadline)
+      expect(await page.evaluate(() => window.commands)).toEqual([
+        done ? { type: 'finishExtra', id: 'posture', easy: false } : { type: 'skipExtra', id: 'posture' },
+      ])
+    },
+  )
+
+test('a refused upload keeps the queue, names the safe copy and offers a retry', async ({ page }) => {
+  await open(page, 'offline')
+  for (const ready of [false, true]) {
+    for (const status of ['ERROR', 'TOO_LARGE'] as const) {
+      await page.evaluate(
+        ({ status, ready }) => {
+          const st = window.snapshot!()
+          st.sync = { ...st.sync, ready, status, pending: 6 }
+          window.stage!(st)
+        },
+        { status, ready },
+      )
+      await expect(page.getByText(w.retrySync)).toBeVisible()
+      await button(page, w.retry).tap()
+      expect(await page.evaluate(() => window.snapshot!().sync.pending)).toBe(6)
+    }
+  }
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    st.sync = { ...st.sync, status: 'SYNCED', pending: 0 }
+    window.stage!(st)
+  })
+  await expect(page.getByText(w.retrySync)).toHaveCount(0)
+})
+
+test('a file from an older server or a different snapshot never enables restore', async ({ page }) => {
+  await preview(page)
+  for (const revision of [null, 'other']) {
+    await page.route(
+      '**/api/export',
+      (route) =>
+        route.fulfill({ headers: revision ? { 'X-Restore-Revision': revision } : {}, json: { rows: [] } }),
+      { times: 1 },
+    )
+    await download(page)
+    await expect(page.getByText(revision ? w.outdated : w.unverified)).toBeInViewport()
+    await expect(page.getByRole('checkbox')).toBeDisabled()
+    await expect(button(page, s.backup_confirm_restore_button)).toBeDisabled()
+  }
 })

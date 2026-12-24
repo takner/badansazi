@@ -457,7 +457,7 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
                         className="primary"
                         onClick={() => save({ type: 'TrainingStyle', bodyweight, clusters: false })}
                       >
-                        {edit ? 'ذخیرهٔ تغییرات' : s.onb_finish}
+                        {edit ? 'ذخیرهٔ تغییرات' : w.saveToday}
                       </button>
                     </Dock>
                   </>

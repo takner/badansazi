@@ -1,5 +1,5 @@
 import { ExtraSettings } from './Extras'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { api, HttpError } from './api'
 import { notifications, schedule } from './browser'
 import { date, fa } from './input'
@@ -210,44 +210,49 @@ export function Settings() {
   )
 }
 export function Backup() {
-  const { state, send, notify, home } = useApp()
-  const info = state.importPreview
-  const [downloaded, mark] = useState(false),
-    [exported, showExport] = useState(false),
-    [confirmed, check] = useState(false),
-    [working, set] = useState(false)
-  const needsExport = !('restoreNeedsExport' in state) || state.restoreNeedsExport !== false
-  const pending = !!state.sync.pending
+  const { state, send, notify, home, busy } = useApp()
+  const { importPreview: info, restoreRevision } = state
+  const [file, setFile] = useState<{ revision: string | null; confirmed: boolean } | 'outdated' | null>(null)
+  const [working, setWorking] = useState(false)
+  const exportStep = useRef<HTMLElement>(null)
+  const needsExport = state.restoreNeedsExport !== false
+  const pending = state.sync.pending > 0
+  const unverified = !!file && file !== 'outdated' && !file.revision
+  const outdated =
+    file === 'outdated' || (!!file && !unverified && (pending || file.revision !== restoreRevision))
+  const current = file && file !== 'outdated' && !outdated && !unverified ? file : null
   useEffect(() => {
-    if (pending) {
-      mark(false)
-      check(false)
-    }
-  }, [pending])
+    if (!outdated && !unverified) return
+    if (outdated) setFile('outdated')
+    exportStep.current?.scrollIntoView({ block: 'start' })
+  }, [outdated, unverified])
   async function download() {
-    showExport(false)
-    set(true)
+    if (pending || working || busy) return
+    setWorking(true)
     try {
-      await api.download()
-      showExport(true)
-      mark(!!info)
+      // Only the server knows which snapshot was streamed into this file.
+      const revision = await api.download()
+      setFile({ revision, confirmed: false })
     } catch (e) {
       notify(httpMessage(e))
     } finally {
-      set(false)
+      setWorking(false)
     }
   }
   return (
     <>
       <Header title={s.settings_item_backup_title} />
       <main className="backup">
-        <section>
+        <section ref={exportStep}>
           <h2>خروجی تمرین و سلامت</h2>
-          <p>{w.exportWarn}</p>
-          <button className="soft" onClick={download} disabled={working}>
+          {outdated && <aside role="alert">{w.outdated}</aside>}
+          {unverified && <aside role="alert">{w.unverified}</aside>}
+          <p>{w.exportScope}</p>
+          <small>{w.exportWarn}</small>
+          <button className="soft" onClick={download} disabled={working || busy || pending}>
             {w.export}
           </button>
-          {exported && <small role="status">فایل آماده شد. آن را در جای امنی نگه دار.</small>}
+          {current && <small role="status">فایل آماده شد. آن را در جای امنی نگه دار.</small>}
         </section>
         <section>
           <h2>{w.import}</h2>
@@ -272,19 +277,25 @@ export function Backup() {
                 <label className="row">
                   <input
                     type="checkbox"
-                    disabled={!downloaded || pending}
-                    checked={confirmed}
-                    onChange={(e) => check(e.target.checked)}
+                    disabled={!current || working || busy}
+                    checked={current?.confirmed ?? false}
+                    onChange={(e) => current && setFile({ ...current, confirmed: e.target.checked })}
                   />
                   {w.confirm}
                 </label>
               )}
-              {pending && <aside>{w.waitSync}</aside>}
               <button
                 className="primary"
-                disabled={working || pending || (needsExport && (!confirmed || !downloaded))}
+                disabled={
+                  working || busy || pending || outdated || unverified || (needsExport && !current?.confirmed)
+                }
                 onClick={async () => {
-                  const r = await send({ type: 'restore', confirmed: true, exportDownloaded: downloaded })
+                  const r = await send({
+                    type: 'restore',
+                    confirmed: true,
+                    exportedRevision: current?.revision ?? null,
+                  })
+                  if (r?.type === 'Failed' && r.cause === 'EXPORT_OUTDATED') setFile('outdated')
                   if (r?.type === 'Restored') {
                     home()
                     notify(s.backup_restore_success_title)
@@ -302,9 +313,8 @@ export function Backup() {
                 if (working) return
                 const form = e.currentTarget,
                   data = new FormData(form)
-                set(true)
-                mark(false)
-                check(false)
+                setWorking(true)
+                if (current) setFile({ ...current, confirmed: false })
                 try {
                   const file = await (data.get('file') as File).arrayBuffer()
                   await send({ type: 'inspect', file, password: String(data.get('key')) })
@@ -312,7 +322,7 @@ export function Backup() {
                   notify(s.backup_fail_file_unavailable)
                 } finally {
                   form.reset()
-                  set(false)
+                  setWorking(false)
                 }
               }}
             >

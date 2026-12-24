@@ -227,3 +227,5 @@ header > div { flex: 1; }
 header h1, header h2, h1, h2, h3 { overflow-wrap: normal; text-wrap: balance; }
 header h1 { font-size: 1.125rem; }
 button { overflow-wrap: normal; }
+.sync-error { font-size: var(--caption); }
+.sync-error button { background: var(--surface); color: var(--accent); flex: none; }
