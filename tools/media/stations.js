@@ -146,7 +146,7 @@ function cable(g, config, handles) {
   const stirrup = config.single ? group(g) : null;
   const strap = config.cuff ? group(g) : null;
   const fork = stirrup ? [link(g, 0.006, c.steel), link(g, 0.006, c.steel)] : [];
-  const handleAxis = config.cross ? Z : X;
+  const handleAxis = config.vertical ? Y : config.cross ? Z : X;
   if (stirrup) {
     rod(
       stirrup,
@@ -239,6 +239,7 @@ export function station(scene, spec) {
   if (cfg.load === 'bells') {
     for (const k of cfg.single ? [1] : [0, 1]) {
       handles[k] = bell(fixed, axis);
+      if (cfg.light) handles[k].scale.setScalar(0.78);
       update.push((p) => {
         const { grip, elbow } = p.sides[k];
         handles[k].position.copy(grip);

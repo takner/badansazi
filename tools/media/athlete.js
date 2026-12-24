@@ -2,6 +2,7 @@ import {
   T,
   v,
   X,
+  Y,
   Z,
   group,
   oval,
@@ -624,6 +625,7 @@ export function athlete(scene, spec) {
           spec.apparatus.kind === 'dumbbells' || spec.apparatus.gripAxis === 'z'
             ? Z.clone().multiplyScalar(-side)
             : X;
+        if (spec.apparatus.cable?.vertical) axis = Y;
         if (side < 0 && spec.arms.left?.vertical) axis = v(0, 1, 0);
         if (
           spec.apparatus.rotateBell ||

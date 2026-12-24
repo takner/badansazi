@@ -1,0 +1,54 @@
+{
+  "id": "cable_external_rotation",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.4, 2.3, 1.32],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [0, 0],
+    "lower": [90, 90],
+    "flare": [0, 0],
+    "lowerFlare": [-44, 53],
+    "left": {
+      "mode": "fk",
+      "upper": [-8, -8],
+      "lower": [0, 0],
+      "flare": [13, 13],
+      "lowerFlare": [0, 0]
+    }
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "single": true,
+    "gripAxis": "y",
+    "cable": {
+      "outlet": [-0.74, 1.111, 0.342],
+      "stack": [-0.95, 0.342],
+      "height": 1.76,
+      "single": true,
+      "vertical": true,
+      "axis": [0, 0, 1]
+    }
+  },
+  "framesPerRep": 54,
+  "poster": 0.94
+}

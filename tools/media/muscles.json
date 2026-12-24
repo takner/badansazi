@@ -27,7 +27,7 @@
   "cable_curl": ["BICEPS", "INNER_ARM"],
   "barbell_curl": ["BICEPS", "INNER_ARM"],
   "incline_dumbbell_curl": ["BICEPS", "INNER_ARM"],
-  "hammer_curl": ["BICEPS", "INNER_ARM", "FOREARMS"],
+  "hammer_curl": ["INNER_ARM", "BICEPS", "FOREARMS"],
   "hanging_knee_raise": ["LOWER_ABS", "UPPER_ABS"],
   "hanging_leg_raise": ["LOWER_ABS", "UPPER_ABS"],
   "captains_chair_knee_raise": ["LOWER_ABS", "UPPER_ABS"],
@@ -91,5 +91,8 @@
   "ez_bar_curl": ["BICEPS", "INNER_ARM"],
   "ez_bar_skull_crusher": ["TRICEPS"],
   "ez_bar_reverse_curl": ["FOREARMS", "BICEPS"],
-  "decline_bench_crunch": ["UPPER_ABS", "LOWER_ABS"]
+  "decline_bench_crunch": ["UPPER_ABS", "LOWER_ABS"],
+  "high_to_low_cable_fly": ["CHEST", "FRONT_DELT"],
+  "cable_external_rotation": ["REAR_DELT"],
+  "incline_bench_y_raise": ["UPPER_BACK", "REAR_DELT"]
 }
