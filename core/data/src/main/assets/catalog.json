@@ -41,7 +41,8 @@
         "CHEST_MID"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "BAR_OVER_BODY"
     },
     {
       "id": "dumbbell_bench_press",
@@ -78,7 +79,11 @@
         "CHEST_MID"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "دمبل‌ها را دو سوی سینه نگه دار.",
+        "هر دو دست را هم‌زمان و با کنترل بالا ببر. شانه را بیش از حد عقب نبر."
+      ]
     },
     {
       "id": "machine_chest_press",
@@ -114,7 +119,11 @@
         "CHEST_MID"
       ],
       "speed": true,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "صندلی را طوری تنظیم کن که دستگیره‌ها هم‌سطح سینه باشند.",
+        "پشت را روی تکیه‌گاه نگه دار. شانه را بیش از حد عقب نبر."
+      ]
     },
     {
       "id": "incline_dumbbell_press",
@@ -153,7 +162,11 @@
         "UPPER_CHEST"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "پشت را روی نیمکت شیب‌دار نگه دار.",
+        "دمبل‌ها را آرام تا کنار بالای سینه پایین بیاور. کمر را قوس نده و شانه را عقب نکش."
+      ]
     },
     {
       "id": "smith_incline_press",
@@ -190,7 +203,11 @@
         "UPPER_CHEST"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "نیمکت شیب‌دار را زیر مسیر میله قرار بده.",
+        "میله را آرام به سمت بالای سینه پایین بیاور. کمر را قوس نده و شانه را عقب نکش."
+      ]
     },
     {
       "id": "dip",
@@ -230,7 +247,8 @@
         "CHEST_LOWER"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "SHOULDER_STRETCH"
     },
     {
       "id": "seated_dumbbell_shoulder_press",
@@ -272,7 +290,11 @@
         "FRONT_DELT"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "پشت را به نیمکت تکیه بده.",
+        "دمبل‌ها را از کنار شانه با کنترل بالا ببر. کمر را برای بالا بردن وزنه قوس نده."
+      ]
     },
     {
       "id": "machine_shoulder_press",
@@ -309,8 +331,12 @@
       "parts": [
         "FRONT_DELT"
       ],
-      "speed": true,
-      "compound": true
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "دستگیره‌ها را هم‌سطح شانه تنظیم کن.",
+        "پشت را هنگام پرس روی تکیه‌گاه نگه دار. کمر را برای بالا بردن وزنه قوس نده."
+      ]
     },
     {
       "id": "dumbbell_lateral_raise",
@@ -345,7 +371,11 @@
         "SIDE_DELT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "آرنج‌ها را کمی خم نگه دار.",
+        "دمبل‌ها را بدون تاب دادن تنه از کنار بالا ببر. با تاب تنه وزنه را بالا نبر."
+      ]
     },
     {
       "id": "machine_lateral_raise",
@@ -378,7 +408,11 @@
         "SIDE_DELT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "ارتفاع صندلی را با محور دستگاه هماهنگ کن.",
+        "بازوها را از کنار به پدها فشار بده. با تاب تنه وزنه را بالا نبر."
+      ]
     },
     {
       "id": "face_pull",
@@ -417,7 +451,11 @@
         "LOWER_TRAPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "طناب را روبه‌روی صورت تنظیم کن.",
+        "دو سر طناب را به دو سوی صورت بکش. شانه را با فشار به انتهای دامنه نبر."
+      ]
     },
     {
       "id": "reverse_pec_deck",
@@ -452,7 +490,11 @@
         "REAR_DELT_HEAD"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "سینه را به پد تکیه بده.",
+        "بازوها را با کنترل به طرفین باز کن. شانه را با فشار به انتهای دامنه نبر."
+      ]
     },
     {
       "id": "chest_supported_row",
@@ -492,7 +534,11 @@
         "MID_BACK"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "سینه را روی نیمکت شیب‌دار نگه دار.",
+        "دمبل‌ها را با کشیدن آرنج‌ها به عقب بالا بیاور. گردن را جلو نده و کمر را قوس نده."
+      ]
     },
     {
       "id": "seated_cable_row",
@@ -531,7 +577,11 @@
         "MID_BACK"
       ],
       "speed": true,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "روی صندلی سیم‌کش بنشین و تنه را ثابت نگه دار.",
+        "دستگیره را به سمت پایین دنده‌ها بکش. گردن را جلو نده و کمر را قوس نده."
+      ]
     },
     {
       "id": "one_arm_dumbbell_row",
@@ -568,7 +618,11 @@
         "LATS_LOWER"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "دست آزاد و زانوی همان سمت را روی نیمکت بگذار.",
+        "آرنج دست دیگر را به سمت لگن بکش. با تاب تنه حرکت نکن."
+      ]
     },
     {
       "id": "lat_pulldown",
@@ -609,7 +663,11 @@
         "LATS_UPPER"
       ],
       "speed": true,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "ران‌ها را زیر پد تنظیم کن.",
+        "میله را از جلوی بدن به سمت بالای سینه بکش. با تاب تنه حرکت نکن."
+      ]
     },
     {
       "id": "pull_up",
@@ -650,7 +708,11 @@
         "LATS_UPPER"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "میله را با دو دست بگیر.",
+        "بدن را بدون تاب دادن بالا بکش. با تاب تنه حرکت نکن."
+      ]
     },
     {
       "id": "cable_triceps_pushdown",
@@ -685,7 +747,11 @@
         "TRICEPS_LATERAL"
       ],
       "speed": true,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "آرنج‌ها را کنار تنه نگه دار.",
+        "دستگیره را پایین ببر و آرام برگردان. آرنج را ناگهانی قفل نکن."
+      ]
     },
     {
       "id": "overhead_cable_triceps_extension",
@@ -720,7 +786,11 @@
         "TRICEPS_LONG"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "طناب را پشت سر بگیر.",
+        "بازوها را ثابت نگه دار و آرنج‌ها را باز کن. آرنج را ناگهانی قفل نکن."
+      ]
     },
     {
       "id": "dumbbell_curl",
@@ -757,7 +827,11 @@
         "BICEPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "آرنج‌ها را کنار بدن نگه دار.",
+        "دمبل‌ها را بدون تاب دادن تنه بالا بیاور. با تاب کمر وزنه را بالا نبر."
+      ]
     },
     {
       "id": "cable_curl",
@@ -792,7 +866,11 @@
         "BICEPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "روبه‌روی قرقرهٔ پایین بایست.",
+        "با ثابت ماندن بازو، دستگیره را بالا بکش. با تاب کمر وزنه را بالا نبر."
+      ]
     },
     {
       "id": "hanging_knee_raise",
@@ -833,7 +911,11 @@
         "LOWER_ABS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "از میله آویزان شو و تاب بدن را بگیر.",
+        "زانوها را خم کن و با کنترل بالا بیاور. پاها را تاب نده."
+      ]
     },
     {
       "id": "hanging_leg_raise",
@@ -871,7 +953,8 @@
         "LOWER_ABS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
     },
     {
       "id": "captains_chair_knee_raise",
@@ -910,7 +993,11 @@
         "LOWER_ABS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "ساعدها را روی پدها قرار بده.",
+        "زانوها را بدون تاب دادن بالا بیاور. پاها را تاب نده."
+      ]
     },
     {
       "id": "pallof_press",
@@ -947,7 +1034,11 @@
         "OBLIQUES"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "از پهلو کنار سیم‌کش بایست.",
+        "دست‌ها را از جلوی سینه جلو ببر و تنه را ثابت نگه دار. نگذار تنه به سمت کابل بچرخد."
+      ]
     },
     {
       "id": "barbell_back_squat",
@@ -991,7 +1082,8 @@
         "VASTUS_LATERALIS"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "hack_squat",
@@ -1032,7 +1124,8 @@
         "VASTUS_LATERALIS"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "KNEE_LOAD"
     },
     {
       "id": "leg_press",
@@ -1073,8 +1166,12 @@
         "QUADS",
         "VASTUS_LATERALIS"
       ],
-      "speed": true,
-      "compound": true
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "ضامن‌ها را تنظیم کن و کمر را از پشتی جدا نکن.",
+        "در ۳ ثانیه زانوها را تا حدود ۹۰ درجه خم کن و موقع برگشت قفل نکن."
+      ]
     },
     {
       "id": "goblet_squat",
@@ -1113,7 +1210,8 @@
         "VASTUS_LATERALIS"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "KNEE_LOAD"
     },
     {
       "id": "bulgarian_split_squat",
@@ -1155,7 +1253,8 @@
         "VASTUS_LATERALIS"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "KNEE_LOAD"
     },
     {
       "id": "dumbbell_step_up",
@@ -1192,7 +1291,8 @@
         "VASTUS_MEDIALIS"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "KNEE_LOAD"
     },
     {
       "id": "leg_extension",
@@ -1230,7 +1330,11 @@
         "RECTUS_FEMORIS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "محور دستگاه را کنار مفصل زانو تنظیم کن.",
+        "ساق‌ها را بالا بیاور و پد را آرام برگردان. در ۳ ثانیه پایین بیاور و زانو را با ضربه قفل نکن."
+      ]
     },
     {
       "id": "seated_leg_curl",
@@ -1265,7 +1369,11 @@
         "HAM_KNEE"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "ران‌ها را زیر پد ثابت کن.",
+        "پاشنه‌ها را به زیر صندلی بکش. در ۳ ثانیه پایین بیاور و کمر را قوس نده."
+      ]
     },
     {
       "id": "lying_leg_curl",
@@ -1298,7 +1406,11 @@
         "HAM_KNEE"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "روی پد دستگاه دراز بکش و لگن را ثابت نگه دار.",
+        "با خم کردن زانوها پاشنه‌ها را بالا بیاور. در ۳ ثانیه پایین بیاور و کمر را قوس نده."
+      ]
     },
     {
       "id": "romanian_deadlift",
@@ -1341,7 +1453,8 @@
         "HAM_HIP"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "barbell_deadlift",
@@ -1385,7 +1498,8 @@
         "LOWER_BACK"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "back_extension_45",
@@ -1422,10 +1536,15 @@
         "HAMSTRINGS"
       ],
       "parts": [
-        "LOWER_BACK"
+        "LOWER_BACK",
+        "HAM_HIP"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "پاها را زیر تکیه‌گاه ثابت کن.",
+        "از لگن خم شو و تا هم‌راستا شدن تنه با پاها بالا بیا. از خط بدن بالاتر نرو و وزنه نگیر."
+      ]
     },
     {
       "id": "cable_pull_through",
@@ -1462,7 +1581,8 @@
         "GLUTES"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "standing_calf_raise",
@@ -1499,7 +1619,11 @@
         "GASTROCNEMIUS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "پنجه‌ها را روی لبهٔ سکو بگذار.",
+        "پاشنه‌ها را بالا ببر و آرام پایین بیاور. برای بالا آمدن جهش نکن."
+      ]
     },
     {
       "id": "seated_calf_raise",
@@ -1534,7 +1658,11 @@
         "SOLEUS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "پد را روی ران‌ها تنظیم کن.",
+        "با فشار پنجه‌ها پاشنه‌ها را بالا ببر. برای بالا آمدن جهش نکن."
+      ]
     },
     {
       "id": "hammer_curl",
@@ -1576,7 +1704,11 @@
         "BRACHIORADIALIS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "کف دست‌ها را رو به هم نگه دار و آرنج‌ها را کنار تنه ثابت کن.",
+        "دمبل‌ها را بدون تاب‌دادن کمر بالا بیاور و با کنترل پایین ببر. آرنج را با ضربه باز نکن."
+      ]
     },
     {
       "id": "incline_dumbbell_curl",
@@ -1617,7 +1749,11 @@
         "BICEPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "پشت را کامل به نیمکت شیب‌دار بچسبان و بازوها را کمی عقب‌تر از تنه نگه دار.",
+        "آرنج‌ها را ثابت نگه دار و با کنترل بالا و پایین ببر. با تاب کمر وزنه را بالا نبر."
+      ]
     },
     {
       "id": "barbell_curl",
@@ -1657,7 +1793,8 @@
         "BICEPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
     },
     {
       "id": "dumbbell_overhead_triceps_extension",
@@ -1697,7 +1834,8 @@
         "TRICEPS_LONG"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "BAR_OVER_BODY"
     },
     {
       "id": "bench_dumbbell_skull_crusher",
@@ -1734,7 +1872,8 @@
         "TRICEPS_MEDIAL"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "BAR_OVER_BODY"
     },
     {
       "id": "rope_triceps_pushdown",
@@ -1770,7 +1909,11 @@
         "TRICEPS_LATERAL"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "آرنج‌ها را کنار پهلو ثابت نگه دار و طناب را تا پایین فشار بده.",
+        "در انتهای حرکت دو سر طناب را کمی از هم باز کن و آرام برگرد. آرنج را ناگهانی قفل نکن."
+      ]
     },
     {
       "id": "leg_press_calf_raise",
@@ -1808,7 +1951,8 @@
         "GASTROCNEMIUS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
     },
     {
       "id": "smith_standing_calf_raise",
@@ -1846,7 +1990,11 @@
         "GASTROCNEMIUS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "میلهٔ اسمیت را روی بخش بالایی پشت بگذار و تنه را صاف نگه دار.",
+        "پاشنه‌ها را تا بالاترین نقطه بالا ببر و آرام پایین بیاور. برای بالا آمدن جهش نکن."
+      ]
     },
     {
       "id": "dumbbell_romanian_deadlift",
@@ -1890,7 +2038,8 @@
         "HAM_HIP"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "cable_glute_kickback",
@@ -1928,7 +2077,11 @@
         "GLUTES"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "با دست به پایهٔ دستگاه تکیه بده و تنه را ثابت نگه دار.",
+        "پا را با کنترل و انقباض باسن به عقب ببر و بدون تاب‌دادن کمر برگردان. کمر را قوس نده."
+      ]
     },
     {
       "id": "pec_deck_fly",
@@ -1966,7 +2119,11 @@
         "CHEST_MID"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "صندلی را طوری تنظیم کن که دستگیره‌ها هم‌سطح سینه باشند.",
+        "با آرنج کمی خم، دست‌ها را جلو سینه به هم نزدیک کن و آرام برگردان. شانه را بیش از حد عقب نبر."
+      ]
     },
     {
       "id": "straight_arm_pulldown",
@@ -2005,7 +2162,11 @@
         "LATS_LOWER"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "کمی از لگن به جلو خم شو و آرنج‌ها را تقریباً صاف نگه دار.",
+        "میله یا طناب را با درگیری عضلات لت تا کنار ران پایین بکش و با کنترل بالا ببر. با تاب تنه حرکت نکن."
+      ]
     },
     {
       "id": "incline_dumbbell_fly",
@@ -2041,7 +2202,8 @@
         "UPPER_CHEST"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "SHOULDER_STRETCH"
     },
     {
       "id": "low_to_high_cable_fly",
@@ -2074,7 +2236,11 @@
         "UPPER_CHEST"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "دسته را از پایین بگیر.",
+        "دست را آرام به سمت بالای سینه ببر. کمر را قوس نده و شانه را عقب نکش."
+      ]
     },
     {
       "id": "dumbbell_front_raise",
@@ -2105,7 +2271,11 @@
         "FRONT_DELT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "تنه را ثابت نگه دار.",
+        "دمبل‌ها را تا ارتفاع شانه بالا ببر. کمر را برای بالا بردن وزنه قوس نده."
+      ]
     },
     {
       "id": "cable_front_raise",
@@ -2136,7 +2306,11 @@
         "FRONT_DELT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "پشت به قرقره بایست.",
+        "دسته را تا ارتفاع شانه بالا ببر. کمر را برای بالا بردن وزنه قوس نده."
+      ]
     },
     {
       "id": "cable_lateral_raise",
@@ -2167,7 +2341,11 @@
         "SIDE_DELT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "آرنج را کمی خم کن.",
+        "دست را از پهلو تا ارتفاع شانه ببر. با تاب تنه وزنه را بالا نبر."
+      ]
     },
     {
       "id": "chest_supported_rear_delt_raise",
@@ -2201,7 +2379,11 @@
         "REAR_DELT_HEAD"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "سینه را روی نیمکت شیب‌دار بگذار.",
+        "بازوها را به دو طرف باز کن. شانه را با فشار به انتهای دامنه نبر."
+      ]
     },
     {
       "id": "seated_concentration_curl",
@@ -2235,7 +2417,11 @@
         "BICEPS_SHORT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "پشت بازو را به داخل ران تکیه بده.",
+        "دمبل را آهسته پایین بیاور. آرنج را با ضربه باز نکن."
+      ]
     },
     {
       "id": "incline_bench_preacher_curl",
@@ -2269,7 +2455,11 @@
         "BICEPS_SHORT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "بازو را روی پشتی نیمکت بگذار.",
+        "آرنج را ثابت نگه دار. آرنج را با ضربه باز نکن."
+      ]
     },
     {
       "id": "high_cable_curl",
@@ -2302,7 +2492,11 @@
         "BICEPS_SHORT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "بازو را هم‌سطح شانه نگه دار.",
+        "دسته را به سمت سر بکش. آرنج را با ضربه باز نکن."
+      ]
     },
     {
       "id": "standing_cable_crunch",
@@ -2337,7 +2531,11 @@
         "UPPER_ABS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "طناب را کنار سر بگیر.",
+        "دنده‌ها را به لگن نزدیک کن. گردن را با دست نکش."
+      ]
     },
     {
       "id": "seated_cable_crunch",
@@ -2373,7 +2571,11 @@
         "UPPER_ABS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "روی نیمکت بنشین و پاها را ثابت کن.",
+        "بالاتنه را با کنترل جمع کن. گردن را با دست نکش."
+      ]
     },
     {
       "id": "cable_terminal_knee_extension",
@@ -2404,7 +2606,11 @@
         "VASTUS_MEDIALIS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "بند را پشت زانو جا بده.",
+        "زانو را آرام صاف کن. در ۳ ثانیه پایین بیاور و زانو را با ضربه قفل نکن."
+      ]
     },
     {
       "id": "dumbbell_good_morning",
@@ -2442,7 +2648,8 @@
         "LOWER_BACK"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "standing_cable_woodchop",
@@ -2477,7 +2684,8 @@
         "OBLIQUES"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "dumbbell_side_bend",
@@ -2511,7 +2719,8 @@
         "OBLIQUES"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "standing_cable_hip_abduction",
@@ -2544,7 +2753,11 @@
         "GLUTES"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "با دست به دستگاه تکیه بده.",
+        "پا را بدون چرخاندن لگن به پهلو ببر. کمر را قوس نده."
+      ]
     },
     {
       "id": "dumbbell_shrug",
@@ -2580,7 +2793,11 @@
         "TRAPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "دمبل‌ها را کنار بدن بگیر.",
+        "شانه‌ها را بدون چرخش بالا ببر. گردن را جلو نده و شانه‌ها را نچرخان."
+      ]
     },
     {
       "id": "barbell_shrug",
@@ -2616,7 +2833,8 @@
         "TRAPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "cable_shrug",
@@ -2652,7 +2870,11 @@
         "TRAPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "دسته را از پایین بگیر.",
+        "با آرنج صاف شانه‌ها را بالا ببر. گردن را جلو نده و شانه‌ها را نچرخان."
+      ]
     },
     {
       "id": "seated_dumbbell_wrist_curl",
@@ -2686,7 +2908,11 @@
         "FOREARM_FLEXORS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "ساعدها را روی ران‌ها بگذار.",
+        "کف دست‌ها رو به بالا باشد و فقط مچ را خم کن. مچ را با فشار تا انتهای دامنه نبر."
+      ]
     },
     {
       "id": "seated_dumbbell_reverse_wrist_curl",
@@ -2720,7 +2946,11 @@
         "FOREARM_EXTENSORS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "ساعدها را روی ران‌ها بگذار.",
+        "پشت دست‌ها را با حرکت مچ بالا بیاور. مچ را با فشار تا انتهای دامنه نبر."
+      ]
     },
     {
       "id": "barbell_reverse_curl",
@@ -2757,7 +2987,8 @@
         "BRACHIORADIALIS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
     },
     {
       "id": "incline_barbell_press",
@@ -2794,7 +3025,8 @@
         "UPPER_CHEST"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "BAR_OVER_BODY"
     },
     {
       "id": "plate_incline_chest_press",
@@ -2828,7 +3060,11 @@
         "UPPER_CHEST"
       ],
       "speed": true,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "دسته‌ها را هم‌سطح بالای سینه تنظیم کن.",
+        "هر دو دسته را با هم جلو ببر. کمر را قوس نده و شانه را عقب نکش."
+      ]
     },
     {
       "id": "split_smith_incline_press",
@@ -2863,7 +3099,11 @@
         "UPPER_CHEST"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "پشتی نیمکت را شیب‌دار کن.",
+        "دو دسته را هم‌زمان پایین بیاور. کمر را قوس نده و شانه را عقب نکش."
+      ]
     },
     {
       "id": "seated_barbell_shoulder_press",
@@ -2902,7 +3142,8 @@
         "FRONT_DELT"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "BAR_OVER_BODY"
     },
     {
       "id": "plate_loaded_shoulder_press",
@@ -2937,8 +3178,12 @@
       "parts": [
         "FRONT_DELT"
       ],
-      "speed": true,
-      "compound": true
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "ساعدها را عمودی نگه دار.",
+        "دسته‌ها را آرام بالا ببر. کمر را برای بالا بردن وزنه قوس نده."
+      ]
     },
     {
       "id": "plate_loaded_chest_press",
@@ -2972,7 +3217,11 @@
         "CHEST_MID"
       ],
       "speed": true,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "پشت را به پشتی تکیه بده.",
+        "دسته‌ها را با کنترل به جلو فشار بده. شانه را بیش از حد عقب نبر."
+      ]
     },
     {
       "id": "plate_loaded_lat_pulldown",
@@ -3008,7 +3257,11 @@
         "LATS_UPPER"
       ],
       "speed": true,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "ران‌ها را زیر تکیه‌گاه ثابت کن.",
+        "آرنج‌ها را به سمت پهلو پایین بکش. با تاب تنه حرکت نکن."
+      ]
     },
     {
       "id": "chest_supported_t_bar_row",
@@ -3045,7 +3298,11 @@
         "MID_BACK"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "سینه را به بالشتک تکیه بده.",
+        "دسته‌ها را به سمت دنده‌ها بکش. گردن را جلو نده و کمر را قوس نده."
+      ]
     },
     {
       "id": "assisted_pull_up",
@@ -3082,7 +3339,11 @@
         "LATS_UPPER"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "webCuesFa": [
+        "زانوها را روی سکوی دستگاه بگذار.",
+        "بدن را بدون تاب بالا بکش. با تاب تنه حرکت نکن."
+      ]
     },
     {
       "id": "assisted_dip",
@@ -3118,7 +3379,8 @@
         "CHEST_LOWER"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "SHOULDER_STRETCH"
     },
     {
       "id": "v_squat",
@@ -3157,7 +3419,8 @@
         "VASTUS_LATERALIS"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "machine_hip_thrust",
@@ -3193,7 +3456,8 @@
         "GLUTES"
       ],
       "speed": false,
-      "compound": true
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "machine_hip_abduction",
@@ -3226,7 +3490,11 @@
         "GLUTES"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "پشت را به پشتی تکیه بده.",
+        "زانوها را با کنترل از هم دور کن. کمر را قوس نده."
+      ]
     },
     {
       "id": "machine_preacher_curl",
@@ -3261,7 +3529,11 @@
         "BICEPS_SHORT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "پشت بازوها را روی پد بگذار.",
+        "دسته‌ها را آرام به سمت شانه بکش. آرنج را با ضربه باز نکن."
+      ]
     },
     {
       "id": "ez_bar_preacher_curl",
@@ -3297,7 +3569,11 @@
         "BICEPS_SHORT"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "بازوها را به پد لاری تکیه بده.",
+        "میله را با کنترل پایین بیاور. آرنج را با ضربه باز نکن."
+      ]
     },
     {
       "id": "ez_bar_curl",
@@ -3332,7 +3608,11 @@
         "BICEPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "میله را از قسمت خمیده بگیر.",
+        "آرنج‌ها را کنار تنه ثابت نگه دار. با تاب کمر وزنه را بالا نبر."
+      ]
     },
     {
       "id": "ez_bar_skull_crusher",
@@ -3366,7 +3646,8 @@
         "TRICEPS_MEDIAL"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "BAR_OVER_BODY"
     },
     {
       "id": "ez_bar_reverse_curl",
@@ -3403,7 +3684,11 @@
         "BRACHIORADIALIS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "میله را با کف دست رو به پایین بگیر.",
+        "مچ‌ها را در امتداد ساعد نگه دار. مچ را با فشار تا انتهای دامنه نبر."
+      ]
     },
     {
       "id": "decline_bench_crunch",
@@ -3439,7 +3724,8 @@
         "UPPER_ABS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
     },
     {
       "id": "high_to_low_cable_fly",
@@ -3472,7 +3758,11 @@
         "CHEST_LOWER"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "آرنج را کمی خم نگه دار.",
+        "دسته را آرام به سمت پایین و جلو بکش. شانه را بیش از حد عقب نبر."
+      ]
     },
     {
       "id": "cable_external_rotation",
@@ -3503,7 +3793,11 @@
         "ROTATOR_CUFF"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "آرنج را کنار بدن نگه دار.",
+        "ساعد را آرام به بیرون بچرخان. شانه را با فشار به انتهای دامنه نبر."
+      ]
     },
     {
       "id": "incline_bench_y_raise",
@@ -3539,7 +3833,86 @@
         "LOWER_TRAPS"
       ],
       "speed": false,
-      "compound": false
+      "compound": false,
+      "webCuesFa": [
+        "سینه را به نیمکت شیب‌دار تکیه بده.",
+        "دست‌ها را آرام به شکل Y بالا ببر. گردن را جلو نده و کمر را قوس نده."
+      ]
+    },
+    {
+      "id": "horizontal_cable_triceps_extension",
+      "nameFa": "پشت‌بازو سیم‌کش با بازوی روبه‌جلو",
+      "nameEn": "Horizontal Cable Triceps Extension",
+      "primaryMuscle": "TRICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "بازو را روبه‌جلو در ارتفاع شانه ثابت کن.",
+        "آرنج را آرام باز کن."
+      ],
+      "youtubeVerifiedBy": "youtube_oembed",
+      "muscle": "TRICEPS",
+      "helpers": [],
+      "parts": [
+        "TRICEPS_MEDIAL"
+      ],
+      "speed": false,
+      "compound": false,
+      "dayOnly": true,
+      "webCuesFa": [
+        "بازو را روبه‌جلو در ارتفاع شانه ثابت کن.",
+        "آرنج را آرام باز کن. آرنج را ناگهانی قفل نکن."
+      ]
+    },
+    {
+      "id": "supported_dumbbell_calf_raise",
+      "nameFa": "ساق ایستاده با دمبل و تکیه‌گاه",
+      "nameEn": "Supported Dumbbell Calf Raise",
+      "primaryMuscle": "CALVES",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "یک دست را به تکیه‌گاه محکم بگیر و دمبل را کنار بدن نگه دار.",
+        "پاشنه‌ها را آرام بالا ببر."
+      ],
+      "youtubeVerifiedBy": "youtube_oembed",
+      "muscle": "CALVES",
+      "helpers": [],
+      "parts": [
+        "GASTROCNEMIUS"
+      ],
+      "speed": false,
+      "compound": false,
+      "dayOnly": true,
+      "webCuesFa": [
+        "یک دست را به تکیه‌گاه محکم بگیر و دمبل را کنار بدن نگه دار.",
+        "پاشنه‌ها را آرام بالا ببر. برای بالا آمدن جهش نکن."
+      ]
     }
   ],
   "moves": [
@@ -3575,7 +3948,8 @@
       "tags": [
         "HIP_HINGE"
       ],
-      "equipment": []
+      "equipment": [],
+      "careful": "SLIP_OR_SWING"
     },
     {
       "id": "single_leg_knee_drive",

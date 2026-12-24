@@ -25,6 +25,9 @@ enum class HealthAnswer { YES, NO, UNKNOWN }      // UNKNOWN is stored and shown
 data class Reason(val code: ReasonCode, val args: List<ReasonArg> = emptyList())
 
 @Serializable
+enum class Careful { LOADED_BACK, BAR_OVER_BODY, KNEE_LOAD, SHOULDER_STRETCH, SLIP_OR_SWING }
+
+@Serializable
 data class Exercise(
     val id: String, val nameFa: String, val nameEn: String,
     val primaryMuscle: Muscle, val bodyPosition: BodyPosition,
@@ -38,6 +41,7 @@ data class Exercise(
     val helpers: Set<BodyMuscle> = emptySet(),
     val dayOnly: Boolean = false,
     val parts: Set<MusclePart> = emptySet(), val speed: Boolean = false, val compound: Boolean = false,
+    val careful: Careful? = null,
 )
 
 @Serializable
@@ -107,6 +111,8 @@ enum class ReasonCode {
 
 @Serializable
 sealed interface ReasonArg {
+    @Serializable
+    data class Caution(val careful: Careful) : ReasonArg
     @Serializable
     data class ExerciseId(val id: String) : ReasonArg
     @Serializable

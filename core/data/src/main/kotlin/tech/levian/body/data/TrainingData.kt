@@ -21,7 +21,7 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
             val health = read("health_rules.json")
             val mappings = health.getJSONObject("conditions")
             val (foods, dishes) = readMeals(read("foods.json"))
-            return TrainingData(catalog.getInt("catalogVersion"), List(rows.length()) { exercise(rows.getJSONObject(it)) },
+            return TrainingData(catalog.getInt("catalogVersion"), List(rows.length()) { exercise(rows.getJSONObject(it), legacyAndroid) },
                 HealthRules(ReviewStatus.valueOf(health.getString("reviewStatus")),
                     HealthTag.entries.associateWith { mappings.strings(it.name).map(BioTag::valueOf).toSet() },
                     health.strings("requiresClearance").map(HealthTag::valueOf).toSet(),
@@ -29,7 +29,7 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
                 storage.decodeFromString<List<Move>>(catalog.getJSONArray("moves").toString()))
         }
 
-        private fun exercise(row: JSONObject): Exercise {
+        private fun exercise(row: JSONObject, legacyAndroid: Boolean): Exercise {
             val nameEn = row.getString("nameEn")
             val videoId = row.optString("youtubeVideoId")
             val youtube = if (videoId.isNotBlank()) {
@@ -44,10 +44,11 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
                 LoadType.valueOf(row.getString("loadType")), row.getString("equipmentType"), row.getInt("repMin"),
                 row.getInt("repMax"), row.getBoolean("clusterEligible"), row.getBoolean("autoLoad"),
                 row.getInt("implementCount"), row.strings("tags").map(BioTag::valueOf).toSet(), row.strings("substitutes"),
-                row.strings("cuesFa"), youtube, row.strings("requiredEquipmentTypes").toSet(),
+                row.strings(if (legacyAndroid || row.isNull("webCuesFa")) "cuesFa" else "webCuesFa"), youtube, row.strings("requiredEquipmentTypes").toSet(),
                 BodyMuscle.valueOf(row.getString("muscle")), row.strings("helpers").map(BodyMuscle::valueOf).toSet(),
                 !row.isNull("dayOnly") && row.getBoolean("dayOnly"),
-                row.strings("parts").map(MusclePart::valueOf).toSet(), row.getBoolean("speed"), row.getBoolean("compound"))
+                row.strings("parts").map(MusclePart::valueOf).toSet(), row.getBoolean("speed"), row.getBoolean("compound"),
+                row.optString("careful").takeIf { it.isNotBlank() }?.let(Careful::valueOf))
         }
     }
 }

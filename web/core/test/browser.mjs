@@ -561,7 +561,7 @@ test('priorities are sparse, durable, synced and reset. Manual picks drive both 
   const defaults = c.getState().muscles
   assert.equal(c.getState().day.preview.slots.length, 7)
   assert.equal(c.getState().day.preview.type, 'MUSCLE_DAY')
-  assert.equal(Object.keys(c.getState().catalog).length, 96)
+  assert.equal(Object.keys(c.getState().catalog).length, 98)
   const level = level => c.dispatch({ type: 'setMuscleLevel', muscle: 'LATS', level })
   assert.equal((await level(5)).cause, 'INVALID_INPUT')
   assert.equal((await level(1)).type, 'Ok')
@@ -610,7 +610,7 @@ test('stale picks fail at start under every single and pair of movement limits a
   const tags = [...new Set([...catalog.flatMap(e => e.tags), 'FLOOR_CONTACT'])]
   const check = async (banned, change) => {
     const forbidden = catalog.filter(banned)
-    const stale = forbidden[0]
+    const stale = forbidden.find(e => !e.careful)
     const picks = stale && [pick(stale.muscle, stale.id)]
     if (picks) assert.equal((await c.dispatch(planDay(picks))).type, 'Ok')
     assert.equal((await c.dispatch(change)).type, 'Ok')
@@ -623,6 +623,7 @@ test('stale picks fail at start under every single and pair of movement limits a
       assert.equal(c.getState().active, null)
     }
   }
+  await check(ex => ex.careful !== null, limits([]))
   for (const [i, tag] of tags.entries()) {
     for (const combination of [[tag], ...tags.slice(i + 1).map(other => [tag, other])]) {
       await check(ex => ex.tags.some(x => combination.includes(x)), limits(combination))
@@ -686,10 +687,11 @@ test('a new gym has the fixed EZ bars, both barbell stations and filtered ellipt
   for (const g of [10000, 15000, 20000, 25000]) assert.equal((await step('ez_bar', g)).grams, g + 5000)
   assert.equal((await step('ez_bar', 30000)).grams, null)
   for (const [muscle, id] of [['UPPER_CHEST','incline_barbell_press'], ['FRONT_DELT','seated_barbell_shoulder_press']]) {
-    assert.equal((await c.dispatch(planDay([pick(muscle, id)]))).type, 'Ok')
-    const slot = c.getState().day.preview.slots[0]
-    assert.equal(slot.exercise.loadType, 'TOTAL')
-    assert.equal(slot.equipmentId, gear('barbell').id)
+    const { exercise } = c.getState().catalog[id]
+    assert.equal(exercise.careful, 'BAR_OVER_BODY')
+    assert.equal((await c.dispatch(planDay([pick(muscle, id)]))).cause, 'INVALID_INPUT')
+    assert.equal(exercise.loadType, 'TOTAL')
+    assert.equal(exercise.equipmentType, gear('barbell').type)
     assert.equal((await step('barbell', 0)).grams, gear('barbell').barWeightGrams)
   }
   const elliptical = () => c.getState().day.preview.warmup.activities.includes('ELLIPTICAL')
@@ -755,4 +757,93 @@ test('signed goals and assisted sets survive encrypted Room export, browser impo
   assert.equal(gear('biceps_machine').stepGrams, 2500)
   assert.equal(gear('assisted_pullup_machine').minGrams, -120000)
   assert.deepEqual(peer.getState().newEquipment, [])
+})
+
+test('open extras survive restart, recheck safety, and stay outside every strength measure', async t => {
+  const name = 'extra-isolation'
+  const { transport } = server()
+  let day = 0
+  const clock = () => new Date(Date.parse(now()) + day * 86400000).toISOString()
+  let port, c
+  async function reopen() {
+    if (c) await c.close()
+    port = await indexedDBPort(name)
+    c = await createCore({ port, transport, now: clock, zone, autoSync: false, deviceNumber: 81 })
+  }
+  await reopen()
+  t.after(() => c.close())
+  await onboard(c)
+  assert.equal(c.getState().moves.length, 20)
+  const id = 'machine_chest_press'
+  const picks = [pick('CHEST', id)]
+  const kind = (blocks, type) => blocks.find(e => e.kind === type)
+  const active = () => c.getState().active
+  const speed = () => kind(active().extras, 'SPEED')
+  const plan = () => c.getState().day
+  const profile = () => c.getState().muscles.find(m => m.muscle === 'CHEST')
+  const log = async () => {
+    assert.equal((await c.dispatch({...entry(c), loadGrams: 35000, reps: 10})).type, 'Saved')
+    await c.dispatch({ type: 'skip' })
+  }
+  for (day = 0; day < 4; day += 2) {
+    assert.equal((await c.dispatch(begin(picks))).type, 'Started')
+    assert.equal(speed(), undefined)
+    while (active().position) await log()
+    assert.equal((await c.dispatch({ type:'finish' })).summary.status,'COMPLETED')
+  }
+  await c.dispatch(planDay(picks))
+  assert.equal(kind(plan().extras, 'SPEED').loadGrams, 15000)
+  await c.dispatch(limits(['HIGH_BRACING']))
+  assert.equal((await c.dispatch(begin(picks))).type, 'Started')
+  assert.equal(speed(), undefined)
+  await c.dispatch({type:'finish'})
+  await c.dispatch(limits([]))
+  await c.dispatch(begin(picks))
+  const before = active().extras
+  assert.deepEqual(before.map(b => b.kind), ['BALANCE','SPEED','STRETCH'])
+  await reopen()
+  assert.deepEqual(active().extras, before)
+  const block = speed()
+  const finish = { type: 'finishExtra', id: block.id, easy: false }
+  await c.dispatch(limits(['HIGH_BRACING','SHOULDER_EXTENSION']))
+  await reopen()
+  assert.deepEqual(active().extras.map(b => b.kind), ['BALANCE'])
+  assert.equal((await c.dispatch(finish)).cause, 'INVALID_INPUT')
+  await c.dispatch(limits([]))
+  await c.dispatch({type:'updateHealth', answers:{...answers, currentPain:'UNKNOWN'}})
+  await reopen()
+  assert.deepEqual(active().extras, [])
+  await c.dispatch({type:'updateHealth', answers})
+  await c.dispatch({ type:'setExtras', kind:'STRETCH', on:false })
+  await reopen()
+  assert.equal(c.getState().extrasEnabled.STRETCH, false)
+  assert.ok(!kind(active().extras,'STRETCH'))
+  while (active().position.isWarmup) await log()
+  const load = active().target
+  const records = active().records
+  const prior = profile()
+  const priorRows = (await port.load()).rows.filter(r => r.table !== 'ExtraRow')
+  assert.equal((await c.dispatch(finish)).type, 'Ok')
+  assert.equal((await c.dispatch(finish)).cause, 'INVALID_INPUT')
+  await reopen()
+  assert.equal(speed().state, 'DONE')
+  assert.deepEqual(active().target, load)
+  assert.deepEqual(active().records, records)
+  assert.equal(active().doneWorkSets, 0)
+  assert.deepEqual((await port.load()).rows.filter(r => r.table !== 'ExtraRow'), priorRows)
+  const summary = (await c.dispatch({type:'finish'})).summary
+  assert.equal(summary.doneWorkSets, 0)
+  assert.equal(summary.workReps, 0)
+  assert.deepEqual(summary.records, records)
+  assert.deepEqual(profile(), prior) // Includes volume, parts, recovery and dates.
+  assert.equal(plan().daysSinceSession, 2)
+  await c.dispatch(planDay(picks))
+  assert.equal(plan().muscles[0].suggestions.find(e => e.exerciseId === id).lastLoadGrams, 35000)
+  await c.dispatch(begin(picks))
+  assert.equal(speed(), undefined)
+  while (active().position.isWarmup) await log()
+  assert.deepEqual(active().target, load)
+  const balance = kind(active().extras, 'BALANCE')
+  assert.equal((await c.dispatch({type:'skipExtra',id:balance.id})).type,'Ok')
+  assert.equal(kind(active().extras, 'BALANCE').state, 'SKIPPED')
 })

@@ -29,6 +29,7 @@ export type BackupFailure = 'WRONG_PASSWORD' | 'CORRUPT' | 'NEWER_SCHEMA' | 'NO_
 
 export type ReasonArg
   = { type: 'ExerciseId'; id: string }
+  | { type: 'Caution'; careful: Careful }
   | { type: 'EquipmentType'; id: string }
   | { type: 'Limit'; tag: BioTag }
   | { type: 'Reps'; count: number }

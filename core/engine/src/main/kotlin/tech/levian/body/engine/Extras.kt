@@ -14,10 +14,10 @@ class Extras(
     private val disabled: Set<ExtraKind>, private val now: Instant, private val zone: ZoneId,
 ) {
     private val assessment = rules.assess(inputs.screening)
-    private val filters = Filters(inputs, assessment)
+    private val filters = Filters(inputs.copy(web = true), assessment)
     private val open = assessment.gate == TrainingGate.Open && inputs.screening.answers.currentPain == HealthAnswer.NO
     fun allowed(move: Move) = open && move.kind !in disabled &&
-        filters.exclude(move.id, move.tags, move.equipment) == null
+        filters.exclude(move.id, move.tags, move.equipment, move.careful) == null
 
     private fun balance(): Extra? {
         val options = moves.filter { it.kind == ExtraKind.BALANCE && allowed(it) }
@@ -70,7 +70,7 @@ class Extras(
     fun visible(extra: Extra, plan: SessionPreview): Boolean {
         if (!open) return false
         if (extra.state != ExtraState.OPEN) return true
-        if (extra.kind == ExtraKind.SPEED) return speed(plan) == extra
+        if (extra.kind == ExtraKind.SPEED) return speed(plan)?.copy(id = extra.id) == extra
         return moves.any { it.id == extra.moveId && it.kind == extra.kind && allowed(it) &&
             (it.kind == ExtraKind.BALANCE || plan.slots.any { s -> s.exercise.muscle in it.muscles }) }
     }

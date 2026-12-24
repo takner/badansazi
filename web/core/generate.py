@@ -114,6 +114,8 @@ fun cases(sql: dynamic, test: dynamic) {
     for file in files:
         name=file.stem
         s=file.read_text()
+        if name == "MuscleDayTest":
+            s=s.replace("cases.parallelStream().map", "cases.map").replace("forEachOrdered", "forEach")
         if name == 'CatalogPlannerTest':
             # The golden digest is computed only on the JVM.
             s=s[:s.index('    // Captured')] + s[s.index('    private val data'):]
