@@ -2,11 +2,24 @@ import { useBack } from './back'
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import type { Command, CoreState, Exercise, OnboardingStep, Result, SessionSummary } from './core/contract'
 import type { Prefs } from './browser'
-import icons from './generated/icons'
+import base from './generated/icons'
 import { s } from './labels'
 import { fa } from './input'
+const icons = {
+  ...base,
+  Today: 'M4 8h16M8 2v4m8-4v4M4 4h16a1 1 0 0 1 1 1v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1M9 14l2 2 4-4',
+  Body: 'M9.5 4.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0M3 8l9 2 9-2m-12 1 1 6-3 7m8-13-1 6 3 7',
+  Sliders: 'M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0m6 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  Info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.3',
+  Check: 'M5 12l5 5L20 7',
+  Close: 'M6 6l12 12M6 18 18 6',
+  Next: 'M15 6l-6 6 6 6',
+  Plus: 'M5 12h14M12 5v14',
+  More: 'M5 12h.1m6.9 0h.1m6.9 0h.1',
+}
 export type Page =
   | 'root'
+  | 'muscles'
   | 'login'
   | 'settings'
   | 'backup'
@@ -48,7 +61,7 @@ export function Icon({ name }: { name: keyof typeof icons }) {
       viewBox="0 0 24 24"
       fill={name === 'Play' ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={name === 'More' ? 4 : 1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -78,6 +91,15 @@ export function Dock({ children }: { children: ReactNode }) {
 export function Sheet({ children, title, close }: { children: ReactNode; title: string; close: () => void }) {
   useBack('sheet', true, close)
   const ref = useRef<HTMLDialogElement>(null)
+  const drag = useRef<number | null>(null)
+  function release(y?: number) {
+    if (drag.current === null) return
+    const dialog = ref.current!
+    const distance = y === undefined ? 0 : y - drag.current
+    drag.current = null
+    if (distance > Math.min(112, dialog.offsetHeight / 3)) close()
+    else dialog.style.translate = ''
+  }
   const { error } = useApp()
   useEffect(() => {
     const dialog = ref.current!
@@ -86,10 +108,22 @@ export function Sheet({ children, title, close }: { children: ReactNode; title: 
   }, [])
   return (
     <dialog ref={ref} aria-label={title} onCancel={close}>
-      <header>
+      <header
+        onPointerDown={(e) => {
+          if (!e.isPrimary || (e.target as Element).closest('button')) return
+          drag.current = e.clientY
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          if (e.isPrimary && drag.current !== null)
+            ref.current!.style.translate = '0 ' + Math.max(0, e.clientY - drag.current) + 'px'
+        }}
+        onPointerUp={(e) => release(e.clientY)}
+        onPointerCancel={() => release()}
+      >
         <h2>{title}</h2>
-        <button className="chip" onClick={close}>
-          {s.keypad_close}
+        <button className="bare" aria-label={s.keypad_close} onClick={close}>
+          <Icon name="Close" />
         </button>
       </header>
       {error && (

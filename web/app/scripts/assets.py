@@ -34,15 +34,6 @@ if not separator:
     raise ValueError('Review disclaimer before publishing the web privacy notice')
 strings['medical_disclaimer'] = medical + '.'
 emit('strings', strings)
-colors = (theme / 'Color.kt').read_text()
-with (generated / 'palette.css').open('w') as output:
-    for mode, selector in [('Light', ':root'), ('Dark', ':root[data-dark]')]:
-        block = colors.split('val ' + mode + 'BadansaziColors = ')[1].split('\n)')[0]
-        print(selector, '{', file=output)
-        for key, hexcode in re.findall(r'(\w+) = Color\(0x(\w+)\)', block):
-            print(f'  --{key}: #{hexcode[2:]}{hexcode[:2]};', file=output)
-        print('}', file=output)
-
 ops = dict(moveTo='M', lineTo='L', arcTo='A', curveTo='C', close='Z',
            horizontalLineTo='H', verticalLineTo='V')
 icons = {}
@@ -57,7 +48,7 @@ for name, params, path in re.findall(r'icon\("(\w+)"\) \{\s+path\((.*?)\) \{(.*?
 emit('icons', icons)
 
 manifest = dict(name=strings['app_name'], short_name=strings['app_name'], lang='fa', dir='rtl',
-                start_url='/', display='standalone', theme_color='#161A1F', background_color='#F3F6FB',
+                start_url='/', display='standalone', theme_color='#0F1216', background_color='#EEF1F4',
                 icons=[dict(src=f'/launcher-{size}.png', sizes=f'{size}x{size}', type='image/png',
                             purpose='any maskable') for size in (192, 512)])
 (public / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False))
