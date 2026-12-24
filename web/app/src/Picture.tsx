@@ -14,7 +14,7 @@ export function Picture({ id, motion = false }: { id: string; motion?: boolean }
   const [failed, setFailed] = useState<string>()
   const stillMove = !item && state.moves?.some((m) => m.id === id)
   const path = stillMove
-    ? id + '.webp'
+    ? 'moves/' + id + '.webp'
     : media?.type === 'Animated'
       ? motion && !still
         ? media.path
@@ -23,7 +23,7 @@ export function Picture({ id, motion = false }: { id: string; motion?: boolean }
   const src = path?.replace(/^\/?media\//, '')
   return (
     <span className="picture">
-      {src && failed !== src && /^[\w-]+(?:\.poster)?\.webp$/.test(src) ? (
+      {src && failed !== src && /^(?:moves\/)?[\w-]+(?:\.poster)?\.webp$/.test(src) ? (
         <img
           src={'/media/' + src}
           alt={motion ? (item?.exercise.nameFa ?? '') : ''}
