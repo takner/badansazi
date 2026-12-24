@@ -1,0 +1,124 @@
+import { test, expect, type Page } from '@playwright/test'
+import s from '../src/generated/strings'
+
+async function home(page: Page) {
+  await page.goto('/?scene=home')
+  await expect(page.locator('.start')).toContainText('۷ عضله · ۲۱ ست')
+}
+
+test('pick two, remove a group, add another and send the current selection at start', async ({ page }) => {
+  await home(page)
+  const first = page.locator('.group').first()
+  await first.locator('.pick').nth(1).tap()
+  await expect(first.locator('[aria-pressed=true]')).toHaveCount(2)
+  await expect(page.locator('.start')).toContainText('۷ عضله · ۲۴ ست')
+  await first.locator('.pick').first().tap()
+  await first.locator('.row button').tap()
+  await page.getByText('از تمرین امروز بردار').tap()
+  await expect(page.locator('.start')).toContainText('۶ عضله · ۱۸ ست')
+  await expect(page.locator('[data-muscle=FRONT_DELT]')).toHaveAttribute('data-tone', '0')
+  await page.getByText('عضلهٔ دیگر').tap()
+  await page.getByRole('dialog').getByText('عضلات دور زانو').tap()
+  await expect(page.getByRole('dialog')).toContainText('دیروز تمرینش دادی')
+  await page.getByText('به تمرین امروز اضافه کن').tap()
+  await expect(page.locator('.start')).toContainText('۷ عضله · ۲۱ ست')
+  const picks = await page.evaluate(() =>
+    window.snapshot!().day!.muscles.map((m) => ({
+      muscle: m.muscle,
+      exerciseIds: m.picked,
+    })),
+  )
+  await page.locator('.start').tap()
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+  expect(await page.evaluate(() => window.commands.at(-1))).toMatchObject({
+    type: 'start',
+    variant: 'FULL',
+    picks,
+    confirmedSameDay: false,
+  })
+})
+
+test('short day, dismissed tip and honest empty or blocked states', async ({ page }) => {
+  await home(page)
+  await page.getByRole('button', { name: 'بستن راهنما' }).tap()
+  await page.getByRole('switch', { name: 'تمرین کوتاه' }).tap()
+  await expect(page.locator('.start')).toContainText('۳ عضله · ۹ ست')
+  await page.reload()
+  await expect(page.locator('.start')).toContainText('۳ عضله · ۹ ست')
+  await expect(page.locator('.tip')).toHaveCount(0)
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.muscles[0].blocked = { code: 'NO_ALLOWED_SUBSTITUTE', args: [] }
+    state.muscles[0].exerciseIds = []
+    state.day!.muscles = [{ ...state.day!.muscles[0], suggestions: [], picked: [] }]
+    state.day!.preview.slots = []
+    window.stage!(state)
+  })
+  await expect(page.locator('.group')).toContainText(s.reason_no_allowed_substitute)
+  await expect(page.locator('.pick')).toHaveCount(0)
+  await expect(page.locator('.start')).toBeDisabled()
+})
+
+test('chart, list, browser back, recency and default priorities', async ({ page }) => {
+  await home(page)
+  await page.getByRole('navigation').getByText('عضلات').tap()
+  const list = page.locator('.muscle-list button')
+  await expect(list).toHaveCount(21)
+  await expect(page.locator('path[data-muscle]')).toHaveCount(21)
+  await page.locator('[data-muscle=FRONT_DELT]').dispatchEvent('click')
+  const sheet = page.getByRole('dialog', { name: 'سرشانهٔ جلو' })
+  await expect(sheet).toContainText('۳ از ۱۰ ست')
+  await sheet.getByRole('button', { name: 'اولویت ۴' }).tap()
+  await expect(sheet.getByRole('button', { name: 'اولویت ۴' })).toHaveAttribute('aria-pressed', 'true')
+  await page.goBack()
+  await expect(sheet).toHaveCount(0)
+  await expect(list.first()).toContainText('۴')
+  await page.getByText('چند روز پیش').tap()
+  await expect(page.locator('[data-muscle=FRONT_DELT]')).toHaveAttribute('data-tone', '2')
+  await list.first().tap()
+  const box = (await sheet.locator('header').boundingBox())!
+  await page.mouse.move(160, box.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(160, box.y + 80)
+  expect((await sheet.boundingBox())!.y).toBeGreaterThan(box.y + 50)
+  await page.mouse.move(160, box.y + 150)
+  await page.mouse.up()
+  await expect(sheet).toHaveCount(0)
+  await page.getByText('برگشت به پیش‌فرض').tap()
+  await page.getByRole('dialog').getByText('برگشت به پیش‌فرض').tap()
+  await page.getByRole('button', { name: 'اولویت', exact: true }).tap()
+  await expect(list.first().locator('.level')).toHaveText('۱')
+  await page.goBack()
+  await expect(page.locator('.start')).toBeVisible()
+})
+
+test('lists use posters, long press opens the loop, reduced motion restores its poster', async ({ page }) => {
+  await home(page)
+  const requested = page.waitForRequest('**/media/machine_shoulder_press.poster.webp')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    const id = state.day!.muscles[0].picked[0]
+    state.catalog[id].media = {
+      type: 'Animated',
+      path: 'media/machine_shoulder_press.webp',
+      posterPath: 'media/machine_shoulder_press.poster.webp',
+      sourceNote: '',
+      releaseReady: false,
+    }
+    window.stage!(state)
+  })
+  await requested
+  const pick = page.locator('.pick').first()
+  await expect(pick.locator('img[src$="press.webp"]')).toHaveCount(0)
+  const box = (await pick.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await expect(page.locator('.media img')).toHaveAttribute('src', '/media/machine_shoulder_press.webp')
+  await page.mouse.up()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.locator('.media img[src$="press.webp"]')).toHaveCount(0)
+  await page.goBack()
+  await expect(pick).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('.info').first().tap()
+  await expect(page.locator('.media')).toBeVisible()
+})
