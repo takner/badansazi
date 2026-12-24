@@ -1,11 +1,12 @@
 {
   "id": "high_to_low_cable_fly",
   "rig": "articulated",
+  "unilateral": true,
   "size": [320, 280],
   "durationMs": 3520,
   "turn": 0.5,
   "camera": {
-    "direction": [-0.59, 0.97, 2.58],
+    "direction": [0.19, 1.39, 2.74],
     "target": [0, 1, 0],
     "height": 2.2,
     "fit": true
@@ -16,7 +17,7 @@
   },
   "arms": {
     "mode": "fly",
-    "tilt": 131,
+    "tilt": 137,
     "spread": [94, -7],
     "bend": 18,
     "left": {
@@ -49,5 +50,5 @@
     }
   },
   "framesPerRep": 54,
-  "poster": 0.61
+  "poster": 0.67
 }

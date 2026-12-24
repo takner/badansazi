@@ -1677,7 +1677,7 @@
     "exerciseId": "high_to_low_cable_fly",
     "file": "high_to_low_cable_fly.webp",
     "posterFile": "high_to_low_cable_fly.poster.webp",
-    "posterSha256": "12735bad0ea391b15f4f36f4f62dfa0bdc30ae7bb1b435132deecf07c4c1e788",
+    "posterSha256": "e0203219005757763bcfc001e887a3ca96f7233df637b7f4db070a2939c6d22d",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1689,13 +1689,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "2b22e14b18ff0d85ce77cb58b3618dace801b9fc8464a08745e0f7575cf9871d"
+    "sha256": "00f152bd88fe930e1b00a06d9919c44b1a791d996d25f9dfb16cc0a79cbf6b20"
   },
   {
     "exerciseId": "cable_external_rotation",
     "file": "cable_external_rotation.webp",
     "posterFile": "cable_external_rotation.poster.webp",
-    "posterSha256": "27f4b0ba646bf9db0345b69fd8a15854b27b07ff69d11bba20e24383bbb60daa",
+    "posterSha256": "a78b324cc7d2bd365c358ea92e66224c8c405519ebf4f301993549fef92d5e85",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1707,13 +1707,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "639203b9ce1f1c66e60d683b91f101fbdf11e962234d67e273b7c6ebe07e70d4"
+    "sha256": "2d48dbbf3db525f19538b92272eab8956c2ecefafd15cd7c71fb1d4bdfbba77e"
   },
   {
     "exerciseId": "incline_bench_y_raise",
     "file": "incline_bench_y_raise.webp",
     "posterFile": "incline_bench_y_raise.poster.webp",
-    "posterSha256": "725765789f8b82f17581f9835193b9de262de926be1fcd90b2fd14f2f0d6d254",
+    "posterSha256": "9c7141b87b0844eae829d70177406d1c4208623501a2ccb773da8da5aba801b4",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1725,6 +1725,6 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "bbc5f52133642c6edd09405db609e624d56af3ff8bd509c7ec510295bcf22099"
+    "sha256": "c2a8b749adabc5f65e8626a4b40a395167d12c06153d94886b4e50b10de9882e"
   }
 ]

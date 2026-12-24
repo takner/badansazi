@@ -5,7 +5,7 @@
   "durationMs": 3520,
   "turn": 0.5,
   "camera": {
-    "direction": [0.55, 2.56, -2.01],
+    "direction": [1.09, 2.42, -2.26],
     "target": [0, 1, 0],
     "height": 2.2,
     "fit": true

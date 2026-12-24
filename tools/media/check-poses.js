@@ -1,4 +1,4 @@
-import { contacts, checkClearance } from './contacts.js';
+import { contacts, checkClearance, checkAction } from './contacts.js';
 import fs from 'node:fs';
 import { T } from './geometry.js';
 import { evaluate } from './rig.js';
@@ -39,6 +39,7 @@ for (const filename of fs.readdirSync(poses).filter((f) => f.endsWith('.json')))
       scene.updateMatrixWorld(true);
       check(p, i);
       checkClearance(spec, p, station, figure);
+      checkAction(spec, p);
       if (!approved[spec.id]) contacts(spec, p, kit);
     }
   } catch (error) {

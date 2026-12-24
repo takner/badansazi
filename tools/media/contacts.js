@@ -114,3 +114,31 @@ export function checkClearance(spec, pose, equipment, figure) {
     }
   }
 }
+
+// Keep the three single-joint actions distinct throughout the lift and return.
+export function checkAction(spec, p) {
+  const { shoulder, elbow, grip } = p.sides[1];
+  const upper = elbow.clone().sub(shoulder),
+    fore = grip.clone().sub(elbow);
+  const bend = upper.angleTo(fore);
+  if (spec.id === 'cable_external_rotation') {
+    if (
+      Math.abs(bend - Math.PI / 2) > 0.001 ||
+      Math.hypot(upper.x, upper.z) > 0.001 ||
+      Math.abs(grip.y - spec.apparatus.cable.outlet[1]) > 0.001
+    )
+      throw Error('Elbow or pulley off axis');
+    if ((p.t === 0 && fore.x >= 0) || (p.t === 1 && fore.x <= 0))
+      throw Error('Wrong rotation direction');
+  }
+  if (spec.id === 'high_to_low_cable_fly') {
+    if (bend < rad(10) || bend > rad(25)) throw Error('Fly elbow bend');
+    if (p.t === 1 && (grip.y > shoulder.y - 0.31 || grip.z < 0.35 || grip.x > 0.09))
+      throw Error('Missing downward sweep');
+  }
+  if (spec.id === 'incline_bench_y_raise') {
+    if (bend > rad(6)) throw Error('Bent Y raise arm');
+    if (p.t === 1 && (grip.x < 0.52 || grip.y < shoulder.y + 0.28 || grip.z < shoulder.z + 0.31))
+      throw Error('Y raise reach');
+  }
+}
