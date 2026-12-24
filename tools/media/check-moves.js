@@ -30,9 +30,30 @@ for (const spec of moves) {
       if (parts.some((m) => low(m) < 0)) throw Error('Below mat');
       const [a, b] = figure.limbs;
       if (['plank', 'side_plank'].includes(spec.id)) {
-        if (!contact(scene.getObjectByName('arm-1')) || !contact(a.foot))
-          throw Error('Unsupported plank');
-        if (Math.abs(left.shoulder.z - left.elbow.z) > 0.01) throw Error('Elbow off shoulder line');
+        const side = spec.id === 'side_plank';
+        // The single still always illustrates level one. Test the knee
+        // itself, since an ankle on the mat can also lower the leg mesh.
+        for (const j of side ? [left] : p.sides) {
+          if (j.knee.y > 0.06 || !contact(scene.getObjectByName('leg' + j.side)))
+            throw Error('Knee off mat');
+          if (
+            !contact(scene.getObjectByName('arm' + j.side)) ||
+            Math.hypot(j.shoulder.x - j.elbow.x, j.shoulder.z - j.elbow.z) > 0.02
+          )
+            throw Error('Support elbow must be under shoulder');
+        }
+        const middle = (key) => left[key].clone().lerp(right[key], 0.5);
+        const line = new T.Line3(middle('knee'), middle('shoulder'));
+        if (line.closestPointToPoint(p.pelvis, true, new T.Vector3()).distanceTo(p.pelvis) > 0.015)
+          throw Error('Hips off knee-to-shoulder line');
+        if (side) {
+          if (
+            right.knee.distanceTo(left.knee) > 0.14 ||
+            left.ankle.x > -0.36 ||
+            right.ankle.x > -0.36
+          )
+            throw Error('Stack bent knees and fold shins back');
+        } else if (soles.some((y) => y < 0.05)) throw Error('Toes supporting knee plank');
       }
       if (['bird_dog', 'cat_cow', 'childs_pose'].includes(spec.id)) {
         if (!contact(a.palm) || !contact(scene.getObjectByName('leg1')))

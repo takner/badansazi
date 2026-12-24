@@ -653,6 +653,7 @@ export function athlete(scene, spec) {
         const leg = side < 0 && spec.legs.left ? spec.legs.left : spec.legs;
         if (leg.sideFoot) foot.rotation.set(footPitch, rad(leg.sideFoot), 0, 'XYZ');
         else foot.rotation.set(footPitch, yaw, 0, 'YXZ');
+        if (leg.yaw) foot.rotateOnWorldAxis(Y, rad(leg.yaw));
         limbs[i].toeFlex?.(footPitch + (spec.apparatus.calfPlate ? rad(135) : 0));
         palm.position.copy(grip);
         const arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms;
