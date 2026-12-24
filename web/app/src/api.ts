@@ -22,10 +22,18 @@ async function request(path: string, method = 'GET', data?: unknown) {
     response.status === 409 && (await response.json()).error === 'reset_cursor')
   return response
 }
+async function revoke(path: string, method: string, data?: unknown) {
+  try {
+    await request(path, method, data)
+  } catch (error) {
+    // An expired login is already revoked. Still lock the offline view.
+    if (!(error instanceof HttpError && error.status === 401)) throw error
+  }
+}
 export const api = {
   me: async (): Promise<{ vapidPublicKey?: string; authenticated?: boolean }> => (await request('me')).json(),
   login: (password: string) => request('login', 'POST', { password }),
-  logout: () => request('logout', 'POST'),
+  logout: () => revoke('logout', 'POST'),
   erase: (password: string) => request('erase', 'POST', { password }),
   async sync(page: SyncRequest): Promise<{ status: number; data: SyncResponse | null; resetCursor?: boolean }> {
     try {
@@ -39,7 +47,7 @@ export const api = {
   timer: (endsAt: string | null) =>
     endsAt ? request('timer', 'PUT', { endsAt }) : request('timer', 'DELETE'),
   subscribe: (sub: PushSubscription) => request('push/subscription', 'POST', sub.toJSON()),
-  unsubscribe: (endpoint: string) => request('push/subscription', 'DELETE', { endpoint }),
+  unsubscribe: (endpoint: string) => revoke('push/subscription', 'DELETE', { endpoint }),
   async download() {
     const file = await (await request('export')).blob()
     JSON.parse(await file.text())
