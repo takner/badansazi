@@ -533,3 +533,132 @@ test('a lost acknowledgement followed by a takeover edit must not replay the ori
   await a.close()
   await b.close()
 })
+
+const planDay = (picks, variant = 'FULL') => ({ type: 'planDay', variant, picks })
+const begin = (picks, confirmedSameDay = true) => ({ type: 'start', variant: 'FULL', picks, confirmedSameDay })
+const pick = (muscle, ...exerciseIds) => ({ muscle, exerciseIds })
+const limits = tags => ({ type: 'setMovementLimits', tags, fromSpecialist: false, noteFa: null })
+const substitutes = { type: 'substitutes', sessionType: 'MUSCLE_DAY', slotOrder: 0, swaps: {} }
+
+test('priorities are sparse, durable, synced and reset. Manual picks drive both preview and start', async t => {
+  const { transport } = server()
+  const port = await indexedDBPort('priority')
+  const c = await connect(port, transport)
+  t.after(() => c.close())
+  assert.equal(c.getState().muscles.length, 21)
+  assert.equal(c.getState().day, null)
+  await onboard(c)
+  const defaults = c.getState().muscles
+  assert.equal(c.getState().day.preview.slots.length, 7)
+  assert.equal(c.getState().day.preview.type, 'MUSCLE_DAY')
+  assert.equal(Object.keys(c.getState().catalog).length, 74)
+  const level = level => c.dispatch({ type: 'setMuscleLevel', muscle: 'LATS', level })
+  assert.equal((await level(5)).cause, 'INVALID_INPUT')
+  assert.equal((await level(1)).type, 'Ok')
+  const priorities = async () => (await port.load()).rows.filter(r => r.table === 'MusclePriority')
+  assert.deepEqual(await priorities(), [{ table: 'MusclePriority', key: 'LATS', row: { muscle: 'LATS', level: 1 } }])
+  await sync(c)
+  const peer = await connect(await indexedDBPort('peer-priority'), transport, 73)
+  t.after(() => peer.close())
+  await sync(peer)
+  assert.deepEqual(peer.getState().muscles, c.getState().muscles)
+  await level(3)
+  assert.deepEqual(await priorities(), [])
+  await level(4)
+  await c.dispatch({ type: 'resetMuscleLevels' })
+  await sync(c)
+  await sync(peer)
+  assert.deepEqual(peer.getState().muscles, defaults)
+  assert.deepEqual(await priorities(), [])
+  await c.dispatch(planDay(null, 'SHORT'))
+  assert.equal(c.getState().day.preview.slots.length, 3)
+  const choices = defaults.slice(0, 8).map(s => pick(s.muscle, s.exerciseIds[0]))
+  await c.dispatch(planDay(choices))
+  assert.equal(c.getState().day.preview.slots.reduce((n, s) => n + s.plannedSets, 0), 24)
+  for (const invalid of [[...choices, pick('LATS','lat_pulldown')], [choices[0], choices[0]],
+    [pick('LATS','lat_pulldown','lat_pulldown')], [pick('CHEST','lat_pulldown')],
+    [pick('LATS','one_arm_dumbbell_row','lat_pulldown','pull_up')]]) {
+    assert.equal((await c.dispatch(planDay(invalid))).cause, 'INVALID_INPUT')
+    assert.equal((await c.dispatch(begin(invalid))).type, 'NoAllowedExercises')
+    assert.equal(c.getState().active, null)
+  }
+  const picks = [pick('TRAPS','dumbbell_shrug'), pick('CHEST','pec_deck_fly','machine_chest_press')]
+  await c.dispatch(planDay(picks))
+  const { slots } = c.getState().day.preview
+  assert.deepEqual(slots.map(s => s.exercise.id), ['pec_deck_fly','machine_chest_press','dumbbell_shrug'])
+  assert.equal((await c.dispatch(begin(picks))).type, 'Started')
+  assert.deepEqual(c.getState().active.preview.slots, slots)
+  await c.dispatch({ type: 'finish' })
+  assert.equal((await c.dispatch(begin(null, false))).type, 'ConfirmSameDay')
+})
+
+test('stale picks fail at start under every single and pair of movement limits and every missing station', async t => {
+  const c = await connect(await indexedDBPort('stale'), server().transport)
+  t.after(() => c.close())
+  await onboard(c)
+  const catalog = Object.values(c.getState().catalog).map(x => x.exercise)
+  const tags = [...new Set([...catalog.flatMap(e => e.tags), 'FLOOR_CONTACT'])]
+  const check = async (banned, change) => {
+    const forbidden = catalog.filter(banned)
+    const stale = forbidden[0]
+    const picks = stale && [pick(stale.muscle, stale.id)]
+    if (picks) assert.equal((await c.dispatch(planDay(picks))).type, 'Ok')
+    assert.equal((await c.dispatch(change)).type, 'Ok')
+    const { day, muscles } = c.getState()
+    const ids = new Set([...muscles.flatMap(m => m.exerciseIds), ...day.muscles.flatMap(m => m.picked),
+      ...day.muscles.flatMap(m => m.suggestions.map(s => s.exerciseId)), ...day.preview.slots.map(s => s.exercise.id)])
+    for (const ex of forbidden) assert.ok(!ids.has(ex.id))
+    if (picks) {
+      assert.equal((await c.dispatch(begin(picks))).type, 'NoAllowedExercises')
+      assert.equal(c.getState().active, null)
+    }
+  }
+  for (const [i, tag] of tags.entries()) {
+    for (const combination of [[tag], ...tags.slice(i + 1).map(other => [tag, other])]) {
+      await check(ex => ex.tags.some(x => combination.includes(x)), limits(combination))
+      await c.dispatch(limits([]))
+    }
+  }
+  for (const item of c.getState().equipment) {
+    await check(ex => ex.requiredEquipmentTypes.includes(item.type), { type: 'updateEquipment', item: { ...item, available: false } })
+    await c.dispatch({ type: 'updateEquipment', item })
+  }
+  await check(ex => ex.loadType === 'BODYWEIGHT', { type: 'save', step: { type: 'TrainingStyle', bodyweight: false, clusters: false } })
+  const pending = [pick('UPPER_CHEST', 'incline_dumbbell_press')]
+  await c.dispatch(planDay(pending))
+  await c.dispatch({ type: 'updateHealth', answers: { ...answers, currentPain: 'UNKNOWN' } })
+  assert.equal(c.getState().day, null)
+  assert.ok(c.getState().muscles.every(s => !s.exerciseIds.length && s.blocked))
+  assert.equal((await c.dispatch(begin(pending))).type, 'GateClosed')
+})
+
+test('helper selection, live swaps, pain exclusions and stale pain picks all use current eligibility', async t => {
+  const c = await connect(await indexedDBPort('swap-health'), server().transport)
+  t.after(() => c.close())
+  await onboard(c)
+  await c.dispatch(limits(['SPINAL_FLEXION']))
+  const helper = [pick('UPPER_ABS','pallof_press')]
+  await c.dispatch(planDay(helper))
+  assert.equal(c.getState().day.muscles.find(m => m.muscle === 'UPPER_ABS').suggestions[0].helper, true)
+  assert.equal((await c.dispatch(begin(helper))).type, 'Started')
+  await c.dispatch(limits([]))
+  assert.ok((await c.dispatch(substitutes)).exercises.every(e => e.muscle === 'UPPER_ABS'))
+  const swap = exerciseId => c.dispatch({ type: 'swap', at: c.getState().active.position, exerciseId })
+  await c.dispatch(limits(['SPINAL_FLEXION']))
+  assert.equal((await swap('standing_cable_crunch')).cause, 'SUBSTITUTE_UNAVAILABLE')
+  await c.dispatch(limits([]))
+  assert.equal((await swap('standing_cable_crunch')).type, 'Saved')
+  const stale = [pick('UPPER_ABS','standing_cable_crunch')]
+  for (const repeated of [false, true]) {
+    const alternatives = await c.dispatch({ type: 'reportPain', at: c.getState().active.position, area: 'OTHER', noteFa: null })
+    assert.ok(alternatives.exercises.length > 0)
+    assert.ok(alternatives.exercises.every(e => e.id !== 'standing_cable_crunch'))
+    assert.equal((await swap('standing_cable_crunch')).cause, 'SUBSTITUTE_UNAVAILABLE')
+    await c.dispatch({ type: 'finish' })
+    assert.equal((await c.dispatch(begin(stale))).type, 'NoAllowedExercises')
+    const follow = c.getState().day.preview.painFollowUps.find(f => f.exerciseId === 'standing_cable_crunch')
+    assert.equal(follow.kind, repeated ? 'DISCUSS_REPEATED_PAIN_WITH_CLINICIAN' : 'ASK_IF_STILL_IN_PAIN')
+    await c.dispatch({ type: 'answerStillInPain', exerciseId: follow.exerciseId, yes: false })
+    assert.equal((await c.dispatch(begin(stale))).type, repeated ? 'NoAllowedExercises' : 'Started')
+  }
+})

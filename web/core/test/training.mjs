@@ -26,4 +26,3 @@ export function entry(c) {
   const at = c.getState().active.position
   return { type: at.isWarmup ? 'logWarmup' : 'logSet', at, loadGrams: 20000, reps: 8, rating: 'OK' }
 }
-

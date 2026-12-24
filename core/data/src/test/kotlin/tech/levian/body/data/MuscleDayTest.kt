@@ -109,4 +109,72 @@ class MuscleDayTest {
             if (tag == null) println("$label skip=$skip $levels $average")
         }
     }
+
+    @Test fun everyPickAndReplacementRechecksAllLimitsEquipmentAndPain() {
+        val scenarios = buildList {
+            add(base)
+            for (tag in BioTag.entries) {
+                add(limited(setOf(tag)))
+                for (other in BioTag.entries.drop(tag.ordinal + 1)) add(limited(setOf(tag, other)))
+            }
+            for (gear in base.equipment) add(base.copy(equipment = base.equipment - gear))
+            add(base.copy(equipment = emptyList()))
+            add(base.copy(bodyweight = false))
+            add(base.copy(screening = HealthScreening(HealthAnswers())))
+            add(base.copy(screening = HealthScreening(base.screening.answers.copy(currentPain = HealthAnswer.UNKNOWN))))
+            for (status in PainStatus.entries) {
+                add(base.copy(pain = catalog.keys.associateWith { PainState(status) }))
+                add(base.copy(pain = catalog.keys.filterIndexed { i, _ -> i % 2 == 0 }.associateWith { PainState(status) }))
+            }
+        }
+        // A stale manifest that acquires a floor tag must also become unusable.
+        val exercises = data.exercises.map { if (it.id == "face_pull") it.copy(tags = it.tags + BioTag.FLOOR_CONTACT) else it }
+        val planner = Planner(exercises, data.healthRules)
+        for (inputs in scenarios) {
+            val closed = inputs.screening.answers != base.screening.answers
+            val forbidden = inputs.screening.limits.flatMap { it.tags } + BioTag.FLOOR_CONTACT
+            val gear = inputs.equipment.filter { it.available }.map { it.type }
+            val allowed = exercises.filter { ex ->
+                !closed && ex.tags.none { it in forbidden } && gear.containsAll(ex.requiredEquipmentTypes) &&
+                    (inputs.bodyweight || ex.loadType != LoadType.BODYWEIGHT) &&
+                    inputs.pain[ex.id]?.status !in listOf(PainStatus.NEEDS_CHECK, PainStatus.SUSPENDED)
+            }.map { it.id }.toSet()
+            val today = MuscleDay(exercises, data.healthRules, inputs, emptyList(), emptyMap(), origin, zone)
+            fun verify(selection: DaySelection) {
+                val shown = selection.muscles.flatMap { it.suggestions }.map { it.exerciseId }
+                assertEquals(shown.distinct(), shown)
+                assertTrue(allowed.containsAll(shown))
+                assertTrue(selection.slots.all { it.exercise.id in allowed && planner.canPerform(it, inputs) })
+                assertTrue(selection.muscles.flatMap { it.picked }.all { it in shown })
+            }
+            for (variant in SessionVariant.entries) {
+                val plan = today.select(variant, null)
+                if (closed) assertNull(plan) else verify(requireNotNull(plan))
+            }
+            for (s in today.statuses) {
+                val direct = exercises.filter { it.muscle == s.muscle }
+                val all = direct + exercises.filter { s.muscle in it.helpers }
+                val eligible = (if (direct.count { it.id in allowed } < 2) all else direct).map { it.id }.filter { it in allowed }
+                assertEquals(eligible.toSet(), s.exerciseIds.toSet())
+                assertEquals(eligible.isEmpty(), s.blocked != null)
+                val original = direct.first()
+                val slot = PlannedSlot(0, original, original.equipmentType, 3, null, 60, null,
+                    Reason(ReasonCode.PLANNED), s.muscle)
+                val stale = SessionPreview(SessionType.UPPER_A, full, listOf(slot), emptyList(), emptyList(), 55..70)
+                val options = planner.substitutes(stale, 0, inputs)
+                assertEquals(eligible.toSet() - original.id, options.map { it.id }.toSet())
+                for (ex in all) {
+                    val single = DayPick(s.muscle, listOf(ex.id))
+                    val selection = today.select(full, listOf(single))
+                    if (ex.id in eligible) verify(requireNotNull(selection)) else assertNull(selection)
+                    val pair = listOfNotNull(eligible.firstOrNull { it != ex.id }, ex.id)
+                    val two = today.select(SessionVariant.SHORT, listOf(single.copy(exerciseIds = pair)))
+                    if (ex.id in eligible) verify(requireNotNull(two)) else assertNull(two)
+                    val swap = planner.replacement(stale, 0, ex.id, inputs)
+                    assertEquals(ex.id in eligible && ex.id != original.id, swap != null)
+                    if (swap != null) assertTrue(planner.canPerform(swap, inputs))
+                }
+            }
+        }
+    }
 }
