@@ -849,7 +849,7 @@
     "exerciseId": "hammer_curl",
     "file": "hammer_curl.webp",
     "posterFile": "hammer_curl.poster.webp",
-    "posterSha256": "581d21271b9f4400ec0f9ec6f8d82cb7261badfce9fc666ffefc1da7babbdc5f",
+    "posterSha256": "e30982a668e581658b77ddc5b5258528615ddeeba92b81dda9c33a8483d87efc",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -861,7 +861,7 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "d0d2153eae63810711ff7956ca2c8d4694befed7c02c1a6429087082744a37d9"
+    "sha256": "0068d8fec51b2429360dad0d333915551dfd208d3b5fb3a226c996ac4ad8ca0e"
   },
   {
     "exerciseId": "dumbbell_romanian_deadlift",
@@ -1317,7 +1317,7 @@
     "exerciseId": "barbell_reverse_curl",
     "file": "barbell_reverse_curl.webp",
     "posterFile": "barbell_reverse_curl.poster.webp",
-    "posterSha256": "e4ac5c4e550483b300d9768b723891b9327ac1cfdfd67e4912e5b9e2d98b3dd1",
+    "posterSha256": "6433a1e6525aabbc08b82e9a5c85140a66ca2125768f2f4f45b06a3b79a43e63",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1329,7 +1329,7 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "19799e111eb1682866b4d88da5749ed759bd29e34c42f4fec77a8f00999333a2"
+    "sha256": "a3a5f026d54e4325cb1d89a8fd1e083e992db0226b8639e799a243efcb17a305"
   },
   {
     "exerciseId": "incline_barbell_press",
@@ -1641,7 +1641,7 @@
     "exerciseId": "ez_bar_reverse_curl",
     "file": "ez_bar_reverse_curl.webp",
     "posterFile": "ez_bar_reverse_curl.poster.webp",
-    "posterSha256": "69549f77cf67393e0c765897f0c93f25b62346f7cc13f34d1753752b5e2eca85",
+    "posterSha256": "a849c4a8a4e10af2bd83e9a4a9639ca5e33be9a80a665bc63a959ea75de6bd2e",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1653,7 +1653,7 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "5ae6dad820be88acc3858076fec34154cb6c69dc5d232973290f078a7dd95d78"
+    "sha256": "7b63448811cb7d11552f5c68efb6d1fc2c62d1899b830209f25a4d62e8a394b3"
   },
   {
     "exerciseId": "decline_bench_crunch",
@@ -1672,5 +1672,59 @@
     "releaseReady": false,
     "retrievedAt": null,
     "sha256": "10b21793d5d3199d2114a8d7431c261f10518dbe11b8eb796dff9c5010701b90"
+  },
+  {
+    "exerciseId": "high_to_low_cable_fly",
+    "file": "high_to_low_cable_fly.webp",
+    "posterFile": "high_to_low_cable_fly.poster.webp",
+    "posterSha256": "12735bad0ea391b15f4f36f4f62dfa0bdc30ae7bb1b435132deecf07c4c1e788",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "2b22e14b18ff0d85ce77cb58b3618dace801b9fc8464a08745e0f7575cf9871d"
+  },
+  {
+    "exerciseId": "cable_external_rotation",
+    "file": "cable_external_rotation.webp",
+    "posterFile": "cable_external_rotation.poster.webp",
+    "posterSha256": "27f4b0ba646bf9db0345b69fd8a15854b27b07ff69d11bba20e24383bbb60daa",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "639203b9ce1f1c66e60d683b91f101fbdf11e962234d67e273b7c6ebe07e70d4"
+  },
+  {
+    "exerciseId": "incline_bench_y_raise",
+    "file": "incline_bench_y_raise.webp",
+    "posterFile": "incline_bench_y_raise.poster.webp",
+    "posterSha256": "725765789f8b82f17581f9835193b9de262de926be1fcd90b2fd14f2f0d6d254",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "bbc5f52133642c6edd09405db609e624d56af3ff8bd509c7ec510295bcf22099"
   }
 ]
