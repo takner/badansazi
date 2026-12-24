@@ -318,7 +318,7 @@ const orderNotes = {
   TRUNK_LAST: 'در پایان تمرین، تا میان‌تنه خسته نشود',
 }
 function RecentVisits({ day }: { day: DayPlan }) {
-  const { state, send, busy } = useApp()
+  const { send, busy } = useApp()
   const [choose, setChoose] = useState(false)
   if (!day.trainedDays) return null
   const format = new Intl.DateTimeFormat('sv-SE')
@@ -329,7 +329,7 @@ function RecentVisits({ day }: { day: DayPlan }) {
   return (
     <>
       <div className="row visits">
-        {state.homeHistory ? (
+        {day.focus in focusNames ? (
           <button className="bare grow focus" onClick={() => setChoose(true)}>
             امروز {focusNames[day.focus]} <Icon name="Next" />
           </button>

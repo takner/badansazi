@@ -152,11 +152,11 @@ async function onboard(p, answer = 'no') {
   return legacy
 }
 async function begin(p) {
-  // Use a stack for the signed-in workout, so the edited load is the
-  // displayed value even with both-hands entry enabled for dumbbells.
-  await p.locator('.pick[data-exercise="seated_dumbbell_shoulder_press"]').tap()
-  await p.locator('.pick[data-exercise="machine_shoulder_press"]').tap()
-  await expect(p.locator('.pick[data-exercise="machine_shoulder_press"]')).toHaveAttribute('aria-pressed','true')
+  // Keep the first compound lift, then choose a two-dumbbell isolation
+  // exercise to check per-hand storage with both-hands entry.
+  await p.locator('.pick[data-exercise="machine_lateral_raise"]').tap()
+  await p.locator('.pick[data-exercise="dumbbell_lateral_raise"]').tap()
+  await expect(p.locator('.pick[data-exercise="dumbbell_lateral_raise"]')).toHaveAttribute('aria-pressed','true')
   await shot(p, 'preview')
   await p.locator('.start').tap()
   await p.locator('.entry, .drill').waitFor()
@@ -572,21 +572,23 @@ test('Room matrix for each answer, condition, red flag and movement limit in Chr
       await dispatch({type:'setMovementLimits',tags,fromSpecialist:specialist,noteFa:null})
       // The public web adapter omits Android schedule fields. Compare the
       // entire original preview, including those fields, in this test.
-      const { serialized } = await dispatch({type:'splitPreview'})
+      const { serialized, android, web } = await dispatch({type:'splitPreview'})
       const plan = JSON.parse(serialized, (field,value) => field === 'type' ? value.split('.').pop() : value)
       const { gate, healthNotices:notices } = getState()
-      const alternatives = {}
+      const publicChoices = {}
       for (const slot of plan?.slots ?? []) {
         const result = await dispatch({type:'substitutes',sessionType:plan.type,slotOrder:slot.order,swaps:{}})
-        alternatives[slot.order] = result.exercises.map(e => e.id)
+        if (result.exercises.some(e=>e.careful)) throw Error('Excluded web substitute')
+        publicChoices[slot.order] = result.exercises.map(e => e.id)
       }
       if (gate.type === 'Blocked') {
         const start = await dispatch({type:'start',variant:'FULL',picks:null,confirmedSameDay:true})
         if (start.type !== 'GateClosed') throw Error('Offline gate')
       }
-      return { gate,plan,alternatives,notices }
+      return { room:{ gate,plan,alternatives:JSON.parse(android),notices }, publicChoices, expectedWeb:JSON.parse(web) }
     },{answers,tags,specialist})
-    assert.deepEqual(actual,{gate,plan,alternatives,notices})
+    assert.deepEqual(actual.room,{gate,plan,alternatives,notices})
+    assert.deepEqual(actual.publicChoices,actual.expectedWeb)
   }
   t.diagnostic(cases.length+' Android cases')
 })
