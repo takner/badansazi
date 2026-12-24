@@ -122,3 +122,4 @@
 }
 .edit-label { flex: none; }
 aside.retired { background: var(--raised); }
+.stepper.fixed { justify-content: center; align-items: center; gap: 6px; }

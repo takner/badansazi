@@ -160,11 +160,14 @@ async function begin(p) {
 async function step(p, value = '۲۰') {
   await p.locator('footer button').first().waitFor()
   if (await button(p, s.timer_skip).count()) await tap(p, s.timer_skip)
-  await input(p).fill(value)
+  if (value === null) {
+    await expect(p.locator('.fixed')).toContainText('بدون وزنه')
+    await expect(input(p)).toHaveCount(0)
+  } else await input(p).fill(value)
   await tap(p, await button(p, s.session_warmup_done).count() ? s.session_warmup_done : s.rating_ok)
   await p.locator('footer').getByRole('timer').waitFor()
 }
-async function work(p) {
+async function work(p, warmupLoad) {
   while (true) {
     await p.locator('footer button').first().waitFor()
     if (await button(p, s.timer_skip).count()) await tap(p, s.timer_skip)
@@ -174,7 +177,7 @@ async function work(p) {
       continue
     }
     if (await button(p, s.rating_ok).count()) return
-    await step(p)
+    await step(p, warmupLoad)
   }
 }
 async function finish(p) {
@@ -1070,6 +1073,27 @@ test('assisted pull-up buttons, edit and summary use help while storage stays si
   await expect(p.locator('.records')).toContainText('۲۵ کیلو کمک')
   await synced(p,host)
   assert.ok(allSets(host).some(r=>r.row.exerciseId==='assisted_pull_up' && r.row.loadGrams===-25000))
+})
+
+test('back extension keeps the engine load in entry and edit',async t => {
+  const host = await site(t), p = await host.device()
+  await host.login(p)
+  await onboard(p)
+  await chooseOnly(p,'LOWER_BACK','back_extension_45')
+  await p.locator('.start').tap()
+  await work(p,null)
+  await expect(input(p)).toHaveCount(0)
+  await expect(p.locator('.fixed')).toContainText('بدون وزنه')
+  await tap(p,s.rating_ok)
+  await tap(p,s.timer_edit_last)
+  const edit = p.getByRole('dialog')
+  await expect(input(edit)).toHaveCount(0)
+  await edit.getByRole('textbox',{name:s.session_reps_header}).fill('۱۲')
+  await tap(edit,s.edit_set_save)
+  await edit.waitFor({state:'hidden'})
+  await finish(p)
+  await synced(p,host)
+  assert.ok(allSets(host).some(r => r.row.exerciseId === 'back_extension_45' && r.row.loadGrams === 0))
 })
 
 test('blocked deletion waits for the other connection and explains what to close', async t => {

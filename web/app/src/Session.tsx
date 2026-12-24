@@ -141,6 +141,11 @@ function useLoadStep(
   }
   return { step, suggestion, loadGrams: high ? null : (conversion?.stored ?? null) }
 }
+// The web core fixes this lift's target. Keep the supplied load and
+// leave only the repetition field editable.
+function bodyweightOnly(e: Exercise) {
+  return e.id === 'back_extension_45'
+}
 function weightButton(e: Exercise, up: boolean) {
   if (assisted(e)) return up ? 'کمک بیشتر، آسان‌تر' : 'کمک کمتر، سخت‌تر'
   return up ? s.cd_increase_weight : s.cd_decrease_weight
@@ -168,23 +173,29 @@ function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
   }
   return (
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
-      <div className="row">
-        <b className="grow">{s.session_weight_header}</b>
-        <b className="accent">{loadLabel(state, r.loadType, loadGrams, e)}</b>
-      </div>
-      <div className="row">
-        <button aria-label={weightButton(e, true)} onClick={() => step(true)}>
-          +
-        </button>
-        <Numeric title={s.session_weight_header} value={load} decimal set={setLoad} />
-        <button aria-label={weightButton(e, false)} onClick={() => step(false)}>
-          −
-        </button>
-      </div>
-      {suggestion}
-      <Help exercise={e} load={load} />
-      {r.loadType === 'BODYWEIGHT' && !assisted(e) && (
-        <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
+      {bodyweightOnly(e) ? (
+        <b>با وزن بدن، بدون وزنه</b>
+      ) : (
+        <>
+          <div className="row">
+            <b className="grow">{s.session_weight_header}</b>
+            <b className="accent">{loadLabel(state, r.loadType, loadGrams, e)}</b>
+          </div>
+          <div className="row">
+            <button aria-label={weightButton(e, true)} onClick={() => step(true)}>
+              +
+            </button>
+            <Numeric title={s.session_weight_header} value={load} decimal set={setLoad} />
+            <button aria-label={weightButton(e, false)} onClick={() => step(false)}>
+              −
+            </button>
+          </div>
+          {suggestion}
+          <Help exercise={e} load={load} />
+          {r.loadType === 'BODYWEIGHT' && !assisted(e) && (
+            <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
+          )}
+        </>
       )}
       {values.map((v, i) => {
         const title = values.length === 1 ? s.session_reps_header : fmt(s.edit_set_part_label, i + 1)
@@ -478,6 +489,14 @@ function Entry({
                 : part != null
                   ? fmt(s.session_reps_cluster_header, part + 1)
                   : s.session_reps_header
+            if (weight && bodyweightOnly(e))
+              return (
+                <section key={field} className="stepper fixed">
+                  <Icon name="Body" />
+                  <b>با وزن بدن</b>
+                  <small>بدون وزنه</small>
+                </section>
+              )
             const controls = (up: boolean) => (
               <button
                 disabled={weight && locked}
@@ -520,7 +539,7 @@ function Entry({
         </div>
         {!locked && suggestion}
         <Help exercise={e} load={load} />
-        {e.loadType === 'BODYWEIGHT' && !assisted(e) && !locked && (
+        {e.loadType === 'BODYWEIGHT' && !assisted(e) && !bodyweightOnly(e) && !locked && (
           <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
         )}
         {!load && !locked && <small className="center">{s.load_empty_hint}</small>}
