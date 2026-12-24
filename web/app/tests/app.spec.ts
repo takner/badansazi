@@ -313,7 +313,7 @@ test('blocked IndexedDB prevents pretend saves', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText(w.storage)
   await expect(page.locator('.shell')).toHaveCount(0)
 })
-test('exercise animation is cached and decodes offline', async ({ page, context }) => {
+test('every exercise, poster, move and body figure decodes offline', async ({ page, context }) => {
   await start(page, 'home')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
@@ -324,9 +324,18 @@ test('exercise animation is cached and decodes offline', async ({ page, context 
   expect(
     await page.evaluate(async () => {
       const manifest = await (await fetch('/media/manifest.json')).json()
-      for (const item of manifest) {
+      const { exercises, moves } = await (await fetch('/catalog.json')).json()
+      const files = ['/body/figure.svg']
+      for (const { id } of exercises) {
+        const item = manifest.find((m: { exerciseId: string }) => m.exerciseId === id)
+        if (!item?.releaseReady || !item.posterFile) throw Error(id)
+        files.push('/media/' + item.file, '/media/' + item.posterFile)
+      }
+      for (const { id } of moves) files.push('/media/moves/' + id + '.webp')
+      if (!moves.length || exercises.length !== manifest.length) throw Error('Incomplete catalog')
+      for (const src of files) {
         const img = new Image()
-        img.src = '/media/' + item.file
+        img.src = src
         await img.decode()
       }
       return manifest.length

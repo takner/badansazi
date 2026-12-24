@@ -26,6 +26,17 @@ try {
     assert.equal(wasm.headers.get('content-type'), 'application/wasm')
     await WebAssembly.compileStreaming(wasm)
     assert.ok(assets.includes('/media/manifest.json'))
+    assert.ok(assets.includes('/body/figure.svg'))
+    assert.ok(assets.includes('/body/figure.source.json'))
+    const catalog = await (await fetch(base + '/catalog.json')).json()
+    const media = await (await fetch(base + '/media/manifest.json')).json()
+    assert.equal(media.length, catalog.exercises.length)
+    for (const { file, posterFile } of media) {
+      assert.ok(assets.includes('/media/' + file))
+      assert.ok(assets.includes('/media/' + posterFile))
+    }
+    assert.ok(catalog.moves.length)
+    for (const { id } of catalog.moves) assert.ok(assets.includes('/media/moves/' + id + '.webp'))
     const js = await (await fetch(base + assets.find(path => path.startsWith('/assets/index-') && path.endsWith('.js')))).text()
     assert.ok(!js.includes('body-demo-v1') && js.includes('/api/'))
     const headers = { origin: process.env.ORIGIN, 'content-type': 'application/json' }

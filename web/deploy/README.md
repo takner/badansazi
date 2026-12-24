@@ -19,11 +19,11 @@ export JAVA_HOME="$HOME/.local/opt/jdk-21" ANDROID_HOME="$HOME/Android/Sdk"
 ./gradlew :web:core:browserBundle
 test -s web/core/build/dist/core.mjs
 test -s web/core/build/dist/sql-wasm-browser.wasm
-docker build -f web/deploy/Dockerfile -t body-w4:test .
+sh web/deploy/build.sh -t body-w4:test
 node web/server/test/image.mjs
 ```
 
-The root `.dockerignore` limits the build context on both Docker builders.
+The build script streams the allowlist in `web/deploy/Dockerfile.dockerignore` on both builders. BuildKit also reads it directly for Compose builds.
 The smoke test uses a disposable Compose project with no network. It checks
 the production shell and compiles the shipped WebAssembly module, tests
 hidden password entry, login and sync, restores a snapshot and removes its

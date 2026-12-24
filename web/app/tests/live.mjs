@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path'
 import { createApp } from '../../server/dist/server.js'
 import { setPassword } from '../../server/dist/auth.js'
 import { daily, restore } from '../../server/dist/backup.js'
+import { picturePath } from '../src/media.ts'
 import s from '../src/generated/strings.ts'
 import { w } from '../src/web.ts'
 
@@ -529,6 +530,26 @@ function compareAndroid(rows) {
   }
   assert.deepEqual(actual,expected)
 }
+test('media paths from the real core cover every exercise and extra in the production cache', async t => {
+  await import('../../core/build/node_modules/fake-indexeddb/auto/index.mjs')
+  const {createCore,indexedDBPort} = await import('../../core/index.mjs')
+  const c = await createCore({port:await indexedDBPort('pictures'),autoSync:false})
+  t.after(() => c.close())
+  const state = c.getState()
+  const {exercises,moves} = JSON.parse(readFileSync('dist/catalog.json'))
+  const worker = readFileSync('dist/sw.js','utf8')
+  const cached = JSON.parse(worker.match(/const files = (.*)/)[1])
+  for (const {id} of [...exercises,...moves]) {
+    for (const motion of [false,true]) {
+      const src = picturePath(state,id,motion)
+      assert.ok(src && cached.includes(src),id)
+      assert.ok(readFileSync('dist' + src).length > 0)
+    }
+  }
+  for (const {id} of exercises)
+    assert.notEqual(picturePath(state,id,true),picturePath(state,id,false),id)
+})
+
 async function harness(host,p) {
   cpSync('../core/build/dist/sql-wasm-browser.wasm',join(host.root,'sql-wasm-browser.wasm'))
   // Only the temporary harness uses the test executable. It shares the

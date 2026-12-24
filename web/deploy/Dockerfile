@@ -22,6 +22,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY web/app/ ./
 COPY web/core/ ../core/
 COPY --from=resources /work/web/app/public/ public/
+COPY --from=resources /work/core/data/src/main/assets/body/ /work/core/data/src/main/assets/body/
 COPY --from=resources /work/web/app/src/generated/ src/generated/
 RUN npm run bundle
 
