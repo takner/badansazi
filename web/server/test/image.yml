@@ -1,6 +1,6 @@
 services:
   body:
-    image: body-w4:test
+    image: ${BODY_TEST_IMAGE:-body-w4:test}
     networks: !reset []
     network_mode: none
     labels: !reset {}

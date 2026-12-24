@@ -1,7 +1,7 @@
-#!/bin/sh
+#!/bin/bash
 # Legacy Docker ignores Dockerfile.dockerignore. Stream the same allowlist
 # from the repository root, without staging the working tree or any secrets.
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/../.."
 sed -n 's/^!//p' web/deploy/Dockerfile.dockerignore |
   sed 's|/\*\*$||' |

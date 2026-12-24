@@ -19,7 +19,7 @@ export JAVA_HOME="$HOME/.local/opt/jdk-21" ANDROID_HOME="$HOME/Android/Sdk"
 ./gradlew :web:core:browserBundle
 test -s web/core/build/dist/core.mjs
 test -s web/core/build/dist/sql-wasm-browser.wasm
-sh web/deploy/build.sh -t body-w4:test
+bash web/deploy/build.sh -t body-w4:test
 node web/server/test/image.mjs
 ```
 
