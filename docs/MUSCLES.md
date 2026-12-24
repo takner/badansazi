@@ -192,6 +192,45 @@ average sets per week never rise from a higher to a lower level, every trainable
 helper, at least every 10 days, no muscle passes 16 sets a week, no forbidden exercise ever appears. If the start numbers
 cannot reach this, tune the numbers and report the result honestly instead of weakening the test.
 
+## Any number of days
+
+Owner's decision, 2026-12-24: the number of training days is not known in advance. One week has three, the next
+six. Every visit is planned on that day, from what was really done. For the web app this replaces everything
+that expects certain weekdays or a number of sessions.
+
+1. The web app never asks for, stores or assumes weekdays or sessions per week. The schedule step leaves the web
+   onboarding, «روزها و ساعت تمرین» leaves the settings, and nothing speaks of a missed or owed session. A
+   schedule already saved stays untouched in the data. Android keeps its schedule.
+2. **Each visit counts as if the next one were far away.** The most needed ready muscles come first, so that one
+   visit a week still serves level 1 and 2.
+3. **Many visits make the days smaller, not the week endless.** Let `n` be the number of calendar days with a
+   working set directly before today. Up to `n = 2` the day has 7 muscles, from `n = 3` it has 5, from `n = 6` it has 3
+   and the plan advises rest. Advice is never a ban, and the owner can always add muscles within the limits.
+4. **Targets reached.** Muscles under their weekly target go first. Free places then go to ready muscles of
+   level 1, then 2, up to 14 sets in 7 days. Level 3 and 4 get nothing beyond their target. If fewer than 3 are
+   left, the day stays that small and says that this week's goal is full. No filling up.
+5. **Recovery counts help too.** A muscle that only helped in 6 or more sets on one day is ready again after one
+   day. The rules for direct sets stay.
+6. No muscle passes 16 sets, and the whole body does not pass 110 working sets, in any 7 days of suggested plans.
+7. A deload lasts 4 sessions as now, but at least 7 calendar days, so six visits a week do not end it early. If
+   this needs a change of stored data, leave it and report it.
+8. Long gaps: the load reductions for absence stay as they are.
+
+All numbers live in `EngineConfig` and may be tuned with a reported reason.
+
+Simulation, 8 weeks each, deterministic, for the three gyms: 1, 2, 3, 4, 5, 6 and 7 visits a week, several
+layouts for 3 and more (spread out, and all in a row), and mixed weeks 3, 6, 2, 5, 1, 4, 6, 3 with one gap of 10 and one of 21
+days. With 3 or more visits in a week, from the third week on: no level-1 muscle under 90% of its target. Always: average sets
+never rise from a higher to a lower level, limits 3 to 6 hold, no direct work for a muscle that is not ready, no
+forbidden exercise, and a session is never empty while an allowed muscle is ready and under its target.
+
+Contract: `DayPlan` gains `trainedDays: string[]` (dates of the last 7 days with a working set),
+`daysInRow: number` and `advice: 'NONE' | 'SMALLER_DAY' | 'REST_ADVISED' | 'WEEK_FULL'`.
+
+امروز shows it in plain words: how long ago the last training was, seven small marks for the last seven days
+without any expected number, and one line why today looks like this, for example «۳ روز پشت سر هم تمرین کردی،
+امروز کوتاه‌تر است» or «هدف این هفته پر شد، امروز استراحت هم خوب است». Never a word of blame for days off.
+
 ## Contract additions (TypeScript names, Kotlin is the source)
 
 ```ts
