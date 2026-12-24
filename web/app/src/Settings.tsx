@@ -215,6 +215,7 @@ export function Backup() {
   const { state, send, notify, home } = useApp()
   const info = state.importPreview
   const [downloaded, mark] = useState(false),
+    [exported, showExport] = useState(false),
     [confirmed, check] = useState(false),
     [working, set] = useState(false)
   const needsExport = !!(state.history.length || state.active || state.summary)
@@ -226,9 +227,11 @@ export function Backup() {
     }
   }, [pending])
   async function download() {
+    showExport(false)
     set(true)
     try {
       await api.download()
+      showExport(true)
       mark(!!info)
     } catch (e) {
       notify(httpMessage(e))
@@ -246,6 +249,7 @@ export function Backup() {
           <button className="soft" onClick={download} disabled={working}>
             {w.export}
           </button>
+          {exported && <small role="status">فایل آماده شد. آن را در جای امنی نگه دار.</small>}
         </section>
         <section>
           <h2>{w.import}</h2>

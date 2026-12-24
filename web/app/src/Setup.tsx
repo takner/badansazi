@@ -28,7 +28,7 @@ type LegacySchedule = {
 type Save = (step: OnboardingAnswer | LegacySchedule) => void
 const standardSteps: OnboardingStep[] = ['DISCLAIMER', 'PROFILE', 'HEALTH', 'EQUIPMENT', 'TRAINING_STYLE']
 const days = ['SATURDAY', 'SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY']
-function Profile({ save }: { save: Save }) {
+function Profile({ save, editing }: { save: Save; editing: boolean }) {
   const {
     state: {
       onboarding: { profile: p },
@@ -132,7 +132,7 @@ function Profile({ save }: { save: Save }) {
             })
           }
         >
-          {s.onb_next}
+          {editing ? 'ذخیرهٔ تغییرات' : s.onb_next}
         </button>
       </Dock>
     </>
@@ -491,7 +491,7 @@ export function Setup({ edit }: { edit?: OnboardingStep | 'SCHEDULE' }) {
             ) : (
               <>
                 {!edit && step !== 'TRAINING_STYLE' && <p>{label('onb_' + name + '_subtitle')}</p>}
-                {step === 'PROFILE' && <Profile save={save} />}
+                {step === 'PROFILE' && <Profile save={save} editing={!!edit} />}
                 {step === 'HEALTH' && (
                   <>
                     <Notices />
@@ -525,7 +525,7 @@ export function Setup({ edit }: { edit?: OnboardingStep | 'SCHEDULE' }) {
                         className="primary"
                         onClick={() => save({ type: 'TrainingStyle', bodyweight, clusters: false })}
                       >
-                        {legacy || edit ? s.onb_next : s.onb_finish}
+                        {edit ? 'ذخیرهٔ تغییرات' : legacy ? s.onb_next : s.onb_finish}
                       </button>
                     </Dock>
                   </>
