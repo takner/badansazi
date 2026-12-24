@@ -478,11 +478,15 @@ export async function createCore({
       // sometimes retained an offline start but lost its finish tombstone.
       // Put it back inside the offending write, before the server validates it.
       let pointed = serverSession
-      const parents = new Map()
+      let repaired = false
+      const parents = new Map(changes.filter(c => c.table === 'Workout').map(c => [c.key,c.row]))
       for (let i = 0; i < pending.length; i++) {
         const entry = pending[i]
         for (const c of entry.changes) {
-          if (c.table === 'ActiveCursor') pointed = c.row?.sessionId ?? null
+          if (c.table === 'ActiveCursor') {
+            pointed = c.row?.sessionId ?? null
+            repaired = false
+          }
           if (c.table === 'Workout') parents.set(c.key,c.row)
         }
         if (pointed == null || (entry.group && entry.group === pending[i+1]?.group)) continue
@@ -492,9 +496,13 @@ export async function createCore({
           if (entry === batch.append) batch.append = pending[i]
           else replace.push(pending[i])
           pointed = null
-          latest.set(identity(clearCursor),clearCursor)
-          batch.meta.owner = null
+          repaired = true
         }
+      }
+      // A later queued start supersedes the earlier finish's tombstone.
+      if (repaired) {
+        latest.set(identity(clearCursor),clearCursor)
+        batch.meta.owner = null
       }
       // A bad cursor may already be on the server, with no local finish
       // to amend. Journal a standalone repair even on a pull-only sync.

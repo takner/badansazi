@@ -185,3 +185,54 @@ test('legacy split cannot log retired lift through any command', async t => {
     assert.equal((await c.dispatch({...entry(c),type})).cause,'EXERCISE_UNAVAILABLE',type)
   }
 })
+
+test('2ae90e3 interrupted after pulling a competing finish drains both offline histories',async t=>{
+  const release=path=>import(pathToFileURL(resolve(process.env.RELEASE_ROOT,'web',path)))
+  const old=await release('core/build/dist/core.mjs')
+  const original=await (await release('server/test/helpers.mjs')).fixture(t)
+  const cookie=await original.login()
+  let interrupt=false
+  const names=['legacy-finish-a','legacy-finish-b']
+  const clients=await Promise.all(names.map(async(name,i)=>old.createCore({
+    port:await old.indexedDBPort(name),now,zone,deviceNumber:11+i,autoSync:false,
+    transport:body=>{
+      if(interrupt && body.transactions.length) throw Error('interrupted')
+      return original.sync(cookie,body)
+    }
+  })))
+  const [a,b]=clients
+  const sync=c=>c.dispatch({type:'sync'})
+  await onboard(a,true);await sync(a);await sync(b)
+  let count=0
+  for(const c of clients) {
+    assert.equal((await c.dispatch({type:'start',variant:'SHORT',swaps:{},confirmedSameDay:true})).type,'Started')
+    for(let n=0;n<2;n++) {
+      assert.equal((await c.dispatch(entry(c))).type,'Saved')
+      await c.dispatch({type:'skip'})
+      count++
+    }
+    await c.dispatch({type:'finish'})
+  }
+  assert.equal((await sync(b)).type,'Ok')
+  interrupt=true
+  assert.equal((await sync(a)).type,'Failed')
+  for(const c of clients) await c.close()
+  await original.close()
+  const api=await fixture(t,false,{dir:original.dir})
+  const port=await indexedDBPort(names[0])
+  const before=await port.load()
+  const pending=before.outbox.flatMap(e=>e.changes)
+  assert.ok(pending.some(c=>c.table==='ActiveCursor'&&c.row))
+  assert.ok(!pending.some(c=>c.table==='ActiveCursor'&&!c.row))
+  const upgraded=await createCore({port,now,zone,autoSync:false,transport:body=>api.sync(cookie,body)})
+  t.after(()=>upgraded.close())
+  assert.equal(upgraded.getState().active,null)
+  assert.equal((await sync(upgraded)).type,'Ok')
+  assert.equal((await port.load()).outbox.length,0)
+  assert.equal(api.db.prepare('SELECT count(*) n FROM ActiveCursor').get().n,0)
+  const file=await api.http('/api/export','GET',undefined,cookie)
+  assert.equal(file.headers.get('x-restore-revision'),upgraded.getState().restoreRevision)
+  const sets=file.data.rows.filter(c=>c.table==='SetLog'&&c.row.status==='DONE')
+  assert.equal(sets.length,count)
+  assert.equal(new Set(sets.map(c=>c.row.sessionId)).size,2)
+})
