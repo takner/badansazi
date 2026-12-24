@@ -194,7 +194,7 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
             {item.perSide && ' برای هر طرف'}
             {item.loadGrams != null && ' · ' + kg(item.loadGrams) + ' کیلو'}
           </b>
-          {atHome && <p>نفس را حبس نکن. اگر درد داشتی، ادامه نده.</p>}
+          {atHome && !move?.cuesFa?.length && <p>نفس را حبس نکن. اگر درد داشتی، ادامه نده.</p>}
           {move?.cuesFa?.map((c) => (
             <small key={c}>{c}</small>
           ))}
@@ -204,7 +204,9 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
               {['تکیه‌گاه را بگیر.', 'دست‌ها را آزاد بگذار.', 'آرام سرت را بچرخان.'][item.step - 1]}
             </p>
           )}
-          {item.kind === 'STRETCH' && <p>فقط کمی کشش حس کن. اگر درد داشتی، ادامه نده.</p>}
+          {item.kind === 'STRETCH' && !move?.cuesFa?.length && (
+            <p>فقط کمی کشش حس کن. اگر درد داشتی، ادامه نده.</p>
+          )}
           {item.kind === 'SPEED' && <p>با کنترل و سریع بالا ببر و آرام پایین بیاور.</p>}
           {item.seconds != null && <Countdown seconds={item.seconds} stamp={stamp} />}
         </section>

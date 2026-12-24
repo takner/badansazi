@@ -20,6 +20,7 @@ import {
   shown,
   entry,
   recordText,
+  caution,
   reason,
   exerciseName,
   repsText,
@@ -642,7 +643,11 @@ export function Session({ a }: { a: ActiveSession }) {
       ) : !target ? (
         <main>
           <h2>{slot.exercise.nameFa}</h2>
-          <aside>{s.log_fail_exercise_unavailable}</aside>
+          <aside>
+            {slot.exercise.careful
+              ? caution[slot.exercise.careful] + ' یک جایگزین انتخاب کن یا از این حرکت بگذر.'
+              : s.log_fail_exercise_unavailable}
+          </aside>
           {actions}
           <FinishButton title={s.session_finish_btn} />
         </main>

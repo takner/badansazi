@@ -125,3 +125,7 @@ dialog [role=alert] { padding: 12px; border-radius: var(--inset); background: va
 .journal summary { padding-block: 12px; }
 .drill .picture:not(:has(img)) { height: 108px; }
 .drill .picture > svg { width: 48px; height: 48px; }
+@media (max-height: 829px) {
+  .drill section { gap: 8px; }
+  .drill:has(.toggle) .picture:has(img) { height: clamp(140px, 47dvh - 9rem, 240px); }
+}
