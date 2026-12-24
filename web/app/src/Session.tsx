@@ -646,7 +646,14 @@ export function Session({ a }: { a: ActiveSession }) {
   const work = a.records.filter((r) => !r.position.isWarmup && r.status === 'DONE')
   // The core owns eligibility, timing and order, even across reloads.
   const extra = a.extras.find((item) => item.state === 'OPEN')
-  if (extra) return <ExtraScreen key={extra.id} item={extra} />
+  if (extra)
+    return (
+      <>
+        <ExtraScreen key={extra.id} item={extra} duringRest={left > 0} />
+        {left > 0 && <Rest a={a} edit={set} />}
+        {panel && typeof panel === 'object' && !Array.isArray(panel) && <Edit record={panel} close={close} />}
+      </>
+    )
   const sets = <button onClick={() => set('sets')}>{s.session_history_btn}</button>
   const actions = (
     <div className="row actions">

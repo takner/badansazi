@@ -211,7 +211,15 @@ export function Posture({ item }: { item: NonNullable<ActiveSession['restMove']>
   )
 }
 
-export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
+export function ExtraScreen({
+  item,
+  sub,
+  duringRest = false,
+}: {
+  item: Extra
+  sub?: string
+  duringRest?: boolean
+}) {
   const { state, send, busy } = useApp()
   const name = useMove(item)
   const [easy, setEasy] = useState(false)
@@ -229,6 +237,16 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
       localStorage.removeItem('extra-timer')
     }
   }
+  const actions = (
+    <>
+      <button className="primary" disabled={busy} onClick={() => complete(false)}>
+        انجام شد
+      </button>
+      <button disabled={busy} onClick={() => complete(true)}>
+        امروز نه
+      </button>
+    </>
+  )
   return (
     <>
       <Header title={titles[item.kind]} sub={sub} />
@@ -269,15 +287,9 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
         {(atHome || item.kind === 'BALANCE') && (
           <Toggle title="راحت بود" on={easy} toggle={() => setEasy(!easy)} />
         )}
+        {duringRest && <div className="stack">{actions}</div>}
       </main>
-      <Dock>
-        <button className="primary" disabled={busy} onClick={() => complete(false)}>
-          انجام شد
-        </button>
-        <button disabled={busy} onClick={() => complete(true)}>
-          امروز نه
-        </button>
-      </Dock>
+      {!duringRest && <Dock>{actions}</Dock>}
     </>
   )
 }
