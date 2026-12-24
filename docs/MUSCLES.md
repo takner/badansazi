@@ -17,8 +17,9 @@ identical. Prove that with a golden test over the old catalog.
 |---|---|
 | 1 | `FRONT_DELT` سرشانهٔ جلو, `SIDE_DELT` سرشانهٔ میانی, `REAR_DELT` سرشانهٔ پشت, `UPPER_CHEST` بالاسینه |
 | 2 | `TRICEPS` پشت‌بازو, `INNER_ARM` داخل بازو, `UPPER_ABS` شکم, `KNEE_QUADS` عضلات دور زانو |
-| 3 | `LATS` زیربغل, `UPPER_BACK` کمر (میان‌پشت), `LOWER_BACK` فیلهٔ کمر, `LOWER_ABS` زیرشکم, `BICEPS` جلوبازو, `CHEST` سینه |
-| 4 | `TRAPS` کول, `OBLIQUES` پهلو, `FOREARMS` ساعد, `QUADS` جلوران, `HAMSTRINGS` پشت‌ران, `GLUTES` باسن, `CALVES` ساق |
+| 3 | `LATS` زیربغل, `UPPER_BACK` کمر (میان‌پشت), `LOWER_BACK` فیلهٔ کمر, `LOWER_ABS` زیرشکم, `BICEPS` جلوبازو, `CHEST` سینه, `HAMSTRINGS` پشت‌ران |
+| 4 | `TRAPS` کول, `OBLIQUES` پهلو, `FOREARMS` ساعد, `QUADS` جلوران, `CALVES` ساق |
+| 0, off | `GLUTES` باسن |
 
 These are the default priorities. Tapping a muscle changes its level, and «برگشت به پیش‌فرض» restores all.
 Write "default priorities" in code, commits and tests, never a statement about the owner's body.
@@ -230,6 +231,186 @@ Contract: `DayPlan` gains `trainedDays: string[]` (dates of the last 7 days with
 امروز shows it in plain words: how long ago the last training was, seven small marks for the last seven days
 without any expected number, and one line why today looks like this, for example «۳ روز پشت سر هم تمرین کردی،
 امروز کوتاه‌تر است» or «هدف این هفته پر شد، امروز استراحت هم خوب است». Never a word of blame for days off.
+
+## Every part of a muscle
+
+Owner's decision, 2026-12-24: a muscle such as the triceps has several parts, and each part gets its own work. This
+section and the next two win over everything above them.
+
+`MusclePart` is a new enum. Each part has one parent `BodyMuscle`. Front, side and rear shoulder, upper chest, upper
+and lower abs, biceps and inner arm are parts already and stay as they are.
+
+| Muscle | Parts, Persian name |
+|---|---|
+| CHEST | `CHEST_MID` میانهٔ سینه, `CHEST_LOWER` پایین سینه |
+| REAR_DELT | `REAR_DELT_HEAD` سرشانهٔ پشت, `ROTATOR_CUFF` گرداننده‌های شانه |
+| TRICEPS | `TRICEPS_LONG` سر دراز, `TRICEPS_LATERAL` سر بیرونی, `TRICEPS_MEDIAL` سر داخلی |
+| INNER_ARM | `BICEPS_SHORT` سر کوتاه جلوبازو, `BRACHIALIS` عضلهٔ زیر جلوبازو |
+| LATS | `LATS_UPPER` بالا و پهنای زیربغل, `LATS_LOWER` پایین زیربغل |
+| UPPER_BACK | `MID_BACK` میان دو کتف, `LOWER_TRAPS` کول پایینی |
+| FOREARMS | `FOREARM_FLEXORS` جلوی ساعد, `FOREARM_EXTENSORS` پشت ساعد, `BRACHIORADIALIS` بالای ساعد |
+| KNEE_QUADS | `VASTUS_MEDIALIS` داخل زانو, `VASTUS_LATERALIS` بیرون ران, `RECTUS_FEMORIS` میانهٔ ران |
+| HAMSTRINGS | `HAM_KNEE` پشت زانو, `HAM_HIP` بالای پشت‌ران |
+| CALVES | `GASTROCNEMIUS` دوقلو, `SOLEUS` نعلی |
+
+The other muscles have one part, themselves. An exercise has `parts`: what it stresses most. A part may belong to
+the direct muscle or to a helper.
+
+| Part | Exercises |
+|---|---|
+| CHEST_MID | all bench and machine chest presses, pec_deck_fly |
+| CHEST_LOWER | dip, assisted_dip, high_to_low_cable_fly (new) |
+| REAR_DELT_HEAD | face_pull, reverse_pec_deck, chest_supported_rear_delt_raise |
+| ROTATOR_CUFF | cable_external_rotation (new), face_pull |
+| TRICEPS_LONG | overhead_cable_triceps_extension, dumbbell_overhead_triceps_extension |
+| TRICEPS_LATERAL | cable_triceps_pushdown, rope_triceps_pushdown |
+| TRICEPS_MEDIAL | bench_dumbbell_skull_crusher, ez_bar_skull_crusher |
+| BICEPS_SHORT | concentration, preacher and high cable curls |
+| BRACHIALIS | hammer_curl, ez_bar_reverse_curl, barbell_reverse_curl |
+| LATS_UPPER | lat_pulldown, pull_up, assisted_pull_up, plate_loaded_lat_pulldown |
+| LATS_LOWER | straight_arm_pulldown, one_arm_dumbbell_row |
+| MID_BACK | chest_supported_row, seated_cable_row, chest_supported_t_bar_row |
+| LOWER_TRAPS | incline_bench_y_raise (new), face_pull |
+| FOREARM_FLEXORS / FOREARM_EXTENSORS | seated_dumbbell_wrist_curl / seated_dumbbell_reverse_wrist_curl |
+| BRACHIORADIALIS | hammer_curl, barbell_reverse_curl, ez_bar_reverse_curl |
+| VASTUS_MEDIALIS | cable_terminal_knee_extension, dumbbell_step_up, leg_extension |
+| VASTUS_LATERALIS | leg_press, hack_squat, v_squat, barbell_back_squat, goblet_squat, bulgarian_split_squat |
+| RECTUS_FEMORIS | leg_extension |
+| HAM_KNEE / HAM_HIP | seated_leg_curl, lying_leg_curl / both Romanian deadlifts |
+| GASTROCNEMIUS / SOLEUS | standing_calf_raise, smith_standing_calf_raise, leg_press_calf_raise / seated_calf_raise |
+
+`hammer_curl` becomes a direct INNER_ARM exercise with the helpers BICEPS and FOREARMS, so that BRACHIALIS has direct work.
+
+New exercises, rules as for the others, 96 in total:
+
+| id | Persian name | muscle (helpers) | equipment | reps | tags |
+|---|---|---|---|---|---|
+| high_to_low_cable_fly | کراس‌اور تک‌دست از بالا به پایین | CHEST (FRONT_DELT) | cable | 12-15 | |
+| cable_external_rotation | چرخش بیرونی شانه با سیم‌کش | REAR_DELT | cable | 12-15 | |
+| incline_bench_y_raise | نشر Y با تکیه روی نیمکت | UPPER_BACK (REAR_DELT) | dumbbell, bench | 12-15 | OVERHEAD |
+
+**Honest wording.** No exercise isolates a part. The app says «بیشتر روی سر دراز», never "only". What the table rests on:
+
+- Triceps: overhead work grew all three heads more than work with the arm at the side, the long head most
+  ([Maeo et al.](https://pubmed.ncbi.nlm.nih.gov/35819335/)). The medial head did the most from 90 degrees of shoulder elevation up
+  ([Kholinne et al.](https://pubmed.ncbi.nlm.nih.gov/29503079/)).
+- Inner knee: a review found no position that activates it before the outer part
+  ([Smith et al.](https://pubmed.ncbi.nlm.nih.gov/19212898/)). It works in every good knee extension.
+- Calves: standing raises grew the gastrocnemius far more than seated ones, the soleus grew alike
+  ([study of 2023](https://www.frontiersin.org/articles/10.3389/fphys.2023.1272106/full)).
+- The rest follows joint position and anatomy and has no direct proof here. All of it is `UNREVIEWED` (L0).
+
+Engine:
+
+1. For every part: working sets in the last 14 days and days since the last one. Only `parts` counts here.
+2. Inside a muscle the most neglected part goes first: fewest sets, then longest unused. For this part the exercise
+   that was trained last with a comparable load comes first, so that loads keep progressing part by part.
+3. The three suggestions cover different parts where they can. A second exercise for a muscle on one day must
+   stress another part.
+4. A muscle of level 1 to 3 stays due while one of its parts had no work for 7 days, even if its weekly target is met.
+   The limits of 16 sets per muscle and of the day stay.
+5. A level-1 or level-2 muscle, or the knee on a knee day, may get two exercises on one day when it is still the neediest one.
+6. A part without an allowed exercise is shown with its reason and never blocks the others.
+
+## Legs: the knee only
+
+Owner's decision, 2026-12-24: legs get nothing special except complete strengthening of the muscles around the knee, and
+no glute work. In a week of four visits one half day is legs, its other half is back, and three days are all upper body.
+
+1. Level 0, «خاموش», is new. A muscle at level 0 is never suggested, has no target and shows no "days since" as a
+   debt. The owner can switch it on again in عضلات. Default for `GLUTES` is 0. Glutes still help in a leg press, and
+   the app says so if asked, it does not hide it.
+2. The knee is complete with front and back: `KNEE_QUADS` stays on level 2, `HAMSTRINGS` moves to 3 because it bends
+   and holds the knee, `QUADS` and `CALVES` stay on 4.
+3. Leg muscles (`KNEE_QUADS`, `QUADS`, `HAMSTRINGS`, `CALVES`, `GLUTES`) are suggested only on a **knee day**. A visit is a knee
+   day when there were 3 upper-body visits since the last one, or 2 visits and at least 7 days.
+4. A knee day has 7 places: 4 for the legs, namely `KNEE_QUADS` twice with different parts, `HAMSTRINGS`, and `QUADS` or
+   `CALVES` by need, and 3 for `LATS`, `UPPER_BACK` and `LOWER_BACK`. With 5 places it is 3 and 2. A day with 3 places is never a knee day.
+   Leg curls come before hip hinges.
+5. All other days are upper body only. If the owner adds a leg muscle by hand, it counts as done, and a visit with at
+   least two leg exercises counts as a knee day.
+6. If limits leave no allowed leg exercise, the day is an upper-body day and the reason is shown.
+
+`DayPlan` gains `focus: 'UPPER' | 'KNEE_AND_BACK'`, and امروز says it in words: «امروز بالاتنه» or «امروز زانو و کمر».
+
+## Stretching, speed and balance
+
+Every visit has up to three short extra blocks. Each is skipped with one tap, can be switched off in the settings, and never
+counts as working sets, for progress or for recovery. All moves pass the same hard filters as exercises: closed gate,
+limits, pain. Nothing touches the floor except the feet, and nothing jumps.
+
+**Balance,** after the warm-up, about 3 minutes: one drill, 2 times 30 seconds on each leg, next to something to hold.
+Rotate: `single_leg_stand`, `tandem_stand`, `heel_to_toe_walk`, `single_leg_reach` (HIP_HINGE), `single_leg_knee_drive`. A drill
+gets harder in three steps only when the owner says it was easy: hold on, hands free, head turning.
+
+**Speed,** before the strength work, at most 2 days in 7 with a free day between them: one exercise of today, 3 sets of 5, up as
+fast as the owner can control, down slowly, 90 seconds rest, with half the load last lifted for 8 to 12 clean reps, rounded
+down to a real load. Only for guided or cable exercises with a new catalog field `speed`: plate and stack chest press,
+incline chest press machine, plate and stack shoulder press, seated_cable_row, lat pulldowns, cable_triceps_pushdown, leg_press.
+Only after normal sets of that exercise on 2 earlier days, never in a deload, after an absence reduction, on the short
+day or with the limit HIGH_BRACING. The next working load never comes from a speed set.
+
+**Stretching,** at the end, about 5 minutes: up to 5 stretches for the muscles of today, 2 times 30 seconds each side, to a
+light pull, never into pain. Not before the strength work. On the short day 2 stretches.
+
+| id | Persian name | for | tags |
+|---|---|---|---|
+| post_chest_stretch | کشش سینه کنار ستون | CHEST, UPPER_CHEST, FRONT_DELT | SHOULDER_EXTENSION |
+| cross_body_shoulder_stretch | کشش پشت سرشانه از جلوی سینه | REAR_DELT, SIDE_DELT | |
+| overhead_triceps_stretch | کشش پشت‌بازو بالای سر | TRICEPS | OVERHEAD |
+| wall_biceps_stretch | کشش جلوبازو کنار دیوار | BICEPS, INNER_ARM | SHOULDER_EXTENSION |
+| wrist_flexor_stretch, wrist_extensor_stretch | کشش جلو / پشت ساعد | FOREARMS | |
+| post_lat_stretch | کشش زیربغل با گرفتن ستون | LATS | HIP_HINGE |
+| standing_hug_stretch | کشش میان دو کتف | UPPER_BACK | |
+| side_neck_stretch | کشش کنار گردن | TRAPS | NECK limit: excluded |
+| standing_side_reach | کشش پهلو ایستاده | OBLIQUES | SPINAL_FLEXION |
+| seated_back_round | گردکردن آرام کمر نشسته روی نیمکت | LOWER_BACK | SPINAL_FLEXION |
+| standing_quad_stretch | کشش جلوران ایستاده با تکیه | KNEE_QUADS, QUADS | DEEP_KNEE |
+| bench_hamstring_stretch | کشش پشت‌ران با پاشنه روی نیمکت | HAMSTRINGS | HIP_HINGE |
+| wall_calf_stretch, bent_knee_calf_stretch | کشش ساق با زانوی صاف / خم | CALVES | |
+
+If there is no tag for a neck limit, use the most cautious existing way and report it. Do not invent a weaker one.
+
+Basis: 10 to 30 seconds and 60 seconds in total for each muscle on at least 2 to 3 days a week, and balance work on 2 to 3 days
+([ACSM table, university copy](https://www.unm.edu/~lkravitz/Article%20folder/ACSMGuidelinesUNM.pdf)). Long stretches of 60 seconds and more before
+strength work lower strength ([review](https://pubmed.ncbi.nlm.nih.gov/21659901/)). Light loads at high speed for power
+([ACSM 2009](https://pubmed.ncbi.nlm.nih.gov/19204579/)). Loads, reps and waiting times here are the lead's cautious start values, `UNREVIEWED`.
+
+Storage: done, skipped, and "easy" of an extra are rows of a new table in the same Room schema 7, which no user has yet, with sync,
+backup and server view like the rest. A running extra survives process death.
+
+Contract:
+
+```ts
+Exercise gains parts: MusclePart[] and speed: boolean
+type MuscleLevel = 0 | 1 | 2 | 3 | 4
+MuscleStatus gains parts: { part: MusclePart; halfSets14: number; daysSince: number | null; blocked: Reason | null }[]
+Suggestion gains parts: MusclePart[]
+type ExtraKind = 'BALANCE' | 'SPEED' | 'STRETCH'
+interface Extra { id: string; kind: ExtraKind; moveId: string; sets: number; seconds: number | null; reps: number | null
+  perSide: boolean; loadGrams: number | null; step: 1 | 2 | 3; state: 'OPEN' | 'DONE' | 'SKIPPED' }
+DayPlan and the active session gain extras: Extra[]      // in the order of the visit
+CoreState.moves: { id; kind; muscles: BodyMuscle[] }[]   // the stretches and drills with their pictures
+Command: { type: 'finishExtra'; id; easy: boolean } | { type: 'skipExtra'; id } | { type: 'setExtras'; kind; on: boolean }
+```
+
+Simulation, on top of "Any number of days", where the leg muscles leave its level comparison:
+
+- With 3 or more visits a week, from the third week on, every part of a level 1 to 3 muscle that has an allowed exercise works at least every
+  10 days, the leg parts at least every 14 days. Level-1 muscles still reach 90% of their target.
+- With 4 visits a week, exactly one in four visits is a knee day, and all others have no leg exercise.
+- With 1 or 2 visits a week there is never a knee day twice in a row.
+- No direct glute exercise is ever suggested by default.
+- Balance on at least 2 days and stretches for every trained muscle, if limits allow. Speed never on two days in a row.
+
+If all of it cannot hold together, tune numbers, then report which one fails and by how much. The lead decides.
+
+Pictures: the three exercises get an animation and a poster. Every stretch and balance drill gets one still picture of the
+held position, same figure, target muscle lit, at most 25 KB, 19 in total plus their dark-card check.
+
+Screens: the muscle sheet in عضلات lists the parts with their days and sets. Exercise cards on امروز carry one short line,
+«بیشتر روی سر دراز». The extras are calm cards before and after the exercises, with picture, a timer for the seconds, «انجام شد»
+and «امروز نه». The summary names them.
 
 ## Contract additions (TypeScript names, Kotlin is the source)
 
