@@ -2,6 +2,8 @@
 
 import android.content.Context
 import java.time.Clock
+import java.time.DayOfWeek
+import java.time.LocalTime
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.*
@@ -26,13 +28,16 @@ fun splitStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dyna
             "splitStart" -> scope.promise {
                 db.lastId = (core.lastId() as Double).toLong()
                 gym.save(OnboardingAnswer.Gym(defaultGear(Context(), training), DumbbellEntryMode.BOTH_HANDS))
+                // Android still stores a weekly schedule. The web app no longer asks for one.
+                gym.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.SATURDAY, DayOfWeek.MONDAY,
+                    DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY), LocalTime.of(18, 0), true))
                 val result = gym.start(SessionVariant.FULL, emptyMap(), false)
                 core.resetId(db.lastId.toDouble())
                 JSON.parse<dynamic>(result.pack())
             }
             "splitPreview" -> scope.promise {
                 val plan = gym.preview(SessionVariant.FULL)
-                json("type" to "Split", "plan" to JSON.parse<dynamic>(plan.pack()))
+                json("type" to "Split", "serialized" to plan.pack())
             }
             else -> dispatch(command)
         }

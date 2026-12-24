@@ -21,7 +21,7 @@ const fixtureKey = 'synthetic-fixture'
 const button = (p, name) => p.getByRole('button', { name, exact: true })
 async function tap(p, name) {
   await button(p, name).tap()
-  if (name === s.timer_skip || name === s.timer_undo_last) await p.getByRole('timer').waitFor({state:'hidden'})
+  if (name === s.timer_skip || name === s.timer_undo_last) await p.locator('footer').getByRole('timer').waitFor({state:'hidden'})
 }
 const shot = async (p, name) => {
   if (!process.env.FINAL_SHOTS) return
@@ -159,20 +159,24 @@ async function begin(p) {
   await expect(p.locator('.pick[data-exercise="machine_shoulder_press"]')).toHaveAttribute('aria-pressed','true')
   await shot(p, 'preview')
   await p.locator('.start').tap()
-  await p.locator('.entry').waitFor()
+  await p.locator('.entry, .drill').waitFor()
 }
 async function step(p, value = '۲۰') {
   await p.locator('footer button').first().waitFor()
   if (await button(p, s.timer_skip).count()) await tap(p, s.timer_skip)
   await input(p).fill(value)
   await tap(p, await button(p, s.session_warmup_done).count() ? s.session_warmup_done : s.rating_ok)
-  await p.getByRole('timer').waitFor()
+  await p.locator('footer').getByRole('timer').waitFor()
 }
 async function work(p) {
   while (true) {
     await p.locator('footer button').first().waitFor()
     if (await button(p, s.timer_skip).count()) await tap(p, s.timer_skip)
     await p.locator('footer button').first().waitFor()
+    if (await p.locator('.drill').count()) {
+      await tap(p,'امروز نه')
+      continue
+    }
     if (await button(p, s.rating_ok).count()) return
     await step(p)
   }
@@ -466,7 +470,7 @@ test('Android-import skips photos everywhere and the next normal workout uses th
   await expect(input(p)).toHaveAttribute('readonly','')
   await shot(p,'cluster')
   await tap(p,s.rating_hard)
-  await p.getByRole('timer').waitFor()
+  await p.locator('footer').getByRole('timer').waitFor()
   await finish(p)
   await tap(p,s.summary_back_home)
   const first = JSON.parse(all('Workout').find(r=>!r.row.endedAt).row.plan).slots[0].exercise
@@ -566,7 +570,10 @@ test('Room matrix for each answer, condition, red flag and movement limit in Chr
       const { dispatch, getState } = window.core
       await dispatch({type:'updateHealth', answers})
       await dispatch({type:'setMovementLimits',tags,fromSpecialist:specialist,noteFa:null})
-      const { plan } = await dispatch({type:'splitPreview'})
+      // The public web adapter omits Android schedule fields. Compare the
+      // entire original preview, including those fields, in this test.
+      const { serialized } = await dispatch({type:'splitPreview'})
+      const plan = JSON.parse(serialized, (field,value) => field === 'type' ? value.split('.').pop() : value)
       const { gate, healthNotices:notices } = getState()
       const alternatives = {}
       for (const slot of plan?.slots ?? []) {
@@ -899,7 +906,7 @@ test('touch navigation, system back, rotation, short keyboard viewport and a sus
   await shot(p,'touch-dark-412')
   await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:500,downloadThroughput:128000,uploadThroughput:64000})
   await button(p,s.rating_ok).tap()
-  await p.getByRole('timer').waitFor()
+  await p.locator('footer').getByRole('timer').waitFor()
   await synced(p,host)
   await tap(p,s.timer_edit_last)
   await p.getByRole('dialog').waitFor()
