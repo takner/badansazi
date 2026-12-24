@@ -2,6 +2,8 @@ package tech.levian.body.data
 
 import java.time.Instant
 import java.time.LocalDate
+import tech.levian.body.engine.ASSISTED_STATION
+import tech.levian.body.engine.validMachineRange
 import tech.levian.body.engine.isValid
 import tech.levian.body.engine.trainingWeekStart
 import tech.levian.body.model.*
@@ -35,7 +37,7 @@ internal fun GymStore.validateBackup() {
     dao.limits().forEach { Instant.parse(it.setAt) }
     dao.gear().forEach {
         val item = it.item.unpack<Equipment>()
-        checkBackup(item.id == it.id && item.stepGrams >= 0 && item.maxGrams >= item.minGrams)
+        checkBackup(item.id == it.id && item.validMachineRange() && item.stepGrams >= 0 && item.maxGrams >= item.minGrams)
     }
     dao.backupLog()?.let { Instant.parse(it.createdAt); checkBackup(it.sessionCountAtBackup >= 0) }
     val cursor = dao.cursor()
@@ -75,6 +77,8 @@ internal fun GymStore.validateBackup() {
                 token(record.position)
                 checkBackup(log.id > 0 && record.reps.all { it >= 0 })
                 if (record.status == SetStatus.DONE) {
+                    if (data.exercises.any { it.id == record.exerciseId && it.equipmentType == ASSISTED_STATION })
+                        checkBackup(record.loadType == LoadType.BODYWEIGHT && (record.loadGrams ?: 1) <= 0)
                     checkBackup(record.reps.isNotEmpty() && record.loadGrams != null &&
                         (record.position.isWarmup == (record.rating == null)))
                 } else checkBackup(record.reps.isEmpty() && record.loadGrams == null && record.rating == null)

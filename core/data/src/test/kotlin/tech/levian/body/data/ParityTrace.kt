@@ -64,7 +64,8 @@ internal suspend fun parityTrace(db: GymDatabase, data: TrainingData, backup: su
     gym.save(OnboardingAnswer.Disclaimer(now))
     gym.save(OnboardingAnswer.Profile(GoalType.PERFORMANCE, 33, Experience.INTERMEDIATE, 60))
     gym.update(no)
-    val gear = data.exercises.flatMap { it.requiredEquipmentTypes }.distinct().map {
+    // Reproduce the legacy split gym, before day-only stations were added.
+    val gear = data.exercises.filterNot { it.dayOnly }.flatMap { it.requiredEquipmentTypes }.distinct().map {
         Equipment(it, it, it, true, 2500, 0, 100000)
     }
     gym.save(OnboardingAnswer.Gym(gear, DumbbellEntryMode.PER_HAND))
