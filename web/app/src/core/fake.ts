@@ -94,7 +94,7 @@ export function snapshot(scene: Scenario): CoreState {
         style: { type: 'TrainingStyle', bodyweight: true, clusters: false },
         schedule: { type: 'Schedule', days: ['SATURDAY'], time: '14:00', canReschedule: true, effectiveFrom: null } },
     screening: { answers, limits: [], clearanceDate: null, rulesReviewed: false, specialistAssessmentCurrent: false },
-    gate, healthNotices: ['UNREVIEWED_RULES'], needsAssessment: [], equipment, muscles, day, active: open && scene !== 'home' ? active : null,
+    gate, healthNotices: ['UNREVIEWED_RULES'], needsAssessment: [], equipment, newEquipment: scene === 'home' ? [{ ...equipment[0], id: 'elliptical', type: 'elliptical', nameFa: 'الپتیکال', stepGrams: 0, maxGrams: 0 }] : [], muscles, day, active: open && scene !== 'home' ? active : null,
     timer: active.timer, summary: fresh ? null : summary, history: fresh ? [] : [summary],
     catalog, importPreview: null,
     sync: { status: scene === 'offline' || scene === 'neverSynced' ? 'OFFLINE' : scene === 'loginExpired' ? 'LOGIN_EXPIRED' : 'SYNCED',
@@ -120,6 +120,7 @@ export function createFake(scene: Scenario = 'home'): Core & { show(scene: Scena
         case 'reportPain': publish(snapshot('pain')); return { type: 'Substitutes', exercises: [] }
         case 'substitutes': return { type: 'Substitutes', exercises: [] }
         case 'loadStep': return { type: 'LoadStep', grams: null }
+        case 'confirmNewEquipment': publish({ ...state, equipment: [...state.equipment, ...c.items], newEquipment: [] }); break
         case 'resetMuscleLevels': publish({ ...state, muscles: snapshot(scene).muscles }); break
         case 'setMuscleLevel': publish({ ...state, muscles: state.muscles.map(m =>
           m.muscle === c.muscle ? { ...m, level: c.level } : m) }); break
