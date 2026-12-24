@@ -246,8 +246,9 @@ def held_moves(args, catalog):
             assert warm >= (4 if spec['targets'] else 1), (key, warm)
         record = source_record(spec, path, move=True)
         if old.get(key, {}).get('sha256') == record['sha256']:
-            for field in ('reviewedAt', 'releaseReady', 'reviewNote'):
-                record[field] = old[key].get(field, record[field])
+            for field in ('reviewedAt', 'releaseReady', 'reviewNote', 'reviewer'):
+                if field in old[key]:
+                    record[field] = old[key][field]
         records.append(record)
     if args.check:
         assert json.loads(manifest.read_text()) == records
@@ -344,8 +345,9 @@ def main():
         record = source_record(spec, path)
         old = previous.get(key, {})
         if all(old.get(k) == record[k] for k in ('sha256', 'posterSha256')):
-            for field in ('reviewedAt', 'releaseReady', 'reviewNote'):
-                record[field] = old.get(field, record[field])
+            for field in ('reviewedAt', 'releaseReady', 'reviewNote', 'reviewer'):
+                if field in old:
+                    record[field] = old[field]
         return (spec, samples, peak), record
 
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
