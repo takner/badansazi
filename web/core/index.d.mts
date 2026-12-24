@@ -12,6 +12,7 @@ export interface Metadata {
   owner: string | null
   reset?: boolean
   serverSession?: number | null
+  restoreRevision?: string
   lastId: number
   cursor: number
   deviceId: string
@@ -40,6 +41,7 @@ export interface SyncResponse {
   applied: string[]
   rebase?: boolean
   staged?: boolean
+  restoreRevision?: string
   cursor: number
   more: boolean
   changes: (Change & { seq: number; deviceId: string; receipt?: string })[]
