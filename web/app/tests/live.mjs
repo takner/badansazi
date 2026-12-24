@@ -881,3 +881,23 @@ test('an expired session can still sign out locally with its queue intact', asyn
   await synced(p,host)
   assert.equal(allSets(host).filter(c=>c.row.rating==='OK').length,1)
 })
+
+test('evicted storage pulls the complete synced history and treats Persian notes as text',async t => {
+  const host = await site(t), p = await setup(host)
+  const note = 'یادداشت تمرینی <b>آزمون ۱۲</b> & "کمر"'
+  await tap(p,s.pain_button)
+  await p.locator('textarea').fill(note)
+  await tap(p,s.pain_sheet_submit)
+  await tap(p,s.keypad_close)
+  await finish(p)
+  const expected = await synced(p,host)
+  await p.close()
+  const next = await p.context().newPage()
+  const cdp = await p.context().newCDPSession(next)
+  await cdp.send('Storage.clearDataForOrigin',{origin:host.origin,storageTypes:'indexeddb,local_storage,cache_storage,service_workers'})
+  await next.goto(host.origin)
+  await tap(next,s.home_nav_history)
+  await next.locator('.history').first().tap()
+  await expect(next.getByText(note,{exact:false})).toHaveCount(1)
+  assert.deepEqual(sorted((await synced(next,host)).rows),sorted(expected.rows))
+})

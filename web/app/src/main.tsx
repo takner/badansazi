@@ -43,7 +43,8 @@ function Shell({
   const [stack, setStack] = useState<Page[]>(['root']),
     [choices, setChoices] = useState<{ basis: string; swaps: Swaps }>()
   // Lists returned by Kotlin are valid only for the inputs that produced them.
-  const basis = JSON.stringify([state.screening, state.equipment, state.preview?.type, state.preview?.variant,
+  const sessionBasis = JSON.stringify([state.screening, state.equipment])
+  const basis = JSON.stringify([sessionBasis, state.preview?.type, state.preview?.variant,
     state.preview?.painFollowUps])
   const swaps = choices?.basis === basis ? choices.swaps : {}
   const setSwaps = (swaps: Swaps) => setChoices({ basis, swaps })
@@ -238,7 +239,7 @@ function Shell({
         if (preview && gate.type === 'Open' && !sync.otherDeviceActive) return <Preview key={basis} plan={preview} />
         break
       case 'active':
-        if (active && training) return <Session key={active.id + basis} a={active} />
+        if (active && training) return <Session key={active.id + sessionBasis} a={active} />
         break
     }
     if (state.onboarding.currentStep !== 'COMPLETE') return <Setup />
