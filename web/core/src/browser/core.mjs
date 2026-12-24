@@ -491,7 +491,11 @@ export async function createCore({
         }
         if (pointed == null || (entry.group && entry.group === pending[i+1]?.group)) continue
         const key = String(pointed)
-        if (parents.has(key) && !live(parents.get(key))) {
+        // A stale cursor-only update can precede the local tombstone.
+        // Trust the confirmed server cursor until a queued workout changes it.
+        const invalid = parents.has(key) ? !live(parents.get(key))
+          : pointed !== serverSession && !live(committed.get(parentKey(pointed))?.row)
+        if (invalid) {
           pending[i] = {...entry,changes:[...entry.changes,clearCursor]}
           if (entry === batch.append) batch.append = pending[i]
           else replace.push(pending[i])

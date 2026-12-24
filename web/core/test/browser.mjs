@@ -1283,3 +1283,25 @@ test('review legacy offline RETURNING without report identity asks again',async 
   await sync(c)
   assert.equal(c.getState().day.preview.painFollowUps[0]?.kind,'ASK_IF_STILL_IN_PAIN')
 })
+
+test('review stale queued cursor cannot block a later write to a closed visit',async t=>{
+  const api=server(),port=await indexedDBPort('legacy-stale-pointer')
+  let closed=false
+  const c=await connect(port,req=>{
+    const pointer=req.transactions.flatMap(tx=>tx.changes).findLast(c=>c.table==='ActiveCursor')
+    if(closed && pointer?.row) return {status:400}
+    return api.transport(req)
+  })
+  t.after(()=>c.close())
+  await onboard(c);await c.dispatch(begin(press));await warm(c)
+  await c.dispatch(entry(c));await sync(c)
+  const stale=(await port.load()).rows.find(c=>c.table==='ActiveCursor')
+  await c.dispatch({type:'finish'});await sync(c)
+  closed=true
+  const {meta}=await port.load()
+  const append={id:crypto.randomUUID(),index:meta.revision+1,at:now(),changes:[stale]}
+  await port.commit({changes:[],meta:{...meta,revision:meta.revision+1},append})
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal((await port.load()).outbox.length,0)
+  assert.ok(c.getState().history[0].records.length>=2)
+})
