@@ -80,11 +80,13 @@ async function scenario(seed) {
         extras.set(e.id,clock())
       return
     }
-    if(cmd==='clear') {
+    if(cmd==='clear' || cmd==='yes') {
       const f=s.day?.preview.painFollowUps[0]
       if(f) {
         const type=f.kind==='ASK_IF_STILL_IN_PAIN'?'answerStillInPain':'reactivateManually'
-        if((await run(type,{exerciseId:f.exerciseId,yes:false})).type==='Ok') {
+        const yes=cmd==='yes'
+        if(yes && type!=='answerStillInPain') return
+        if((await run(type,{exerciseId:f.exerciseId,yes})).type==='Ok' && !yes) {
           for(const {table,row} of (await d.port.load()).rows)
             if(table==='PainRow' && row.exerciseId===f.exerciseId) answered.add(new Date(row.createdAt).toISOString())
         }
@@ -125,20 +127,36 @@ async function scenario(seed) {
     await onboard(a.core); await flush(a); await flush(b); await flush(c)
     // A restore intentionally removes only the snapshot known to its author.
     if(seed%4===0){
-      await act(a,'start');await flush(a);await flush(b);await act(b,'take')
-      await act(a,'log')
+      await act(a,'start');await flush(a);await flush(b)
+      const stale=b.core.getState().restoreRevision
       await send(b,'inspect',{file:backup,password:'synthetic-fixture'})
-      assert.equal((await send(b,'restore',{confirmed:true,exportDownloaded:true})).type,'Restored')
+      await act(a,'extra');await act(a,'skip');await flush(a);await flush(b)
+      assert.equal((await send(b,'restore',{confirmed:true,exportedRevision:stale})).cause,'EXPORT_OUTDATED')
+      await act(b,'take')
+      assert.equal((await send(b,'restore',{confirmed:true,exportedRevision:b.core.getState().restoreRevision})).cause,'EXPORT_OUTDATED')
+      await flush(b)
+      const exportedRevision=b.core.getState().restoreRevision
+      await act(a,'log')
+      assert.equal((await send(b,'restore',{confirmed:true,exportedRevision})).type,'Restored')
       if(seed%8===0) await flush(a)
       await flush(b);await open(a);await flush(a)
     } else {
       for(const d of devices) await act(d,'start')
       for(const d of devices){tick++;await act(d,'log')}
-      if(seed%3===0) for(const d of devices) await act(d,'finish')
+      if(seed%3===0) for(const d of devices) {
+        await act(d,'finish')
+        if(d!==b) {
+          const {meta,outbox}=await d.port.load()
+          const replace=outbox.map(({priorRows,priorWorkout,painBasis,...e})=>({...e,
+            changes:e.changes.filter(c=>c.table!=='ActiveCursor'||c.row)}))
+          await d.port.commit({meta:{...meta,revision:meta.revision+1},changes:[],replace})
+          await open(d)
+        }
+      }
     }
     const actions=['log','log','log','edit','undo','swap','pain','clear','extra','home','finish','skip','start','take']
     for(let i=0;i<42;i++) {
-      tick++
+      tick+=i===19 && seed%2===0 ? 30*1440 : 1
       const d=devices[random(3)]
       if(random(6)===0) d.online=!d.online
       if(random(9)===0) d.loss=true
@@ -147,11 +165,13 @@ async function scenario(seed) {
       const state=d.core.getState()
       const cmd=state.sync.otherDeviceActive && random(2)?'take':
         !state.active && random(2)?'start':actions[random(actions.length)]
+      if((seed+i)%11===0) await act(d,'yes')
       await act(d,cmd)
     }
     for(let round=0;round<3;round++) for(const d of devices){
       d.online=true;d.loss=false;await flush(d)
     }
+    for(const d of devices) await send(d,'refresh')
     const rows=ordered(server.rows())
     const table=name=>rows.filter(r=>r.table===name).map(r=>r.row)
     const cursor=table('ActiveCursor')[0]
@@ -186,6 +206,6 @@ async function scenario(seed) {
 test('three replicas converge without losing owner events',async()=>{
   const seeds = new Set(Array.from({length:count},(_,i)=>first+i))
   // Keep regressions from long SQLite runs in the everyday gate.
-  if(!process.env.MODEL_COUNT) for(const seed of [125,167,215,790]) seeds.add(seed)
+  if(!process.env.MODEL_COUNT) for(const seed of [125,167,210,215,402,621,790]) seeds.add(seed)
   for(const seed of seeds) await scenario(seed)
 })
