@@ -12,6 +12,7 @@ data class PlanInputs(
     val selectedEquipment: Map<String, String> = emptyMap(),
     val focus: Set<Muscle> = emptySet(),
     val web: Boolean = false,
+    val disabledMuscles: Set<BodyMuscle> = emptySet(),
 )
 
 internal class Filters(val inputs: PlanInputs, val health: Assessment) {
@@ -39,6 +40,7 @@ internal class Filters(val inputs: PlanInputs, val health: Assessment) {
     fun exclude(exercise: Exercise): Reason? {
         if (health.gate != TrainingGate.Open) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
         exclude(exercise.id, exercise.tags, exercise.requiredEquipmentTypes, exercise.careful)?.let { return it }
+        if (inputs.web && exercise.muscle in inputs.disabledMuscles) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
         if (!inputs.bodyweight && exercise.loadType == LoadType.BODYWEIGHT) return Reason(ReasonCode.BODYWEIGHT_DISABLED)
         if (equipment(exercise) == null) {
             return Reason(ReasonCode.MISSING_EQUIPMENT, listOf(ReasonArg.EquipmentType(exercise.equipmentType)))
@@ -158,6 +160,7 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         val filters = openFilters(inputs) ?: return false
         // The saved prescription survives upgrades. Eligibility always comes from today's catalog.
         val current = byId[slot.exercise.id] ?: return false
+        if (inputs.web && slot.targetMuscle in inputs.disabledMuscles) return false
         return matchesCatalog(slot.exercise) && filters.exclude(current) == null &&
             inputs.equipment.any { it.id == slot.equipmentId && it.available && it.type == slot.exercise.equipmentType } &&
             (slot.clusterPattern == null || filters.health.allowClustersAndLoadIncrease)
@@ -172,6 +175,7 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         val current = plan.slots.find { it.order == order } ?: return emptyList()
         val exercise = byId[current.exercise.id] ?: return emptyList()
         current.targetMuscle?.let { target ->
+            if (target in filters.inputs.disabledMuscles) return emptyList()
             val occupied = plan.slots.map { it.exercise.id }.toSet()
             val siblings = plan.slots.filter { it.order != order && it.targetMuscle == target }
             return muscleOptions(target, catalog.filter { filters.exclude(it) == null }).filter { option ->

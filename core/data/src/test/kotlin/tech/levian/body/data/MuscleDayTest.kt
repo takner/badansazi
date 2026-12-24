@@ -128,7 +128,10 @@ class MuscleDayTest {
             assertEquals(0, target(listOf(attempt(0, 0), attempt(2, 0))))
             assertEquals(-20000, target(day = 2))
             val midnightUtc = Instant.parse("2026-01-06T00:10:00Z")
-            val localRepeat = listOf(attempt(0), attempt(2).copy(endedAt = midnightUtc.minusSeconds(1200)))
+            val late = midnightUtc.minusSeconds(1200)
+            val localRepeat = listOf(attempt(0), attempt(2).let { session ->
+                session.copy(endedAt = late, records = session.records.map { it.copy(loggedAt = late) })
+            })
             assertEquals(-20000, progressionTarget(slot, 0, null, localRepeat, gear, midnightUtc, true, zone = zone)?.loadGrams)
             assertEquals(-15000, progressionTarget(slot, 0, null, localRepeat, gear, midnightUtc, true, zone = ZoneId.of("UTC"))?.loadGrams)
             assertEquals(-20000, target(listOf(attempt(2), attempt(2).copy(id = 99))))
@@ -186,7 +189,8 @@ class MuscleDayTest {
         val late = Extras(data.moves, data.healthRules, base, emptyList(), emptyList(), emptySet(), origin.plusSeconds(40), zone)
         assertNull(late.rest(active, emptyList(), catalog))
         val underway = requireNotNull(rest(active))
-        assertEquals(underway, late.rest(active, listOf(underway), catalog))
+        assertNull(late.rest(active, listOf(underway), catalog))
+        assertEquals(underway, late.rest(active, listOf(underway), catalog, completing = true))
         val expired = Extras(data.moves, data.healthRules, base, emptyList(), emptyList(), emptySet(), origin.plusSeconds(56), zone)
         assertNull(expired.rest(active, listOf(underway), catalog))
         val done = mutableListOf<Extra>()
@@ -593,7 +597,7 @@ class MuscleDayTest {
     }
 
     @Test fun orderAppliesToManualPicksAndEverySwitch() {
-        val today = engine()
+        val today = MuscleDay(data.exercises, data.healthRules, base, emptyList(), mapOf(BodyMuscle.GLUTES to 4), origin, zone)
         for (type in DayFocus.entries - DayFocus.CUSTOM) {
             val chosen = today.select(full, null, type)!!
             assertEquals(type, chosen.focus)
@@ -707,7 +711,7 @@ class MuscleDayTest {
                     (inputs.bodyweight || ex.loadType != LoadType.BODYWEIGHT) &&
                     inputs.pain[ex.id]?.status !in listOf(PainStatus.NEEDS_CHECK, PainStatus.SUSPENDED)
             }.map { it.id }.toSet()
-            val today = MuscleDay(exercises, data.healthRules, inputs, emptyList(), emptyMap(), origin, zone)
+            val today = MuscleDay(exercises, data.healthRules, inputs, emptyList(), mapOf(BodyMuscle.GLUTES to 4), origin, zone)
             fun verify(selection: DaySelection) {
                 val shown = selection.muscles.flatMap { it.suggestions }.map { it.exerciseId }
                 assertEquals(shown.distinct(), shown)

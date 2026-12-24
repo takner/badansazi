@@ -145,7 +145,11 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     fun inputs(): PlanInputs {
         val style = profile().trainingStyle?.unpack<OnboardingAnswer.TrainingStyle>()
-        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack(), web = flexibleVisits)
+        val off = if (flexibleVisits) {
+            val levels = dao.priorities().associate { it.muscle to it.level }
+            BodyMuscle.entries.filter { (levels[it] ?: it.defaultLevel) == 0 }.toSet()
+        } else emptySet()
+        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack(), web = flexibleVisits, disabledMuscles = off)
     }
     // Older serialized plans predate body muscles. Enrich the read model without
     // changing the saved load, equipment, order, token or unsent row.
@@ -171,10 +175,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     fun history() = dao.closed().map(::summary)
     fun deload(): DeloadState {
-        // Only F1/F2 need individual sets. Older completed sessions supply week counts and cycle boundaries.
-        val history = dao.completed().mapIndexed { index, row ->
-            if (index < EngineConfig.fatigueWindow) summary(row) else execution(row, emptyList(), emptyList())
-        }
+        // Week counts need the actual working dates, even for visits closed much later.
+        val history = dao.completed().map(::summary)
         val decision = dao.latestDeloadResponse()?.let { DeloadDecision(DeloadOffer(it.afterSessionId, it.cause), it.accepted) }
         return deloadState(history, decision, clock.instant(), clock.zone, flexibleVisits)
     }
