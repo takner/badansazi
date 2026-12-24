@@ -569,8 +569,8 @@ test('optional blocks resume a running clock, send explicit ease and skip indepe
     state.moves=[{id:'single_leg_stand',careful:null,cuesFa:[],kind:'BALANCE',nameFa:'ایستادن روی یک پا',muscles:[],tags:[]}]
     const a = state.active!
     a.records=[]
-    a.extras=[{id:'first',kind:'BALANCE',moveId:state.moves[0].id,sets:2,seconds:30,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:true},
-      {id:'second',kind:'SPEED',moveId:'demo',sets:3,seconds:null,reps:5,loadGrams:10000,step:1,state:'OPEN',perSide:false}]
+    a.extras=[{id:'first',restSeconds:null,kind:'BALANCE',moveId:state.moves[0].id,sets:2,seconds:30,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:true},
+      {id:'second',restSeconds:90,kind:'SPEED',moveId:'demo',sets:3,seconds:null,reps:5,loadGrams:10000,step:1,state:'OPEN',perSide:false}]
     window.stage!(state)
     const second=structuredClone(state)
     second.active!.extras[0].state='DONE'
@@ -586,6 +586,8 @@ test('optional blocks resume a running clock, send explicit ease and skip indepe
   await page.getByRole('switch',{name:'آسان بود'}).tap()
   await button(page,'انجام شد').tap()
   await expect(page.locator('.drill')).toContainText('۱۰ کیلو')
+  await expect(page.locator('.drill')).toContainText('۹۰ ثانیه')
+  await expect(page.locator('.drill').getByRole('timer')).toHaveText('۰۱:۳۰')
   await button(page,'امروز نه').tap()
   await expect(page.locator('.entry')).toBeVisible()
   expect(await page.evaluate(()=>window.commands)).toEqual([{type:'finishExtra',id:'first',easy:true},{type:'skipExtra',id:'second'}])
@@ -613,7 +615,7 @@ test('a posture action during rest keeps the same deadline', async ({page})=>{
   await page.evaluate(()=>{
     const state=window.snapshot!()
     state.moves=[{id:'neck',kind:'POSTURE',nameFa:'حرکت گردن',muscles:[],tags:[],cuesFa:[],careful:null}]
-    state.active!.restMove={id:'pause',kind:'POSTURE',moveId:'neck',sets:1,seconds:20,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:false}
+    state.active!.restMove={id:'pause',restSeconds:null,kind:'POSTURE',moveId:'neck',sets:1,seconds:20,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:false}
     window.stage!(state)
     const done=structuredClone(state)
     done.active!.restMove=null

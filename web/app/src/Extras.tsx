@@ -211,6 +211,12 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
           )}
           {item.kind === 'SPEED' && <p>با کنترل و سریع بالا ببر و آرام پایین بیاور.</p>}
           {item.seconds != null && <Countdown seconds={item.seconds} stamp={stamp} />}
+          {item.restSeconds != null && (
+            <>
+              <small>بین نوبت‌ها {fa(item.restSeconds)} ثانیه استراحت کن.</small>
+              <Countdown seconds={item.restSeconds} stamp={stamp + '-rest'} />
+            </>
+          )}
         </section>
         {(atHome || item.kind === 'BALANCE') && (
           <Toggle title={atHome ? 'راحت بود' : 'آسان بود'} on={easy} toggle={() => setEasy(!easy)} />

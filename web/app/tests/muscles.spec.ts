@@ -172,7 +172,7 @@ test('home moves stay out of gym picks and have their own journal entry',async({
   await page.evaluate(()=>{
     const state=window.snapshot!()
     state.moves=[{id:'mat',kind:'HOME',nameFa:'حرکت خانه',muscles:[],tags:[],cuesFa:[],careful:null}]
-    const block={id:'round-1',kind:'HOME',moveId:'mat',sets:1,seconds:20,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:false} as const
+    const block={id:'round-1',restSeconds:null,kind:'HOME',moveId:'mat',sets:1,seconds:20,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:false} as const
     state.home={minutes:12,daysSince:null,moves:[block]}
     window.stage!(state)
     const done=structuredClone(state)

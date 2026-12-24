@@ -517,6 +517,9 @@ function Today({ day }: { day: DayPlan }) {
           عضلهٔ دیگر
         </button>
       )}
+      {!!day.preview.slots.length && day.preview.durationMinutes && (
+        <small>زمان تقریبی تمرین · {fa(day.preview.durationMinutes.replace('..', ' تا '))} دقیقه</small>
+      )}
       {warm && (
         <section>
           <h3>
