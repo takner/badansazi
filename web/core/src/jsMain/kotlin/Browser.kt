@@ -93,7 +93,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val slots = selected.slots.map { store.adjusted(it, cycle.active) }
         val plan = SessionPreview(SessionType.MUSCLE_DAY, variant, slots, emptyList(),
             training.healthRules.assess(inputs.screening).notices,
-            if (variant == SessionVariant.SHORT) EngineConfig.shortMinutes else EngineConfig.fullMinutes,
+            0..0,
             painFollowUps = selected.followUps, deload = cycle.active, deloadOffer = cycle.offer)
         return plan.copy(warmup = store.warmup(plan, inputs))
     }
@@ -203,10 +203,12 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val selected = if (store.step() != OnboardingStep.COMPLETE) null else
             today.select(mode, picks, focus) ?: today.select(mode, null)
         val plan = selected?.let {
-            val preview = preview(mode, inputs, it)
+            val base = preview(mode, inputs, it)
+            val blocks = extras(inputs, closed, rows).plan(base)
+            val preview = base.copy(durationMinutes = base.estimatedMinutes(blocks))
             json("trainedDays" to today.trainedDays.wire(), "daysInRow" to today.daysInRow,
                 "advice" to it.advice.name, "focus" to it.focus.name,
-                "extras" to extras(inputs, closed, rows).plan(preview).wire(), "variant" to mode.name, "daysSinceSession" to today.daysSinceSession,
+                "extras" to blocks.wire(), "variant" to mode.name, "daysSinceSession" to today.daysSinceSession,
                 "lastSessionAt" to today.lastSessionAt?.toString(), "muscles" to it.muscles.wire(),
                 "preview" to preview.wire())
         }
@@ -291,7 +293,12 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "start" -> RoomSessions(store).startChecked(decode(c.confirmedSameDay), onStart = ::startExtras) { inputs ->
                 val mode = decode<SessionVariant>(c.variant)
                 val requested = decode<List<DayPick>?>(c.picks)
-                decision(inputs, store.history()).select(mode, requested, focus)?.let { preview(mode, inputs, it) }
+                val closed = store.history()
+                decision(inputs, closed).select(mode, requested, focus)?.let {
+                    val base = preview(mode, inputs, it)
+                    val blocks = extras(inputs, closed, store.dao.extras()).plan(base)
+                    base.copy(durationMinutes = base.estimatedMinutes(blocks))
+                }
             }
             "logWarmup" -> gym.logWarmup(position(), grams(), reps())
             "logClusterPart" -> gym.logClusterPart(position(), grams(), reps())
