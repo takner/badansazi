@@ -1,7 +1,7 @@
 // Browser boundary. Dates and UTC instants are ISO strings. IDs are safe integers.
 // A snapshot is published only after local persistence succeeds. Subscribe fires immediately.
 export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
-export type SessionType = 'UPPER_A' | 'LOWER_A' | 'UPPER_B' | 'LOWER_B'
+export type SessionType = 'UPPER_A' | 'LOWER_A' | 'UPPER_B' | 'LOWER_B' | 'MUSCLE_DAY'
 export type SessionVariant = 'FULL' | 'SHORT'
 export type SessionStatus = 'ACTIVE' | 'COMPLETED' | 'INCOMPLETE'
 export type SetStatus = 'DONE' | 'SKIPPED' | 'SKIPPED_PAIN'
@@ -44,7 +44,7 @@ export type YoutubeLink
   | { type: 'Search'; url: string }
 
 export type ExerciseMedia
-  = { type: 'Animated'; path: string; sourceNote: string; releaseReady: boolean }
+  = { type: 'Animated'; path: string; posterPath: string; sourceNote: string; releaseReady: boolean }
   | { type: 'Placeholder' }
 
 export type OnboardingAnswer
@@ -87,7 +87,45 @@ export interface Reason {
   args: ReasonArg[]
 }
 
+export type BodyMuscle =
+  | 'FRONT_DELT' | 'SIDE_DELT' | 'REAR_DELT' | 'UPPER_CHEST'
+  | 'TRICEPS' | 'INNER_ARM' | 'UPPER_ABS' | 'KNEE_QUADS'
+  | 'LATS' | 'UPPER_BACK' | 'LOWER_BACK' | 'LOWER_ABS' | 'BICEPS' | 'CHEST'
+  | 'TRAPS' | 'OBLIQUES' | 'FOREARMS' | 'QUADS' | 'HAMSTRINGS' | 'GLUTES' | 'CALVES'
+export type MuscleLevel = 1 | 2 | 3 | 4
+export interface MuscleStatus {
+  muscle: BodyMuscle
+  level: MuscleLevel
+  daysSince: number | null
+  weekHalfSets: number
+  targetHalfSets: number
+  ready: boolean
+  readyInDays: number
+  exerciseIds: string[]
+  blocked: Reason | null
+}
+
+export interface DayMuscle {
+  muscle: BodyMuscle
+  level: MuscleLevel
+  daysSince: number | null
+  suggestions: { exerciseId: string; helper: boolean; lastLoadGrams: number | null }[]
+  picked: string[]
+}
+
+export interface DayPlan {
+  variant: SessionVariant
+  daysSinceSession: number | null
+  lastSessionAt: string | null
+  muscles: DayMuscle[]
+  preview: SessionPreview
+}
+
+export type DayPick = { muscle: BodyMuscle; exerciseIds: string[] }
+
 export interface Exercise {
+  muscle: BodyMuscle
+  helpers: BodyMuscle[]
   id: string
   nameFa: string
   nameEn: string
@@ -334,8 +372,8 @@ export interface CoreState {
   healthNotices: HealthNotice[]
   needsAssessment: HealthTag[]
   equipment: Equipment[]
-  next: SessionPreview | null // home
-  preview: SessionPreview | null // selected variant
+  muscles: MuscleStatus[]
+  day: DayPlan | null
   active: ActiveSession | null
   timer: TimerState
   summary: SessionSummary | null
@@ -365,12 +403,14 @@ export type Command =
   | { type: 'confirmClearance'; date: string }
   | { type: 'updateEquipment'; item: Equipment }
   | { type: 'loadStep'; equipmentId: string; fromGrams: number; up: boolean }
-  | { type: 'preview'; variant: SessionVariant }
+  | { type: 'setMuscleLevel'; muscle: BodyMuscle; level: MuscleLevel }
+  | { type: 'resetMuscleLevels' }
+  | { type: 'planDay'; variant: SessionVariant; picks: DayPick[] | null }
   | { type: 'answerDeload'; offer: DeloadOffer; accept: boolean }
   | { type: 'answerStillInPain'; exerciseId: string; yes: boolean }
   | { type: 'reactivateManually'; exerciseId: string }
   | { type: 'substitutes'; sessionType: SessionType; slotOrder: number; swaps: Swaps }
-  | { type: 'start'; variant: SessionVariant; swaps: Swaps; confirmedSameDay: boolean }
+  | { type: 'start'; variant: SessionVariant; picks: DayPick[] | null; confirmedSameDay: boolean }
   | ({ type: 'logSet' | 'finishCluster'; rating: SetRating } & Entry)
   | ({ type: 'logWarmup' | 'logClusterPart' } & Entry)
   | { type: 'answerDrop'; at: SetPosition; question: DropQuestion; choice: DropChoice }
