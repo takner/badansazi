@@ -174,12 +174,14 @@ def review_image(path, image, check):
         image.save(path)
 
 
-def source_record(spec, path):
+def source_record(spec, path, move=False):
     return {
-        'exerciseId': spec['id'],
+        ('moveId' if move else 'exerciseId'): spec['id'],
         'file': path.name,
-        'posterFile': path.with_suffix('.poster.webp').name,
-        'posterSha256': hashlib.sha256(path.with_suffix('.poster.webp').read_bytes()).hexdigest(),
+        **({} if move else {
+            'posterFile': path.with_suffix('.poster.webp').name,
+            'posterSha256': hashlib.sha256(path.with_suffix('.poster.webp').read_bytes()).hexdigest(),
+        }),
         'source': 'BUNDLED',
         'sourceName': 'GPT (OpenAI Codex), original Three.js rig rendered in Chrome',
         'sourceUrl': None,
@@ -206,6 +208,57 @@ def check_figure(targets):
     assert len(muscles) == 21 and set(muscles) == {m for group in targets.values() for m in group}
 
 
+def held_moves(args, catalog):
+    folder = MEDIA / 'moves'
+    manifest = folder / 'manifest.json'
+    moves = json.loads(subprocess.check_output(['node', str(ROOT / 'check-moves.js')]))
+    assert len({s['id'] for s in moves}) == len(moves) == 20
+    if 'moves' in catalog:
+        entries = {e['id']: e for e in catalog['moves']}
+        assert entries.keys() == {s['id'] for s in moves}
+        for spec in moves:
+            entry = entries[spec['id']]
+            assert entry['kind'] == spec['kind'] and entry['muscles'] == spec['targets'], spec['id']
+
+    def render_hold(spec):
+        frame = frames_for(spec, 1)[0]
+        frame.save(folder / (spec['id'] + '.webp'), quality=94, method=6)
+
+    if not args.check and not args.refresh:
+        folder.mkdir(exist_ok=True)
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            list(pool.map(render_hold, moves))
+    assert {p.stem for p in folder.glob('*.webp')} == {s['id'] for s in moves}
+    old = {r['moveId']: r for r in json.loads(manifest.read_text())} if manifest.exists() else {}
+    records = []
+    for spec in moves:
+        key = spec['id']
+        path = folder / (key + '.webp')
+        assert path.stat().st_size <= 25_000, path
+        with Image.open(path) as image:
+            assert image.format == 'WEBP' and image.n_frames == 1 and image.size == tuple(spec['size'])
+            assert image.getchannel('A').getextrema() == (0, 255)
+            thumb = image.resize((96, 96), RESAMPLE)
+            l, t, r, b = thumb.getchannel('A').point(lambda a: 255 if a > 128 else 0).getbbox()
+            assert min(l, t, 96 - r, 96 - b) >= 1, key
+            warm = sum(n for n, (r, g, b, a) in thumb.getcolors(96 * 96)
+                       if r - g > 23 and g - b > 40 and a > 120)
+            assert warm >= (4 if spec['targets'] else 1), (key, warm)
+        record = source_record(spec, path, move=True)
+        if old.get(key, {}).get('sha256') == record['sha256']:
+            for field in ('reviewedAt', 'releaseReady', 'reviewNote'):
+                record[field] = old[key].get(field, record[field])
+        records.append(record)
+    if args.check:
+        assert json.loads(manifest.read_text()) == records
+    else:
+        manifest.write_text(json.dumps(records, indent=2, ensure_ascii=False) + '\n')
+    print(f'{len(records)} held poses, WebPs and source records checked')
+    if args.sheets:
+        from contact import export_moves
+        export_moves(moves, folder, args.sheets)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ids', nargs='*', help='pose ids to render, default all')
@@ -216,10 +269,20 @@ def main():
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--refresh', action='store_true', help='rebuild reviews from existing encodes')
     parser.add_argument('--sheets', type=Path, help='also export review contact sheets')
+    parser.add_argument('--moves', action='store_true', help='only process stretch and balance stills')
+    parser.add_argument('--catalog', type=Path, default=ASSETS / 'catalog.json')
     args = parser.parse_args()
+    catalog_data = json.loads(args.catalog.read_text())
+    if args.moves:
+        if args.preview or args.ids:
+            parser.error('--moves operates on all stills and cannot be combined with --preview or exercise IDs')
+        held_moves(args, catalog_data)
+        return
     targets = json.loads((ROOT / 'muscles.json').read_text())
     views = json.loads((ROOT / 'views.json').read_text())
-    catalog = {e['id']: e for e in json.loads((ASSETS / 'catalog.json').read_text())['exercises']}
+    catalog = {e['id']: e for e in catalog_data['exercises']}
+    if 'moves' in catalog_data:
+        assert catalog.keys() == targets.keys()
     specs = {}
     for path in sorted((ROOT / 'poses').glob('*.json')):
         spec = json.loads(path.read_text())
@@ -257,6 +320,8 @@ def main():
     if args.preview:
         return
     poses = subprocess.Popen(['node', str(ROOT / 'check-poses.js')]) if args.check else None
+    if not args.ids or args.check:
+        held_moves(args, catalog_data)
     manifest = MEDIA / 'manifest.json'
     previous = (
         {r['exerciseId']: r for r in json.loads(manifest.read_text())} if manifest.exists() else {}
