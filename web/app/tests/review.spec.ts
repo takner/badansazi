@@ -187,14 +187,12 @@ test('short focus stays selected or the picker stays open with the core explanat
 })
 
 test('pain closes the optional blocks without leaving an empty heading', async ({ page }) => {
-  await open(page, 'pain')
-  await button(page, s.resume).tap()
+  await open(page, 'normal')
   await page.evaluate(() => {
-    const st = window.snapshot!(),
-      a = st.active!
+    const st = window.snapshot!()
+    const a = st.active!
     a.position = null
     a.currentSlot = null
-    a.awaitingPainDecision = false
     a.extras = [
       {
         id: 'extra',
@@ -204,12 +202,36 @@ test('pain closes the optional blocks without leaving an empty heading', async (
         sets: 1,
         seconds: 20,
         reps: null,
-        restSeconds: null,
         step: 1,
+        restSeconds: null,
         perSide: false,
         loadGrams: null,
       },
     ]
+    window.stage!(st)
+  })
+  await button(page, s.resume).tap()
+  await expect(page.locator('.drill')).toBeVisible()
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    const a = st.active!
+    a.painEvents = [
+      {
+        exerciseId: 'demo',
+        area: 'WRIST',
+        createdAt: a.startedAt,
+        position: {
+          sessionId: a.id,
+          slotOrder: 0,
+          isWarmup: false,
+          setIndex: 0,
+          clusterPart: null,
+          revision: 0,
+        },
+        noteFa: null,
+      },
+    ]
+    a.extras[0].state = 'SKIPPED'
     window.stage!(st)
   })
   await expect(page.getByText(w.painPause)).toHaveCount(1)
@@ -310,3 +332,95 @@ test('a new revision while exporting or on the final tap sends the owner back to
   await expect(restore).toBeDisabled()
   await expect(page.getByText(s.backup_restore_success_title)).toHaveCount(0)
 })
+
+test('the first open block comes from the core even when earlier work is recorded', async ({ page }) => {
+  await open(page, 'resting')
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    const a = st.active!
+    st.timer = a.timer = { type: 'Idle' }
+    const block = {
+      id: 'speed',
+      kind: 'SPEED',
+      moveId: 'demo',
+      state: 'OPEN',
+      step: 1,
+      sets: 3,
+      reps: 5,
+      seconds: null,
+      restSeconds: 90,
+      perSide: false,
+      loadGrams: 15000,
+    } as const
+    a.extras = [
+      { ...block, id: 'old', kind: 'BALANCE', state: 'DONE' },
+      { ...block, id: 'skip', state: 'SKIPPED' },
+      block,
+    ]
+    window.stage!(st)
+    const done = structuredClone(st)
+    done.active!.extras[2].state = 'DONE'
+    window.scripted = [done]
+  })
+  await button(page, s.resume).tap()
+  await expect(page.locator('.drill')).toContainText('۱۵ کیلو')
+  await button(page, 'انجام شد').tap()
+  await expect(page.locator('.entry')).toBeVisible()
+  expect(await page.evaluate(() => window.commands)).toEqual([
+    { type: 'finishExtra', id: 'speed', easy: false },
+  ])
+})
+
+for (const done of [true, false])
+  test(
+    'late posture confirmation ' + (done ? 'finishes' : 'closes') + ' without restarting rest',
+    async ({ page }) => {
+      await open(page, 'resting')
+      const deadline = await page.evaluate(() => {
+        const st = window.snapshot!()
+        st.moves = [
+          {
+            id: 'chin_tuck',
+            kind: 'POSTURE',
+            nameFa: 'چانه عقب، گردن بلند',
+            muscles: [],
+            tags: [],
+            cuesFa: [],
+            careful: null,
+          },
+        ]
+        st.active!.restMove = {
+          id: 'posture',
+          kind: 'POSTURE',
+          moveId: 'chin_tuck',
+          state: 'OPEN',
+          step: 1,
+          sets: 1,
+          reps: 8,
+          seconds: 3,
+          restSeconds: null,
+          perSide: false,
+          loadGrams: null,
+          confirmOnly: true,
+        }
+        window.stage!(st)
+        const closed = structuredClone(st)
+        closed.active!.restMove = null
+        window.scripted = [closed]
+        return st.timer
+      })
+      await button(page, s.resume).tap()
+      const strip = page.locator('.posture')
+      await expect(strip).toContainText('چانه عقب، گردن بلند')
+      await expect(strip).toContainText('انجامش دادی؟')
+      await expect(strip).not.toContainText('تکرار')
+      await expect(strip.locator('.picture')).toHaveCount(0)
+      await strip.getByRole('button', { name: done ? 'انجام شد' : 'امروز نه' }).tap()
+      await expect(strip).toHaveCount(0)
+      await expect(page.getByRole('timer')).toBeVisible()
+      expect(await page.evaluate(() => window.snapshot!().timer)).toEqual(deadline)
+      expect(await page.evaluate(() => window.commands)).toEqual([
+        done ? { type: 'finishExtra', id: 'posture', easy: false } : { type: 'skipExtra', id: 'posture' },
+      ])
+    },
+  )

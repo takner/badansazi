@@ -231,11 +231,22 @@ for (const [width, height] of [
         await check('rest')
         await page.evaluate((m) => {
           const st = window.snapshot!()
-          st.active!.restMove = { ...m, kind: 'POSTURE' }
+          st.active!.restMove = { ...m, kind: 'POSTURE', confirmOnly: false }
           window.stage!(st)
         }, move)
         await page.locator('.posture').waitFor()
         await check('rest with posture')
+        const posture = page.locator('.posture')
+        const before = await posture.boundingBox()
+        await page.evaluate(() => {
+          const st = window.snapshot!()
+          st.active!.restMove!.confirmOnly = true
+          window.stage!(st)
+        })
+        await expect(posture).toContainText('انجامش دادی؟')
+        await expect(posture.locator('.picture')).toHaveCount(0)
+        expect(await posture.boundingBox()).toEqual(before)
+        await check('posture confirmation')
         for (const action of [s.timer_edit_last, s.session_history_btn, s.session_finish_btn]) {
           await click(action)
           await page.locator('dialog').waitFor()

@@ -626,7 +626,7 @@ test('a posture action during rest keeps the same deadline', async ({page})=>{
   await page.evaluate(()=>{
     const state=window.snapshot!()
     state.moves=[{id:'neck',kind:'POSTURE',nameFa:'حرکت گردن',muscles:[],tags:[],cuesFa:[],careful:null}]
-    state.active!.restMove={id:'pause',restSeconds:null,kind:'POSTURE',moveId:'neck',sets:1,seconds:20,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:false}
+    state.active!.restMove={confirmOnly:false,id:'pause',restSeconds:null,kind:'POSTURE',moveId:'neck',sets:1,seconds:20,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:false}
     window.stage!(state)
     const done=structuredClone(state)
     done.active!.restMove=null

@@ -274,9 +274,7 @@ function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
         </strong>
       </div>
       <progress max={timer.totalSeconds} value={left} aria-label={s.timer_rest_label} />
-      {!a.painEvents.length && a.restMove?.kind === 'POSTURE' && a.restMove.state === 'OPEN' && (
-        <Posture item={a.restMove} />
-      )}
+      {a.restMove && <Posture key={a.restMove.id} item={a.restMove} />}
       <div className="row adjust-time">
         <button onClick={() => send({ type: 'adjust', seconds: -30 })}>{s.timer_minus_30}</button>
         <button onClick={() => send({ type: 'adjust', seconds: 30 })}>{s.timer_plus_30}</button>
@@ -646,19 +644,9 @@ export function Session({ a }: { a: ActiveSession }) {
     at && submit({ type: 'substitutes', sessionType: preview.type, slotOrder: at.slotOrder, swaps: {} })
   const skip = () => at && submit({ type: 'skipSlot', at })
   const work = a.records.filter((r) => !r.position.isWarmup && r.status === 'DONE')
-  // Kotlin supplies the ordered, filtered blocks. Never interrupt a warm-up,
-  // rest or pain decision. Only stretching follows the last work set.
-  const paused = a.painEvents.length > 0
-  const extra =
-    !paused &&
-    a.extras?.find(
-      (item) =>
-        item.state === 'OPEN' &&
-        (!state.catalog[item.moveId] || available(state, item.moveId)) &&
-        (at ? item.kind === 'BALANCE' || item.kind === 'SPEED' : item.kind === 'STRETCH'),
-    )
-  if (extra && !at?.isWarmup && !left && !a.awaitingPainDecision && (!at || !work.length))
-    return <ExtraScreen key={extra.id} item={extra} />
+  // The core owns eligibility, timing and order, even across reloads.
+  const extra = a.extras.find((item) => item.state === 'OPEN')
+  if (extra) return <ExtraScreen key={extra.id} item={extra} />
   const sets = <button onClick={() => set('sets')}>{s.session_history_btn}</button>
   const actions = (
     <div className="row actions">
@@ -698,7 +686,7 @@ export function Session({ a }: { a: ActiveSession }) {
         )}
       </header>
       <progress aria-label={w.progress} max={a.plannedWorkSets || 1} value={a.doneWorkSets} />
-      {paused && <small className="pause-note">{w.painPause}</small>}
+      {a.painEvents.length > 0 && <small className="pause-note">{w.painPause}</small>}
       {!at || !slot ? (
         <>
           <main className="empty">

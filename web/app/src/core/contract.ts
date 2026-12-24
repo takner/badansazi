@@ -347,7 +347,7 @@ export interface SetRecord {
 }
 
 export interface ActiveSession {
-  restMove: Extra | null
+  restMove: (Extra & { confirmOnly: boolean }) | null
   extras: Extra[]
   id: number
   startedAt: string
