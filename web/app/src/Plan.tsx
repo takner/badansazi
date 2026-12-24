@@ -109,100 +109,121 @@ function Preparation({ plan: p }: { plan: SessionPreview }) {
   const offer = p.deloadOffer
   return (
     <>
-        {offer ? (
-          <section>
-            <h3>{s.deload_card_title}</h3>
-            {offer.cause === 'TRAINING_WEEKS' ? s.deload_weeks : s.deload_hard}
-            {[true, false].map((accept) => (
-              <button key={String(accept)} onClick={() => send({ type: 'answerDeload', offer, accept })}>
-                {accept ? s.deload_accept : s.deload_decline}
-              </button>
-            ))}
-          </section>
-        ) : (
-          p.deload && (
-            <aside>
-              {p.deload === 'TRAINING_WEEKS' ? s.deload_active_banner_weeks : s.deload_active_banner_hard}
-            </aside>
-          )
-        )}
-        {p.healthNotices.map((k) => (
-          <aside key={k}>
-            {k === 'UNREVIEWED_RULES' ? s.notice_unreviewed_rules : s.notice_discuss_fasting}
+      {offer ? (
+        <section>
+          <h3>{s.deload_card_title}</h3>
+          {offer.cause === 'TRAINING_WEEKS' ? s.deload_weeks : s.deload_hard}
+          {[true, false].map((accept) => (
+            <button key={String(accept)} onClick={() => send({ type: 'answerDeload', offer, accept })}>
+              {accept ? s.deload_accept : s.deload_decline}
+            </button>
+          ))}
+        </section>
+      ) : (
+        p.deload && (
+          <aside>
+            {p.deload === 'TRAINING_WEEKS' ? s.deload_active_banner_weeks : s.deload_active_banner_hard}
           </aside>
-        ))}
-        {p.painFollowUps.map(({ exerciseId, kind }) => (
-          <section className="danger" key={exerciseId}>
-            <h3>{s.pain_followup_title}</h3>
-            {kind === 'ASK_IF_STILL_IN_PAIN' ? (
-              <>
-                {fmt(s.pain_followup_ask, exerciseName(state, exerciseId))}
-                <div className="grid cols2">
-                  {[true, false].map((yes) => (
-                    <button
-                      key={String(yes)}
-                      onClick={() => send({ type: 'answerStillInPain', exerciseId, yes })}
-                    >
-                      {yes ? s.pain_followup_yes : s.pain_followup_no}
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <>
-                {fmt(s.pain_followup_clinician, exerciseName(state, exerciseId))}
-                <button onClick={() => send({ type: 'reactivateManually', exerciseId })}>
-                  {s.pain_followup_reactivate}
-                </button>
-              </>
-            )}
-          </section>
-        ))}
-        {!!p.removed.length && (
-          <section>
-            <h3>{s.preview_removed_title}</h3>
-            {p.removed.map((r) => (
-              <p key={r.order}>
-                {exerciseName(state, r.exerciseId)} · {reason(r.reason, state)}
-              </p>
-            ))}
-          </section>
-        )}
+        )
+      )}
+      {p.healthNotices.map((k) => (
+        <aside key={k}>
+          {k === 'UNREVIEWED_RULES' ? s.notice_unreviewed_rules : s.notice_discuss_fasting}
+        </aside>
+      ))}
+      {p.painFollowUps.map(({ exerciseId, kind }) => (
+        <section className="danger" key={exerciseId}>
+          <h3>{s.pain_followup_title}</h3>
+          {kind === 'ASK_IF_STILL_IN_PAIN' ? (
+            <>
+              {fmt(s.pain_followup_ask, exerciseName(state, exerciseId))}
+              <div className="grid cols2">
+                {[true, false].map((yes) => (
+                  <button
+                    key={String(yes)}
+                    onClick={() => send({ type: 'answerStillInPain', exerciseId, yes })}
+                  >
+                    {yes ? s.pain_followup_yes : s.pain_followup_no}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              {fmt(s.pain_followup_clinician, exerciseName(state, exerciseId))}
+              <button onClick={() => send({ type: 'reactivateManually', exerciseId })}>
+                {s.pain_followup_reactivate}
+              </button>
+            </>
+          )}
+        </section>
+      ))}
+      {!!p.removed.length && (
+        <section>
+          <h3>{s.preview_removed_title}</h3>
+          {p.removed.map((r) => (
+            <p key={r.order}>
+              {exerciseName(state, r.exerciseId)} · {reason(r.reason, state)}
+            </p>
+          ))}
+        </section>
+      )}
     </>
   )
 }
 
 export function Home() {
-  const { state: { gate, day, active: a, sync }, left, go } = useApp()
+  const {
+    state: { gate, day, active: a, sync },
+    left,
+    go,
+  } = useApp()
   const plan = !sync.otherDeviceActive && !a && gate.type === 'Open' ? day : null
   return (
     <>
       <main className="home">
-        {gate.type !== 'Open' ? <><Notices /><Gate /></> : !sync.otherDeviceActive && a && (
-              <section className="resume">
-                <div className="row">
-                  <h2 className="grow">
-                    {a.resumeConfirmationRequired ? s.session_old_resume_title : s.home_resume_title}
-                  </h2>
-                  <span className="badge">{fmt(s.home_resume_sets_logged, a.doneWorkSets)}</span>
-                </div>
-                <p>
-                  {label("session_type_" + a.preview.type)} · {a.currentSlot?.exercise.nameFa}
-                </p>
-                {a.resumeConfirmationRequired && <p>{s.session_old_resume_body}</p>}
-                {left > 0 && <b className="accent">{fmt(s.home_resume_timer_running, clock(left))}</b>}
-                <button className="primary" onClick={() => go('active')}>
-                  <Icon name="Play" />
-                  {s.resume}
-                </button>
-                <FinishButton title={s.home_finish_as_is} />
-              </section>
+        {gate.type !== 'Open' ? (
+          <>
+            <Notices />
+            <Gate />
+          </>
+        ) : (
+          !sync.otherDeviceActive &&
+          a && (
+            <section className="resume">
+              <div className="row">
+                <h2 className="grow">
+                  {a.resumeConfirmationRequired ? s.session_old_resume_title : s.home_resume_title}
+                </h2>
+                <span className="badge">{fmt(s.home_resume_sets_logged, a.doneWorkSets)}</span>
+              </div>
+              <p>
+                {label('session_type_' + a.preview.type)} · {a.currentSlot?.exercise.nameFa}
+              </p>
+              {a.resumeConfirmationRequired && <p>{s.session_old_resume_body}</p>}
+              {left > 0 && <b className="accent">{fmt(s.home_resume_timer_running, clock(left))}</b>}
+              <button className="primary" onClick={() => go('active')}>
+                <Icon name="Play" />
+                {s.resume}
+              </button>
+              <FinishButton title={s.home_finish_as_is} />
+            </section>
+          )
         )}
         {plan && <Today day={plan} />}
         <div className="home-tools">
-          <button className="bare" onClick={() => go('health')}><Icon name="HeartPulse" />{s.home_nav_health}</button>
-          <button className="bare" onClick={() => go('equipment')}><Icon name="Dumbbell" />{s.home_nav_equipment}</button>
-          <button className="bare" onClick={() => go('catalog')}><Icon name="Target" />{w.catalog}</button>
+          <button className="bare" onClick={() => go('health')}>
+            <Icon name="HeartPulse" />
+            {s.home_nav_health}
+          </button>
+          <button className="bare" onClick={() => go('equipment')}>
+            <Icon name="Dumbbell" />
+            {s.home_nav_equipment}
+          </button>
+          <button className="bare" onClick={() => go('catalog')}>
+            <Icon name="Target" />
+            {w.catalog}
+          </button>
         </div>
       </main>
       {plan && <Start day={plan} />}
@@ -215,7 +236,7 @@ function picks(day: DayPlan) {
 function Start({ day }: { day: DayPlan }) {
   const { send, go, busy } = useApp()
   const [confirm, setConfirm] = useState(false)
-  const chosen = picks(day).filter(m => m.exerciseIds.length)
+  const chosen = picks(day).filter((m) => m.exerciseIds.length)
   const sets = day.preview.slots.reduce((sum, slot) => sum + slot.plannedSets, 0)
   async function start(confirmedSameDay: boolean) {
     const r = await send({ type: 'start', confirmedSameDay, variant: day.variant, picks: chosen })
@@ -227,11 +248,15 @@ function Start({ day }: { day: DayPlan }) {
       <button className="primary start" onClick={() => start(false)} disabled={!sets || busy}>
         <Icon name="Play" />
         <span>شروع تمرین</span>
-        <span>· {fa(chosen.length)} عضله · {fa(sets)} ست</span>
+        <span>
+          · {fa(chosen.length)} عضله · {fa(sets)} ست
+        </span>
       </button>
       {confirm && (
         <Sheet title={s.second_session_question} close={() => setConfirm(false)}>
-          <button className="primary" onClick={() => start(true)}>{s.second_session_confirm}</button>
+          <button className="primary" onClick={() => start(true)}>
+            {s.second_session_confirm}
+          </button>
         </Sheet>
       )}
     </Dock>
@@ -241,22 +266,30 @@ function Headline({ days }: { days: number | null }) {
   if (days === null) return <h1>برای اولین تمرین آماده‌ای؟</h1>
   if (days === 0) return <h1>امروز تمرین کردی</h1>
   if (days === 1) return <h1>دیروز تمرین کردی</h1>
-  return <h1><strong>{fa(days)}</strong> روز از آخرین تمرینت گذشته</h1>
+  return (
+    <h1>
+      <strong>{fa(days)}</strong> روز از آخرین تمرینت گذشته
+    </h1>
+  )
 }
 function Today({ day }: { day: DayPlan }) {
   const { state, go, send, busy } = useApp()
   const [tip, show] = useState(() => !localStorage.getItem('priorityTipSeen'))
   const [adding, setAdding] = useState(false)
   const [selected, choose] = useState<BodyMuscle>()
-  const current = state.muscles.find(m => m.muscle === selected)
-  const included = (id: BodyMuscle) => day.muscles.some(m => m.muscle === id && m.picked.length)
+  const current = state.muscles.find((m) => m.muscle === selected)
+  const included = (id: BodyMuscle) => day.muscles.some((m) => m.muscle === id && m.picked.length)
+  const available = current?.exerciseIds.find((id) => !day.muscles.some((m) => m.picked.includes(id)))
+  const hasExercises = state.muscles.some((m) => m.exerciseIds.length)
   const warm = day.preview.warmup
   const short = day.variant === 'SHORT'
-  async function update(muscle: BodyMuscle, exerciseIds: string[]) {
-    const next = picks(day)
-    const existing = next.find(m => m.muscle === muscle)
-    if (existing) existing.exerciseIds = exerciseIds
-    else next.push({ muscle, exerciseIds })
+  async function update(muscle: BodyMuscle, exerciseIds: string[] | null) {
+    const next = picks(day).filter((m) => exerciseIds !== null || m.muscle !== muscle)
+    if (exerciseIds) {
+      const existing = next.find((m) => m.muscle === muscle)
+      if (existing) existing.exerciseIds = exerciseIds
+      else next.push({ muscle, exerciseIds })
+    }
     if (await send({ type: 'planDay', variant: day.variant, picks: next })) {
       choose(undefined)
       setAdding(false)
@@ -264,18 +297,32 @@ function Today({ day }: { day: DayPlan }) {
   }
   function dismiss() {
     show(false)
-    localStorage.setItem('priorityTipSeen', '1')
+    try {
+      localStorage.setItem('priorityTipSeen', '1')
+    } catch {
+      // Dismiss for this visit if browser storage is full.
+    }
   }
   return (
     <>
       <div className="day-heading">
         <div className="row">
-          <small className="grow">{new Intl.DateTimeFormat('fa-IR', {
-            weekday: 'long', day: 'numeric', month: 'long'
-          }).format(new Date())}</small>
-          <button className="bare shorter" role="switch" aria-checked={short} disabled={busy}
-            onClick={() => send({ type: 'planDay', variant: short ? 'FULL' : 'SHORT', picks: null })}>
-            تمرین کوتاه<i />
+          <small className="grow">
+            {new Intl.DateTimeFormat('fa-IR', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+            }).format(new Date())}
+          </small>
+          <button
+            className="bare shorter"
+            role="switch"
+            aria-checked={short}
+            disabled={busy}
+            onClick={() => send({ type: 'planDay', variant: short ? 'FULL' : 'SHORT', picks: null })}
+          >
+            تمرین کوتاه
+            <i />
           </button>
         </div>
         <Headline days={day.daysSinceSession} />
@@ -283,68 +330,124 @@ function Today({ day }: { day: DayPlan }) {
       </div>
       {tip && (
         <div className="row tip">
-          <button className="bare grow" onClick={() => { dismiss(); go('muscles') }}>
-            <Icon name="Sliders" />اولویت‌ها را می‌توانی در «عضلات» عوض کنی
+          <button
+            className="bare grow"
+            onClick={() => {
+              dismiss()
+              go('muscles')
+            }}
+          >
+            <Icon name="Sliders" />
+            اولویت‌ها را در «عضلات» تنظیم کن
           </button>
-          <button className="bare" aria-label="بستن راهنما" onClick={dismiss}><Icon name="Close" /></button>
+          <button className="bare" aria-label="بستن راهنما" onClick={dismiss}>
+            <Icon name="Close" />
+          </button>
         </div>
       )}
       <Preparation plan={day.preview} />
-      {!day.muscles.length && <Empty />}
-      {day.muscles.map(m => {
-        const status = state.muscles.find(x => x.muscle === m.muscle)
+      {!hasExercises ? (
+        <Empty />
+      ) : (
+        !day.preview.slots.length &&
+        (day.muscles.some((m) => m.suggestions.length) ? (
+          <aside>برای شروع، یک حرکت انتخاب کن.</aside>
+        ) : (
+          <button onClick={() => send({ type: 'planDay', variant: day.variant, picks: null })}>
+            برگشت به پیشنهاد امروز
+          </button>
+        ))
+      )}
+      {day.muscles.map((m) => {
+        const status = state.muscles.find((x) => x.muscle === m.muscle)
         return (
           <div key={m.muscle} className="group">
             <div className="row">
               <button className="bare grow" onClick={() => choose(m.muscle)}>
-                <Level level={status?.level ?? m.level} /><h2>{names[m.muscle]}</h2>
+                <Level level={status?.level ?? m.level} />
+                <h2>{names[m.muscle]}</h2>
               </button>
-              <small>{ago(m.daysSince)}</small>
+              <small>
+                {ago(m.daysSince)}
+                {status && !status.ready && ' · در حال استراحت'}
+              </small>
             </div>
-            {status?.blocked ? <aside>{reason(status.blocked, state)}</aside> :
+            {status?.blocked ? (
+              <aside>{reason(status.blocked, state)}</aside>
+            ) : (
               <div className="options">
-                {m.suggestions.map(item => (
-                  <Option key={item.exerciseId} item={item} picked={m.picked.includes(item.exerciseId)}
-                    toggle={() => update(m.muscle, m.picked.includes(item.exerciseId)
-                      ? m.picked.filter(id => id !== item.exerciseId) : [...m.picked, item.exerciseId])} />
+                {m.suggestions.map((item) => (
+                  <Option
+                    key={item.exerciseId}
+                    item={item}
+                    picked={m.picked.includes(item.exerciseId)}
+                    toggle={() =>
+                      update(
+                        m.muscle,
+                        m.picked.includes(item.exerciseId)
+                          ? m.picked.filter((id) => id !== item.exerciseId)
+                          : [...m.picked, item.exerciseId],
+                      )
+                    }
+                  />
                 ))}
-              </div>}
+              </div>
+            )}
           </div>
         )
       })}
-      <button className="add" onClick={() => setAdding(true)}><Icon name="Plus" />عضلهٔ دیگر</button>
-        {warm && (
-          <section>
-            <h3>
-              <Icon name="Flame" /> {s.warmup_preview_title}
-            </h3>
-            <p>{cardio(warm)}</p>
-            {!!warm.ramp.length && (
-              <b className="accent">
-                {fmt(s.warmup_preview_ramp, warm.ramp.length, warm.slot.exercise.nameFa)}
-              </b>
-            )}
-          </section>
-        )}
+      {hasExercises && (
+        <button className="add" onClick={() => setAdding(true)}>
+          <Icon name="Plus" />
+          عضلهٔ دیگر
+        </button>
+      )}
+      {warm && (
+        <section>
+          <h3>
+            <Icon name="Flame" /> {s.warmup_preview_title}
+          </h3>
+          <p>{cardio(warm)}</p>
+          {!!warm.ramp.length && (
+            <b className="accent">
+              {fmt(s.warmup_preview_ramp, warm.ramp.length, warm.slot.exercise.nameFa)}
+            </b>
+          )}
+        </section>
+      )}
       {adding && !current && (
         <Sheet title="عضلهٔ دیگر" close={() => setAdding(false)}>
           <Figure view="today" choose={choose} />
           <div className="muscle-list stack">
-            {state.muscles.filter(m => !included(m.muscle)).map(m => (
-              <button key={m.muscle} className="bare" onClick={() => choose(m.muscle)}>
-                <Level level={m.level} /><span className="grow">{names[m.muscle]}</span>
-                <small>{ago(m.daysSince)}</small><Icon name="Next" />
-              </button>
-            ))}
+            {state.muscles
+              .filter((m) => !included(m.muscle))
+              .map((m) => (
+                <button key={m.muscle} className="bare" onClick={() => choose(m.muscle)}>
+                  <Level level={m.level} />
+                  <span className="grow">{names[m.muscle]}</span>
+                  <small>{ago(m.daysSince)}</small>
+                  <Icon name="Next" />
+                </button>
+              ))}
           </div>
         </Sheet>
       )}
-      {current && <MuscleSheet item={current} close={() => choose(undefined)}
-        add={included(current.muscle) ? undefined : () => update(current.muscle, current.exerciseIds.slice(0, 1))} />}
+      {current && (
+        <MuscleSheet
+          item={current}
+          close={() => choose(undefined)}
+          remove={included(current.muscle) ? () => update(current.muscle, null) : undefined}
+          add={!included(current.muscle) && available ? () => update(current.muscle, [available]) : undefined}
+        />
+      )}
     </>
   )
 }
-function Option({ item, picked, toggle }: {
+function Option({
+  item,
+  picked,
+  toggle,
+}: {
   item: DayMuscle['suggestions'][number]
   picked: boolean
   toggle: () => void
@@ -358,19 +461,28 @@ function Option({ item, picked, toggle }: {
   useEffect(() => cancel, [])
   return (
     <div className="option">
-      <button className="pick" aria-pressed={picked} disabled={busy} onClick={toggle}
-        onPointerDown={event => {
+      <button
+        className="pick"
+        aria-pressed={picked}
+        disabled={busy}
+        onClick={toggle}
+        onPointerDown={(event) => {
           if (event.isPrimary) timer.current = window.setTimeout(open, 550)
         }}
-        onPointerUp={cancel} onPointerLeave={cancel} onPointerCancel={cancel}
-        onContextMenu={event => event.preventDefault()}>
+        onPointerUp={cancel}
+        onPointerLeave={cancel}
+        onPointerCancel={cancel}
+        onContextMenu={(event) => event.preventDefault()}
+      >
         <span className="tick">{picked && <Icon name="Check" />}</span>
         <Picture id={id} />
         <span>{e.nameFa}</span>
         {helper && <small>عضلهٔ کمکی</small>}
         {lastLoadGrams !== null && <small>{shown(state, e, lastLoadGrams)} کیلو</small>}
       </button>
-      <button className="info bare" aria-label={'راهنمای ' + e.nameFa} onClick={open}><Icon name="Info" /></button>
+      <button className="info bare" aria-label={'راهنمای ' + e.nameFa} onClick={open}>
+        <Icon name="Info" />
+      </button>
     </div>
   )
 }

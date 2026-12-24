@@ -22,7 +22,6 @@ import { Setup } from './Setup'
 import { Health } from './Health'
 import { Home } from './Plan'
 import { Muscles } from './Muscles'
-
 import { Session } from './Session'
 import { Catalog, Detail, History, Summary } from './History'
 
@@ -159,7 +158,9 @@ function Shell({
       const message = failure(result)
       if (message) {
         publish(core.getState())
-        notify(message)
+        notify(command.type === 'planDay' && result.type === 'Failed' && result.cause === 'INVALID_INPUT'
+          ? 'این انتخاب جا نشد. اول یکی از حرکت‌ها را بردار.'
+          : message)
         return
       }
       if (['logSet', 'logWarmup', 'logClusterPart', 'finishCluster'].includes(command.type)) {
