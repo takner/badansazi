@@ -16,7 +16,7 @@ internal fun GymRepositories.backup(context: Context, versionCode: Int, files: B
 suspend fun openGym(context: Context, clock: Clock = DeviceClock): AppContainer =
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         GymBackup.clearAbandonedStaging(context)
-        val repositories = GymRepositories(GymStore(GymDatabase.open(context), TrainingData.load(context.assets), clock)) {
+        val repositories = GymRepositories(GymStore(GymDatabase.open(context), TrainingData.load(context.assets, legacyAndroid = true), clock)) {
             val manager = context.getSystemService(android.app.NotificationManager::class.java)
             (android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED) && manager.areNotificationsEnabled() &&

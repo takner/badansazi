@@ -13,7 +13,7 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
     val media: Map<String, ExerciseMedia.Animated> = emptyMap(),
     val foods: List<FoodItem> = emptyList(), val dishes: List<tech.levian.body.engine.MealIdea> = emptyList()) {
     companion object {
-        fun load(assets: AssetManager): TrainingData {
+        fun load(assets: AssetManager, legacyAndroid: Boolean = false): TrainingData {
             fun read(name: String) = assets.open(name).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
             val catalog = read("catalog.json")
             val rows = catalog.getJSONArray("exercises")
@@ -24,7 +24,7 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
                 HealthRules(ReviewStatus.valueOf(health.getString("reviewStatus")),
                     HealthTag.entries.associateWith { mappings.strings(it.name).map(BioTag::valueOf).toSet() },
                     health.strings("requiresClearance").map(HealthTag::valueOf).toSet(),
-                    health.strings("fastingNotice").map(HealthTag::valueOf).toSet()), BundledMedia.load(assets), foods, dishes)
+                    health.strings("fastingNotice").map(HealthTag::valueOf).toSet()), BundledMedia.load(assets, legacyAndroid), foods, dishes)
         }
 
         private fun exercise(row: JSONObject): Exercise {
