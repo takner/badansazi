@@ -26,7 +26,7 @@ class Extras(
         val move = options.minByOrNull { m -> done.indexOfLast { it.extra.moveId == m.id } } ?: return null
         val last = done.lastOrNull { it.extra.moveId == move.id }
         val step = if (last == null) 1 else minOf(Config.maxExtraStep, last.extra.step + if (last.easy) 1 else 0)
-        return Extra(move.id, move.kind, move.id, Config.extraSets, Config.extraSeconds, step = step)
+        return Extra(move.id, move.kind, move.id, Config.extraSets, Config.extraSeconds, perSide = move.perSide, step = step)
     }
 
     private fun speed(plan: SessionPreview): Extra? {
@@ -68,8 +68,16 @@ class Extras(
             .sortedBy { m -> previous.indexOfLast { it.extra.state == ExtraState.DONE && it.extra.moveId == m.id } }
             .distinctBy { it.muscles }.take(count)
         return listOfNotNull(balance(), speed(plan)) + stretches.map {
-            Extra(it.id, it.kind, it.id, Config.extraSets, Config.extraSeconds)
+            Extra(it.id, it.kind, it.id, Config.extraSets, Config.extraSeconds, perSide = it.perSide)
         }
+    }
+
+    // Read old open prescriptions against the current catalog. Completed
+    // history retains the dose that was actually prescribed.
+    fun currentDose(extra: Extra): Extra {
+        if (extra.state != ExtraState.OPEN || extra.kind !in listOf(ExtraKind.BALANCE, ExtraKind.STRETCH)) return extra
+        val move = moves.firstOrNull { it.id == extra.moveId && it.kind == extra.kind } ?: return extra
+        return extra.copy(perSide = move.perSide)
     }
 
     fun visible(extra: Extra, plan: SessionPreview): Boolean {
@@ -142,7 +150,7 @@ class Extras(
                 .minByOrNull { m -> earlier.indexOfLast { it.extra.moveId == m.id } } ?: return@mapIndexedNotNull null
             val days = earlier.filter { it.extra.moveId == move.id && it.easy }.map { it.at.atZone(zone).toLocalDate() }.distinct()
             val step = minOf(Config.maxExtraStep, 1 + days.size / Config.homeEasyDays)
-            drill(key + move.id, move.id, ExtraKind.HOME, step).copy(state = saved?.state ?: ExtraState.OPEN)
+            move.drill(key + move.id, ExtraKind.HOME, step).copy(state = saved?.state ?: ExtraState.OPEN)
         }
         if (blocks.isEmpty()) return null
         val since = done.maxOfOrNull { it.at }?.let { (date.toEpochDay() - it.atZone(zone).toLocalDate().toEpochDay()).coerceAtLeast(0) }
@@ -178,7 +186,7 @@ class Extras(
             (if (used.keys.all { it == "chin_tuck" || it == "post_chest_stretch" }) back else emptyList())
         val move = priority.ifEmpty { candidates }.minWithOrNull(compareBy<Move> { used[it.id] ?: 0 }
             .thenBy { m -> previous.indexOfLast { it.extra.state == ExtraState.DONE && it.extra.moveId == m.id } }) ?: return null
-        val block = drill(key + move.id, move.id, ExtraKind.POSTURE)
+        val block = move.drill(key + move.id, ExtraKind.POSTURE)
         if (completing) return block.takeIf { reserved == block && now < timer.endsAt }
         return block.takeIf { now <= restOfferUntil(block, timer) }
     }

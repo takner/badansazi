@@ -12,17 +12,17 @@ internal val homeGroups = listOf(
 )
 
 // With both amounts present seconds means the hold per repetition.
-internal fun drill(id: String, move: String, kind: ExtraKind, step: Int = 1): Extra {
-    val block = Extra(id, kind, move, Config.extraSets, perSide = false, step = step)
-    return when (move) {
+internal fun Move.drill(key: String, kind: ExtraKind, step: Int = 1): Extra {
+    val block = Extra(key, kind, id, Config.extraSets, perSide = perSide, step = step)
+    return when (id) {
         "plank" -> block.copy(seconds = Config.plankSeconds[step - 1])
-        "side_plank" -> block.copy(seconds = Config.sidePlankSeconds[step - 1], perSide = true)
-        "dead_bug", "bird_dog", "curl_up" -> block.copy(reps = Config.coreReps[step - 1], perSide = move != "curl_up")
-        "prone_y_lift", "straight_leg_raise" -> block.copy(reps = Config.raisedLimbReps[step - 1], perSide = move == "straight_leg_raise")
-        "quad_set" -> block.copy(reps = Config.quadReps, seconds = Config.quadHold, perSide = true)
+        "side_plank" -> block.copy(seconds = Config.sidePlankSeconds[step - 1])
+        "dead_bug", "bird_dog", "curl_up" -> block.copy(reps = Config.coreReps[step - 1])
+        "prone_y_lift", "straight_leg_raise" -> block.copy(reps = Config.raisedLimbReps[step - 1])
+        "quad_set" -> block.copy(reps = Config.quadReps, seconds = Config.quadHold)
         "lying_hamstring_stretch", "lying_chest_opener", "childs_pose" ->
-            block.copy(seconds = Config.extraSeconds, perSide = move != "childs_pose")
-        "post_chest_stretch" -> block.copy(sets = 1, seconds = Config.postureStretch, perSide = true)
+            block.copy(seconds = Config.extraSeconds)
+        "post_chest_stretch" -> block.copy(sets = 1, seconds = Config.postureStretch)
         "chin_tuck", "scapular_squeeze" -> block.copy(sets = 1, reps = Config.postureReps, seconds = Config.postureHold)
         "wall_slide", "cat_cow" -> block.copy(sets = 1, reps = Config.postureReps)
         "seated_thoracic_extension" -> block.copy(sets = 1, reps = Config.thoracicReps)

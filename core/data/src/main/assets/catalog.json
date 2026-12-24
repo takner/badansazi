@@ -3920,6 +3920,7 @@
       "id": "single_leg_stand",
       "nameFa": "ایستادن روی یک پا",
       "kind": "BALANCE",
+      "perSide": true,
       "muscles": [],
       "tags": [],
       "equipment": []
@@ -3928,6 +3929,7 @@
       "id": "tandem_stand",
       "nameFa": "ایستادن پاشنه به پنجه",
       "kind": "BALANCE",
+      "perSide": true,
       "muscles": [],
       "tags": [],
       "equipment": []
@@ -3936,6 +3938,7 @@
       "id": "heel_to_toe_walk",
       "nameFa": "راه رفتن پاشنه به پنجه",
       "kind": "BALANCE",
+      "perSide": false,
       "muscles": [],
       "tags": [],
       "equipment": []
@@ -3944,6 +3947,7 @@
       "id": "single_leg_reach",
       "nameFa": "خم شدن روی یک پا",
       "kind": "BALANCE",
+      "perSide": true,
       "muscles": [],
       "tags": [
         "HIP_HINGE"
@@ -3955,6 +3959,7 @@
       "id": "single_leg_knee_drive",
       "nameFa": "بالا آوردن زانو روی یک پا",
       "kind": "BALANCE",
+      "perSide": true,
       "muscles": [],
       "tags": [],
       "equipment": []
@@ -3963,6 +3968,7 @@
       "id": "post_chest_stretch",
       "nameFa": "کشش سینه کنار ستون",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "CHEST",
         "UPPER_CHEST",
@@ -3977,6 +3983,7 @@
       "id": "cross_body_shoulder_stretch",
       "nameFa": "کشش پشت سرشانه از جلوی سینه",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "REAR_DELT",
         "SIDE_DELT"
@@ -3988,6 +3995,7 @@
       "id": "overhead_triceps_stretch",
       "nameFa": "کشش پشت‌بازو بالای سر",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "TRICEPS"
       ],
@@ -4000,6 +4008,7 @@
       "id": "wall_biceps_stretch",
       "nameFa": "کشش جلوبازو کنار دیوار",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "BICEPS",
         "INNER_ARM"
@@ -4013,6 +4022,7 @@
       "id": "wrist_flexor_stretch",
       "nameFa": "کشش جلوی ساعد",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "FOREARMS"
       ],
@@ -4023,6 +4033,7 @@
       "id": "wrist_extensor_stretch",
       "nameFa": "کشش پشت ساعد",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "FOREARMS"
       ],
@@ -4033,6 +4044,7 @@
       "id": "post_lat_stretch",
       "nameFa": "کشش زیربغل با گرفتن ستون",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "LATS"
       ],
@@ -4045,6 +4057,7 @@
       "id": "standing_hug_stretch",
       "nameFa": "کشش میان دو کتف",
       "kind": "STRETCH",
+      "perSide": false,
       "muscles": [
         "UPPER_BACK"
       ],
@@ -4055,6 +4068,7 @@
       "id": "side_neck_stretch",
       "nameFa": "کشش کنار گردن",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "TRAPS"
       ],
@@ -4067,6 +4081,7 @@
       "id": "standing_side_reach",
       "nameFa": "کشش پهلو ایستاده",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "OBLIQUES"
       ],
@@ -4079,6 +4094,7 @@
       "id": "seated_back_round",
       "nameFa": "گردکردن آرام کمر نشسته روی نیمکت",
       "kind": "STRETCH",
+      "perSide": false,
       "muscles": [
         "LOWER_BACK"
       ],
@@ -4093,6 +4109,7 @@
       "id": "standing_quad_stretch",
       "nameFa": "کشش جلوران ایستاده با تکیه",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "KNEE_QUADS",
         "QUADS"
@@ -4106,6 +4123,7 @@
       "id": "bench_hamstring_stretch",
       "nameFa": "کشش پشت‌ران با پاشنه روی نیمکت",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "HAMSTRINGS"
       ],
@@ -4120,6 +4138,7 @@
       "id": "wall_calf_stretch",
       "nameFa": "کشش ساق با زانوی صاف",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "CALVES"
       ],
@@ -4130,6 +4149,7 @@
       "id": "bent_knee_calf_stretch",
       "nameFa": "کشش ساق با زانوی خم",
       "kind": "STRETCH",
+      "perSide": true,
       "muscles": [
         "CALVES"
       ],
@@ -4140,6 +4160,7 @@
       "id": "cat_cow",
       "nameFa": "گربه‌وگاو آرام",
       "kind": "HOME",
+      "perSide": false,
       "muscles": [
         "LOWER_BACK"
       ],
@@ -4156,6 +4177,7 @@
       "id": "plank",
       "nameFa": "پلانک",
       "kind": "HOME",
+      "perSide": false,
       "muscles": [
         "UPPER_ABS"
       ],
@@ -4172,6 +4194,7 @@
       "id": "side_plank",
       "nameFa": "پلانک پهلو",
       "kind": "HOME",
+      "perSide": true,
       "muscles": [
         "OBLIQUES"
       ],
@@ -4188,6 +4211,7 @@
       "id": "dead_bug",
       "nameFa": "ددباگ",
       "kind": "HOME",
+      "perSide": true,
       "muscles": [
         "LOWER_ABS"
       ],
@@ -4202,6 +4226,7 @@
       "id": "curl_up",
       "nameFa": "کرل‌آپ با یک زانوی خم",
       "kind": "HOME",
+      "perSide": false,
       "muscles": [
         "UPPER_ABS"
       ],
@@ -4218,6 +4243,7 @@
       "id": "bird_dog",
       "nameFa": "برد‌داگ",
       "kind": "HOME",
+      "perSide": true,
       "muscles": [
         "LOWER_BACK"
       ],
@@ -4232,6 +4258,7 @@
       "id": "prone_y_lift",
       "nameFa": "بلندکردن دست‌ها به شکل Y، دمر",
       "kind": "HOME",
+      "perSide": false,
       "muscles": [
         "UPPER_BACK"
       ],
@@ -4248,6 +4275,7 @@
       "id": "quad_set",
       "nameFa": "سفت‌کردن جلوی زانو با حوله",
       "kind": "HOME",
+      "perSide": true,
       "muscles": [
         "KNEE_QUADS"
       ],
@@ -4262,6 +4290,7 @@
       "id": "straight_leg_raise",
       "nameFa": "بالا آوردن پای صاف",
       "kind": "HOME",
+      "perSide": true,
       "muscles": [
         "KNEE_QUADS"
       ],
@@ -4276,6 +4305,7 @@
       "id": "lying_hamstring_stretch",
       "nameFa": "کشش پشت‌ران خوابیده با حوله",
       "kind": "HOME",
+      "perSide": true,
       "muscles": [
         "HAMSTRINGS"
       ],
@@ -4290,6 +4320,7 @@
       "id": "childs_pose",
       "nameFa": "حالت سجده برای کشش کمر",
       "kind": "HOME",
+      "perSide": false,
       "muscles": [
         "LOWER_BACK",
         "LATS"
@@ -4308,6 +4339,7 @@
       "id": "lying_chest_opener",
       "nameFa": "بازکردن سینه خوابیده به پهلو",
       "kind": "HOME",
+      "perSide": true,
       "muscles": [
         "CHEST",
         "FRONT_DELT"
@@ -4323,6 +4355,7 @@
       "id": "chin_tuck",
       "nameFa": "چانه عقب، گردن بلند",
       "kind": "POSTURE",
+      "perSide": false,
       "muscles": [
         "TRAPS"
       ],
@@ -4339,6 +4372,7 @@
       "id": "scapular_squeeze",
       "nameFa": "جمع‌کردن دو کتف",
       "kind": "POSTURE",
+      "perSide": false,
       "muscles": [
         "UPPER_BACK"
       ],
@@ -4353,6 +4387,7 @@
       "id": "wall_slide",
       "nameFa": "سُر دادن دست‌ها روی دیوار",
       "kind": "POSTURE",
+      "perSide": false,
       "muscles": [
         "UPPER_BACK",
         "FRONT_DELT"
@@ -4370,6 +4405,7 @@
       "id": "seated_thoracic_extension",
       "nameFa": "بازکردن بالای پشت روی پشتی نیمکت",
       "kind": "POSTURE",
+      "perSide": false,
       "muscles": [
         "UPPER_BACK"
       ],

@@ -137,11 +137,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         }
     }
 
-    private fun visible(active: ActiveSession, rows: List<ExtraRow>, closed: List<SessionSummary>): List<Extra> {
+    private fun Extras.prescribed(active: ActiveSession, rows: List<ExtraRow>): List<Extra> {
         if (active.preview.type != SessionType.MUSCLE_DAY) return emptyList()
-        val current = rows.filter { it.sessionId == active.id }.map { it.detail.unpack<Extra>() }
-        val policy = extras(store.inputs(), closed, rows, active.id)
-        return current.filter { it.kind != ExtraKind.POSTURE && policy.visible(it, active, byId) }.sortedBy { it.kind.ordinal }
+        return rows.filter { it.sessionId == active.id }.map { currentDose(it.detail.unpack()) }
+            .filter { it.kind != ExtraKind.POSTURE }.sortedBy { it.kind.ordinal }
     }
 
     private val byId = training.exercises.associateBy { it.id }
@@ -179,7 +178,9 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             val rows = store.dao.extras()
             val options = if (id.startsWith("home-")) home(rows)?.moves.orEmpty() else {
                 requireNotNull(active)
-                visible(active, rows, store.history()) + listOfNotNull(rest(active, rows, completing = true))
+                val policy = extras(store.inputs(), store.history(), rows, active.id)
+                policy.prescribed(active, rows).filter { policy.visible(it, active, byId) } +
+                    listOfNotNull(rest(active, rows, completing = true))
             }
             val block = options.single { it.id == id && it.state == ExtraState.OPEN }
             val result = block.copy(state = if (skip) ExtraState.SKIPPED else ExtraState.DONE)
@@ -197,7 +198,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         if (active != null) {
             val past = if (activeOnly && rows.any { it.sessionId == active.id && it.detail.unpack<Extra>().kind == ExtraKind.SPEED })
                 store.history() else closed
-            session.extras = visible(active, rows, past).wire()
+            val policy = extras(store.inputs(), past, rows, active.id)
+            val blocks = policy.prescribed(active, rows)
+            if (blocks.isNotEmpty()) session.preview.durationMinutes = active.preview.estimatedMinutes(blocks).toString()
+            session.extras = blocks.filter { policy.visible(it, active, byId) }.wire()
             val reserved = rest(active, rows, completing = true)
             val offer = reserved?.let { rest(active, rows) }
             session.restMove = reserved.wire()
