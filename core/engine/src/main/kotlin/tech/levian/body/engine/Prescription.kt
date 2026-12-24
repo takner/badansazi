@@ -59,6 +59,9 @@ internal fun clusterSeed(slot: PlannedSlot, index: Int, history: List<SessionSum
     return SetTarget(load, slot.exercise.repMin, null, Reason(ReasonCode.FROM_CLUSTER))
 }
 
+// No cluster history leaves calibration unchanged. A reduction below the grid stays unset.
+internal fun SetTarget?.allowsCarryOver(grams: Int) = this == null || loadGrams?.let { grams <= it } == true
+
 /** Downward rounding on the actual load grid, including irregular extras, without expanding that grid. */
 fun roundDown(gear: Equipment, grams: Long): Int? {
     if (!gear.available) return null
@@ -112,15 +115,16 @@ fun workTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, history: Lis
         val reason = if (reduced == null || reduced == lastLoad) ReasonCode.PAIN_RETURN_AT_MINIMUM else ReasonCode.PAIN_RETURN
         return SetTarget(pendingLoad ?: reduced, firstReps, pattern, Reason(reason))
     }
+    val seed = if (previous == null) clusterSeed(slot, setIndex, history, gear, mode, pain) else null
     if (previous == null && pain?.status != PainStatus.RETURNING) {
         val currentLoad = activeRecords.lastOrNull { record ->
             val grams = record.loadGrams ?: return@lastOrNull false
             record.isWorkingSetOf(slot) && (record.loadType != LoadType.BODYWEIGHT || mode == null || mode.matches(grams))
         }?.loadGrams
-        if (currentLoad != null && availableLoad(currentLoad))
+        if (currentLoad != null && seed.allowsCarryOver(currentLoad) && availableLoad(currentLoad))
             return SetTarget(pendingLoad ?: currentLoad, firstReps, pattern, Reason(ReasonCode.PREVIOUS_SET_THIS_SESSION))
     }
-    if (previous == null) clusterSeed(slot, setIndex, history, gear, mode, pain)?.let { return it }
+    if (seed != null) return seed
     return SetTarget(pendingLoad ?: lastLoad, previous?.reps?.get(clusterPart ?: 0) ?: firstReps, pattern,
         Reason(if (previous == null) ReasonCode.FIRST_LOG else ReasonCode.LAST_COMPARABLE_SET))
 }
