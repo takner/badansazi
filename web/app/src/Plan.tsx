@@ -5,7 +5,7 @@ import { clock, fa } from './input'
 import { Dock, Icon, Sheet, useApp } from './ui'
 import { Gate, Notices } from './Health'
 import { w } from './web'
-import { ago, Figure, Level, MuscleSheet, names } from './Muscles'
+import { ago, Figure, Level, MuscleSheet, names, partNames } from './Muscles'
 import { Picture } from './Picture'
 import './plan.css'
 
@@ -290,6 +290,38 @@ function Headline({ days }: { days: number | null }) {
     </h1>
   )
 }
+function RecentVisits({ day }: { day: DayPlan }) {
+  if (!day.trainedDays) return null
+  const format = new Intl.DateTimeFormat('sv-SE')
+  const now = new Date()
+  const dates = Array.from({ length: 7 }, (_, i) =>
+    format.format(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i)),
+  )
+  return (
+    <>
+      <div className="row visits">
+        <b className="grow">{day.focus === 'KNEE_AND_BACK' ? 'امروز زانو و کمر' : 'امروز بالاتنه'}</b>
+        <small>۷ روز اخیر</small>
+        <span
+          className="marks"
+          role="img"
+          aria-label={fa(day.trainedDays.length) + ' روز تمرین در ۷ روز اخیر'}
+        >
+          {dates.map((d) => (
+            <i key={d} className={day.trainedDays.includes(d) ? 'trained' : ''} />
+          ))}
+        </span>
+      </div>
+      {day.advice === 'SMALLER_DAY' && (
+        <small>{fa(day.daysInRow)} روز پشت سر هم تمرین کردی، امروز کوتاه‌تر است.</small>
+      )}
+      {day.advice === 'WEEK_FULL' && <small>به هدف این هفته رسیدی، امروز می‌توانی استراحت کنی.</small>}
+      {day.advice === 'REST_ADVISED' && (
+        <small>{fa(day.daysInRow)} روز پشت سر هم تمرین کردی، امروز استراحت هم خوب است.</small>
+      )}
+    </>
+  )
+}
 function Today({ day }: { day: DayPlan }) {
   const { state, go, send, busy } = useApp()
   const [tip, show] = useState(() => !localStorage.getItem('priorityTipSeen'))
@@ -344,6 +376,7 @@ function Today({ day }: { day: DayPlan }) {
           </button>
         </div>
         <Headline days={day.daysSinceSession} />
+        <RecentVisits day={day} />
         <Figure view="today" choose={choose} />
       </div>
       <NewEquipment />
@@ -449,7 +482,7 @@ function Today({ day }: { day: DayPlan }) {
                 >
                   <Level level={m.level} />
                   <span className="grow">{names[m.muscle]}</span>
-                  <small>{ago(m.daysSince)}</small>
+                  <small>{m.level === 0 ? 'خاموش' : ago(m.daysSince)}</small>
                   <Icon name="Next" />
                 </button>
               ))}
@@ -508,6 +541,7 @@ function Option({
         <span className="tick">{picked && <Icon name="Check" />}</span>
         <Picture id={id} />
         <span>{e.nameFa}</span>
+        {!!item.parts?.length && <small>بیشتر روی {partNames[item.parts[0]]}</small>}
         {helper && <small>عضلهٔ کمکی</small>}
         {lastLoadGrams !== null && (
           <small>

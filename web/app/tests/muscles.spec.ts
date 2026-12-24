@@ -138,3 +138,23 @@ test('priority buttons and chart use the same descending saffron steps in dark m
     await expect(page.locator('.level'+tone).first()).toHaveCSS('background-color', colours[level-1])
   }
 })
+
+test('flexible day shows training days, focus, muscle parts and the off switch', async ({page})=>{
+  await home(page)
+  await page.evaluate(()=>{
+    const state=window.snapshot!()
+    Object.assign(state.day!,{daysInRow:3,advice:'SMALLER_DAY',focus:'KNEE_AND_BACK',trainedDays:[new Intl.DateTimeFormat('sv-SE').format(new Date())]})
+    state.day!.muscles[0].suggestions[0].parts=['FRONT_DELT']
+    state.muscles[0].parts=[{part:'FRONT_DELT',halfSets14:9,daysSince:2,blocked:null}]
+    window.stage!(state)
+  })
+  await expect(page.locator('.marks i')).toHaveCount(7)
+  await expect(page.locator('.marks .trained')).toHaveCount(1)
+  await expect(page.locator('.visits')).toContainText('امروز زانو و کمر')
+  await expect(page.locator('.day-heading')).toContainText('۳ روز پشت سر هم')
+  await expect(page.locator('.pick').first()).toContainText('بیشتر روی سرشانهٔ جلو')
+  await page.locator('.group .row button').first().tap()
+  await expect(page.locator('.parts')).toContainText('۴٫۵ ست')
+  await page.locator('dialog .off').tap()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toMatchObject({type:'setMuscleLevel',level:0})
+})

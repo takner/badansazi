@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { BodyMuscle, MuscleStatus } from './core/contract'
+import type { BodyMuscle, MusclePart, MuscleStatus } from './core/contract'
 import { fa } from './input'
 import { reason } from './labels'
 import { Icon, Sheet, useApp } from './ui'
@@ -29,6 +29,32 @@ export const names: Record<BodyMuscle, string> = {
   HAMSTRINGS: 'پشت‌ران',
   GLUTES: 'باسن',
   CALVES: 'ساق',
+}
+export const partNames: Record<MusclePart, string> = {
+  ...names,
+  CHEST_MID: 'میانهٔ سینه',
+  CHEST_LOWER: 'پایین سینه',
+  REAR_DELT_HEAD: 'سرشانهٔ پشت',
+  ROTATOR_CUFF: 'گرداننده‌های شانه',
+  TRICEPS_LONG: 'سر دراز',
+  TRICEPS_LATERAL: 'سر بیرونی',
+  TRICEPS_MEDIAL: 'سر داخلی',
+  BICEPS_SHORT: 'سر کوتاه جلوبازو',
+  BRACHIALIS: 'عضلهٔ زیر جلوبازو',
+  LATS_UPPER: 'بالا و پهنای زیربغل',
+  LATS_LOWER: 'پایین زیربغل',
+  MID_BACK: 'میان دو کتف',
+  LOWER_TRAPS: 'کول پایینی',
+  FOREARM_FLEXORS: 'جلوی ساعد',
+  FOREARM_EXTENSORS: 'پشت ساعد',
+  BRACHIORADIALIS: 'بالای ساعد',
+  VASTUS_MEDIALIS: 'داخل زانو',
+  VASTUS_LATERALIS: 'بیرون ران',
+  RECTUS_FEMORIS: 'میانهٔ ران',
+  HAM_KNEE: 'پشت زانو',
+  HAM_HIP: 'بالای پشت‌ران',
+  GASTROCNEMIUS: 'دوقلو',
+  SOLEUS: 'نعلی',
 }
 const levels = [1, 2, 3, 4] as const
 export function ago(days: number | null) {
@@ -65,7 +91,13 @@ export function Figure({
       if (!item) continue
       const selected = day?.muscles.some((m) => m.muscle === item.muscle && m.picked.length)
       path.dataset.tone = String(
-        view === 'today' ? (selected ? 1 : 0) : view === 'recent' ? recency(item.daysSince) : item.level,
+        view === 'today'
+          ? selected
+            ? 1
+            : 0
+          : view === 'recent' && item.level
+            ? recency(item.daysSince)
+            : item.level,
       )
     }
   }, [view, muscles, day, trained])
@@ -109,19 +141,23 @@ export function MuscleSheet({
   const { muscle, daysSince, weekHalfSets, targetHalfSets, exerciseIds, blocked } = item
   return (
     <Sheet title={names[muscle]} close={close}>
-      <div className="stats grid cols2">
-        <div>
-          <small>آخرین تمرین</small>
-          <b>{ago(daysSince)}</b>
+      {item.level === 0 ? (
+        <aside>خاموش است. برای برگشت به برنامه، یک اولویت انتخاب کن.</aside>
+      ) : (
+        <div className="stats grid cols2">
+          <div>
+            <small>آخرین تمرین</small>
+            <b>{ago(daysSince)}</b>
+          </div>
+          <div>
+            <small>۷ روز گذشته</small>
+            <b>
+              {half(weekHalfSets)} از {half(targetHalfSets)} ست
+            </b>
+          </div>
         </div>
-        <div>
-          <small>۷ روز گذشته</small>
-          <b>
-            {half(weekHalfSets)} از {half(targetHalfSets)} ست
-          </b>
-        </div>
-      </div>
-      {!item.ready && (
+      )}
+      {item.level !== 0 && !item.ready && (
         <aside>
           {ago(daysSince)} تمرینش دادی. {fa(item.readyInDays)} روز دیگر آماده می‌شود.
         </aside>
@@ -145,7 +181,31 @@ export function MuscleSheet({
           </button>
         ))}
       </div>
-      {add && !blocked && exerciseIds.length > 0 && (
+      {item.parts && (
+        <button
+          className="off"
+          disabled={busy}
+          aria-pressed={item.level === 0}
+          onClick={() => send({ type: 'setMuscleLevel', muscle, level: 0 })}
+        >
+          خاموش
+        </button>
+      )}
+      {item.level !== 0 && !!item.parts?.length && (
+        <div className="parts">
+          <h3>در ۱۴ روز گذشته</h3>
+          {item.parts.map((p) => (
+            <div key={p.part} className="row">
+              <span className="grow">
+                {partNames[p.part]}
+                <small>{p.blocked ? reason(p.blocked, state) : ago(p.daysSince)}</small>
+              </span>
+              <b>{half(p.halfSets14)} ست</b>
+            </div>
+          ))}
+        </div>
+      )}
+      {item.level !== 0 && add && !blocked && exerciseIds.length > 0 && (
         <button className="primary" disabled={busy} onClick={add}>
           به تمرین امروز اضافه کن
         </button>
@@ -166,7 +226,7 @@ export function MuscleSheet({
               <span className="grow">{state.catalog[id].exercise.nameFa}</span>
               <Icon name="Next" />
             </button>
-            {pick && !state.day?.muscles.some((m) => m.picked.includes(id)) && (
+            {item.level !== 0 && pick && !state.day?.muscles.some((m) => m.picked.includes(id)) && (
               <button
                 className="soft"
                 disabled={busy}
@@ -236,9 +296,9 @@ export function Muscles() {
       <section className="muscle-list">
         {muscles.map((m) => (
           <button key={m.muscle} className="bare" onClick={() => choose(m.muscle)}>
-            {recent ? <i data-tone={recency(m.daysSince)} /> : <Level level={m.level} />}
+            {recent ? <i data-tone={m.level === 0 ? 0 : recency(m.daysSince)} /> : <Level level={m.level} />}
             <span className="grow">{names[m.muscle]}</span>
-            <small>{ago(m.daysSince)}</small>
+            <small>{m.level === 0 ? 'خاموش' : ago(m.daysSince)}</small>
             <Icon name="Next" />
           </button>
         ))}

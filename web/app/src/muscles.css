@@ -89,3 +89,11 @@ i[data-tone] { width: 14px; height: 14px; }
 [data-dark] [data-tone="3"]:not(path) { color: #fff; border-color: #cc9a63; }
 [data-dark] .figure path:is([data-tone="1"],[data-tone="2"]) { stroke: #49340e; }
 [data-dark] .figure path[data-tone="3"] { stroke: #dab184; }
+[data-tone="0"]:not(path) { background: var(--page); color: var(--muted); border: 1px dashed var(--stroke); }
+.off { background: transparent; color: var(--muted); }
+.parts { padding: 12px 14px; border-radius: var(--inset); background: var(--page); }
+.parts .row { margin-top: 8px; }
+.visits { font-size: var(--caption); margin-bottom: 10px; }
+.marks { display: flex; gap: 4px; }
+.marks i { border: 1px solid var(--stroke); width: 10px; height: 10px; border-radius: 50%; }
+.marks .trained { border-color: var(--accent); background: var(--gold); }
