@@ -118,6 +118,7 @@
     <string name="reason_short_session">نسخهٔ کوتاه برای زمان کمتر</string>
     <string name="reason_substituted">جایگزین «%1$s»</string>
     <string name="reason_previous_set_this_session">وزنهٔ ست قبلی همین جلسه</string>
+    <string name="reason_from_cluster">از ست خوشه‌ای قبلی، کمی سبک‌تر</string>
     <string name="reason_first_log">اولین ثبت — وزنه‌ای بردار که حدود ۳ تکرار دیگر جا داشته باشی.</string>
     <string name="reason_last_comparable_set">بر اساس آخرین ثبت قابل مقایسه در همین دستگاه</string>
     <string name="reason_warmup">ست گرم‌کردن پیشرونده برای آماده‌سازی مفصل و عضله</string>

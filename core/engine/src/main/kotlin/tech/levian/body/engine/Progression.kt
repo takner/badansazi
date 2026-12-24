@@ -76,7 +76,8 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             (mode == null || mode.matches(previous)) &&
             (lift.loadType != LoadType.BODYWEIGHT || previous >= 0 || roundDown(gear, -1) != null))
             return target(previous, min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
-        return target(null, min, ReasonCode.FIRST_LOG)
+        return clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload)
+            ?: target(null, min, ReasonCode.FIRST_LOG)
     }
     val latest = performances.firstOrNull { it.work.isNotEmpty() } ?: return calibration()
     val actual = latest.at(setIndex)?.loadGrams
