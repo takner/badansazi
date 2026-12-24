@@ -114,3 +114,14 @@ dialog [role=alert] { padding: 12px; border-radius: var(--inset); background: va
 .extras .picture { height: 54px; width: 58px; flex: none; }
 .drill .picture { height: clamp(160px, 34dvh, 320px); }
 .drill .row strong { font-size: 2.25rem; font-variant-numeric: tabular-nums; }
+
+.home-round, .posture { text-align: start; }
+.home-round { padding: 10px var(--gutter); background: var(--surface); border-radius: var(--radius); }
+.home-round .picture { width: 68px; height: 64px; }
+.posture { gap: 4px; font-size: var(--caption); }
+.posture .picture { flex: none; width: 52px; height: 54px; }
+.posture button { font-size: inherit; padding-inline: 6px; }
+.journal details { background: var(--surface); border-radius: var(--radius); padding: 8px var(--gutter); }
+.journal summary { padding-block: 12px; }
+.drill .picture:not(:has(img)) { height: 108px; }
+.drill .picture > svg { width: 48px; height: 48px; }

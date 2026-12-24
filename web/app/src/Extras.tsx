@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import type { Extra, ExtraKind } from './core/contract'
 import { clock, fa, kg } from './input'
 import { Picture } from './Picture'
-import { Dock, Header, Toggle, useApp } from './ui'
+import { Dock, Header, Icon, Toggle, useApp } from './ui'
 
-const titles = { BALANCE: 'تعادل', SPEED: 'سرعت', STRETCH: 'کشش' }
+const titles = { BALANCE: 'تعادل', SPEED: 'سرعت', STRETCH: 'کشش', HOME: 'تمرین خانه', POSTURE: 'گردن و شانه' }
 
 export function ExtraSettings() {
   const { state, send } = useApp()
@@ -12,12 +12,13 @@ export function ExtraSettings() {
   return (
     <section>
       <h3>کنار تمرین اصلی</h3>
-      {(Object.keys(titles) as ExtraKind[]).map((kind) => {
+      {(Object.keys(state.extrasEnabled) as ExtraKind[]).map((kind) => {
         const on = state.extrasEnabled[kind]
         return (
           <Toggle
             key={kind}
             title={titles[kind]}
+            desc={kind === 'POSTURE' ? 'برای گردن و شانه‌ای که پای کامپیوتر جلو می‌آید' : undefined}
             on={on}
             toggle={() => send({ type: 'setExtras', kind, on: !on })}
           />
@@ -50,7 +51,7 @@ export function ExtraList({ items }: { items: Extra[] }) {
   if (!items?.length) return null
   return (
     <section className="extras">
-      <h3>کنار تمرین اصلی</h3>
+      {items[0].kind !== 'HOME' && <h3>کنار تمرین اصلی</h3>}
       {items.map((item) => (
         <ExtraRow item={item} key={item.id} />
       ))}
@@ -95,11 +96,85 @@ function Countdown({ seconds, stamp }: { seconds: number; stamp: string }) {
   )
 }
 
-export function ExtraScreen({ item }: { item: Extra }) {
+export function HomeCard() {
+  const {
+    state: { home },
+    go,
+  } = useApp()
+  const next = home?.moves.find((m) => m.kind === 'HOME' && m.state === 'OPEN')
+  if (!home || !next) return null
+  return (
+    <button className="home-round row" onClick={() => go('homeRound')}>
+      <Picture id={next.moveId} />
+      <span className="grow">
+        تمرین خانه، {fa(home.minutes)} دقیقه
+        <small>روی زیرانداز در خانه</small>
+      </span>
+      <Icon name="Next" />
+    </button>
+  )
+}
+
+export function HomeRoundScreen() {
+  const { state, back } = useApp()
+  const moves = state.home?.moves ?? []
+  const index = moves.findIndex((m) => m.kind === 'HOME' && m.state === 'OPEN')
+  const next = moves[index]
+  if (!next)
+    return (
+      <>
+        <Header title={titles.HOME} />
+        <main className="empty">
+          <Icon name="Check" />
+          <h2>تمرین خانه تمام شد</h2>
+          <button className="soft" onClick={back}>
+            برگشت به امروز
+          </button>
+        </main>
+      </>
+    )
+  return <ExtraScreen item={next} key={next.id} sub={'حرکت ' + fa(index + 1) + ' از ' + fa(moves.length)} />
+}
+
+export function Posture({ item }: { item: Extra }) {
+  const { busy, send } = useApp()
+  const name = useMove(item)
+  return (
+    <div className="posture row">
+      <Picture id={item.moveId} />
+      <span className="grow">
+        {name}
+        <small>
+          {item.seconds ? fa(item.seconds) + ' ثانیه' : fa(item.reps ?? 0) + ' تکرار'}
+          {item.perSide && ' هر طرف'}
+        </small>
+      </span>
+      <button
+        className="soft"
+        disabled={busy}
+        onClick={() => send({ type: 'finishExtra', id: item.id, easy: false })}
+      >
+        انجام شد
+      </button>
+      <button
+        className="bare"
+        aria-label="امروز نه"
+        disabled={busy}
+        onClick={() => send({ type: 'skipExtra', id: item.id })}
+      >
+        <Icon name="Close" />
+      </button>
+    </div>
+  )
+}
+
+export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
   const { state, send, busy } = useApp()
   const name = useMove(item)
   const [easy, setEasy] = useState(false)
-  const stamp = state.active!.id + '-' + item.id
+  const atHome = item.kind === 'HOME'
+  const move = state.moves?.find((m) => m.id === item.moveId)
+  const stamp = (atHome ? 'home' : state.active!.id) + '-' + item.id
   async function complete(skip: boolean) {
     const result = await send(
       skip ? { type: 'skipExtra', id: item.id } : { type: 'finishExtra', id: item.id, easy },
@@ -108,7 +183,7 @@ export function ExtraScreen({ item }: { item: Extra }) {
   }
   return (
     <>
-      <Header title={titles[item.kind]} />
+      <Header title={titles[item.kind]} sub={sub} />
       <main className="drill">
         <section>
           <Picture id={item.moveId} motion />
@@ -119,6 +194,10 @@ export function ExtraScreen({ item }: { item: Extra }) {
             {item.perSide && ' برای هر طرف'}
             {item.loadGrams != null && ' · ' + kg(item.loadGrams) + ' کیلو'}
           </b>
+          {atHome && <p>نفس را حبس نکن. اگر درد داشتی، ادامه نده.</p>}
+          {move?.cuesFa?.map((c) => (
+            <small key={c}>{c}</small>
+          ))}
           {item.kind === 'BALANCE' && (
             <p>
               کنار یک تکیه‌گاه بایست.{' '}
@@ -129,7 +208,9 @@ export function ExtraScreen({ item }: { item: Extra }) {
           {item.kind === 'SPEED' && <p>با کنترل و سریع بالا ببر و آرام پایین بیاور.</p>}
           {item.seconds != null && <Countdown seconds={item.seconds} stamp={stamp} />}
         </section>
-        {item.kind === 'BALANCE' && <Toggle title="آسان بود" on={easy} toggle={() => setEasy(!easy)} />}
+        {(atHome || item.kind === 'BALANCE') && (
+          <Toggle title={atHome ? 'راحت بود' : 'آسان بود'} on={easy} toggle={() => setEasy(!easy)} />
+        )}
       </main>
       <Dock>
         <button className="primary" disabled={busy} onClick={() => complete(false)}>

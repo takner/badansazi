@@ -44,7 +44,7 @@ export async function pictures() {
       active.position.setIndex = 1
       active.target.loadGrams = 7500
       active.target.reps = 10
-      active.target.reason = { code: 'PREVIOUS_SET_THIS_SESSION', args: [] }
+      active.target.reason = { careful:null, code: 'PREVIOUS_SET_THIS_SESSION', args: [] }
     }
     return state
   }

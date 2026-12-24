@@ -1,3 +1,4 @@
+import { HomeRoundScreen } from './Extras'
 import { useBack } from './back'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -249,6 +250,9 @@ function Shell({
         return <Catalog />
       case 'muscles':
         return <Muscles />
+      case 'homeRound':
+        if (gate.type === 'Open' && !active && !sync.otherDeviceActive) return <HomeRoundScreen />
+        break
       case 'active':
         if (active && training) return <Session key={active.id + sessionBasis} a={active} />
         break

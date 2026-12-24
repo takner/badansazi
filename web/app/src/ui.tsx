@@ -30,6 +30,7 @@ export type Page =
   | 'equipment'
   | 'history'
   | 'active'
+  | 'homeRound'
   | 'catalog'
   | { exercise: string }
   | { summary: SessionSummary }

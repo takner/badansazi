@@ -93,6 +93,14 @@ export function recordText(r: SetRecord, state: CoreState, last = false) {
       )
 }
 export function reason(r: Reason, state: CoreState) {
+  if (r.careful)
+    return {
+      LOADED_BACK: 'این حرکت به کمر فشار می‌آورد.',
+      BAR_OVER_BODY: 'وزنه بالای سینه یا سر قرار می‌گیرد.',
+      KNEE_LOAD: 'این حرکت به زانو فشار می‌آورد.',
+      SHOULDER_STRETCH: 'شانه زیر بار کشیده می‌شود.',
+      SLIP_OR_SWING: 'ممکن است سُر بخوری یا تاب بخوری.',
+    }[r.careful]
   const base = label('reason_' + r.code)
   const days = r.args.find((a) => a.type === 'Days')?.count
   const steps = r.args.find((a) => a.type === 'Steps')?.count

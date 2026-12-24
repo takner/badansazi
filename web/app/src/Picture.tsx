@@ -30,7 +30,7 @@ export function Picture({ id, motion = false }: { id: string; motion?: boolean }
           onError={() => setFailed(src)}
         />
       ) : (
-        <Icon name="Dumbbell" />
+        <Icon name={stillMove ? 'Body' : 'Dumbbell'} />
       )}
     </span>
   )

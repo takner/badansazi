@@ -198,11 +198,16 @@ function TrainingMap({ item }: { item: SessionSummary }) {
 const duration = (x: SessionSummary) => fmt(s.history_card_duration, minutes(x.startedAt, x.endedAt))
 export function History() {
   const { state, go } = useApp()
+  const days = new Intl.DateTimeFormat('sv-SE')
+  const entries = [...state.history, ...(state.homeHistory ?? [])]
+  const day = (entry: (typeof entries)[number]) =>
+    'date' in entry ? entry.date : days.format(new Date(entry.startedAt))
+  entries.sort((a, b) => day(b).localeCompare(day(a)))
   return (
     <>
       <Header title={s.history_screen_title} />
       <main className="journal">
-        {!state.history.length && (
+        {!entries.length && (
           <section className="empty">
             <Icon name="History" />
             <h2>{s.history_empty_title}</h2>
@@ -212,26 +217,33 @@ export function History() {
             </button>
           </section>
         )}
-        {state.history.map((x) => (
-          <button className="history" key={x.id} onClick={() => go({ summary: x })}>
-            <TrainingMap item={x} />
-            <span className="grow">
-              <strong>{date(x.startedAt)}</strong>
-              <small>
-                {label('session_type_' + x.type)}
-                {x.variant === 'SHORT' && ' · کوتاه'}
-              </small>
-              <span>{fmt(s.history_card_stats, x.doneWorkSets, x.plannedWorkSets, x.workReps)}</span>
-              <small>
-                {duration(x)} · {label('history_status_' + x.status)}
-              </small>
-              {!!x.painEvents.length && (
-                <small className="pain">{fmt(s.history_card_pain_badge, x.painEvents.length)}</small>
-              )}
-            </span>
-            <Icon name="Next" />
-          </button>
-        ))}
+        {entries.map((x) =>
+          'moves' in x ? (
+            <details key={x.date}>
+              <summary>تمرین خانه · {date(x.date)}</summary>
+              <ExtraList items={x.moves} />
+            </details>
+          ) : (
+            <button className="history" key={x.id} onClick={() => go({ summary: x })}>
+              <TrainingMap item={x} />
+              <span className="grow">
+                <strong>{date(x.startedAt)}</strong>
+                <small>
+                  {label('session_type_' + x.type)}
+                  {x.variant === 'SHORT' && ' · کوتاه'}
+                </small>
+                <span>{fmt(s.history_card_stats, x.doneWorkSets, x.plannedWorkSets, x.workReps)}</span>
+                <small>
+                  {duration(x)} · {label('history_status_' + x.status)}
+                </small>
+                {!!x.painEvents.length && (
+                  <small className="pain">{fmt(s.history_card_pain_badge, x.painEvents.length)}</small>
+                )}
+              </span>
+              <Icon name="Next" />
+            </button>
+          ),
+        )}
       </main>
     </>
   )

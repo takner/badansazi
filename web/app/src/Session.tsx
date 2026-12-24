@@ -1,4 +1,4 @@
-import { ExtraScreen } from './Extras'
+import { ExtraScreen, Posture } from './Extras'
 import { useState, useEffect, useMemo } from 'react'
 import type {
   ActiveSession,
@@ -252,6 +252,7 @@ function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
         </strong>
       </div>
       <progress max={timer.totalSeconds} value={left} aria-label={s.timer_rest_label} />
+      {a.restMove?.kind === 'POSTURE' && a.restMove.state === 'OPEN' && <Posture item={a.restMove} />}
       <div className="row adjust-time">
         <button onClick={() => send({ type: 'adjust', seconds: -30 })}>{s.timer_minus_30}</button>
         <button onClick={() => send({ type: 'adjust', seconds: 30 })}>{s.timer_plus_30}</button>
@@ -570,7 +571,9 @@ export function Session({ a }: { a: ActiveSession }) {
   // Kotlin supplies the ordered, filtered blocks. Never interrupt a warm-up,
   // rest or pain decision. Only stretching follows the last work set.
   const extra = a.extras?.find(
-    (item) => item.state === 'OPEN' && (at ? item.kind !== 'STRETCH' : item.kind === 'STRETCH'),
+    (item) =>
+      item.state === 'OPEN' &&
+      (at ? item.kind === 'BALANCE' || item.kind === 'SPEED' : item.kind === 'STRETCH'),
   )
   if (extra && !at?.isWarmup && !left && !a.awaitingPainDecision && (!at || !work.length))
     return <ExtraScreen key={extra.id} item={extra} />

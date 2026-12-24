@@ -566,7 +566,7 @@ test('optional blocks resume a running clock, send explicit ease and skip indepe
   await start(page,'normal')
   await page.evaluate(()=>{
     const state=window.snapshot!()
-    state.moves=[{id:'single_leg_stand',kind:'BALANCE',nameFa:'ایستادن روی یک پا',muscles:[],tags:[]}]
+    state.moves=[{id:'single_leg_stand',careful:null,cuesFa:[],kind:'BALANCE',nameFa:'ایستادن روی یک پا',muscles:[],tags:[]}]
     const a = state.active!
     a.records=[]
     a.extras=[{id:'first',kind:'BALANCE',moveId:state.moves[0].id,sets:2,seconds:30,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:true},
@@ -606,4 +606,24 @@ test('the catalog omits flagged moves even when an old record still references o
   await button(page, w.catalog).click()
   await expect(page.locator('.catalog')).toContainText('حرکت دیگر')
   await expect(page.locator('.catalog')).not.toContainText('حرکت قدیمی')
+})
+
+test('a posture action during rest keeps the same deadline', async ({page})=>{
+  await start(page,'resting')
+  await page.evaluate(()=>{
+    const state=window.snapshot!()
+    state.moves=[{id:'neck',kind:'POSTURE',nameFa:'حرکت گردن',muscles:[],tags:[],cuesFa:[],careful:null}]
+    state.active!.restMove={id:'pause',kind:'POSTURE',moveId:'neck',sets:1,seconds:20,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:false}
+    window.stage!(state)
+    const done=structuredClone(state)
+    done.active!.restMove=null
+    window.scripted=[done]
+  })
+  await button(page,s.resume).tap()
+  const before=await page.evaluate(()=>window.snapshot!().timer)
+  await page.locator('.posture').getByRole('button',{name:'انجام شد'}).tap()
+  await expect(page.locator('.posture')).toHaveCount(0)
+  await expect(page.locator('footer').getByRole('timer')).toBeVisible()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'finishExtra',id:'pause',easy:false})
+  expect(await page.evaluate(()=>window.snapshot!().timer)).toEqual(before)
 })
