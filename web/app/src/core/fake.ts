@@ -120,7 +120,13 @@ export function createFake(scene: Scenario = 'home'): Core & { show(scene: Scena
         case 'reportPain': publish(snapshot('pain')); return { type: 'Substitutes', exercises: [] }
         case 'substitutes': return { type: 'Substitutes', exercises: [] }
         case 'loadStep': return { type: 'LoadStep', grams: null }
-        case 'confirmNewEquipment': publish({ ...state, equipment: [...state.equipment, ...c.items], newEquipment: [] }); break
+        case 'confirmNewEquipment': {
+          const items = [...state.equipment.map(item => c.existing?.find(e => e.id === item.id) ?? item), ...c.items]
+          const gym = state.onboarding.gym
+          publish({ ...state, equipment: items, newEquipment: [], onboarding: { ...state.onboarding,
+            gym: gym && { ...gym, items, dumbbellMode: c.dumbbellMode ?? gym.dumbbellMode } } })
+          break
+        }
         case 'resetMuscleLevels': publish({ ...state, muscles: snapshot(scene).muscles }); break
         case 'setMuscleLevel': publish({ ...state, muscles: state.muscles.map(m =>
           m.muscle === c.muscle ? { ...m, level: c.level } : m) }); break

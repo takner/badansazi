@@ -39,7 +39,8 @@ class MuscleDayTest {
         val records = slots.flatMap { slot ->
             List(slot.plannedSets) { index ->
                 SetRecord(day * 100L + slot.order * 10 + index, SetPosition(id, slot.order, false, index, null),
-                    slot.exercise.id, slot.equipmentId, slot.exercise.loadType, if (slot.exercise.equipmentType == "assisted_pullup_machine") -20000 else 5000, listOf(12), SetRating.OK, 2,
+                    slot.exercise.id, slot.equipmentId, slot.exercise.loadType,
+                    if (slot.exercise.equipmentType == ASSISTED_STATION) -20000 else 5000, listOf(12), SetRating.OK, 2,
                     SetStatus.DONE, at)
             }
         }
@@ -74,7 +75,8 @@ class MuscleDayTest {
     @Test fun assistanceOnlyDecreasesAfterTwoDistinctSuccessfulDays() {
         val gear = fullGym.single { it.type == ASSISTED_STATION }
         for (ex in catalog.values.filter { it.equipmentType == ASSISTED_STATION }.also { assertEquals(2, it.size) }) {
-            val slot = engine().select(full, listOf(DayPick(ex.muscle!!, listOf(ex.id))))!!.slots.single()
+            val picks = listOf(DayPick(requireNotNull(ex.muscle), listOf(ex.id)))
+            val slot = engine().select(full, picks)!!.slots.single()
             fun attempt(day: Int, load: Int = -20000, rating: SetRating = SetRating.OK): SessionSummary {
                 val done = session(day, listOf(slot))
                 return done.copy(plannedSlots = listOf(slot), records = done.records.map { it.copy(loadGrams = load, rating = rating) })
@@ -89,6 +91,10 @@ class MuscleDayTest {
             assertEquals(0, target(listOf(attempt(0, -5000), attempt(2, -5000))))
             assertEquals(0, target(listOf(attempt(0, 0), attempt(2, 0))))
             assertEquals(-20000, target(day = 2))
+            val midnightUtc = Instant.parse("2026-01-06T00:10:00Z")
+            val localRepeat = listOf(attempt(0), attempt(2).copy(endedAt = midnightUtc.minusSeconds(1200)))
+            assertEquals(-20000, progressionTarget(slot, 0, null, localRepeat, gear, midnightUtc, true, zone = zone)?.loadGrams)
+            assertEquals(-15000, progressionTarget(slot, 0, null, localRepeat, gear, midnightUtc, true, zone = ZoneId.of("UTC"))?.loadGrams)
             assertEquals(-20000, target(listOf(attempt(2), attempt(2).copy(id = 99))))
             assertEquals(-20000, target(active = attempt(4).records.take(1)))
             assertEquals(-25000, target(listOf(attempt(2, rating = SetRating.HARD))))
@@ -115,8 +121,8 @@ class MuscleDayTest {
             assertEquals(0, best(0, mixed))
             assertNull(best(0, history))
             assertEquals(-15000, best(-10000, mixed))
-            assertEquals(-20000, engine(history = history, at = time(4)).select(full,
-                listOf(DayPick(ex.muscle!!, listOf(ex.id))))!!.muscles.single().suggestions.single { it.exerciseId == ex.id }.lastLoadGrams)
+            assertEquals(-20000, engine(history = history, at = time(4)).select(full, picks)!!
+                .muscles.single().suggestions.single { it.exerciseId == ex.id }.lastLoadGrams)
         }
     }
 

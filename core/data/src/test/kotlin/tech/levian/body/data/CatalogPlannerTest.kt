@@ -59,6 +59,23 @@ class CatalogPlannerTest {
     private fun HealthAnswers.condition(tag: HealthTag, answer: HealthAnswer) =
         copy(conditions = conditions + (tag to answer))
 
+    @Test fun machineMovementsRetainTheirMinimumLimits() {
+        fun tagged(tag: BioTag, vararg ids: String) {
+            for (id in ids) assertTrue(id, tag in data.exercises.single { it.id == id }.tags)
+        }
+        tagged(BioTag.AXIAL, "seated_barbell_shoulder_press", "v_squat")
+        tagged(BioTag.HIGH_BRACING, "incline_barbell_press", "seated_barbell_shoulder_press", "v_squat",
+            "machine_hip_thrust", "decline_bench_crunch")
+        tagged(BioTag.OVERHEAD, "plate_loaded_lat_pulldown", "assisted_pull_up",
+            "seated_barbell_shoulder_press", "plate_loaded_shoulder_press")
+        tagged(BioTag.GRIP, "chest_supported_t_bar_row", "assisted_pull_up", "machine_preacher_curl",
+            "ez_bar_preacher_curl", "ez_bar_curl", "ez_bar_skull_crusher", "ez_bar_reverse_curl")
+        tagged(BioTag.SHOULDER_EXTENSION, "assisted_dip")
+        tagged(BioTag.DEEP_KNEE, "v_squat")
+        tagged(BioTag.HIP_HINGE, "machine_hip_thrust", "machine_hip_abduction")
+        tagged(BioTag.SPINAL_FLEXION, "decline_bench_crunch")
+    }
+
     @Test fun restoredSlotsUseCurrentTagsAndCurrentHealthEvenForAnOldCluster() {
         val plan = planner.preview(SessionType.UPPER_A, SessionVariant.SHORT, base)!!
         val slot = plan.slots.first()
@@ -417,6 +434,7 @@ class CatalogPlannerTest {
     private fun checkPlans(engine: Planner, inputs: PlanInputs, forbidden: Set<BioTag> = emptySet(),
         missing: Set<String> = emptySet(), bannedIds: Set<String> = emptySet(), closed: Boolean = false, clustersAllowed: Boolean = true) {
         fun check(exercise: Exercise) {
+            assertFalse(exercise.id, exercise.dayOnly)
             assertTrue(exercise.id, exercise.tags.intersect(forbidden + BioTag.FLOOR_CONTACT).isEmpty())
             assertTrue(exercise.id, exercise.requiredEquipmentTypes.intersect(missing).isEmpty())
             assertFalse(exercise.id, exercise.id in bannedIds)
