@@ -111,8 +111,8 @@ Do not add server or Traefik configuration.
 | W4 | Review, phone-size browser test, install on the server | WEB.md | W1, W2, W3 | done |
 | W5 | Web goals, food, week and reminders | WEB.md | W4 | todo |
 | W6 | AI access to the data, read only first | WEB.md | W5 | todo |
-| M1 | Muscles, priorities, day plan, 22 exercises, schema 7, server and browser core | MUSCLES.md | W4 | doing |
-| M2 | Pictures: new figure, 34 more animations, posters, base picture of all muscles | MUSCLES.md | W4 | doing |
+| M1 | Muscles, priorities, day plan, 41 exercises, 17 equipment types, schema 7, server and browser core | MUSCLES.md | W4 | doing |
+| M2 | Pictures: new figure, 53 more animations, posters, base picture of all muscles | MUSCLES.md | W4 | doing |
 | M3 | New design and screens for the web app | MUSCLES.md | W4 | doing |
 | M4 | Join, fresh review, phone-size test, update the live site | MUSCLES.md | M1, M2, M3 | todo |
 
