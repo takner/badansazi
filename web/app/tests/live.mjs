@@ -1062,3 +1062,38 @@ test('blocked deletion waits for the other connection and explains what to close
   await button(p,w.login).waitFor()
   assert.equal(await p.evaluate(async()=>(await indexedDB.databases()).some(d=>d.name==='training')),false)
 })
+
+test('balance countdown survives offline reload and stretches follow the last rest', async t => {
+  const host = await site(t), p = await host.device()
+  await host.login(p)
+  await onboard(p)
+  await chooseOnly(p,'LATS','assisted_pull_up')
+  await p.locator('.start').tap()
+  await p.locator('footer button').first().waitFor()
+  while (await button(p,s.session_warmup_done).count() || await button(p,s.timer_skip).count()) {
+    if (await button(p,s.timer_skip).count()) await tap(p,s.timer_skip)
+    else await step(p)
+  }
+  await tap(p,'شروع زمان')
+  await expect(button(p,'از اول')).toBeDisabled()
+  await synced(p,host)
+  await p.context().setOffline(true)
+  await p.reload()
+  await tap(p,s.resume)
+  await expect(button(p,'از اول')).toBeDisabled()
+  await tap(p,'انجام شد')
+  await expect(button(p,s.rating_ok)).toBeVisible()
+  for (let i=0; i<3; i++) {
+    await step(p)
+    await tap(p,s.timer_skip)
+  }
+  await expect(p.locator('.drill')).toBeVisible()
+  await expect(p.getByText('کشش',{exact:true})).toBeVisible()
+  await tap(p,'امروز نه')
+  await tap(p,s.session_finish_and_summary)
+  await expect(p.locator('.extras')).toContainText('انجام شد')
+  await expect(p.locator('.extras')).toContainText('رد شد')
+  await online(p)
+  await synced(p,host)
+  assert.equal(allSets(host).filter(r=>r.row.rating==='OK').length,3)
+})
