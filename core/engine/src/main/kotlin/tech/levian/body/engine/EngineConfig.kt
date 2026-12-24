@@ -33,7 +33,9 @@ object EngineConfig {
     const val kneeExercises = 2
     const val upperVisits = 3
     const val minUpperVisits = 2
-    const val fullLegSlots = 4
+    const val rotationDays = 8
+    val secondsPerRep = 3..5
+    val stationChangeSeconds = 30..60
     const val weekSets = 110
     const val fillSets = 14
     const val extraSeconds = 30
@@ -71,8 +73,9 @@ object EngineConfig {
     const val recoverySets = 2
     const val recoveryDays = 2
     const val quickRecoveryDays = 1
-    const val dayMuscles = 7
-    const val maxDayExercises = 8
+    const val dayMuscles = 8
+    const val maxDayExercises = 10
+    const val maxDaySets = 30
     const val suggestions = 3
     const val minDirectOptions = 2
     const val maxPicksPerMuscle = 2

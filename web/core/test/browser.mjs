@@ -559,7 +559,7 @@ test('priorities are sparse, durable, synced and reset. Manual picks drive both 
   assert.equal(c.getState().day, null)
   await onboard(c)
   const defaults = c.getState().muscles
-  assert.equal(c.getState().day.preview.slots.length, 7)
+  assert.equal(c.getState().day.preview.slots.length, 8)
   assert.equal(c.getState().day.preview.type, 'MUSCLE_DAY')
   assert.equal(Object.keys(c.getState().catalog).length, 98)
   const level = level => c.dispatch({ type: 'setMuscleLevel', muscle: 'LATS', level })
@@ -582,10 +582,19 @@ test('priorities are sparse, durable, synced and reset. Manual picks drive both 
   assert.deepEqual(await priorities(), [])
   await c.dispatch(planDay(null, 'SHORT'))
   assert.equal(c.getState().day.preview.slots.length, 3)
-  const choices = defaults.slice(0, 8).map(s => pick(s.muscle, s.exerciseIds[0]))
+  const minutes = () => c.getState().day.preview.durationMinutes.split('..').map(Number)
+  const short = minutes()
+  assert.ok(short[0] > 0 && short[1] > short[0])
+  const choices = defaults.slice(0, 10).map(s => pick(s.muscle, s.exerciseIds[0]))
   await c.dispatch(planDay(choices))
-  assert.equal(c.getState().day.preview.slots.reduce((n, s) => n + s.plannedSets, 0), 24)
-  for (const invalid of [[...choices, pick('LATS','lat_pulldown')], [choices[0], choices[0]],
+  assert.equal(c.getState().day.preview.slots.reduce((n, s) => n + s.plannedSets, 0), 30)
+  const duration = minutes()
+  assert.ok(duration[0] > short[0] && duration[1] > short[1])
+  await c.dispatch({ type:'setExtras', kind:'STRETCH', on:false })
+  assert.ok(minutes()[0] < duration[0])
+  await c.dispatch({ type:'setExtras', kind:'STRETCH', on:true })
+  assert.deepEqual(minutes(), duration)
+  for (const invalid of [[...choices, pick('LOWER_BACK','back_extension_45')], [choices[0], choices[0]],
     [pick('LATS','lat_pulldown','lat_pulldown')], [pick('CHEST','lat_pulldown')],
     [pick('CHEST','pec_deck_fly','machine_chest_press')], [pick('LATS','one_arm_dumbbell_row','lat_pulldown','pull_up')]]) {
     assert.equal((await c.dispatch(planDay(invalid))).cause, 'INVALID_INPUT')
