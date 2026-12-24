@@ -312,6 +312,14 @@ function Entry({
   const [load, setLoad] = useState(shown(state, e, target.loadGrams)),
     [raw, setRaw] = useState(fa(target.reps))
   const [dismissed, dismiss] = useState(false)
+  useEffect(() => {
+    function reveal() {
+      const field = document.activeElement
+      if (field?.matches('.entry input')) field.scrollIntoView({ block: 'nearest' })
+    }
+    window.addEventListener('resize', reveal)
+    return () => window.removeEventListener('resize', reveal)
+  }, [])
   const reps = count(raw),
     locked = a.pendingClusterReps.length > 0
   const prior = useMemo(() => {

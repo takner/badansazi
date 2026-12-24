@@ -1,3 +1,4 @@
+import { useBack } from './back'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Command, Core, Result } from './core/contract'
@@ -56,12 +57,15 @@ function Shell({
   const { sync, active, gate, preview } = state
   const go = (next: Page) => {
     notify('')
-    setStack((prev) => [...prev, next])
+    setStack((prev) =>
+      next === 'active' || (typeof next === 'object' && 'summary' in next && prev.at(-1) !== 'history')
+        ? ['root', next] : [...prev, next])
   }
   const back = () => {
     notify('')
     setStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))
   }
+  useBack('page', stack.length > 1, back)
   const home = () => {
     notify('')
     setStack(['root'])
