@@ -17,7 +17,12 @@ def tile(page, frame, x, y, width, height, dark):
 
 def export(items, media, directory):
     directory.mkdir(exist_ok=True, parents=True)
-    export_new_three(items, media, directory)
+    export_exercises(items, media, directory, 'new3', (
+        'high_to_low_cable_fly', 'cable_external_rotation', 'incline_bench_y_raise'
+    ))
+    export_exercises(items, media, directory, 'new4', (
+        'horizontal_cable_triceps_extension', 'supported_dumbbell_calf_raise'
+    ))
     approved = json.loads(Path(__file__).with_name('approved-motion.json').read_text())
     new = [item for item in items if item[0]['id'] not in approved]
     label = ImageFont.load_default(size=18)
@@ -51,9 +56,15 @@ def export(items, media, directory):
 
 def export_moves(moves, folder, directory):
     directory.mkdir(exist_ok=True, parents=True)
+    home = [spec for spec in moves if spec['kind'] in ('HOME', 'POSTURE')]
+    export_stills(home, folder, directory, 'home')
+    export_stills([spec for spec in moves if spec not in home], folder, directory, 'moves')
+
+
+def export_stills(moves, folder, directory, name):
     label = ImageFont.load_default(size=16)
     for dark, theme in enumerate(('light', 'dark')):
-        page = Image.new('RGB', (4 * 334, 5 * 260), CARDS[dark])
+        page = Image.new('RGB', (4 * 334, ((len(moves) + 3) // 4) * 260), CARDS[dark])
         draw = ImageDraw.Draw(page)
         for i, spec in enumerate(moves):
             x, y = i % 4 * 334, i // 4 * 260
@@ -62,16 +73,15 @@ def export_moves(moves, folder, directory):
                 tile(page, frame, x + 228, y + 124, 96, 96, dark)
             draw.rectangle((x, y + 228, x + 333, y + 259), fill=('#e4e9ef', '#272f39')[dark])
             draw.text((x + 12, y + 233), spec['id'], fill=CARDS[1 - dark], font=label)
-        page.save(directory / f'moves-{theme}.png')
+        page.save(directory / f'{name}-{theme}.png')
 
 
-def export_new_three(items, media, directory):
-    ids = ('high_to_low_cable_fly', 'cable_external_rotation', 'incline_bench_y_raise')
+def export_exercises(items, media, directory, name, ids):
     poses = {spec['id']: (samples, peak) for spec, samples, peak in items}
     if not poses.keys() >= set(ids):
         return
     for dark, theme in enumerate(('light', 'dark')):
-        page = Image.new('RGB', (1080, 936), CARDS[dark])
+        page = Image.new('RGB', (1080, len(ids) * 312), CARDS[dark])
         draw = ImageDraw.Draw(page)
         for i, key in enumerate(ids):
             samples, peak = poses[key]
@@ -82,4 +92,4 @@ def export_new_three(items, media, directory):
                 tile(page, poster, 968, y + 88, 104, 104, dark)
             draw.rectangle((0, y + 280, 1079, y + 311), fill=('#e4e9ef', '#272f39')[dark])
             draw.text((14, y + 285), key, fill=CARDS[1 - dark], font=ImageFont.load_default(size=18))
-        page.save(directory / f'new3-{theme}.png')
+        page.save(directory / f'{name}-{theme}.png')

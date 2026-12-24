@@ -197,6 +197,17 @@ def source_record(spec, path, move=False):
     }
 
 
+def carry_review(record, previous):
+    # An approval covers exactly the bytes seen by the reviewer.
+    if not all(previous.get(key) == record.get(key) for key in ('sha256', 'posterSha256')):
+        return
+    for field in ('reviewedAt', 'releaseReady', 'reviewNote', 'reviewer'):
+        if field in previous:
+            record[field] = previous[field]
+    if record['releaseReady']:
+        assert record['reviewedAt'] and record.get('reviewer'), record['file']
+
+
 def check_figure(targets):
     body = ASSETS / 'body'
     svg = (body / 'figure.svg').read_bytes()
@@ -212,9 +223,9 @@ def held_moves(args, catalog):
     folder = MEDIA / 'moves'
     manifest = folder / 'manifest.json'
     moves = json.loads(subprocess.check_output(['node', str(ROOT / 'check-moves.js')]))
-    assert len({s['id'] for s in moves}) == len(moves) == 19
+    assert len({s['id'] for s in moves}) == len(moves) == 35
     if 'moves' in catalog:
-        entries = {e['id']: e for e in catalog['moves']}
+        entries = {e['id']: e for e in catalog['moves'] if not e.get('careful')}
         assert entries.keys() == {s['id'] for s in moves}
         for spec in moves:
             entry = entries[spec['id']]
@@ -245,10 +256,7 @@ def held_moves(args, catalog):
                        if r - g > 23 and g - b > 40 and a > 120)
             assert warm >= (4 if spec['targets'] else 1), (key, warm)
         record = source_record(spec, path, move=True)
-        if old.get(key, {}).get('sha256') == record['sha256']:
-            for field in ('reviewedAt', 'releaseReady', 'reviewNote', 'reviewer'):
-                if field in old[key]:
-                    record[field] = old[key][field]
+        carry_review(record, old.get(key, {}))
         records.append(record)
     if args.check:
         assert json.loads(manifest.read_text()) == records
@@ -270,7 +278,7 @@ def main():
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--refresh', action='store_true', help='rebuild reviews from existing encodes')
     parser.add_argument('--sheets', type=Path, help='also export review contact sheets')
-    parser.add_argument('--moves', action='store_true', help='only process stretch and balance stills')
+    parser.add_argument('--moves', action='store_true', help='only process move stills')
     parser.add_argument('--catalog', type=Path, default=ASSETS / 'catalog.json')
     args = parser.parse_args()
     catalog_data = json.loads(args.catalog.read_text())
@@ -343,11 +351,7 @@ def main():
         samples, peak = decode(path, spec)
         review_image(REVIEW / (key + '.png'), sheet(samples), args.check)
         record = source_record(spec, path)
-        old = previous.get(key, {})
-        if all(old.get(k) == record[k] for k in ('sha256', 'posterSha256')):
-            for field in ('reviewedAt', 'releaseReady', 'reviewNote', 'reviewer'):
-                if field in old:
-                    record[field] = old[field]
+        carry_review(record, previous.get(key, {}))
         return (spec, samples, peak), record
 
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
