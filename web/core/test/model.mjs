@@ -1,0 +1,174 @@
+import '../build/node_modules/fake-indexeddb/auto/index.mjs'
+import {createCore,indexedDBPort} from '../build/dist/core.mjs'
+import {onboard,entry,now,zone} from './training.mjs'
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
+
+const backup=readFileSync('../../core/data/src/test/resources/fixtures/v6.bsbak')
+const key=c=>JSON.stringify([c.table,c.key])
+const ordered=rows=>rows.toSorted((a,b)=>key(a).localeCompare(key(b)))
+const first=Number(process.env.MODEL_FIRST??1)
+const count=Number(process.env.MODEL_COUNT??60)
+
+function replica() {
+  const log=[], seen=new Set(), heads=new Map()
+  return {
+    rows:()=>[...heads.values()],
+    post({cursor,deviceId,transactions}) {
+      const rebase=transactions.length>0 && cursor!==log.length
+      if(!rebase) for(const tx of transactions) {
+        if(seen.has(tx.id)) continue
+        seen.add(tx.id)
+        for(const change of tx.changes) {
+          log.push({...change,seq:log.length+1,deviceId,receipt:tx.id})
+          if(change.row) heads.set(key(change),change)
+          else heads.delete(key(change))
+        }
+      }
+      return {applied:rebase?[]:transactions.map(tx=>tx.id),changes:log.slice(cursor),cursor:log.length,rebase,more:false}
+    }
+  }
+}
+
+// The long run also drives the production sync transaction and its Room views.
+async function backend() {
+  if(!process.env.MODEL_SQL) return replica()
+  const {DatabaseSync}=await import('node:sqlite')
+  const {migrate,atomic}=await import('../../server/dist/database.js')
+  const {sync}=await import('../../server/dist/sync.js')
+  const db=new DatabaseSync(':memory:')
+  migrate(db)
+  return {post:q=>atomic(db,()=>sync(db,q,q.deviceId)),close:()=>db.close(),
+    rows:()=>db.prepare('SELECT "table",key,row FROM current_rows').all().map(r=>({...r,row:JSON.parse(r.row)}))}
+}
+
+async function scenario(seed) {
+  let x=seed, tick=0
+  const random=n=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return Math.floor(x*n/4294967296)}
+  const server=await backend()
+  const devices=[0,1,2].map(i=>({i,online:true,loss:false}))
+  const clock=()=>new Date(Date.parse(now())+tick*60000).toISOString()
+  const send=(d,type,data={})=>d.core.dispatch({type,...data})
+  const active=d=>d.core.getState().active
+  const expected=new Map(), pains=new Set(), extras=new Set()
+  const trace=[]
+  async function open(d) {
+    await d.core?.close()
+    d.port=await indexedDBPort('model-'+seed+'-'+d.i)
+    d.core=await createCore({port:d.port,deviceNumber:seed%2?12:12+d.i,autoSync:false,zone,now:clock,
+      transport:async req=>{
+        if(!d.online) throw Error('offline')
+        const data=server.post(req)
+        if(d.loss && req.transactions.length){d.loss=false;throw Error('lost')}
+        return {status:200,data}
+      }})
+  }
+  async function flush(d) {
+    const result=await send(d,'sync')
+    if(d.online && !d.loss && result.type!=='Ok' && d.core.getState().sync.status!=='OFFLINE')
+      assert.fail(JSON.stringify(result))
+  }
+  async function act(d,cmd) {
+    const s=d.core.getState(), a=s.active
+    trace.push(d.i+cmd)
+    const run=(type,data)=>send(d,type,data)
+    if(cmd==='start') return run('start',{variant:'SHORT',confirmedSameDay:true,picks:null})
+    if(cmd==='home'||cmd==='extra') {
+      const e=(cmd==='home'?s.home?.moves:a?.extras)?.find(e=>e.state==='OPEN')
+      if(e && (await run('finishExtra',{id:e.id,easy:false})).type==='Ok')
+        extras.add(e.id)
+      return
+    }
+    if(cmd==='clear') {
+      const f=s.day?.preview.painFollowUps[0]
+      if(f) await run('answerStillInPain',{exerciseId:f.exerciseId,yes:false})
+      return
+    }
+    if(cmd==='take') return run('takeOver')
+    if(!a) return
+    if(cmd==='finish') return run('finish')
+    if(cmd==='undo' && a.undoPosition) {
+      const prior=a.records
+      if((await run('undo',{at:a.undoPosition})).type==='Saved')
+        for(const r of prior) if(!active(d).records.some(n=>n.id===r.id)) expected.delete(r.loggedAt)
+    }
+    if(cmd==='edit') {
+      const r=a.records.find(r=>r.status==='DONE' && !r.position.isWarmup)
+      if(r) await run('editSet',{setId:r.id,reps:[9],rating:'OK',loadGrams:r.loadGrams})
+    }
+    const at=a.position
+    if(!at) return
+    if(cmd==='log') {
+      await run('skip')
+      if((await d.core.dispatch(entry(d.core))).type==='Saved') expected.set(clock(),a.currentSlot.exercise.id)
+    }
+    if(cmd==='skip') await run('skipSlot',{at})
+    if(cmd==='swap') {
+      const choices=await run('substitutes',{sessionType:'MUSCLE_DAY',slotOrder:at.slotOrder,swaps:{}})
+      if(choices.exercises?.length) await run('swap',{at,exerciseId:choices.exercises[0].id})
+    }
+    if(cmd==='pain' && !a.awaitingPainDecision) {
+      await run('reportPain',{at,area:'SHOULDER',noteFa:null})
+      if(active(d)?.painEvents.some(p=>Date.parse(p.createdAt)===Date.parse(clock()))) pains.add(clock())
+    }
+  }
+  try {
+    for(const d of devices) await open(d)
+    const [a,b,c]=devices
+    await onboard(a.core); await flush(a); await flush(b); await flush(c)
+    // A restore intentionally removes only the snapshot known to its author.
+    if(seed%4===0){
+      await act(a,'start');await flush(a);await flush(b);await act(b,'take')
+      await act(a,'log')
+      await send(b,'inspect',{file:backup,password:'synthetic-fixture'})
+      assert.equal((await send(b,'restore',{confirmed:true,exportDownloaded:true})).type,'Restored')
+      await flush(b);await open(a);await flush(a)
+    } else {
+      for(const d of devices) await act(d,'start')
+      for(const d of devices){tick++;await act(d,'log')}
+      if(seed%3===0) for(const d of devices) await act(d,'finish')
+    }
+    const actions=['log','log','log','edit','undo','swap','pain','clear','extra','home','finish','skip','start','take']
+    for(let i=0;i<42;i++) {
+      tick++
+      const d=devices[random(3)]
+      if(random(6)===0) d.online=!d.online
+      if(random(9)===0) d.loss=true
+      if(random(3)===0) await flush(d)
+      if(i===20 || random(17)===0) await open(d)
+      const state=d.core.getState()
+      const cmd=state.sync.otherDeviceActive && random(2)?'take':
+        !state.active && random(2)?'start':actions[random(actions.length)]
+      await act(d,cmd)
+    }
+    for(let round=0;round<3;round++) for(const d of devices){
+      d.online=true;d.loss=false;await flush(d)
+    }
+    const rows=ordered(server.rows())
+    const table=name=>rows.filter(r=>r.table===name).map(r=>r.row)
+    const cursor=table('ActiveCursor')[0]
+    assert.deepEqual(table('Workout').filter(w=>w.status==='ACTIVE').map(w=>w.id),cursor?[cursor.sessionId]:[])
+    const logs=table('SetLog').filter(r=>r.status==='DONE')
+    assert.deepEqual(logs.map(r=>new Date(r.loggedAt).toISOString()).sort(),[...expected.keys()].sort())
+    assert.deepEqual(table('PainRow').map(r=>new Date(r.createdAt).toISOString()).sort(),[...pains].sort())
+    const done=table('ExtraRow').filter(r=>JSON.parse(r.detail).state==='DONE')
+    for(const id of extras) assert.ok(done.some(r=>r.slot===id),id)
+    for(const d of devices){
+      const saved=await d.port.load()
+      assert.equal(saved.outbox.length,0)
+      assert.deepEqual(ordered(saved.rows),rows)
+      assert.deepEqual(active(d),active(a))
+      assert.deepEqual(d.core.getState().history,a.core.getState().history)
+    }
+  } catch(e) {
+    console.error('model seed',seed,trace.join(' '))
+    throw e
+  } finally {
+    for(const d of devices) await d.core?.close()
+    server.close?.()
+  }
+}
+test('three replicas converge without losing owner events',async()=>{
+  for(let seed=first;seed<first+count;seed++) await scenario(seed)
+})

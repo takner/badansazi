@@ -128,3 +128,11 @@ test('an interrupted import stays invisible to sync and export until final commi
   assert.deepEqual((await send(last,1)).data.applied,[first.id,last.id])
   assert.equal((await sync(b,batch())).data.cursor,2)
 })
+
+test('guarded sync rejects a live cursor without an active visit', async t => {
+  const {login,sync,db}=await fixture(t)
+  const cursor={table:'ActiveCursor',key:'1',row:{id:1,sessionId:15,awaitingPain:0}}
+  const result=await sync(await login(),{...batch([tx(cursor)]),guarded:true})
+  assert.equal(result.status,400)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM ActiveCursor').get().n,0)
+})
