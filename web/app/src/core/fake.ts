@@ -72,7 +72,7 @@ export function snapshot(scene: Scenario): CoreState {
     return { muscle, level, daysSince, weekHalfSets, targetHalfSets, ready: index !== 7, readyInDays: index === 7 ? 1 : 0,
       exerciseIds: open ? exerciseIds : [], blocked: open ? null : { code: 'NO_ALLOWED_SUBSTITUTE', args: [] } }
   })
-  const selected = muscles.slice(0, 7).map(({ muscle, level, daysSince, exerciseIds }) => ({
+  const selected = muscles.slice(0, open ? 7 : 0).map(({ muscle, level, daysSince, exerciseIds }) => ({
     muscle, level, daysSince, picked: exerciseIds.slice(0, 1),
     suggestions: exerciseIds.map((exerciseId, i) => ({ exerciseId, helper: false, lastLoadGrams: i || !daysSince ? null : 7500 })),
   }))
