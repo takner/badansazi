@@ -231,7 +231,7 @@ test('HTTPS onboarding and full workout, Android rows, offline shell and privacy
     await expect(p.getByText(value, {exact:true}).first()).toBeVisible()
   }
   await shot(p,'summary')
-  await p.getByText(s.summary_details_title).scrollIntoViewIfNeeded()
+  await p.getByText(s.summary_details_title).evaluate(el => el.scrollIntoView({ block: 'start' }))
   await shot(p,'summary-details')
   const { rows } = await synced(p,host)
   compareAndroid(rows)

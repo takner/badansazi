@@ -418,6 +418,9 @@ class RealRoomEndToEndTest {
         }
         compose.setContent { AppRoot(gym, nowProvider = fixedClock::instant, zoneId = fixedClock.zone) }
         val today = fixedInstant.atZone(fixedClock.zone).toLocalDate()
+        // Week and preview arrive independently. The missed-day card above
+        // the week strip moves its tap target when the preview arrives last.
+        waitForTag("missed_day_move_button")
         click("home_open_streak_button")
         click("streak_move_session_button")
         click("move_day_${today.plusDays(1)}")
