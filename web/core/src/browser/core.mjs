@@ -15,6 +15,15 @@ const publicValue = value => JSON.parse(JSON.stringify(value), (key, v) =>
   key === 'missedWeek' || key === 'missedTrainingDate' || key === 'fullSetsByMuscle' ? undefined :
   key === 'type' && typeof v === 'string' && v.startsWith('tech.levian.body.model.') ? v.split('.').pop() : v)
 
+// Owner history must be protected even on a device with no completed gym sessions.
+const protectedTables = new Set(['Workout','ActiveCursor','SetLog','PainRow','ExercisePain','GoalRow',
+  'MeasureRow','FoodSettings','FoodEdit','MealEntry','PauseRow','MoveRow'])
+function needsExport(rows) {
+  for (const {table,row} of rows.values())
+    if (protectedTables.has(table) || (table === 'ExtraRow' && row.sessionId !== 0)) return true
+  return false
+}
+
 class TooLarge extends Error {}
 // Reserve the envelope, UUID, ISO time, maximum cursor and device ID.
 // Only imports can span transactions. Persist all chunks in the same IDB commit.
@@ -80,8 +89,8 @@ export async function createCore({
     if (snapshot.timer.type !== 'Running') return
     // Countdown and feedback belong to the shell. Refresh the repository's
     // finished/undo state when the persisted deadline passes.
-    const remaining = Date.parse(snapshot.timer.endsAt) - Date.parse(now())
-    if (remaining > 0) {
+    const remaining = Date.parse(snapshot.active?.restOfferUntil ?? snapshot.timer.endsAt) - Date.parse(now())
+    if (remaining >= 0) {
       timer = setTimeout(() => { if (!closed) void serialize(() => local({ type: 'refresh' })) },
         Math.min(remaining + 1, 2147483647))
       timer.unref?.()
@@ -92,7 +101,7 @@ export async function createCore({
   const listeners = new Set()
   const remote = () => !!meta.owner && meta.owner !== meta.deviceId
   function publish(snapshot = state) {
-    state = { ...snapshot, importPreview: preview?.info ?? null, sync: {
+    state = { ...snapshot, restoreNeedsExport: needsExport(committed), importPreview: preview?.info ?? null, sync: {
       status, pending: outbox.length, ready: meta.ready, otherDeviceActive: remote(),
     } }
     scheduleExpiry(snapshot)
@@ -161,6 +170,12 @@ export async function createCore({
         const screening = committed.get(identity({ table:'ScreeningRow', key:'1' }))
         if (screening) changes.push(screening)
       }
+      // A second report may have the same timestamp and already be suspended.
+      for (const {table,row} of changes) if (!sync && table === 'PainRow' && row &&
+          !changes.some(c=>c.table==='ExercisePain' && c.key===row.exerciseId)) {
+        const status = committed.get(identity({table:'ExercisePain',key:row.exerciseId}))
+        if (status) changes.push(status)
+      }
       const snapshot = sync && !changes.length ? state
         : { ...state, ...publicValue(await core.state(activeOnly)) }
       if (result.type === 'TakeOver') {
@@ -178,10 +193,21 @@ export async function createCore({
       if (entries.length && result.type !== 'Restored') {
         if (changes.some(c => c.table === 'ScreeningRow') && !changes.some(c => c.table === 'AnswerRow'))
           entries[0].basis = answerBasis(changes)
+        // Keep the precise question answered, even for reports with the same wall clock.
+        entries[0].painBasis = changes.filter(c => c.table === 'ExercisePain').map(c =>
+          [c.key, painEvents(c.key, committed)])
+        entries[0].priorRows = changes.filter(c => ['ExtraRow','ExercisePain','LogReceipt'].includes(c.table))
+          .map(c => committed.get(identity(c)) ?? {...c,row:null})
         const workout = changes.find(c => c.table === 'Workout')
         if (workout) entries[0].priorWorkout = committed.get(identity(workout))
         entries[0].created = changes.filter(c => c.row && ['Workout','SetLog','PainRow'].includes(c.table)
           && !committed.has(identity(c))).map(identity)
+      }
+      if (result.type === 'Restored') for (const entry of entries) {
+        entry.restore = true
+        // Another device can append work to one of these visits before we push.
+        entry.priorRows = entry.changes.filter(c => c.table === 'Workout' && !c.row)
+          .map(c => committed.get(identity(c)))
       }
       if (sync || entries.length) {
         saving = true
@@ -229,7 +255,7 @@ export async function createCore({
       return failed('OTHER_DEVICE_ACTIVE')
     if (c.type === 'restore') {
       if (!preview) return failed('PREVIEW_REQUIRED')
-      if (!c.confirmed || ((state.history.length || state.active) && !c.exportDownloaded))
+      if (!c.confirmed || (state.restoreNeedsExport && !c.exportDownloaded))
         return failed('CONFIRM_EXPORT_REQUIRED')
       return atomic(() => {
         rows.apply(diff(committed, preview.rows))
@@ -240,6 +266,13 @@ export async function createCore({
     const activeOnly = !!state.active && ['logWarmup', 'logSet', 'finishCluster', 'logClusterPart',
       'skip', 'adjust', 'editSet', 'undo', 'deleteSet', 'skipSlot', 'swap', 'answerDrop'].includes(c.type)
     return atomic(() => core.dispatch(c), null, activeOnly)
+  }
+
+  function painEvents(exercise, view) {
+    const events = []
+    for (const c of view.values()) if (c.table === 'PainRow' && c.row?.exerciseId === exercise)
+      events.push(c.key)
+    return events.sort()
   }
 
   // Never hold the local action queue during fetch. Rebase the response on
@@ -270,57 +303,103 @@ export async function createCore({
     // Concurrent offline starts have different workout IDs. Close our local
     // workout with the shared session controller before installing the winner.
     const remaining = outbox.filter(e => !applied.has(e.id))
-    const {workout, remap} = collisions(remaining, incoming,
+    const {workout, remap, painId} = collisions(remaining, incoming,
       rows.lastId(changes.filter(c => c.row), meta.lastId), latest)
     const localId = workout(state.active?.id)
+    // Rebase owner events independently of cursor authority. Only the winning
+    // cursor can change a live plan, its receipts, or its automatic finish skips.
+    // Durable logs keep their own identity. Completion beats an open/skip snapshot.
     const historyOnly = new Set()
     const displaced = foreignCursor && serverSession && localId && !affected.has(String(localId)) &&
-      outbox.some(entry => entry.changes.some(c => c.table === 'Workout' && c.key === String(state.active?.id)))
+      remaining.some(entry => entry.changes.some(c => c.table === 'Workout' && c.key === String(state.active?.id)))
+    const view = new Map(committed)
+    for (const entry of remaining.toReversed()) {
+      for (const change of entry.changes) if (entry.created?.includes(identity(change))) view.delete(identity(change))
+      for (const c of entry.priorRows ?? []) {
+        if (!latest.has(identity(c))) view.set(identity(c), c)
+      }
+    }
+    for (const [id,c] of latest) view.set(id,c)
+    const unseenWork = new Set([...latest.values()].filter(c => c.row && incoming.has(identity(c)) &&
+      ['SetLog','PainRow','ExtraRow'].includes(c.table)).map(c=>String(c.row.sessionId)))
+    const accepted = new Set()
     for (let entry of outbox) {
       if (applied.has(entry.id)) { remove.push(entry.index); continue }
-      // A pending clearance or specialist confirmation was given for a
-      // specific questionnaire. Never transfer it to a different one.
-      if (entry.basis && entry.basis !== answerBasis(latest)) {
-        entry = {...entry, changes:entry.changes.filter(c => c.table !== 'ScreeningRow')}
-        if (!entry.changes.length) { remove.push(entry.index); continue }
-        replace.push(entry)
-      }
       const mapped = entry.changes.map(remap)
       const created = mapped.filter((_,i) => entry.created?.includes(identity(entry.changes[i]))).map(identity)
-      if (foreignCursor) {
-        // A stale offline cursor must not steal the session back. Unique
-        // SetLog and PainRow keys remain in the original order as history.
-        const keep = mapped.filter(c => {
+      const painBasis = entry.painBasis?.map(([key,events])=>[key,events.map(painId).sort()])
+      const basis = new Map(painBasis ?? [])
+      const finish = mapped.find(c => c.table === 'Workout' && c.row?.endedAt)
+      const rejectFinish = foreignCursor && finish && affected.has(finish.key)
+      const keep = []
+      for (let c of mapped) {
+        const id = identity(c)
+        const prior = view.get(id)
+        if (entry.restore) {
+          // Confirmation covers only the restoring device's snapshot.
+          if (incoming.has(id) && ['SetLog','PainRow','ExtraRow','ExercisePain'].includes(c.table)) continue
+          if (c.table === 'Workout' && !c.row && prior?.row && unseenWork.has(c.key)) {
+            c = prior.row.status === 'ACTIVE'
+              ? {...prior,row:{...prior.row,status:'INCOMPLETE',endedAt:entry.at}} : prior
+          }
+        }
+        if (c.table === 'ScreeningRow' && entry.basis && entry.basis !== answerBasis(latest)) continue
+        if (c.table === 'Workout' && created.includes(id) && !affected.has(c.key)) accepted.add(c.key)
+        // A deliberate undo wins over a delayed edit. A restore that also
+        // removed the visit is different: recover its unsent history below.
+        if (c.table === 'SetLog' && c.row && !created.includes(id) && latest.get(id)?.row === null &&
+            !reset && latest.get(identity({table:'Workout',key:String(c.row.sessionId)}))?.row !== null) continue
+        if (foreignCursor) {
           if (c.table === 'LogReceipt' && affected.has(String(JSON.parse(c.key)[0]))) {
-            // A receipt is a lock on a live position, not exercise history.
-            if (!latest.has(identity(c))) latest.set(identity(c), {...c,row:null})
-            return false
+            if (!latest.has(id)) latest.set(id,prior ?? {...c,row:null})
+            continue
           }
           if (c.table === 'Workout' && affected.has(c.key)) {
-            if (!latest.has(identity(c)) && entry.priorWorkout) latest.set(identity(c), entry.priorWorkout)
-            return false
+            if (!latest.has(id) && (entry.priorWorkout || prior)) latest.set(id, entry.priorWorkout ?? prior)
+            continue
           }
-          if (c.table === 'ActiveCursor') return !serverSession && c.row && !affected.has(String(c.row.sessionId))
-          return true
-        }).map(c => {
-          if (c.table !== 'SetLog' || !c.row || !affected.has(String(c.row.sessionId))) return c
-          if (created.includes(identity(c))) historyOnly.add(c.key)
-          if (!historyOnly.has(c.key)) return c
-          // Reserve the last revision for historical tokens. Kotlin undo
-          // deletes every DONE record with a matching live token.
-          const token = JSON.stringify({...JSON.parse(c.row.token), revision: 2147483647})
-          return {...c, row:{...c.row, token}}
-        })
-        if (!keep.length) { remove.push(entry.index); continue }
-        entry = { ...entry, changes: keep, created }
-        replace.push(entry)
-      } else if (mapped.some((c,i) => c.key !== entry.changes[i].key || c.row !== entry.changes[i].row)) {
-        entry = { ...entry, changes: mapped, created }
+          if (c.table === 'ActiveCursor' &&
+              (serverSession || !(c.row ? accepted.has(String(c.row.sessionId)) : finish && accepted.has(finish.key)))) continue
+          if (c.table === 'SetLog' && c.row && affected.has(String(c.row.sessionId))) {
+            if (created.includes(id)) historyOnly.add(c.key)
+            if (historyOnly.has(c.key)) {
+              const token = JSON.stringify({...JSON.parse(c.row.token),revision:2147483647})
+              c = {...c,row:{...c.row,token}}
+            }
+          }
+        }
+        if (c.table === 'ExtraRow' && c.row?.sessionId) {
+          const state = JSON.parse(c.row.detail).state
+          const old = prior?.row && JSON.parse(prior.row.detail).state
+          if ((rejectFinish && state === 'SKIPPED') || (old === 'DONE' && state !== 'DONE') ||
+              (state === 'OPEN' && old === 'SKIPPED')) {
+            latest.set(id,prior ?? {...c,row:null})
+            continue
+          }
+        }
+        if (c.table === 'ExercisePain' && c.row && !entry.restore) {
+          const events = painEvents(c.key,view)
+          const report = mapped.some(x=>x.table==='PainRow' && x.row?.exerciseId===c.key)
+          const changed = basis.has(c.key) ? JSON.stringify(events)!==JSON.stringify(basis.get(c.key))
+            : latest.has(id)
+          if (!report && (changed || rejectFinish)) {
+            latest.set(id,prior ?? {...c,row:null})
+            continue
+          }
+          if (report && (changed && events.length || latest.get(id)?.row?.status==='SUSPENDED'))
+            c = {...c,row:{...c.row,status:'SUSPENDED',lastEvent:[prior?.row?.lastEvent,c.row.lastEvent].filter(Boolean).sort().at(-1)}}
+        }
+        keep.push(c)
+      }
+      if (!keep.length) { remove.push(entry.index); continue }
+      if (keep.length !== entry.changes.length || keep.some((c,i)=>c!==entry.changes[i])) {
+        entry = {...entry,changes:keep,created,painBasis,priorRows:entry.priorRows?.map(remap)}
         replace.push(entry)
       }
       pending.push(entry)
-      for (const change of entry.changes) {
-        latest.set(identity(change), change)
+      for (const change of keep) {
+        latest.set(identity(change),change)
+        view.set(identity(change),change)
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
@@ -329,21 +408,19 @@ export async function createCore({
       // A restored snapshot may predate a synced workout with unsent sets.
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
-      if (reset && pending.length) {
+      if (pending.length) {
         const parents = new Map()
         for (const { changes } of pending) for (const { row } of changes) {
           const ref = row?.sessionId ?? row?.afterSessionId
-          if (ref == null) continue
+          if (ref == null || ref <= 0) continue
           const id = identity({ table: 'Workout', key: String(ref) })
           const parent = committed.get(id)
-          if (parent && !latest.get(id)?.row) parents.set(id, parent)
+          if (parent && latest.has(id) && !latest.get(id).row) parents.set(id, parent)
         }
         for (const [id, parent] of parents) {
           let change = parent
-          if (parent.row.id === localId && serverSession && serverSession !== localId) {
-            await core.dispatch({ type: 'finish' })
-            change = rows.read().get(id)
-          }
+          if (parent.row.status === 'ACTIVE' && latest.get(identity({table:'ActiveCursor',key:'1'}))?.row?.sessionId !== parent.row.id)
+            change = {...parent,row:{...parent.row,status:'INCOMPLETE',endedAt:now()}}
           latest.set(id, change)
           const [entry] = transactions([change], false, now(), pending[0].index - 2)
           pending.unshift(entry)
@@ -351,18 +428,40 @@ export async function createCore({
         }
       }
       if (displaced) {
+        // Let Kotlin calculate the closed visit and its skips. Discard side
+        // effects on the shared cursor and pain state before merging history.
+        raw.run('SAVEPOINT displaced')
         await core.dispatch({ type: 'finish' })
-        const closedWorkout = remap(rows.read().get(identity({ table: 'Workout', key: String(state.active.id) })))
-        latest.set(identity(closedWorkout), closedWorkout)
-        batch.append = transactions([closedWorkout], false, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))[0]
+        const closing = diff(committed, rows.read()).filter(c =>
+          c.table === 'Workout' || c.table === 'ExtraRow').map(remap)
+        raw.run('ROLLBACK TO displaced')
+        raw.run('RELEASE displaced')
+        for (const change of closing) latest.set(identity(change), change)
+        batch.append = transactions(closing, false, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))[0]
         pending.push(batch.append)
       }
-      const before = displaced ? rows.read() : committed
+      const before = committed
       const updates = [...latest].filter(([id, change]) =>
         JSON.stringify(before.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
       if (updates.length) rows.apply(updates)
       return ok
     }, batch)
+  }
+
+  // Do not expose a cursor for an already finished offline visit, even
+  // between two POSTs. Large batches use the same staged upload as restores.
+  function nextWrite() {
+    const first = outbox[0]
+    if (!first) return []
+    if (first.group) return outbox.filter(e => e.group === first.group)
+    const start = first.changes.find(c => c.table === 'Workout' && c.row?.status === 'ACTIVE')
+    if (start) {
+      for (let i=1; i<outbox.length && !outbox[i].restore; i++) {
+        if (outbox[i].changes.some(c => c.table === 'Workout' && c.key === start.key && c.row?.endedAt))
+          return outbox.slice(0,i+1)
+      }
+    }
+    return [first]
   }
 
   async function exchange() {
@@ -373,15 +472,15 @@ export async function createCore({
       await serialize(catchUp)
       exchangeLoop: do {
         const startingCursor = meta.cursor
-        const group = outbox[0]?.group
-        const sending = pull ? [] : group ? outbox.filter(e => e.group === group) : outbox.slice(0,1)
+        const sending = (pull ? [] : nextWrite()).map(({id,at,changes})=>({id,at,changes}))
+        const staged = sending.length > 1 && (outbox[0].group || new TextEncoder().encode(JSON.stringify(sending)).length > budget)
         let part = 0
         const reset = !!meta.reset
         let cursor = reset ? 0 : meta.cursor, more, rebase = false
         const changes = [], applied = new Set()
         do {
-          const chunk = more ? [] : sending.slice(part,part+1).map(({id,at,changes}) => ({id,at,changes}))
-          const upload = chunk.length && sending.length > 1 ? {id:sending[0].id,part,total:sending.length} : undefined
+          const chunk = more ? [] : staged ? sending.slice(part,part+1) : sending
+          const upload = chunk.length && staged ? {id:sending[0].id,part,total:sending.length} : undefined
           const response = await transport({deviceId:meta.deviceId,schema:7,cursor,guarded:true,upload,transactions:chunk})
           if (response.status !== 200) {
             if (response.status === 409 && response.resetCursor && !reset) {
@@ -427,6 +526,10 @@ export async function createCore({
         }
         pull = false
       } while ((pull || outbox.length) && !closed)
+      // The tab may have slept past a deadline while the server had no changes.
+      if (state.timer.type === 'Running' &&
+          Date.parse(state.active?.restOfferUntil ?? state.timer.endsAt) <= Date.parse(now()))
+        await serialize(() => local({type:'refresh'}))
       status = 'SYNCED'
       return ok
     } catch (error) {

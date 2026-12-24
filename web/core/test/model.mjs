@@ -51,7 +51,7 @@ async function scenario(seed) {
   const clock=()=>new Date(Date.parse(now())+tick*60000).toISOString()
   const send=(d,type,data={})=>d.core.dispatch({type,...data})
   const active=d=>d.core.getState().active
-  const expected=new Map(), pains=new Set(), extras=new Set()
+  const expected=new Map(), pains=new Set(), extras=new Map(), answered=new Set()
   const trace=[]
   async function open(d) {
     await d.core?.close()
@@ -77,12 +77,18 @@ async function scenario(seed) {
     if(cmd==='home'||cmd==='extra') {
       const e=(cmd==='home'?s.home?.moves:a?.extras)?.find(e=>e.state==='OPEN')
       if(e && (await run('finishExtra',{id:e.id,easy:false})).type==='Ok')
-        extras.add(e.id)
+        extras.set(e.id,clock())
       return
     }
     if(cmd==='clear') {
       const f=s.day?.preview.painFollowUps[0]
-      if(f) await run('answerStillInPain',{exerciseId:f.exerciseId,yes:false})
+      if(f) {
+        const type=f.kind==='ASK_IF_STILL_IN_PAIN'?'answerStillInPain':'reactivateManually'
+        if((await run(type,{exerciseId:f.exerciseId,yes:false})).type==='Ok') {
+          for(const {table,row} of (await d.port.load()).rows)
+            if(table==='PainRow' && row.exerciseId===f.exerciseId) answered.add(new Date(row.createdAt).toISOString())
+        }
+      }
       return
     }
     if(cmd==='take') return run('takeOver')
@@ -123,6 +129,7 @@ async function scenario(seed) {
       await act(a,'log')
       await send(b,'inspect',{file:backup,password:'synthetic-fixture'})
       assert.equal((await send(b,'restore',{confirmed:true,exportDownloaded:true})).type,'Restored')
+      if(seed%8===0) await flush(a)
       await flush(b);await open(a);await flush(a)
     } else {
       for(const d of devices) await act(d,'start')
@@ -151,13 +158,20 @@ async function scenario(seed) {
     assert.deepEqual(table('Workout').filter(w=>w.status==='ACTIVE').map(w=>w.id),cursor?[cursor.sessionId]:[])
     const logs=table('SetLog').filter(r=>r.status==='DONE')
     assert.deepEqual(logs.map(r=>new Date(r.loggedAt).toISOString()).sort(),[...expected.keys()].sort())
+    for(const r of logs) assert.equal(r.exerciseId,expected.get(new Date(r.loggedAt).toISOString()))
     assert.deepEqual(table('PainRow').map(r=>new Date(r.createdAt).toISOString()).sort(),[...pains].sort())
     const done=table('ExtraRow').filter(r=>JSON.parse(r.detail).state==='DONE')
-    for(const id of extras) assert.ok(done.some(r=>r.slot===id),id)
+    for(const [id,at] of extras) assert.ok(done.some(r=>r.slot===id || new Date(r.at).toISOString()===at),id)
+    assert.equal(new Set(done.map(r=>r.at)).size,done.length)
+    for(const r of table('PainRow')) if(!answered.has(new Date(r.createdAt).toISOString())) {
+      const pain=table('ExercisePain').find(p=>p.exerciseId===r.exerciseId)
+      assert.ok(['SUSPENDED','NEEDS_CHECK'].includes(pain?.status),r.exerciseId)
+    }
     for(const d of devices){
       const saved=await d.port.load()
       assert.equal(saved.outbox.length,0)
-      assert.deepEqual(ordered(saved.rows),rows)
+      assert.deepEqual(ordered(saved.rows).map(key),rows.map(key))
+      ordered(saved.rows).forEach((row,i)=>assert.deepEqual(row,rows[i],key(row)))
       assert.deepEqual(active(d),active(a))
       assert.deepEqual(d.core.getState().history,a.core.getState().history)
     }
@@ -170,5 +184,8 @@ async function scenario(seed) {
   }
 }
 test('three replicas converge without losing owner events',async()=>{
-  for(let seed=first;seed<first+count;seed++) await scenario(seed)
+  const seeds = new Set(Array.from({length:count},(_,i)=>first+i))
+  // Keep regressions from long SQLite runs in the everyday gate.
+  if(!process.env.MODEL_COUNT) for(const seed of [125,167,215,790]) seeds.add(seed)
+  for(const seed of seeds) await scenario(seed)
 })
