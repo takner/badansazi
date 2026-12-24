@@ -82,7 +82,7 @@ class B5ScreenshotsTest {
 
     private fun awaitRealMedia() {
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("youtube_iframe_container").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("exercise_media_animated", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
     }

@@ -21,13 +21,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import java.time.ZoneId
 import tech.levian.body.R
 import tech.levian.body.model.*
-import tech.levian.body.ui.components.BadansaziSecondaryButton
 import tech.levian.body.ui.components.ExerciseMediaStage
 import tech.levian.body.ui.format.*
 import tech.levian.body.ui.theme.BadansaziThemeTokens
@@ -87,7 +85,7 @@ fun ExerciseDetailScreen(
             Surface(
                 onClick = onBack,
                 modifier = Modifier
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("exercise_detail_back"),
                 shape = RoundedCornerShape(999.dp),
                 color = colors.bgSubtle,
@@ -119,8 +117,6 @@ fun ExerciseDetailScreen(
                     text = exercise?.nameFa ?: stringResource(R.string.exercise_detail_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 if (exercise != null) {
                     Text(
@@ -132,8 +128,6 @@ fun ExerciseDetailScreen(
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -171,7 +165,6 @@ fun ExerciseDetailScreen(
                 media = media,
                 onOpenYoutube = ::openYoutube,
                 reduceMotion = reduceMotion,
-                showFooterRow = false,
             )
 
             if (youtubeError) {
@@ -191,35 +184,12 @@ fun ExerciseDetailScreen(
                 }
             }
 
-            // Full execution cues + dedicated YouTube CTA
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(colors.bgElev)
-                    .border(1.dp, colors.border, RoundedCornerShape(18.dp))
-                    .padding(14.dp)
-                    .testTag("exercise_cues_card"),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            if (media is ExerciseMedia.Animated) {
                 Text(
-                    text = stringResource(R.string.exercise_detail_cues_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.ink,
-                )
-                exercise.cuesFa.forEach { cue ->
-                    Text(
-                        text = "• $cue",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.inkMuted,
-                    )
-                }
-                Spacer(Modifier.height(2.dp))
-                BadansaziSecondaryButton(
-                    text = stringResource(R.string.exercise_detail_youtube_btn),
-                    icon = BadansaziIcons.Play,
-                    onClick = { openYoutube(exercise.youtube) },
-                    modifier = Modifier.testTag("exercise_detail_youtube"),
+                    stringResource(if (media.releaseReady) R.string.exercise_detail_media_source_ready
+                        else R.string.exercise_detail_media_source_draft),
+                    style = MaterialTheme.typography.bodySmall, color = colors.inkMuted,
+                    modifier = Modifier.testTag("exercise_media_source_card"),
                 )
             }
 
@@ -232,7 +202,7 @@ fun ExerciseDetailScreen(
                         .background(colors.bgElev)
                         .border(1.dp, colors.border, RoundedCornerShape(18.dp))
                         .padding(14.dp)
-                        .testTag("exercise_media_source_card"),
+                        .testTag("exercise_tags_card"),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
@@ -343,8 +313,6 @@ private fun ExerciseHistoryRow(
                 },
                 style = MaterialTheme.typography.titleSmall,
                 color = if (record.status == SetStatus.SKIPPED_PAIN) colors.painInk else colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             val sub = buildString {
                 append(dateLabel)
@@ -357,8 +325,6 @@ private fun ExerciseHistoryRow(
                 text = sub,
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
 

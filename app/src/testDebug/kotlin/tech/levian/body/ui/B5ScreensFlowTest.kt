@@ -107,11 +107,11 @@ class B5ScreensFlowTest {
         // Tap first exercise in preview -> ExerciseDetailScreen
         compose.onNodeWithTag("preview_exercise_barbell_bench_press").performScrollTo().performClick()
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("youtube_iframe_container").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("exercise_media_animated", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNodeWithTag("exercise_detail_screen").assertIsDisplayed()
-        compose.onNodeWithTag("youtube_iframe_container").assertIsDisplayed()
+        compose.onNodeWithTag("exercise_media_animated", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("exercise_cues_card").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("exercise_history_section").performScrollTo().assertIsDisplayed()
 

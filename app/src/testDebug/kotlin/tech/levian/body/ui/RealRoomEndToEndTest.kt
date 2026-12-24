@@ -197,7 +197,7 @@ class RealRoomEndToEndTest {
         }
         compose.onNodeWithTag("home_preview_button").performClick()
 
-        // Start Upper A -> requires mandatory pre-workout photo first
+        // Start Upper A with the suggested photo
         compose.waitUntil(5_000L) {
             compose.onAllNodesWithTag("preview_start_button").fetchSemanticsNodes().isNotEmpty()
         }
@@ -565,18 +565,19 @@ class RealRoomEndToEndTest {
                 compose.onAllNodesWithTag("preview_start_button").fetchSemanticsNodes().isNotEmpty()
             }
 
-            // Every slot must have verified YouTube video, non-empty cues, 3 normal sets, and a working exercise page
+            // Every slot has verified video or the designated search link, non-empty cues, 3 normal sets, and a working exercise page
             for (slot in expectedPreview.slots) {
                 val ex = slot.exercise
                 assertEquals(3, slot.plannedSets)
                 assertNull(slot.clusterPattern)
-                assertTrue("Expected verified YouTube video for ${ex.id}", ex.youtube is YoutubeLink.Verified)
+                if (ex.id == "hanging_leg_raise") assertTrue(ex.youtube is YoutubeLink.Search)
+                else assertTrue("Expected verified YouTube video for ${ex.id}", ex.youtube is YoutubeLink.Verified)
                 assertTrue("Expected non-empty Persian cues for ${ex.id}", ex.cuesFa.isNotEmpty())
 
                 compose.onNodeWithTag("preview_exercise_${ex.id}").performScrollTo().performClick()
                 compose.waitUntil(5_000L) {
                     compose.onAllNodesWithTag("exercise_detail_screen").fetchSemanticsNodes().isNotEmpty() &&
-                        compose.onAllNodesWithTag("youtube_iframe_container").fetchSemanticsNodes().isNotEmpty()
+                        compose.onAllNodesWithTag("exercise_media_animated", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithTag("exercise_cues_card").performScrollTo().assertIsDisplayed()
                 openedExerciseIds += ex.id

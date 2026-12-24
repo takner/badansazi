@@ -1198,6 +1198,8 @@
     <string name="second_session_confirm">شروع جلسهٔ دوم</string>
 
     <!-- YouTube iframe player -->
+    <string name="youtube_player_error">پخش ویدیو ممکن نشد.</string>
+    <string name="youtube_search_short">جست‌وجو در یوتیوب</string>
     <string name="youtube_iframe_loading">در حال بارگذاری ویدیوی آموزش حرکت…</string>
     <string name="youtube_iframe_offline_title">ویدیو نیاز به اینترنت دارد</string>
     <string name="youtube_iframe_offline_body">در حالت آفلاین مشکلی برای ثبت تمرین نیست؛ با اتصال اینترنت ویدیوی آموزشی پخش می‌شود.</string>

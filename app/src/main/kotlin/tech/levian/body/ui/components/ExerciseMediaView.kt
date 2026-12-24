@@ -4,37 +4,48 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.drawable.Animatable
+import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.provider.Settings
+import android.widget.ImageView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toDrawable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import tech.levian.body.R
 import tech.levian.body.model.Exercise
 import tech.levian.body.model.ExerciseMedia
 import tech.levian.body.model.YoutubeLink
-import tech.levian.body.platform.video.YoutubeIframePlayer
+import tech.levian.body.platform.video.YoutubeDialog
 import tech.levian.body.ui.theme.BadansaziIcons
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
@@ -43,11 +54,57 @@ fun isSystemAnimationsRemoved(context: Context): Boolean = runCatching {
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 }.getOrDefault(false)
 
-/**
- * Exercise instructional video card using an embedded YouTube iframe player
- * (replaces the old local stick-figure animation), paired with concise Persian
- * form cues and a quick external YouTube button.
- */
+@Composable
+private fun LocalAnimation(media: ExerciseMedia.Animated, reduceMotion: Boolean?, modifier: Modifier) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val still = reduceMotion ?: isSystemAnimationsRemoved(context)
+    key(media.path, still) {
+        val drawable by produceState<Drawable?>(null) {
+            value = withContext(Dispatchers.IO) { loadMediaDrawableSafely(context, media.path, still) }
+        }
+        val frame = modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFE6E9E6))
+        Box(if (still) frame.testTag("exercise_media_still") else frame) {
+            val image = drawable ?: return@Box
+            AndroidView(
+                modifier = Modifier.fillMaxSize().testTag("exercise_media_animated"),
+                factory = { ImageView(it).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setImageDrawable(image)
+                } },
+                onRelease = { it.setImageDrawable(null) },
+            )
+            DisposableEffect(lifecycle, image) {
+                val animation = image as? Animatable
+                if (Build.VERSION.SDK_INT >= 28 && image is AnimatedImageDrawable) {
+                    image.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                }
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME && !still) animation?.start()
+                    if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) animation?.stop()
+                }
+                lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycle.removeObserver(observer)
+                    animation?.stop()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExerciseCues(exercise: Exercise) {
+    val colors = BadansaziThemeTokens.colors
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.bgElev)
+        .padding(12.dp).testTag("exercise_cues_card"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.exercise_detail_cues_title), style = MaterialTheme.typography.titleSmall, color = colors.ink)
+        exercise.cuesFa.forEach { cue ->
+            Text("• $cue", style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
+        }
+    }
+}
+
 @Composable
 fun ExerciseMediaStage(
     exercise: Exercise,
@@ -55,54 +112,55 @@ fun ExerciseMediaStage(
     onOpenYoutube: (YoutubeLink) -> Unit,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean? = null,
-    showFooterRow: Boolean = true,
+    compact: Boolean = false,
+    onExpand: (() -> Unit)? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
+    val link = exercise.youtube
+    var playing by remember(link) { mutableStateOf(false) }
+    var offline by remember(link) { mutableStateOf(false) }
+    if (playing && link is YoutubeLink.Verified) {
+        YoutubeDialog(link.videoId, onDismiss = { playing = false }, onExternal = { onOpenYoutube(link) },
+            onOffline = {
+                playing = false
+                offline = true
+            })
+    }
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(colors.bgElev)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.bgElev)
             .border(1.dp, colors.border, RoundedCornerShape(18.dp))
-            .padding(10.dp)
-            .testTag("exercise_media_stage"),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(if (compact) 6.dp else 10.dp).testTag("exercise_media_stage"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        YoutubeIframePlayer(
-            youtube = exercise.youtube,
-            exerciseNameFa = exercise.nameFa,
-            exerciseNameEn = exercise.nameEn,
-            onOpenExternal = { onOpenYoutube(exercise.youtube) },
-        )
-
-        if (showFooterRow) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    exercise.cuesFa.take(2).forEach { cue ->
-                        Text(
-                            text = "• $cue",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                YoutubeLinkButton(
-                    youtube = exercise.youtube,
-                    onClick = { onOpenYoutube(exercise.youtube) },
-                )
+        if (!compact) {
+            if (media is ExerciseMedia.Animated) {
+                LocalAnimation(media, reduceMotion, Modifier.fillMaxWidth().height(228.dp))
             }
+            ExerciseCues(exercise)
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (compact && onExpand != null) {
+                Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClick = onExpand)
+                    .testTag("exercise_expand"), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (media is ExerciseMedia.Animated) {
+                        LocalAnimation(media, reduceMotion, Modifier.size(78.dp, 56.dp))
+                    }
+                    Text(stringResource(R.string.exercise_detail_cues_title),
+                        style = MaterialTheme.typography.labelMedium, color = colors.ink)
+                }
+            }
+            YoutubeLinkButton(link, onClick = {
+                offline = false
+                when (link) {
+                    is YoutubeLink.Search -> onOpenYoutube(link)
+                    is YoutubeLink.Verified -> playing = true
+                }
+            }, modifier = if (compact) Modifier else Modifier.fillMaxWidth())
+        }
+        if (offline) Text(stringResource(R.string.youtube_iframe_offline_title),
+            style = MaterialTheme.typography.bodySmall, color = colors.warnInk)
     }
 }
 
@@ -122,7 +180,7 @@ fun YoutubeLinkButton(
     Surface(
         onClick = onClick,
         modifier = modifier
-            .heightIn(min = 38.dp)
+            .heightIn(min = 48.dp)
             .semantics { contentDescription = cd }
             .testTag("youtube_button"),
         shape = RoundedCornerShape(999.dp),
@@ -133,7 +191,7 @@ fun YoutubeLinkButton(
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
             Icon(
                 imageVector = BadansaziIcons.Play,
@@ -142,17 +200,15 @@ fun YoutubeLinkButton(
                 modifier = Modifier.size(14.dp),
             )
             Text(
-                text = stringResource(R.string.session_youtube_btn),
+                text = stringResource(if (youtube is YoutubeLink.Search) R.string.youtube_search_short else R.string.session_youtube_btn),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = colors.accent,
-                maxLines = 1,
             )
         }
     }
 }
 
-// Retained internal decoders so existing unit tests on WebP frame fallback continue to compile and pass.
 internal fun loadMediaDrawableSafely(
     context: Context,
     path: String,
