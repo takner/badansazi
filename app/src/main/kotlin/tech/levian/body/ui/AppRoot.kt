@@ -96,6 +96,9 @@ enum class AppRoute(val wireName: String) {
 
 private const val UI_PREFS_NAME = "badansazi_ui_prefs"
 private const val KEY_REMINDER_OFFER_SEEN = "reminder_offer_seen"
+private const val KEY_THEME_MODE = "theme_mode"
+
+enum class ThemeMode { SYSTEM, DARK, LIGHT }
 
 /** One external delivery. Repeated taps on the same route are distinct entries. */
 class AppEntry(val route: AppRoute, val requestedActiveSessionId: Long? = null)
@@ -116,7 +119,11 @@ private sealed interface AppScreen {
     data object GoalSetup : AppScreen
     data class Measurements(val initialKind: MeasureKind = MeasureKind.WEIGHT) : AppScreen
     data object PhotoGallery : AppScreen
-    data class PhotoCamera(val sessionId: Long? = null, val initialPose: PhotoPose = PhotoPose.FRONT) : AppScreen
+    data class PhotoCamera(
+        val sessionId: Long? = null,
+        val initialPose: PhotoPose = PhotoPose.FRONT,
+        val forStart: Boolean = false,
+    ) : AppScreen
     data class PhotoComparison(val earlierId: Long, val laterId: Long) : AppScreen
     data object FoodToday : AppScreen
     data object FoodSetup : AppScreen
@@ -139,13 +146,15 @@ private val entryScreens = mapOf(
 private val stackSaver = Saver<List<AppScreen>, String>(
     save = { stack ->
         when (val screen = stack.last()) {
+            is AppScreen.Preview -> "preview/${screen.variant.name}"
             is AppScreen.Active -> "active/${screen.sessionId}"
             else -> entryScreens.entries.find { it.value == screen }?.key ?: AppRoutes.HOME
         }
     },
     restore = { key ->
         val active = key.substringAfter("active/", "").toLongOrNull()?.let(AppScreen::Active)
-        listOfNotNull(AppScreen.Home, active ?: entryScreens[key])
+        val preview = SessionVariant.entries.find { key == "preview/${it.name}" }?.let(AppScreen::Preview)
+        listOfNotNull(AppScreen.Home, active ?: preview ?: entryScreens[key])
     },
 )
 
@@ -157,7 +166,7 @@ private val stackSaver = Saver<List<AppScreen>, String>(
 @Composable
 fun AppRoot(
     dependencies: AppContainer,
-    darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
+    darkTheme: Boolean? = null,
     nowProvider: () -> Instant = Instant::now,
     armingDelayMs: Long = 400L,
     reduceMotion: Boolean? = null,
@@ -165,24 +174,48 @@ fun AppRoot(
     initialRoute: AppRoute? = null,
     entry: AppEntry? = null,
     onEntryConsumed: (AppEntry) -> Unit = {},
+    cameraPreviewOverride: (@Composable (
+        isFrontCamera: Boolean,
+        registerCapture: (((ByteArray?) -> Unit) -> Unit) -> Unit,
+    ) -> Unit)? = null,
+    initialCameraPermissionGranted: Boolean? = null,
 ) {
+    val context = LocalContext.current
+    val uiPrefs = remember(context) { context.getSharedPreferences(UI_PREFS_NAME, Context.MODE_PRIVATE) }
+    var themeMode by remember(uiPrefs) {
+        val saved = uiPrefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)
+        mutableStateOf(ThemeMode.entries.firstOrNull { it.name == saved } ?: ThemeMode.SYSTEM)
+    }
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val resolvedDark = darkTheme ?: when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
     val id = dependencies.requestedActiveSessionId
     val initialEntry = remember(initialRoute, id) {
         (initialRoute ?: id?.let { AppRoute.SHORT_SESSION })?.let { AppEntry(it, id) }
     }
     var initialConsumed by rememberSaveable(initialRoute, id) { mutableStateOf(false) }
-    BadansaziTheme(darkTheme = darkTheme) {
+    BadansaziTheme(darkTheme = resolvedDark) {
         AppRootContent(
             dependencies = dependencies,
             nowProvider = nowProvider,
             armingDelayMs = armingDelayMs,
             reduceMotion = reduceMotion,
             zoneId = zoneId,
+            themeMode = themeMode,
+            onSetThemeMode = { mode ->
+                themeMode = mode
+                uiPrefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+            },
             entry = entry ?: initialEntry?.takeUnless { initialConsumed },
             onEntryConsumed = { consumed ->
                 initialConsumed = true
                 onEntryConsumed(consumed)
             },
+            cameraPreviewOverride = cameraPreviewOverride,
+            initialCameraPermissionGranted = initialCameraPermissionGranted,
         )
     }
 }
@@ -194,16 +227,25 @@ private fun AppRootContent(
     armingDelayMs: Long,
     reduceMotion: Boolean?,
     zoneId: ZoneId,
+    themeMode: ThemeMode,
+    onSetThemeMode: (ThemeMode) -> Unit,
     entry: AppEntry?,
     onEntryConsumed: (AppEntry) -> Unit,
+    cameraPreviewOverride: (@Composable (
+        isFrontCamera: Boolean,
+        registerCapture: (((ByteArray?) -> Unit) -> Unit) -> Unit,
+    ) -> Unit)?,
+    initialCameraPermissionGranted: Boolean?,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     val gate by dependencies.health.gate.collectAsState(initial = null)
     val screening by dependencies.health.screening.collectAsState(initial = HealthScreening(HealthAnswers()))
-    val active by dependencies.session.active.collectAsState(initial = null)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val active by remember(dependencies.session, lifecycle) {
+        dependencies.session.active.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+    }.collectAsState(initial = null)
     val nextPreview by remember(dependencies.plan, lifecycle) {
         dependencies.plan.next.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
     }.collectAsState(initial = null)
@@ -291,11 +333,43 @@ private fun AppRootContent(
     }
 
     var previewModel by remember { mutableStateOf<SessionPreview?>(null) }
-    var previewSwaps by remember { mutableStateOf<Map<Int, Exercise>>(emptyMap()) }
+    val swapsSaver = Saver<Map<Int, Exercise>, HashMap<Int, String>>(
+        save = { swaps -> HashMap(swaps.mapValues { it.value.id }) },
+        restore = { ids -> ids.mapNotNull { (order, id) ->
+            dependencies.catalog.exercise(id)?.let { order to it }
+        }.toMap() },
+    )
+    var previewSwaps by rememberSaveable(stateSaver = swapsSaver) { mutableStateOf(emptyMap()) }
     var previewSwapTarget by remember { mutableStateOf<Pair<PlannedSlot, List<Exercise>>?>(null) }
     var previewErrorRes by remember { mutableStateOf<Int?>(null) }
+    var startPhotoTaken by rememberSaveable { mutableStateOf(false) }
+    var confirmSecondOnPreview by rememberSaveable { mutableStateOf(false) }
     var homeFinishErrorRes by remember { mutableStateOf<Int?>(null) }
     var storageFailure by remember { mutableStateOf<StorageAction?>(null) }
+
+    fun launchSessionStart(confirmed: Boolean = false) {
+        val preview = backStack.lastOrNull() as? AppScreen.Preview ?: return
+        val swaps = previewSwaps.mapValues { it.value.id }
+        scope.launch {
+            val result = dependencies.session.start(preview.variant, swaps, confirmed)
+            if (backStack.lastOrNull() != preview) return@launch
+            val id = when (result) {
+                is StartResult.Started -> result.sessionId
+                is StartResult.AlreadyActive -> result.sessionId
+                StartResult.ConfirmSameDay -> {
+                    confirmSecondOnPreview = true
+                    return@launch
+                }
+                else -> {
+                    previewErrorRes = result.errorMessageRes()
+                    return@launch
+                }
+            }
+            startPhotoTaken = false
+            confirmSecondOnPreview = false
+            replaceTop(AppScreen.Active(id))
+        }
+    }
 
     LaunchedEffect(dependencies.storageFailures) {
         dependencies.storageFailures.collect { action ->
@@ -341,6 +415,8 @@ private fun AppRootContent(
         previewSwaps = emptyMap()
         previewSwapTarget = null
         previewErrorRes = null
+        startPhotoTaken = false
+        confirmSecondOnPreview = false
         backStack = listOfNotNull(AppScreen.Home, target)
         onEntryConsumed(entry)
     }
@@ -420,6 +496,8 @@ private fun AppRootContent(
                                 previewModel = null
                                 previewSwaps = emptyMap()
                                 previewErrorRes = null
+                                startPhotoTaken = false
+                                confirmSecondOnPreview = false
                                 push(AppScreen.Preview(variant))
                             },
                             onConfirmClearance = {
@@ -518,33 +596,23 @@ private fun AppRootContent(
                     is AppScreen.Preview -> {
                         val preview = previewModel ?: nextPreview
                         if (preview != null) {
-                            var confirmSecond by remember(currentScreen) { mutableStateOf(false) }
-                            fun start(confirmed: Boolean) {
-                                scope.launch {
-                                    val swaps = previewSwaps.mapValues { it.value.id }
-                                    when (val result = dependencies.session.start(currentScreen.variant, swaps, confirmed)) {
-                                        is StartResult.Started -> replaceTop(AppScreen.Active(result.sessionId))
-                                        is StartResult.AlreadyActive -> replaceTop(AppScreen.Active(result.sessionId))
-                                        StartResult.ConfirmSameDay -> confirmSecond = true
-                                        else -> previewErrorRes = result.errorMessageRes()
-                                    }
-                                }
-                            }
-                            if (confirmSecond) {
+                            if (confirmSecondOnPreview) {
                                 AlertDialog(
-                                    onDismissRequest = { confirmSecond = false },
+                                    onDismissRequest = { confirmSecondOnPreview = false },
                                     text = { Text(stringResource(R.string.second_session_question)) },
                                     confirmButton = {
-                                        TextButton(onClick = {
-                                            confirmSecond = false
-                                            start(true)
-                                        },
-                                            modifier = Modifier.testTag("confirm_second_session")) {
+                                        TextButton(
+                                            onClick = {
+                                                confirmSecondOnPreview = false
+                                                launchSessionStart(true)
+                                            },
+                                            modifier = Modifier.testTag("confirm_second_session"),
+                                        ) {
                                             Text(stringResource(R.string.second_session_confirm))
                                         }
                                     },
                                     dismissButton = {
-                                        TextButton(onClick = { confirmSecond = false }) {
+                                        TextButton(onClick = { confirmSecondOnPreview = false }) {
                                             Text(stringResource(R.string.cancel))
                                         }
                                     },
@@ -555,6 +623,7 @@ private fun AppRootContent(
                                 swaps = previewSwaps,
                                 equipment = equipment,
                                 dumbbellMode = dumbbellMode,
+                                startPhotoTaken = startPhotoTaken,
                                 errorMessage = previewErrorRes?.let { stringResource(it) },
                                 exerciseName = { id -> dependencies.catalog.exercise(id)?.nameFa ?: id },
                                 equipmentName = { type -> equipment.firstOrNull { it.type == type }?.nameFa ?: type },
@@ -565,9 +634,13 @@ private fun AppRootContent(
                                 },
                                 onRequestSwap = { slot ->
                                     scope.launch {
-                                        val subs = dependencies.plan.substitutes(preview.type, slot.order)
+                                        val swapIds = previewSwaps.mapValues { it.value.id }
+                                        val subs = dependencies.plan.substitutes(preview.type, slot.order, swapIds)
                                         previewSwapTarget = slot to subs
                                     }
+                                },
+                                onTakeStartPhoto = {
+                                    push(AppScreen.PhotoCamera(forStart = true))
                                 },
                                 onAnswerDeload = { offer, accept ->
                                     scope.launch {
@@ -588,18 +661,25 @@ private fun AppRootContent(
                                     }
                                 },
                                 onOpenExercise = { exerciseId -> push(AppScreen.ExerciseDetail(exerciseId)) },
-                                onStart = { start(false) },
+                                onStart = { launchSessionStart(false) },
                                 onBack = ::pop,
                             )
 
                             previewSwapTarget?.let { (slot, candidates) ->
                                 SubstitutePickerSheet(
                                     originalExerciseName = slot.exercise.nameFa,
+                                    muscle = slot.exercise.primaryMuscle,
                                     substitutes = candidates,
+                                    equipment = equipment,
                                     dumbbellMode = dumbbellMode,
                                     allowSkipSlot = false,
                                     onSelect = { chosen ->
-                                        previewSwaps = previewSwaps + (slot.order to chosen)
+                                        val baseSlot = preview.slots.firstOrNull { it.order == slot.order }
+                                        previewSwaps = if (baseSlot?.exercise?.id == chosen.id) {
+                                            previewSwaps - slot.order
+                                        } else {
+                                            previewSwaps + (slot.order to chosen)
+                                        }
                                         previewSwapTarget = null
                                     },
                                     onSkipSlot = { previewSwapTarget = null },
@@ -688,6 +768,8 @@ private fun AppRootContent(
                             onboarding = currentOnboarding,
                             restAlerts = dependencies.restAlerts,
                             backupReminderDue = backupReminderDue,
+                            themeMode = themeMode,
+                            onSelectThemeMode = onSetThemeMode,
                             onSaveDumbbellMode = { mode ->
                                 scope.launch {
                                     dependencies.onboarding.save(OnboardingAnswer.Gym(equipment, mode))
@@ -824,8 +906,18 @@ private fun AppRootContent(
                             initialPose = currentScreen.initialPose,
                             today = today,
                             zoneId = zoneId,
+                            onSkipStartPhoto = if (currentScreen.forStart) ({
+                                pop()
+                                launchSessionStart()
+                            }) else null,
+                            initialPermissionGranted = initialCameraPermissionGranted,
+                            cameraPreviewOverride = cameraPreviewOverride,
                             onSaved = {
-                                if (backStack.any { it is AppScreen.PhotoGallery }) {
+                                if (currentScreen.forStart) {
+                                    startPhotoTaken = true
+                                    pop()
+                                    launchSessionStart()
+                                } else if (backStack.any { it is AppScreen.PhotoGallery }) {
                                     pop()
                                 } else {
                                     replaceTop(AppScreen.PhotoGallery)
@@ -903,6 +995,8 @@ private fun AppRootContent(
                                 previewModel = null
                                 previewSwaps = emptyMap()
                                 previewErrorRes = null
+                                startPhotoTaken = false
+                                confirmSecondOnPreview = false
                                 replaceTop(AppScreen.Preview(SessionVariant.SHORT))
                             },
                             onBack = ::pop,

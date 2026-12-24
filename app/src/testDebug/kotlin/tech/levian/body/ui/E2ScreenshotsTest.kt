@@ -41,6 +41,29 @@ class E2ScreenshotsTest {
     private val fixedInstant = Instant.parse("2025-06-10T10:00:00Z")
     private val fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
 
+    @Test @Config(fontScale = 1.3f)
+    fun startPhotoWithoutPermission() = startCamera(false)
+
+    @Test @Config(fontScale = 1.3f)
+    fun startPhotoWithPermission() = startCamera(true)
+
+    private fun startCamera(granted: Boolean) {
+        val app = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        compose.setContent {
+            AppRoot(app, darkTheme = granted, nowProvider = { fixedInstant },
+                initialCameraPermissionGranted = granted,
+                cameraPreviewOverride = { _, register ->
+                    register { it(null) }
+                    Box(Modifier.fillMaxSize().background(Color(0xFF232931)))
+                })
+        }
+        compose.onNodeWithTag("home_preview_button").performClick()
+        compose.onNodeWithTag("preview_start_button").performClick()
+        compose.onNodeWithTag("camera_skip_photo").assertIsDisplayed()
+        val mode = if (granted) "camera" else "denied"
+        compose.onRoot().captureRoboImage("src/test/screenshots/start-photo-$mode-130.png")
+    }
+
     @Test
     fun cameraFirstPhotoGuideLight() {
         val app = fakeApp(FakeScenario.NO_PHOTOS, fixedClock)

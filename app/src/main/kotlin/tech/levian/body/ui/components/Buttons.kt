@@ -12,7 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -29,9 +31,10 @@ import tech.levian.body.model.DumbbellEntryMode
 import tech.levian.body.model.LoadType
 import tech.levian.body.model.SetRating
 import tech.levian.body.ui.format.*
+import tech.levian.body.ui.theme.BadansaziIcons
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
-/** Primary thumb-reach action button (>= 56dp, Direction A signal orange). */
+/** Primary thumb-reach action button (>= 56dp, modern gradient coral-flame surface). */
 @Composable
 fun BadansaziPrimaryButton(
     text: String,
@@ -40,34 +43,65 @@ fun BadansaziPrimaryButton(
     enabled: Boolean = true,
     containerColor: Color? = null,
     contentColor: Color? = null,
+    icon: ImageVector? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
-    Button(
+    val fg = contentColor ?: colors.accentInk
+    val shape = RoundedCornerShape(16.dp)
+    val bgModifier = if (containerColor != null) {
+        Modifier.background(if (enabled) containerColor else containerColor.copy(alpha = 0.42f))
+    } else {
+        Modifier.background(
+            Brush.horizontalGradient(
+                if (enabled) listOf(colors.accent, colors.accentEnd)
+                else listOf(colors.accent.copy(alpha = 0.42f), colors.accentEnd.copy(alpha = 0.42f)),
+            ),
+        )
+    }
+
+    Surface(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = BadansaziThemeTokens.touchMin),
-        shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor ?: colors.accent,
-            contentColor = contentColor ?: colors.accentInk,
-            disabledContainerColor = (containerColor ?: colors.accent).copy(alpha = 0.42f),
-            disabledContentColor = (contentColor ?: colors.accentInk).copy(alpha = 0.8f),
-        ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = BadansaziThemeTokens.touchMin)
+            .clip(shape),
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = if (enabled) fg else fg.copy(alpha = 0.8f),
+        shadowElevation = if (enabled) 4.dp else 0.dp,
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = BadansaziThemeTokens.touchMin)
+                .then(bgModifier)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (enabled) fg else fg.copy(alpha = 0.8f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (enabled) fg else fg.copy(alpha = 0.8f),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
-/** Secondary quiet button (>= 56dp, elevated surface + crisp border). */
+/** Secondary modern tonal button (>= 56dp, soft surface + subtle hairline border). */
 @Composable
 fun BadansaziSecondaryButton(
     text: String,
@@ -75,6 +109,7 @@ fun BadansaziSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     strongBorder: Boolean = true,
+    icon: ImageVector? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
     OutlinedButton(
@@ -83,26 +118,39 @@ fun BadansaziSecondaryButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = BadansaziThemeTokens.touchMin),
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(if (strongBorder) 1.5.dp else 1.dp, if (strongBorder) colors.borderStrong else colors.border),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, if (strongBorder) colors.borderStrong else colors.border),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = colors.bgElev,
             contentColor = colors.ink,
         ),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.ink,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 /**
- * Distinct "I had pain" button kept away from rating buttons so it is never hit by accident (SES-05).
+ * Distinct "I had pain" pill button kept away from rating buttons so it is never hit by accident (SES-05).
  */
 @Composable
 fun PainActionButton(
@@ -111,26 +159,36 @@ fun PainActionButton(
     enabled: Boolean = true,
 ) {
     val colors = BadansaziThemeTokens.colors
-    OutlinedButton(
+    Surface(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
             .heightIn(min = 48.dp)
+            .alpha(if (enabled) 1f else 0.45f)
             .testTag("pain_button"),
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.5.dp, colors.painBorder),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = colors.painBg,
-            contentColor = colors.painInk,
-        ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(999.dp),
+        color = colors.painBg,
+        contentColor = colors.painInk,
+        border = BorderStroke(1.dp, colors.painBorder.copy(alpha = 0.6f)),
     ) {
-        Text(
-            text = stringResource(R.string.pain_button),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = BadansaziIcons.AlertTriangle,
+                contentDescription = null,
+                tint = colors.painInk,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = stringResource(R.string.pain_button),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = colors.painInk,
+            )
+        }
     }
 }
 
@@ -162,13 +220,13 @@ fun RatingButtonsRow(
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         RatingButtonCard(
             title = stringResource(R.string.rating_easy),
             subtitle = stringResource(R.string.rating_easy_sub),
             containerColor = colors.easyBg,
-            borderColor = colors.easyBorder,
+            borderColor = colors.easyBorder.copy(alpha = 0.55f),
             textColor = colors.easyInk,
             enabled = interactive,
             visualEnabled = enabled,
@@ -192,7 +250,7 @@ fun RatingButtonsRow(
             title = stringResource(R.string.rating_hard),
             subtitle = stringResource(R.string.rating_hard_sub),
             containerColor = colors.hardBg,
-            borderColor = colors.hardBorder,
+            borderColor = colors.hardBorder.copy(alpha = 0.55f),
             textColor = colors.hardInk,
             enabled = interactive,
             visualEnabled = enabled,
@@ -220,13 +278,14 @@ private fun RatingButtonCard(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .heightIn(min = 66.dp)
-            .alpha(if (visualEnabled) 1f else 0.45f)
+            .heightIn(min = 68.dp)
+            .alpha(if (visualEnabled) 1f else 0.42f)
             .testTag(tag),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
         color = containerColor,
         contentColor = textColor,
-        border = BorderStroke(1.5.dp, borderColor),
+        border = BorderStroke(1.2.dp, borderColor),
+        shadowElevation = if (visualEnabled) 2.dp else 0.dp,
     ) {
         Column(
             modifier = Modifier
@@ -240,24 +299,20 @@ private fun RatingButtonCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
                 color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = textColor.copy(alpha = 0.85f),
+                color = textColor.copy(alpha = 0.82f),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
 /**
- * Direction A full-width Weight stepper row: large tabular Persian weight in center (tap opens keypad),
+ * Full-width modern Weight stepper card: large tabular Persian weight in center (tap opens keypad),
  * flanked by >= 56dp +step / -step buttons, with the mandatory SES-06 LoadType label in the header.
  */
 @Composable
@@ -286,11 +341,24 @@ fun WeightStepperRow(
         }
     }
     val subText = when {
+        locked -> stringResource(R.string.cluster_load_locked)
         loadGrams == null -> stringResource(R.string.load_empty_hint)
         else -> stringResource(R.string.load_tap_for_keypad)
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.bgElev)
+            .border(
+                width = if (loadGrams == null) 1.5.dp else 1.dp,
+                color = if (loadGrams == null) colors.accent else colors.border,
+                shape = RoundedCornerShape(18.dp),
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -310,10 +378,9 @@ fun WeightStepperRow(
                 emphasized = true,
             )
         }
-        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StepperSquareButton(
@@ -328,16 +395,11 @@ fun WeightStepperRow(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 60.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.bgElev)
-                    .border(
-                        width = if (loadGrams == null) 2.dp else 1.5.dp,
-                        color = if (loadGrams == null) colors.accent else colors.border,
-                        shape = RoundedCornerShape(10.dp),
-                    )
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.bgSubtle)
                     .clickable(enabled = !locked, role = Role.Button, onClick = onOpenKeypad)
                     .testTag("weight_display")
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -345,14 +407,11 @@ fun WeightStepperRow(
                         text = valueText,
                         style = MaterialTheme.typography.displayMedium.copy(fontSize = 34.sp, lineHeight = 38.sp),
                         color = if (loadGrams == null) colors.accent else colors.ink,
-                        maxLines = 1,
                     )
                     Text(
                         text = subText,
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -368,7 +427,7 @@ fun WeightStepperRow(
     }
 }
 
-/** Direction A full-width Reps stepper row: large tabular Persian reps in center, flanked by ±1 buttons. */
+/** Full-width modern Reps stepper card: large tabular Persian reps in center, flanked by ±1 buttons. */
 @Composable
 fun RepsStepperRow(
     reps: Int,
@@ -380,7 +439,15 @@ fun RepsStepperRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = BadansaziThemeTokens.colors
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.bgElev)
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -391,18 +458,22 @@ fun RepsStepperRow(
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.inkMuted,
             )
-            Text(
-                text = rangeHint,
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(colors.bgSubtle)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = rangeHint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.inkMuted,
+                )
+            }
         }
-        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StepperSquareButton(
@@ -417,11 +488,10 @@ fun RepsStepperRow(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 58.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.bgElev)
-                    .border(1.5.dp, colors.border, RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.bgSubtle)
                     .testTag("reps_display")
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -429,13 +499,11 @@ fun RepsStepperRow(
                         text = formatPersianInt(reps),
                         style = MaterialTheme.typography.displayMedium.copy(fontSize = 34.sp, lineHeight = 38.sp),
                         color = colors.ink,
-                        maxLines = 1,
                     )
                     Text(
                         text = stringResource(R.string.unit_reps),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.inkMuted,
-                        maxLines = 1,
                     )
                 }
             }
@@ -465,15 +533,15 @@ private fun StepperSquareButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
-            .width(62.dp)
+            .width(64.dp)
             .heightIn(min = 60.dp)
-            .alpha(if (enabled) 1f else 0.35f)
+            .alpha(if (enabled) 1f else 0.32f)
             .semantics { contentDescription = cd }
             .testTag(tag),
-        shape = RoundedCornerShape(10.dp),
-        color = colors.bgElev,
+        shape = RoundedCornerShape(14.dp),
+        color = colors.bgSubtle,
         contentColor = colors.ink,
-        border = BorderStroke(1.5.dp, colors.borderStrong),
+        border = BorderStroke(1.dp, colors.borderStrong),
     ) {
         Column(
             modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
@@ -490,7 +558,6 @@ private fun StepperSquareButton(
                 text = stepText,
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.inkMuted,
-                maxLines = 1,
             )
         }
     }

@@ -61,6 +61,7 @@ object EngineConfig {
     const val missSessions = 2
     const val missDropPercent = 10
     const val clusterMissCount = 2
+    const val clusterTransitionDropPercent = 10
     const val clusterMissDropPercent = 5
     val absenceDrops = listOf(56 to 30, 28 to 20, 14 to 10)
     const val deloadDropPercent = 10

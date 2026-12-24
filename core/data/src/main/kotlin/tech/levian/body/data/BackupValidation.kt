@@ -130,14 +130,15 @@ private fun validateCursor(cursor: ActiveCursor, plan: SessionPreview) {
     cursor.previousTimerStartedAt?.let(Instant::parse)
     cursor.endsAt?.let(Instant::parse)
     cursor.previousEndsAt?.let(Instant::parse)
-    fun parts(value: String?, grams: Int?, position: String?) {
+    fun parts(value: String?, grams: Int?, position: String?, awaitingPain: Boolean = false) {
         checkBackup((value == null) == (grams == null))
         val reps = value?.unpack<List<Int>>().orEmpty()
         val part = position?.unpack<SetPosition>()?.clusterPart ?: 0
         // A pain report clears the pending cluster and keeps the interrupted position.
-        if (value != null) checkBackup(reps.isNotEmpty() && reps.size == part && reps.all { it >= 0 })
+        if (value == null) checkBackup(part == 0 || awaitingPain)
+        else checkBackup(reps.isNotEmpty() && reps.size == part && reps.all { it >= 0 })
     }
-    parts(cursor.pendingReps, cursor.pendingLoad, cursor.position)
+    parts(cursor.pendingReps, cursor.pendingLoad, cursor.position, cursor.awaitingPain)
     parts(cursor.previousPendingReps, cursor.previousPendingLoad, cursor.undoToken)
 }
 

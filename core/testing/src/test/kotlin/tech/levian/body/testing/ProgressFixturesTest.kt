@@ -25,8 +25,8 @@ class ProgressFixturesTest {
         for (lift in report.lifts) {
             val source = requireNotNull(lift.lift)
             val sets = app.history.exercise(source.exerciseId).first()
-            assertEquals(4, sets.size)
-            assertTrue(sets.all { it.reps == listOf(2, 2, 2) && it.loadGrams == lift.current })
+            assertEquals(3, sets.size)
+            assertTrue(sets.all { it.reps.size == 1 && it.loadGrams == lift.current })
             assertEquals(sets.maxOf { it.loggedAt }, lift.measuredAt)
         }
         for ((scenario, result) in listOf(FakeScenario.GOAL_L_IN_RANGE to 100, FakeScenario.GOAL_L_OUT_OF_RANGE to 50)) {

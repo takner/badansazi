@@ -19,9 +19,9 @@ internal fun exampleLiftSessions(now: Instant) = exampleLifts.mapIndexed { index
     val slot = UpperA.slot(0, exercise, exercise.equipmentType, SessionVariant.FULL, true)
         .copy(reason = Reason(ReasonCode.PLANNED))
     val records = List(slot.plannedSets) { set ->
-        SetRecord(100L * id + set, SetPosition(id, 0, false, set, UpperA.pattern.lastIndex),
-            lift.id, slot.equipmentId, exercise.loadType, lift.current, UpperA.pattern, SetRating.OK, 2,
-            SetStatus.DONE, start.plusSeconds((set + 1) * 150L))
+        SetRecord(100L * id + set, SetPosition(id, 0, false, set, null),
+            lift.id, slot.equipmentId, exercise.loadType, lift.current, listOf(exercise.repMin), SetRating.OK, 2,
+            SetStatus.DONE, start.plusSeconds((set + 1) * 90L))
     }
     SessionSummary(id, lift.type, SessionVariant.FULL, SessionStatus.COMPLETED, start, records.last().loggedAt,
         slot.plannedSets, records, emptyList(), plannedSlots = listOf(slot))

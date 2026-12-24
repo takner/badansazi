@@ -37,6 +37,52 @@ class ProgressionTest {
         assertEquals(reps, target.reps)
     }
 
+    @Test fun bridgeFromClusterUsesRealGridWithoutMakingClustersOrdinarySuccesses() {
+        val old = slot("press", cluster = true)
+        val lift = slot("press")
+        val logs = two(old, 80000)
+        val first = target(lift, logs)
+        assertTarget(70000, 8, first)
+        assertEquals(ReasonCode.FROM_CLUSTER, first!!.reason.code)
+        assertEquals(first, workTarget(lift, 0, null, logs, machine))
+        assertEquals(listOf(25000, 40000, 55000), rampTargets(lift.exercise, first.loadGrams, machine).map { it.loadGrams })
+        assertTarget(72000, 8, target(lift, logs, machine.copy(extraLoadsGrams = listOf(72000))))
+        assertTarget(45000, 12, target(lift, logs + session(lift, 45000, 4)))
+        assertTarget(null, 8, target(lift.copy(equipmentId = "other"), logs, machine.copy(id = "other")))
+        assertTarget(null, 8, target(slot("other"), logs))
+        assertTarget(null, 8, target(slot("press", type = LoadType.TOTAL), logs))
+        assertTarget(60000, 8, target(lift, listOf(session(old, 80000, 28))))
+        assertTarget(70000, 8, target(lift, logs, deload = DeloadCause.TRAINING_WEEKS))
+        assertTarget(55000, 8, progressionTarget(lift, 0, null, listOf(session(old, 80000, 60)),
+            machine, now, true, PainState(PainStatus.RETURNING), DeloadCause.TRAINING_WEEKS))
+    }
+
+    @Test fun laterOrdinarySetsUseTheLowerOfTheirOwnClusterReductionAndTodaysLoad() {
+        val lift = slot("press")
+        val old = session(slot("press", cluster = true), 100000, 60)
+        val logs = listOf(old.copy(records = listOf(old.records[0], old.records[1].copy(loadGrams = 50000))))
+        assertTarget(70000, 8, target(lift, logs))
+        fun second(grams: Int) = progressionTarget(lift, 1, null, logs, machine, now, true,
+            activeRecords = session(lift, grams, 0).records.take(1))
+        assertTarget(35000, 8, second(70000))
+        assertTarget(45000, 8, workTarget(lift, 1, null, logs, machine,
+            activeRecords = session(lift, 70000, 0).records.take(1)))
+        assertEquals(ReasonCode.FROM_CLUSTER, second(70000)!!.reason.code)
+        assertTarget(30000, 8, second(30000))
+        assertEquals(ReasonCode.PREVIOUS_SET_THIS_SESSION, second(30000)!!.reason.code)
+    }
+
+    @Test fun clusterBridgeStaysWithinRequestedBodyweightHistory() {
+        val lift = slot("pull", type = LoadType.BODYWEIGHT)
+        val old = slot("pull", type = LoadType.BODYWEIGHT, cluster = true)
+        val logs = listOf(session(old, -10000, 2), session(old, 20000))
+        fun inMode(mode: BodyweightMode) = progressionTarget(lift, 0, null, logs,
+            machine.copy(minGrams = -50000), now, true, bodyweightMode = mode)
+        assertTarget(-20000, 8, inMode(BodyweightMode.ASSISTED))
+        assertTarget(10000, 8, inMode(BodyweightMode.WEIGHTED))
+        assertTarget(null, 8, inMode(BodyweightMode.UNASSISTED))
+    }
+
     @Test fun goalStrengthUsesFourCompleteClustersAtOneLoadOnTheSelectedStation() {
         val slot = slot("key", cluster = true)
         val good = session(slot, 55000)

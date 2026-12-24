@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import tech.levian.body.ui.theme.BadansaziIcons
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -19,13 +21,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import java.time.ZoneId
 import tech.levian.body.R
 import tech.levian.body.model.*
-import tech.levian.body.ui.components.BadansaziSecondaryButton
 import tech.levian.body.ui.components.ExerciseMediaStage
 import tech.levian.body.ui.format.*
 import tech.levian.body.ui.theme.BadansaziThemeTokens
@@ -85,13 +85,23 @@ fun ExerciseDetailScreen(
             Surface(
                 onClick = onBack,
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("exercise_detail_back"),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(999.dp),
                 color = colors.bgSubtle,
                 border = BorderStroke(1.dp, colors.border),
             ) {
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = BadansaziIcons.ArrowForwardRtl,
+                        contentDescription = null,
+                        tint = colors.ink,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Text(
                         text = stringResource(R.string.preview_back),
                         style = MaterialTheme.typography.labelMedium,
@@ -107,8 +117,6 @@ fun ExerciseDetailScreen(
                     text = exercise?.nameFa ?: stringResource(R.string.exercise_detail_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 if (exercise != null) {
                     Text(
@@ -120,8 +128,6 @@ fun ExerciseDetailScreen(
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -159,7 +165,6 @@ fun ExerciseDetailScreen(
                 media = media,
                 onOpenYoutube = ::openYoutube,
                 reduceMotion = reduceMotion,
-                showFooterRow = false,
             )
 
             if (youtubeError) {
@@ -179,70 +184,30 @@ fun ExerciseDetailScreen(
                 }
             }
 
-            // Full execution cues + dedicated YouTube CTA
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.bgElev)
-                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-                    .padding(12.dp)
-                    .testTag("exercise_cues_card"),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            if (media is ExerciseMedia.Animated) {
                 Text(
-                    text = stringResource(R.string.exercise_detail_cues_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.ink,
-                )
-                exercise.cuesFa.forEach { cue ->
-                    Text(
-                        text = "• $cue",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.inkMuted,
-                    )
-                }
-                Spacer(Modifier.height(2.dp))
-                BadansaziSecondaryButton(
-                    text = stringResource(R.string.exercise_detail_youtube_btn),
-                    onClick = { openYoutube(exercise.youtube) },
-                    modifier = Modifier.testTag("exercise_detail_youtube"),
+                    stringResource(if (media.releaseReady) R.string.exercise_detail_media_source_ready
+                        else R.string.exercise_detail_media_source_draft),
+                    style = MaterialTheme.typography.bodySmall, color = colors.inkMuted,
+                    modifier = Modifier.testTag("exercise_media_source_card"),
                 )
             }
 
-            // Media source & review status
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.bgElev)
-                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-                    .padding(12.dp)
-                    .testTag("exercise_media_source_card"),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.exercise_detail_media_source_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.ink,
-                )
-                val sourceText = when (media) {
-                    is ExerciseMedia.Animated -> stringResource(
-                        if (media.releaseReady) R.string.exercise_detail_media_source_ready
-                        else R.string.exercise_detail_media_source_draft,
-                    )
-                    ExerciseMedia.Placeholder -> stringResource(R.string.exercise_detail_media_placeholder)
-                }
-                Text(
-                    text = sourceText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted,
-                )
-                if (exercise.tags.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
+            // Exercise tags & movement info
+            if (exercise.tags.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.bgElev)
+                        .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+                        .padding(14.dp)
+                        .testTag("exercise_tags_card"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
                         text = stringResource(R.string.exercise_detail_tags_title),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = colors.ink,
                     )
                     val tagLabels = exercise.tags.map { stringResource(it.labelRes()) }
@@ -348,8 +313,6 @@ private fun ExerciseHistoryRow(
                 },
                 style = MaterialTheme.typography.titleSmall,
                 color = if (record.status == SetStatus.SKIPPED_PAIN) colors.painInk else colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             val sub = buildString {
                 append(dateLabel)
@@ -362,8 +325,6 @@ private fun ExerciseHistoryRow(
                 text = sub,
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -374,21 +335,22 @@ private fun ExerciseHistoryRow(
             else -> null
         }
         if (badgeText != null) {
-            val (bg, fg) = when (record.rating) {
-                SetRating.EASY -> colors.easyBg to colors.easyInk
-                SetRating.OK -> colors.okBg to colors.okInk
-                SetRating.HARD -> colors.hardBg to colors.hardInk
+            val (bg, fg, borderColor) = when (record.rating) {
+                SetRating.EASY -> Triple(colors.easyBg, colors.easyInk, colors.easyBorder.copy(alpha = 0.5f))
+                SetRating.OK -> Triple(colors.bgElev, colors.ink, colors.borderStrong)
+                SetRating.HARD -> Triple(colors.hardBg, colors.hardInk, colors.hardBorder.copy(alpha = 0.5f))
                 null -> if (record.status == SetStatus.SKIPPED_PAIN) {
-                    colors.painSolidBg to colors.painSolidInk
+                    Triple(colors.painSolidBg, colors.painSolidInk, colors.painBorder)
                 } else {
-                    colors.bgElev to colors.inkMuted
+                    Triple(colors.bgElev, colors.inkMuted, colors.border)
                 }
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(bg)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .border(1.dp, borderColor, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 Text(
                     text = badgeText,

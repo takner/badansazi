@@ -70,6 +70,120 @@ class SessionRecoveryTest {
         return current
     }
 
+    private suspend fun resumeOldCluster(grams: Int = 40000) {
+        warmup()
+        val at = position()
+        val store = GymStore(db, TrainingData.load(context.assets), clock)
+        store.transaction {
+            val row = store.dao.workout(at.sessionId)
+            val plan = row.plan.unpack<SessionPreview>()
+            val first = plan.slots.first()
+            val old = first.copy(exercise = first.exercise.copy(tags = emptySet()),
+                clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20, restSeconds = 150)
+            store.dao.update(row.copy(plan = plan.copy(slots = listOf(old) + plan.slots.drop(1)).pack()))
+            store.dao.update(store.dao.cursor()!!.copy(position = at.copy(clusterPart = 1).pack(),
+                pendingLoad = grams, pendingReps = listOf(2).pack()))
+        }
+        db.close()
+        open()
+    }
+
+    private fun interruptedCluster(action: suspend (SetPosition) -> Unit) = runBlocking {
+        resumeOldCluster()
+        part()
+        val at = position()
+        val partial = PartialCluster(at, session().currentSlot!!.exercise.id, 40000, listOf(2, 2))
+        action(at)
+        db.close()
+        open()
+        val summary = requireNotNull(gym.finish())
+        assertEquals(partial, summary.unfinishedCluster)
+        assertEquals(0, summary.doneWorkSets)
+        assertTrue(summary.records.all { it.rating == null })
+        assertEquals(summary, gym.sessions.first().single())
+    }
+
+    @Test fun painAndSubsequentSkipKeepTheInterruptedCluster() = interruptedCluster { at ->
+        gym.reportPain(at, BodyArea.WRIST, null)
+        assertEquals(BodyArea.WRIST, session().painEvents.single().area)
+        assertTrue(session().records.filterNot { it.position.isWarmup }.all { it.status == SetStatus.SKIPPED_PAIN })
+        val decision = position()
+        assertEquals(LogResult.Saved(decision), gym.skipSlot(decision))
+    }
+
+    @Test fun swapPreservesTheOutgoingCluster() = interruptedCluster { at ->
+        val replacement = gym.substitutes(SessionType.UPPER_A, at.slotOrder).first()
+        assertEquals(LogResult.Saved(at), gym.swap(at, replacement.id))
+    }
+
+    @Test fun skipKeepsTheInterruptedCluster() = interruptedCluster { at ->
+        assertEquals(LogResult.Saved(at), gym.skipSlot(at))
+    }
+
+    @Test fun directFinishKeepsTheInterruptedCluster() = interruptedCluster { }
+
+    @Test fun upgradeResumesInTheMiddleOfAnOldCluster() = runBlocking {
+        resumeOldCluster()
+        gym.setMovementLimits(setOf(BioTag.HIGH_BRACING), false, null)
+        assertNull(session().target)
+        assertEquals(LogResult.Failed(LogFailure.EXERCISE_UNAVAILABLE), gym.logClusterPart(position(), 40000, 2))
+        gym.setMovementLimits(emptySet(), false, null)
+        assertEquals(40000, session().target?.loadGrams)
+        assertEquals(2, session().target?.reps)
+        part()
+        gym.timer.skip()
+        val last = position()
+        assertEquals(LogResult.Saved(last), gym.finishCluster(last, 40000, 1, SetRating.OK))
+        assertEquals(listOf(2, 2, 1), session().records.last().reps)
+        assertEquals(1, session().doneWorkSets)
+        assertEquals(0, position().clusterPart)
+
+        assertEquals(SessionStatus.INCOMPLETE, gym.finish()!!.status)
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true) is StartResult.Started)
+        assertTrue(session().preview.slots.all { it.clusterPattern == null && it.plannedSets == 3 })
+        assertEquals(listOf(12500, 20000, 27500), session().preview.warmup!!.ramp.map { it.loadGrams })
+        warmup()
+        assertEquals(35000, session().target?.loadGrams)
+        assertEquals(ReasonCode.FROM_CLUSTER, session().target?.reason?.code)
+        assertEquals(6, session().target?.reps)
+    }
+
+    @Test fun resumedTargetUsesTodaysAbsenceButNeverChangesAPendingLoad() = runBlocking {
+        resumeOldCluster(80000)
+        val afterGap = clock.instant().plus(Duration.ofDays(60))
+        reopenAt(afterGap)
+        assertEquals(80000, session().target?.loadGrams)
+        val second = position()
+        assertEquals(LogResult.Saved(second), gym.logClusterPart(second, 80000, 2))
+        gym.timer.skip()
+        val third = position()
+        assertEquals(LogResult.Saved(third), gym.finishCluster(third, 80000, 2, SetRating.OK))
+        gym.finish()
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true) is StartResult.Started)
+        warmup()
+        assertEquals(70000, session().target?.loadGrams)
+        reopenAt(afterGap.plus(Duration.ofDays(60)))
+        assertEquals(55000, session().target?.loadGrams)
+    }
+
+    @Test fun recoveredCardioRechecksBothMovementLimitsAndEquipmentWithoutChangingRamp() = runBlocking {
+        gym.finish()
+        val bike = Equipment("bike", "bike", "bike", true, 0, 0, 0)
+        gym.update(bike)
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true) is StartResult.Started)
+        val saved = session().preview.warmup!!
+        assertTrue(WarmupActivity.STATIONARY_BIKE in saved.activities)
+        val filtered = saved.copy(activities = saved.activities - WarmupActivity.STATIONARY_BIKE)
+        gym.setMovementLimits(setOf(BioTag.DEEP_KNEE), false, null)
+        db.close()
+        open()
+        assertEquals(filtered, session().preview.warmup)
+        gym.setMovementLimits(emptySet(), false, null)
+        assertEquals(saved, session().preview.warmup)
+        gym.update(bike.copy(available = false))
+        assertEquals(filtered, session().preview.warmup)
+    }
+
     @Test fun homeObservesLastNightsGraceDeadlineWithoutADatabaseWrite() = runBlocking {
         gym.finish()
         gym.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.MONDAY), LocalTime.of(22, 30), true))
@@ -228,37 +342,35 @@ class SessionRecoveryTest {
     @Test fun racingTapsAndStaleTokenCannotFillNextPart() = runBlocking {
         warmup()
         val at = position()
-        val results = List(2) { async(Dispatchers.Default) { gym.logClusterPart(at, 40000, 2) } }.awaitAll()
+        val results = List(2) { async(Dispatchers.Default) { gym.logSet(at, 40000, 8, SetRating.OK) } }.awaitAll()
         assertEquals(setOf(LogResult.Saved(at), LogResult.AlreadyLogged(at)), results.toSet())
         val before = session()
-        assertEquals(listOf(2), before.pendingClusterReps)
+        assertEquals(1, before.doneWorkSets)
         assertEquals(LogResult.StalePosition(before.position), gym.skipSlot(at.copy(revision = 99)))
         assertEquals(before, session())
     }
 
     @Test fun reopenedDatabaseRecoversPartialClusterDeadlineAndUndoAcrossFinalPart() = runBlocking {
         warmup()
-        part()
-        gym.timer.skip()
-        val middle = part()
+        val first = position()
+        assertEquals(LogResult.Saved(first), gym.logSet(first, 40000, 8, SetRating.OK))
         val before = session()
-        val deadline = TimerState.Running(TimerKind.CLUSTER_INTRA, clock.instant().plusSeconds(20), clock.instant())
+        val deadline = TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(90), clock.instant())
         db.close()
         open()
         assertEquals(before, session())
         assertEquals(deadline, gym.timer.state.first())
-        assertEquals(LogResult.AlreadyLogged(middle), gym.logClusterPart(middle, 40000, 2))
+        assertEquals(LogResult.AlreadyLogged(first), gym.logSet(first, 40000, 8, SetRating.OK))
         gym.timer.skip()
-        val last = position()
-        assertEquals(LogResult.Saved(last), gym.finishCluster(last, 40000, 1, SetRating.OK))
-        assertEquals(listOf(2, 2, 1), session().records.last().reps)
-        assertEquals(TimerState.Running(TimerKind.CLUSTER_INTER, clock.instant().plusSeconds(150), clock.instant()), gym.timer.state.first())
+        val second = position()
+        assertEquals(LogResult.Saved(second), gym.logSet(second, 40000, 8, SetRating.OK))
+        assertEquals(listOf(8), session().records.last().reps)
+        assertEquals(TimerState.Running(TimerKind.REST, clock.instant().plusSeconds(90), clock.instant()), gym.timer.state.first())
         db.close()
         open()
-        assertEquals(LogResult.Saved(last), gym.undo(last))
-        assertEquals(last, position())
-        assertEquals(listOf(2, 2), session().pendingClusterReps)
-        assertTrue(session().records.all { it.position.isWarmup })
+        assertEquals(LogResult.Saved(second), gym.undo(second))
+        assertEquals(second, position())
+        assertEquals(1, session().doneWorkSets)
         assertEquals(TimerState.Idle, gym.timer.state.first())
     }
 
@@ -324,35 +436,31 @@ class SessionRecoveryTest {
         assertEquals(LogResult.Saved(at), gym.logWarmup(at, 10000, 8))
     }
 
-    private suspend fun cluster() {
-        part()
-        gym.timer.skip()
-        part()
-        gym.timer.skip()
-        val last = position()
-        assertEquals(LogResult.Saved(last), gym.finishCluster(last, 40000, 1, SetRating.OK))
+    private suspend fun workSet(reps: Int = 8) {
+        val at = position()
+        assertEquals(LogResult.Saved(at), gym.logSet(at, 40000, reps, SetRating.OK))
     }
 
     @Test fun recoveredTargetsFollowWorkingRecordsThroughUndoEditDeleteAndSwap() = runBlocking {
         warmup()
         assertNull(session().target!!.loadGrams)
-        cluster()
+        workSet(8)
         val last = session().records.last()
         assertEquals(40000, session().target!!.loadGrams)
         assertEquals(LogResult.Saved(last.position), gym.undo(last.position))
         assertEquals(0, session().doneWorkSets)
-        assertEquals(40000, session().target!!.loadGrams) // The unfinished cluster keeps its load.
-        assertEquals(LogResult.Saved(last.position), gym.finishCluster(last.position, 40000, 1, SetRating.OK))
+        assertNull(session().target!!.loadGrams)
+        assertEquals(LogResult.Saved(last.position), gym.logSet(last.position, 40000, 8, SetRating.OK))
         val first = session().records.last()
         gym.timer.skip()
-        cluster()
+        workSet(8)
         val second = session().records.last()
-        assertEquals(LogResult.Saved(second.position), gym.editSet(second.id, 42500, listOf(1, 1, 1), SetRating.OK))
+        assertEquals(LogResult.Saved(second.position), gym.editSet(second.id, 42500, listOf(7), SetRating.OK))
         db.close()
         open()
         val next = session().target!!
         assertEquals(42500, next.loadGrams)
-        assertEquals(2, next.reps)
+        assertEquals(6, next.reps)
         assertEquals(ReasonCode.PREVIOUS_SET_THIS_SESSION, next.reason.code)
         assertEquals(LogResult.Saved(second.position), gym.deleteSet(second.id))
         assertEquals(first.loadGrams, session().target!!.loadGrams)
@@ -365,9 +473,8 @@ class SessionRecoveryTest {
 
     @Test fun earlyFinishAfterReopeningCountsOnlyCompletedWorkAndPreservesPartialCluster() = runBlocking {
         warmup()
-        cluster()
+        workSet(8)
         gym.timer.skip()
-        part()
         db.close()
         open()
         val active = session()
@@ -380,34 +487,33 @@ class SessionRecoveryTest {
         assertEquals(summary, gym.sessions.first().single())
         assertEquals(active.plannedWorkSets, summary.plannedWorkSets)
         assertEquals(1, summary.doneWorkSets)
-        assertEquals(listOf(2), summary.unfinishedCluster!!.reps)
     }
 
     @Test fun editedTotalsAndCompletionAtHalfSurviveRestartAndAdvanceCycleOnlyOnce() = runBlocking {
         gym.finish()
         val gear = gym.equipment.first().filter { it.type in setOf("barbell", "rack", "bench") }
         gym.save(OnboardingAnswer.Gym(gear, DumbbellEntryMode.PER_HAND))
-        for (count in 1..2) {
+        for (count in 2..3) {
             assertTrue(gym.start(SessionVariant.FULL, emptyMap(), confirmedSameDay = true) is StartResult.Started)
             warmup()
             repeat(count) {
-                cluster()
+                workSet(8)
                 gym.timer.skip()
             }
             val record = session().records.last()
             val position = position()
-            assertEquals(LogResult.Saved(record.position), gym.editSet(record.id, 40000, listOf(2, 1, 1), SetRating.EASY))
+            assertEquals(LogResult.Saved(record.position), gym.editSet(record.id, 40000, listOf(7), SetRating.EASY))
             assertEquals(position, position())
             val summary = requireNotNull(gym.finish())
-            assertEquals(4, summary.plannedWorkSets)
+            assertEquals(6, summary.plannedWorkSets)
             assertEquals(count, summary.doneWorkSets)
-            assertEquals(count * 5 - 1, summary.workReps)
-            assertEquals(if (count == 2) SessionStatus.COMPLETED else SessionStatus.INCOMPLETE, summary.status)
+            assertEquals(count * 8 - 1, summary.workReps)
+            assertEquals(if (count == 3) SessionStatus.COMPLETED else SessionStatus.INCOMPLETE, summary.status)
             db.close()
             open()
             assertEquals(summary, gym.finish())
             assertEquals(summary, gym.sessions.first().first())
-            assertEquals(if (count == 2) SessionType.LOWER_A else SessionType.UPPER_A, gym.next.first()!!.type)
+            assertEquals(if (count == 3) SessionType.LOWER_A else SessionType.UPPER_A, gym.next.first()!!.type)
         }
     }
 
@@ -418,7 +524,7 @@ class SessionRecoveryTest {
         val gear = gym.equipment.first().single { it.type == "rack" }
         gym.update(gear.copy(available = false))
         assertNull(session().target)
-        assertEquals(LogResult.Failed(LogFailure.EXERCISE_UNAVAILABLE), gym.logClusterPart(at, 40000, 2))
+        assertEquals(LogResult.Failed(LogFailure.EXERCISE_UNAVAILABLE), gym.logSet(at, 40000, 8, SetRating.OK))
         assertFalse(gym.substitutes(SessionType.UPPER_A, at.slotOrder).any { "rack" in it.requiredEquipmentTypes })
         gym.setMovementLimits(setOf(BioTag.OVERHEAD), false, null)
         assertFalse(gym.reportPain(at, BodyArea.OTHER, null).any { BioTag.OVERHEAD in it.tags || it.id == original })
@@ -546,11 +652,8 @@ class SessionRecoveryTest {
 
     @Test fun painRequiresExplicitReturnAndReducesComparableLoadAfterReopening() = runBlocking {
         warmup()
-        part()
+        workSet(8)
         gym.timer.skip()
-        part()
-        gym.timer.skip()
-        gym.finishCluster(position(), 40000, 1, SetRating.OK)
         val exercise = session().currentSlot!!.exercise.id
         val alternatives = gym.reportPain(position(), BodyArea.SHOULDER, null)
         assertFalse(alternatives.any { it.id == exercise })

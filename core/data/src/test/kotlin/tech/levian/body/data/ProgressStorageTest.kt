@@ -143,6 +143,22 @@ class ProgressStorageTest {
         } finally { reopened.close() }
     }
 
+    @Test fun everyOfferedKeyLiftCanBeSavedEvenIfItCannotBeClustered() = runBlocking {
+        val gym = GymRepositories(store)
+        gym.update(HealthAnswers(HealthTag.entries.associateWith { HealthAnswer.NO },
+            RedFlag.entries.associateWith { HealthAnswer.NO }, HealthAnswer.NO, HealthAnswer.NO))
+        gym.save(OnboardingAnswer.Gym(defaultGear(context, store.data), DumbbellEntryMode.PER_HAND))
+        gym.setMovementLimits(setOf(BioTag.DEEP_KNEE), false, null)
+        val targets = goals.availableKeyLifts.first().associate { it.exerciseId to Span(10000, 20000) }
+        assertTrue("dumbbell_step_up" in targets)
+        val draft = GoalDraft(GoalDirection.GAIN, keyLifts = targets)
+        assertEquals(SaveResult.SAVED, goals.save(draft, false))
+        assertEquals(targets, goals.goal.first()!!.keyLifts)
+        gym.setMovementLimits(emptySet(), false, null)
+        assertEquals(SaveResult.SAVED, goals.save(draft, false))
+        assertEquals(SaveResult.INVALID_INPUT, goals.save(draft.copy(keyLifts = mapOf("dumbbell_curl" to Span(1, 2))), false))
+    }
+
     @Test fun exampleKUsesCurrentKeyStationsAndOffersTheAllowedSubstituteItsOwnGoal() = runBlocking {
         val repositories = GymRepositories(store)
         repositories.update(HealthAnswers(HealthTag.entries.associateWith { HealthAnswer.NO },
@@ -163,11 +179,11 @@ class ProgressStorageTest {
             val id = store.dao.insert(Workout(startedAt = now.toString(), endedAt = now.toString(), type = plan.type,
                 variant = plan.variant, status = SessionStatus.COMPLETED, plan = plan.pack(),
                 plannedWorkSets = plan.slots.sumOf { it.plannedSets }))
-            repeat(4) { index ->
-                val at = SetPosition(id, 0, false, index, 2)
+            repeat(slot.plannedSets) { index ->
+                val at = SetPosition(id, 0, false, index, null)
                 store.dao.insert(SetLog(sessionId = id, token = at.pack(), exerciseId = slot.exercise.id,
                     equipmentId = slot.equipmentId, loadType = slot.exercise.loadType, loadGrams = grams,
-                    reps = listOf(2, 2, 2).pack(), rating = SetRating.OK, estimatedRir = 2,
+                    reps = listOf(slot.exercise.repMin).pack(), rating = SetRating.OK, estimatedRir = 2,
                     status = SetStatus.DONE, loggedAt = now.toString()))
             }
         }

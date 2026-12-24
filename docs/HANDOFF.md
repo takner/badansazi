@@ -14,15 +14,18 @@ The owner's weekly Claude limit is nearly used up. The workers run on their own 
 
 ## Where things stand
 
-- **0.3 is built** (tag `v0.3`, schema 6, versionCode 3), signed with the permanent key (same certificate as 0.2). APK and `version.json`: `/run/media/kian/Archive/badansazi-releases/0.3/`.
-- Codex review and emulator acceptance passed on 2026-12-12 (updates from 0.1 and 0.2, both old backups, dairy filter, reminders incl. reboot, dark + 130%, no crash). Not tested: the owner's real phone, which must not be touched by workers.
+- **0.5 is built** (tag `v0.5`, schema 6, versionCode 5), signed with the permanent key. APK and `version.json`: `/run/media/kian/Archive/badansazi-releases/0.5/`.
+- 0.4 was made by the owner (branch `owner/v04-design`). The owner's decisions are listed at the top of `docs/PRD.md`: 3 simple sets, start photo suggested but optional, offline animation first, video only on tap.
+- Accepted on the emulator on 2026-12-24: updates from 0.3 and 0.4 with an active session, 0.3 backup, camera denial, airplane mode, reminders, video playback, 360x800 dp. Not tested: a real phone, which workers must never touch.
 
 ## Next steps
 
-1. The owner installs `body-3.apk` over 0.2 and tries it in the gym.
+1. The owner tries `body-5.apk` in the gym.
 2. L5: printable Persian sheet for the dietitian from `tools/food/review-sheet/dishes.md`.
+3. Small open points: a strength goal set from cluster loads can look stalled; the 25 minute label of the short session is optimistic now that it has 3x3 sets; the 12 new exercises have no animation; `hanging_leg_raise` has no checked video.
 
-Later: the download site and deployment on `body.levian.tech` (B6, L1), and the specialist's health review (L0), which is still needed before serious training.
+Later: the download site and deployment on `body.levian.tech` (B6, L1), and the specialist's health review (L0), which now also covers the tags of the 12 new exercises and is still needed before serious training.
+On 2026-12-24 `body.levian.tech` still answered with Traefik's default certificate, so the download site needs a valid one before the app can use it.
 
 ## Tools
 
@@ -30,7 +33,7 @@ Later: the download site and deployment on `body.levian.tech` (B6, L1), and the 
 - Antigravity: `agy --mode auto --continue -p "<prompt>"` in `~/badansazi-worker-b`. Tell it to run commands in the foreground and to commit before it ends.
 - Two Gradle builds at once can break each other's cache; then run `clean` again.
 - Emulator: `badansazi-emulator -camera-back emulated -camera-front emulated`; stop it with `adb emu kill`. Helpers: `~/.cache/badansazi/ui.py` and `flow.py`. Tap exact keypad coordinates, because a chip with the same number can be hit instead.
-- Release: clean clone `~/Projects/badansazi-test` on `origin/main`, then `tools/release/build-release --previous-version-code 2 ...` with `JAVA_HOME`, `ANDROID_HOME`, `BADANSAZI_KEYSTORE_PROPERTIES` set and the JDK on `PATH`. Output: `/run/media/kian/Archive/badansazi-releases/`.
+- Release: clean clone `~/Projects/badansazi-test` on `origin/main`, then `tools/release/build-release --previous-version-code 5 ...` with `JAVA_HOME`, `ANDROID_HOME`, `BADANSAZI_KEYSTORE_PROPERTIES` set and the JDK on `PATH`. Output: `/run/media/kian/Archive/badansazi-releases/`.
 
 ## Open question for the owner
 

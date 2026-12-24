@@ -1,5 +1,16 @@
 package tech.levian.body.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -11,6 +22,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tech.levian.body.contract.AppContainer
+import tech.levian.body.contract.SessionController
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
@@ -44,7 +57,7 @@ class SessionScreenshotsTest {
 
     private fun awaitRealMedia() {
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("exercise_media_animated", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
     }
@@ -60,16 +73,20 @@ class SessionScreenshotsTest {
         container.session.skipSlot(requireNotNull(clusterActive.position))
     }
 
-    private fun seedClusterPart3(container: AppContainer) = runBlocking {
+    private fun seedFirstWorkSet(container: AppContainer) = runBlocking {
         container.session.start(SessionVariant.FULL, emptyMap())
         repeat(3) {
             val active = requireNotNull(container.session.active.first())
             container.session.logWarmup(requireNotNull(active.position), active.target?.loadGrams ?: 20_000, active.target?.reps ?: 8)
             container.timer.skip()
         }
+    }
+
+    private fun seedThirdSet(container: AppContainer) = runBlocking {
+        seedFirstWorkSet(container)
         repeat(2) {
             val active = requireNotNull(container.session.active.first())
-            container.session.logClusterPart(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 2)
+            container.session.logSet(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 8, SetRating.OK)
             container.timer.skip()
         }
     }
@@ -87,18 +104,13 @@ class SessionScreenshotsTest {
             container.session.logWarmup(requireNotNull(active.position), active.target?.loadGrams ?: 20_000, active.target?.reps ?: 8)
             container.timer.skip()
         }
-        // Log 2 full clusters on bench
+        // Log 2 sets on bench
         repeat(2) {
-            repeat(2) {
-                val active = requireNotNull(container.session.active.first())
-                container.session.logClusterPart(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 2)
-                container.timer.skip()
-            }
             val active = requireNotNull(container.session.active.first())
-            container.session.finishCluster(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), if (it == 1) 1 else 2, SetRating.OK)
+            container.session.logSet(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 8, SetRating.OK)
             container.timer.skip()
         }
-        // Start a 3rd cluster partially (1 part logged) then report pain on slot 1 after skipping remaining cluster
+        // Skip remaining set on slot 0, log 2 sets on slot 1, report pain on slot 1
         val posCluster = requireNotNull(container.session.active.first()?.position)
         container.session.skipSlot(posCluster)
         val posRow = requireNotNull(container.session.active.first())
@@ -282,24 +294,74 @@ class SessionScreenshotsTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-normal-set-dark-130-360x800.png")
     }
 
-    // --- 2+2+2 Cluster Part 3 (real bundled 448x328 barbell_bench_press.webp, Light & Dark) ---
-    @Test fun clusterPart3Light360() {
+    @Test fun thirdOrdinarySetLight360() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
-        seedClusterPart3(container)
+        seedThirdSet(container)
         compose.setContent { AppRoot(container, darkTheme = false, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
         compose.onNodeWithTag("home_resume_button").performClick()
         awaitRealMedia()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-third-ordinary-set-light-360x800.png")
+    }
+
+    @Test
+    @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
+    fun thirdOrdinarySetDark412() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
+        seedThirdSet(container)
+        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        awaitRealMedia()
+        compose.onRoot().captureRoboImage("src/test/screenshots/b4-third-ordinary-set-dark-412x915.png")
+    }
+
+    // Model the saved state from 0.3 without changing how a new plan starts.
+    private fun showRecoveredLastPart(dark: Boolean, afterRest: Boolean = false) {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
+        seedFirstWorkSet(base)
+        val work = runBlocking { requireNotNull(base.session.active.first()) }
+        val pattern = listOf(2, 2, 2)
+        val saved = requireNotNull(work.currentSlot).copy(clusterPattern = pattern, plannedSets = 4, intraClusterSeconds = 20)
+        val restored = work.copy(
+            preview = work.preview.copy(slots = listOf(saved) + work.preview.slots.drop(1)),
+            position = requireNotNull(work.position).copy(clusterPart = 2),
+            timer = if (afterRest) TimerState.Finished(TimerKind.CLUSTER_INTRA) else work.timer,
+            pendingClusterReps = listOf(2, 2),
+            target = SetTarget(50000, 2, pattern, Reason(ReasonCode.CLUSTER_IN_PROGRESS)),
+        )
+        val container = base.copy(session = object : SessionController by base.session {
+            override val active = flowOf(restored)
+        })
+        compose.setContent {
+            Box(if (afterRest) Modifier.fillMaxSize().padding(top = 24.dp, bottom = 48.dp) else Modifier) {
+                AppRoot(container, darkTheme = dark, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
+            }
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        awaitRealMedia()
+        compose.onNodeWithTag("cluster_progress_strip").assertIsDisplayed()
+        compose.onNodeWithTag("weight_display").assertIsNotEnabled()
+        compose.onNodeWithTag("reps_display").assertIsDisplayed()
+        compose.onNodeWithTag("rate_ok").assertIsEnabled()
+    }
+
+    @Test fun recoveredClusterFitsAfterRestWithSystemBars() {
+        showRecoveredLastPart(false, afterRest = true)
+        for (tag in listOf("exercise_title", "weight_display", "reps_display", "reps_plus", "reps_minus",
+                "rate_easy", "rate_ok", "rate_hard")) {
+            val node = compose.onNodeWithTag(tag).assertIsDisplayed()
+            assertEquals(tag, node.getUnclippedBoundsInRoot(), node.getBoundsInRoot())
+        }
+    }
+
+    @Test fun clusterPart3Light360() {
+        showRecoveredLastPart(false)
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-cluster-part3-light-360x800.png")
     }
 
     @Test
     @Config(qualifiers = "fa-rIR-w412dp-h915dp-port-mdpi")
     fun clusterPart3Dark412() {
-        val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
-        seedClusterPart3(container)
-        compose.setContent { AppRoot(container, darkTheme = true, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
-        compose.onNodeWithTag("home_resume_button").performClick()
-        awaitRealMedia()
+        showRecoveredLastPart(true)
         compose.onRoot().captureRoboImage("src/test/screenshots/b4-cluster-part3-dark-412x915.png")
     }
 

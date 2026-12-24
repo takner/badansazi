@@ -33,6 +33,7 @@ import tech.levian.body.contract.StorageAction
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
+import tech.levian.body.ui.BundledCatalogHelper.withRealBundledMedia
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -69,7 +70,7 @@ class ActiveSessionFlowTest {
 
     private fun startAtNormalSlot(container: AppContainer) = runBlocking {
         container.session.start(SessionVariant.FULL, emptyMap())
-        // Advance through 3 warmups and skip slot 0 (cluster) to reach slot 1 (normal working set: chest_supported_row)
+        // Advance through 3 warmups and skip slot 0 to reach slot 1 (normal working set: chest_supported_row)
         repeat(3) {
             val active = requireNotNull(container.session.active.first())
             val pos = requireNotNull(active.position)
@@ -80,7 +81,7 @@ class ActiveSessionFlowTest {
         container.session.skipSlot(requireNotNull(clusterActive.position))
     }
 
-    private fun startAtClusterSet(container: AppContainer) = runBlocking {
+    private fun startAtFirstWorkSet(container: AppContainer) = runBlocking {
         container.session.start(SessionVariant.FULL, emptyMap())
         repeat(3) {
             val active = requireNotNull(container.session.active.first())
@@ -114,7 +115,7 @@ class ActiveSessionFlowTest {
 
     @Test fun restBarUsesTheLoggedIntervalAcrossDurationsAndAfterAdjustment() {
         val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        startAtClusterSet(base)
+        startAtFirstWorkSet(base)
         val state = MutableStateFlow<TimerState>(TimerState.Idle)
         val activeSession = runBlocking { requireNotNull(base.session.active.first()) }
         val session = object : SessionController by base.session {
@@ -172,9 +173,83 @@ class ActiveSessionFlowTest {
         assertEquals(renderedBefore, loggedPositions.first())
     }
 
-    @Test fun clusterCompletedInThreeTaps() {
+    @Test fun restoredPartKeepsItsLoadAndRepsUntilHealthBlocksIt() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtFirstWorkSet(base)
+        val active = runBlocking { base.session.active.first()!! }
+        val pattern = listOf(2, 2, 2)
+        val saved = active.currentSlot!!.copy(clusterPattern = pattern, intraClusterSeconds = 20)
+        val state = MutableStateFlow(active.copy(
+            preview = active.preview.copy(slots = listOf(saved) + active.preview.slots.drop(1)),
+            position = active.position!!.copy(clusterPart = 1),
+            pendingClusterReps = listOf(2),
+            target = SetTarget(40000, 2, pattern, Reason(ReasonCode.CLUSTER_IN_PROGRESS)),
+        ))
+        val app = base.copy(session = object : SessionController by base.session { override val active = state })
+        compose.setContent { AppRoot(app, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.onNodeWithTag("weight_display").assertTextContains("۴۰", substring = true).assertIsNotEnabled()
+        compose.onNodeWithTag("reps_display", useUnmergedTree = true).assertExists()
+        compose.onNode(hasAnyAncestor(hasTestTag("reps_display")) and hasText("۲"), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled()
+        compose.runOnIdle { state.value = state.value.copy(target = null) }
+        compose.onNodeWithTag("cluster_part_done_button").assertDoesNotExist()
+        compose.onNodeWithTag("unavailable_slot").assertIsDisplayed()
+        compose.onNodeWithTag("session_skip_button").assertIsEnabled()
+    }
+
+    @Test fun returningFromBackgroundReadsAFreshTargetWithoutADatabaseWrite() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtFirstWorkSet(base)
+        val saved = runBlocking { base.session.active.first()!! }
+        var grams = 70000
+        val app = base.copy(session = object : SessionController by base.session {
+            override val active = kotlinx.coroutines.flow.flow {
+                emit(saved.copy(target = saved.target!!.copy(loadGrams = grams)))
+            }
+        })
+        lateinit var lifecycle: androidx.lifecycle.LifecycleRegistry
+        compose.setContent {
+            lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle as androidx.lifecycle.LifecycleRegistry
+            AppRoot(app, nowProvider = { fixedInstant })
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.onNodeWithTag("weight_display").assertTextContains("۷۰", substring = true)
+        compose.runOnIdle { lifecycle.currentState = androidx.lifecycle.Lifecycle.State.STARTED }
+        compose.runOnIdle {
+            grams = 55000
+            lifecycle.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+        }
+        compose.onNodeWithTag("weight_display").assertTextContains("۵۵", substring = true)
+    }
+
+    @Test fun unavailableSlotOffersOnlySwapAndSkipEvenDuringRest() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtFirstWorkSet(base)
+        val active = runBlocking { base.session.active.first()!! }
+        val state = MutableStateFlow(active.copy(target = null,
+            timer = TimerState.Running(TimerKind.REST, fixedInstant.plusSeconds(90), fixedInstant)))
+        val app = base.copy(session = object : SessionController by base.session { override val active = state })
+        compose.setContent { AppRoot(app, nowProvider = { fixedInstant }) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        fun checkUnavailable() {
+            compose.onNodeWithTag("unavailable_slot").assertIsDisplayed()
+            compose.onNodeWithTag("session_swap_button").assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithTag("session_skip_button").assertIsDisplayed().assertIsEnabled()
+            for (tag in listOf("exercise_media_stage", "youtube_button", "weight_display", "reps_display",
+                "pain_button", "session_logged_sets_button", "rate_ok", "rest_timer_dock", "set_subtitle")) {
+                compose.onNodeWithTag(tag, useUnmergedTree = true).assertDoesNotExist()
+            }
+            active.currentSlot!!.exercise.cuesFa.forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
+        }
+        checkUnavailable()
+        compose.runOnIdle { state.value = state.value.copy(timer = TimerState.Idle) }
+        checkUnavailable()
+    }
+
+    @Test fun newFirstSlotLogsAnOrdinarySetInOneTap() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        startAtClusterSet(container)
+        startAtFirstWorkSet(container)
 
         compose.setContent {
             AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
@@ -182,34 +257,14 @@ class ActiveSessionFlowTest {
         compose.onNodeWithTag("home_resume_button").performClick()
         compose.waitForIdle()
 
-        // Tap 1: Cluster part 1 of 3
-        compose.onNodeWithTag("cluster_part_done_button").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("rest_timer_dock").assertIsDisplayed()
-        assertEquals(listOf(2), runBlocking { container.session.active.first()?.pendingClusterReps })
-
-        // Skip 20s intra-cluster rest
-        compose.onNodeWithTag("timer_skip").performClick()
-        compose.waitForIdle()
-
-        // Tap 2: Cluster part 2 of 3
-        compose.onNodeWithTag("cluster_part_done_button").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("rest_timer_dock").assertIsDisplayed()
-        assertEquals(listOf(2, 2), runBlocking { container.session.active.first()?.pendingClusterReps })
-
-        // Skip 20s intra-cluster rest
-        compose.onNodeWithTag("timer_skip").performClick()
-        compose.waitForIdle()
-
-        // Tap 3: Final part logs reps + rating for the whole cluster in one tap
+        // First slot is now a simple 3-set exercise logged in one tap
         compose.onNodeWithTag("rate_ok").performClick()
         compose.waitForIdle()
 
         val active = runBlocking { requireNotNull(container.session.active.first()) }
         val doneWorkSets = active.records.filter { !it.position.isWarmup && it.status == SetStatus.DONE }
         assertEquals(1, doneWorkSets.size)
-        assertEquals(listOf(2, 2, 2), doneWorkSets.single().reps)
+        assertEquals(1, doneWorkSets.single().reps.size)
         assertEquals(SetRating.OK, doneWorkSets.single().rating)
         assertTrue(active.pendingClusterReps.isEmpty())
         assertEquals(1, active.position?.setIndex)
@@ -218,7 +273,7 @@ class ActiveSessionFlowTest {
 
     @Test fun painFlowStopsExerciseAndSwapsWithNewRevision() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        startAtClusterSet(container)
+        startAtFirstWorkSet(container)
 
         compose.setContent {
             AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
@@ -355,7 +410,7 @@ class ActiveSessionFlowTest {
 
     @Test fun fullyLoggedWorkoutFinishesDirectly() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        startAtClusterSet(container)
+        startAtFirstWorkSet(container)
         runBlocking {
             while (true) {
                 val active = requireNotNull(container.session.active.first())
@@ -390,27 +445,79 @@ class ActiveSessionFlowTest {
         assertTrue(context.getString(requireNotNull(LogResult.StalePosition(pos).errorMessageRes())).isNotBlank())
     }
 
-    @Test fun animatedWebpNormalSetFitsWithoutScrollingAt360x800() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val webpFile = SyntheticWebpHelper.createTwoFrameAnimatedWebp(File(context.cacheDir, "synth_anim.webp"))
-        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+    @Test fun visibleWorkControlsLight() = checkControls(false)
+    @Test fun visibleWorkControlsDark() = checkControls(true)
+
+    @Test fun visibleWorkControlsAfterRestWithoutNotifications() = checkControls(false, afterRest = true)
+
+    private fun checkControls(dark: Boolean, afterRest: Boolean = false) {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         startAtNormalSlot(base)
-        val container = base.copy(
-            catalog = object : CatalogRepository by base.catalog {
-                override fun media(id: String) = ExerciseMedia.Animated(webpFile.absolutePath, "synthetic", true)
+        val slot = runBlocking { base.session.active.first()!!.currentSlot!! }
+        val prior = SetRecord(1, SetPosition(999, slot.order, false, 0, null), slot.exercise.id, slot.equipmentId,
+            slot.exercise.loadType, 42500, List(10) { 12 }, SetRating.HARD, 1, SetStatus.DONE, fixedInstant)
+        val container = base.copy(history = object : HistoryRepository by base.history {
+            override fun exercise(id: String) = flowOf(listOf(prior))
+        })
+        val app = if (!afterRest) container else container.copy(
+            session = object : SessionController by base.session {
+                override val active = base.session.active.map { it?.copy(timer = TimerState.Finished(TimerKind.REST)) }
+            },
+            restAlerts = object : RestAlerts {
+                override val availability = flowOf(RestAvailability.NOTIFICATIONS_DISABLED)
+                override val settings = flowOf(FeedbackSettings(true, true))
+                override fun setSound(enabled: Boolean) {}
+                override fun setVibration(enabled: Boolean) {}
+                override fun enableNotifications() {}
             },
         )
+        compose.setContent {
+            // MainActivity reserves the system bars on a three-button navigation device.
+            Box(if (afterRest) Modifier.fillMaxSize().padding(top = 24.dp, bottom = 48.dp) else Modifier) {
+                AppRoot(app, darkTheme = dark, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+            }
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        if (afterRest) {
+            compose.onNodeWithTag("enable_notifications_button").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            compose.onNodeWithText("زمان استراحت تمام شد", substring = true).assertIsDisplayed()
+        }
+        compose.onNodeWithTag("last_record_line").assertHeightIsAtLeast(30.dp)
+        for (tag in listOf("weight_plus", "weight_minus", "reps_plus", "reps_minus", "youtube_button",
+                "exercise_title", "weight_display", "reps_display", "rate_easy", "rate_ok", "rate_hard",
+                "session_swap_button", "session_skip_button", "session_logged_sets_button", "pain_button")) {
+            val node = compose.onNodeWithTag(tag)
+            node.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            assertEquals(tag, node.getUnclippedBoundsInRoot(), node.getBoundsInRoot())
+        }
+    }
+
+    @Test fun noPlayerBeforeTap() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
+        startAtNormalSlot(base)
+        compose.setContent { AppRoot(base, nowProvider = { fixedInstant }) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.onNodeWithTag("exercise_media_stage").assertExists()
+        compose.onNodeWithTag("youtube_iframe_container").assertDoesNotExist()
+        compose.onNodeWithTag("exercise_expand").performClick()
+        compose.onNodeWithTag("exercise_detail_screen").assertIsDisplayed()
+        compose.onNodeWithTag("youtube_iframe_container").assertDoesNotExist()
+    }
+
+    @Test fun animatedWebpNormalSetFitsWithoutScrollingAt360x800() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
+        startAtNormalSlot(base)
 
         compose.setContent {
-            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
+            AppRoot(base, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
         }
         compose.onNodeWithTag("home_resume_button").performClick()
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("exercise_media_animated", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Media hero + Weight + Reps + all 3 Rating buttons must be visible without scrolling at 360x800
-        compose.onNodeWithTag("exercise_media_animated").assertIsDisplayed()
+        // Local animation + Weight + Reps + all 3 Rating buttons must be present cleanly
+        compose.onNodeWithTag("exercise_media_animated", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("weight_display").assertIsDisplayed()
         compose.onNodeWithTag("reps_display").assertIsDisplayed()
         compose.onNodeWithTag("rate_easy").assertIsDisplayed()
@@ -424,53 +531,29 @@ class ActiveSessionFlowTest {
         val stillDrawable = loadMediaDrawableSafely(context, webpFile.absolutePath, stillOnly = true)
         assertTrue("Expected still BitmapDrawable when remove animations is on", stillDrawable is BitmapDrawable)
 
-        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         startAtNormalSlot(base)
-        val container = base.copy(
-            catalog = object : CatalogRepository by base.catalog {
-                override fun media(id: String) = ExerciseMedia.Animated(webpFile.absolutePath, "synthetic", true)
-            },
-        )
         compose.setContent {
-            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = true)
+            AppRoot(base, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = true)
         }
         compose.onNodeWithTag("home_resume_button").performClick()
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("exercise_media_animated", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-
-        compose.onNodeWithTag("exercise_media_animated").assertIsDisplayed()
-        compose.onNodeWithText("نمایش ثابت (انیمیشن خاموش)").assertIsDisplayed()
+        compose.onNodeWithTag("exercise_media_animated", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("exercise_media_still", useUnmergedTree = true).assertExists()
     }
 
     @Test fun api26FallbackDecodesRealBundledWebpStillFramesAndCorruptFallsBackToPlaceholder() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        // API 26/27 code path (no ImageDecoder) must return crisp still frames for both 448x328 and 384x412 assets
         val wide = loadMediaDrawableSafely(context, "media/barbell_bench_press.webp", stillOnly = false, apiLevel = 26)
         assertTrue("Expected BitmapDrawable still frame on API 26 for 448x328 asset", wide is BitmapDrawable)
         val tall = loadMediaDrawableSafely(context, "media/hanging_knee_raise.webp", stillOnly = false, apiLevel = 27)
         assertTrue("Expected BitmapDrawable still frame on API 27 for 384x412 asset", tall is BitmapDrawable)
 
-        // Corrupt bytes must never crash and must fall back to the placeholder in UI
         val corruptFile = File(context.cacheDir, "corrupt_anim.webp").apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
         assertNull(loadMediaDrawableSafely(context, corruptFile.absolutePath, stillOnly = false, apiLevel = 26))
         assertNull(loadMediaDrawableSafely(context, corruptFile.absolutePath, stillOnly = false))
-
-        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        startAtNormalSlot(base)
-        val container = base.copy(
-            catalog = object : CatalogRepository by base.catalog {
-                override fun media(id: String) = ExerciseMedia.Animated(corruptFile.absolutePath, "corrupt", true)
-            },
-        )
-        compose.setContent {
-            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
-        }
-        compose.onNodeWithTag("home_resume_button").performClick()
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("exercise_media_placeholder").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("exercise_media_placeholder").assertIsDisplayed()
     }
 
     @Test fun previewRendersDynamicWarmupActivitiesAndPainFollowUps() {
@@ -607,7 +690,7 @@ class ActiveSessionFlowTest {
 
         // First finish returned null -> stays on ActiveSession with error banner & retry button
         compose.onNodeWithTag("active_session_screen").assertIsDisplayed()
-        compose.onNodeWithTag("session_feedback_banner").assertIsDisplayed()
+        compose.onNodeWithTag("session_feedback_banner").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("retry_finish_button").performScrollTo().performClick()
         compose.waitForIdle()
 

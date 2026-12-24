@@ -9,8 +9,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,13 +20,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import tech.levian.body.ui.theme.BadansaziIcons
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Duration
 import java.time.Instant
@@ -90,8 +94,11 @@ fun ActiveSessionScreen(
     }
 
     val renderedPosition = active.position
+    val scroll = rememberScrollState()
+    LaunchedEffect(renderedPosition) { scroll.scrollTo(0) }
     val slot = active.currentSlot
     val target = active.target
+    val unavailable = slot != null && target == null && !active.awaitingPainDecision
     val gear = slot?.let { s -> equipment.firstOrNull { it.id == s.equipmentId } }
 
     // Draft weight & reps keyed by the exact SetPosition (including revision)
@@ -103,10 +110,10 @@ fun ActiveSessionScreen(
     }
 
     var cardioDismissed by remember(active.id) { mutableStateOf(false) }
-    var activeSheet by remember { mutableStateOf<ActiveSheet?>(null) }
+    var activeSheet by remember(unavailable) { mutableStateOf<ActiveSheet?>(null) }
     var feedbackMessageRes by remember { mutableStateOf<Int?>(null) }
     var feedbackIsError by remember { mutableStateOf(false) }
-    var retryAction by remember { mutableStateOf<RetryableLogAction?>(null) }
+    var retryAction by remember(unavailable) { mutableStateOf<RetryableLogAction?>(null) }
     var retryFinish by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var oldSessionConfirmed by remember(active.id, active.resumeConfirmationRequired) {
@@ -117,6 +124,10 @@ fun ActiveSessionScreen(
         dependencies.restAlerts?.availability
             ?: kotlinx.coroutines.flow.flowOf(RestAvailability.AVAILABLE)
     }.collectAsState(initial = RestAvailability.AVAILABLE)
+
+    val loggingWork = renderedPosition?.isWarmup == false && slot != null &&
+        oldSessionConfirmed && !active.awaitingPainDecision
+    val enableNotifications = dependencies.restAlerts?.let { alerts -> { alerts.enableNotifications() } }
 
     // Live wall-clock countdown for RestTimerDock (recomputes from endsAt every 250ms)
     var now by remember(timerState) { mutableStateOf(nowProvider()) }
@@ -270,6 +281,41 @@ fun ActiveSessionScreen(
         }
     }
 
+    @Composable
+    fun SlotActions(position: SetPosition) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            CompactActionChip(
+                text = stringResource(R.string.session_swap_btn),
+                tag = "session_swap_button",
+                icon = BadansaziIcons.Swap,
+                emphasized = true,
+                onClick = {
+                    scope.launch {
+                        val subs = dependencies.plan.substitutes(active.preview.type, position.slotOrder)
+                        activeSheet = ActiveSheet.Substitute(subs, afterPain = false)
+                    }
+                },
+            )
+            CompactActionChip(
+                text = stringResource(R.string.session_skip_btn),
+                tag = "session_skip_button",
+                onClick = { activeSheet = ActiveSheet.ConfirmSkip },
+            )
+            if (!unavailable) CompactActionChip(
+                text = stringResource(R.string.session_history_btn),
+                tag = "session_logged_sets_button",
+                onClick = { activeSheet = ActiveSheet.LoggedSets },
+            )
+            if (!unavailable && !position.isWarmup) {
+                RestAvailabilityBanner(restAvailability, enableNotifications, compact = true)
+            }
+        }
+    }
+
     val slotIdx = slot?.let { s -> active.preview.slots.indexOfFirst { it.order == s.order } } ?: -1
     val totalSlots = active.preview.slots.size.coerceAtLeast(1)
     val plannedWorkSets = active.plannedWorkSets.coerceAtLeast(1)
@@ -299,11 +345,21 @@ fun ActiveSessionScreen(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("session_home_button"),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(999.dp),
                     color = colors.bgSubtle,
                     border = BorderStroke(1.dp, colors.border),
                 ) {
-                    Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = BadansaziIcons.ArrowForwardRtl,
+                            contentDescription = null,
+                            tint = colors.ink,
+                            modifier = Modifier.size(16.dp),
+                        )
                         Text(
                             text = stringResource(R.string.session_home_btn),
                             style = MaterialTheme.typography.titleSmall,
@@ -320,8 +376,6 @@ fun ActiveSessionScreen(
                         text = stringResource(active.preview.type.labelRes()),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     if (slot != null && slotIdx >= 0) {
                         Text(
@@ -333,30 +387,29 @@ fun ActiveSessionScreen(
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.inkMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
 
-                PainActionButton(
+                if (!unavailable) PainActionButton(
                     enabled = renderedPosition != null && !active.awaitingPainDecision,
                     onClick = { activeSheet = ActiveSheet.Pain },
                 )
             }
 
-            // Thin orange progress indicator
+            // Glowing gradient progress indicator
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp)
-                    .background(colors.border),
+                    .height(4.dp)
+                    .background(colors.bgSubtle),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(sessionProgress)
                         .fillMaxHeight()
-                        .background(colors.accent),
+                        .clip(RoundedCornerShape(topEnd = 999.dp, bottomEnd = 999.dp))
+                        .background(Brush.horizontalGradient(listOf(colors.accent, colors.accentEnd))),
                 )
             }
 
@@ -364,16 +417,13 @@ fun ActiveSessionScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .verticalScroll(scroll)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                RestAvailabilityBanner(
-                    availability = restAvailability,
-                    onEnableNotifications = dependencies.restAlerts?.let { alerts ->
-                        { alerts.enableNotifications() }
-                    },
-                )
+                if (!unavailable && !loggingWork) {
+                    RestAvailabilityBanner(restAvailability, enableNotifications)
+                }
 
                 // Inline feedback / Save failure banner (never marks set as saved!)
                 feedbackMessageRes?.let { @StringRes val msgRes = it
@@ -403,7 +453,7 @@ fun ActiveSessionScreen(
                             Surface(
                                 onClick = { submitLog(pendingRetry) },
                                 modifier = Modifier
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("retry_save_button"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = colors.painSolidBg,
@@ -421,7 +471,7 @@ fun ActiveSessionScreen(
                             Surface(
                                 onClick = { attemptFinish() },
                                 modifier = Modifier
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("retry_finish_button"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = colors.painSolidBg,
@@ -439,7 +489,8 @@ fun ActiveSessionScreen(
                     }
                 }
 
-                if (timerState is TimerState.Finished && renderedPosition != null) {
+                if (!unavailable && timerState is TimerState.Finished && renderedPosition != null && !loggingWork
+                ) {
                     TimerFinishedBanner()
                 }
 
@@ -566,17 +617,27 @@ fun ActiveSessionScreen(
                         Spacer(Modifier.navigationBarsPadding())
                     }
 
+                    unavailable -> {
+                        Text(slot.exercise.nameFa, style = MaterialTheme.typography.headlineSmall, color = colors.ink)
+                        Text(
+                            stringResource(R.string.log_fail_exercise_unavailable),
+                            color = colors.warnInk,
+                            modifier = Modifier.fillMaxWidth().background(colors.warnBg)
+                                .padding(12.dp).testTag("unavailable_slot"),
+                        )
+                        SlotActions(renderedPosition)
+                    }
+
                     // Case 3: Active exercise logging / resting (Direction A)
                     else -> {
-                        // Exercise title + compact action chips
-                        Row(
+                        // Exercise title + 3-set indicator + full-width action row
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.Top,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 Text(
                                     text = slot.exercise.nameFa,
@@ -587,58 +648,75 @@ fun ActiveSessionScreen(
                                             if (onOpenExercise != null) mod.clickable { onOpenExercise(slot.exercise.id) }
                                             else mod
                                         }
-                                        .testTag("exercise_title"),
+                                        .testTag("exercise_title")
+                                        .heightIn(min = 48.dp)
+                                        .wrapContentHeight(),
                                 )
-                                val totalWarmupSets = (active.preview.warmup?.ramp?.size ?: 1)
-                                    .coerceAtLeast(renderedPosition.setIndex + 1)
-                                val subtitle = when {
-                                    renderedPosition.isWarmup -> stringResource(
-                                        R.string.session_set_warmup,
-                                        formatPersianInt(renderedPosition.setIndex + 1),
-                                        formatPersianInt(totalWarmupSets),
+                                if (renderedPosition.clusterPart != null && slot.clusterPattern != null) {
+                                    ClusterPartsStrip(
+                                        clusterIndex = renderedPosition.setIndex,
+                                        totalSets = slot.plannedSets,
+                                        currentPart = renderedPosition.clusterPart!!,
+                                        pattern = slot.clusterPattern!!,
+                                        pendingReps = active.pendingClusterReps,
                                     )
-                                    slot.clusterPattern != null -> stringResource(
-                                        R.string.session_set_cluster,
-                                        formatPersianInt(renderedPosition.setIndex + 1),
-                                        formatPersianInt(slot.plannedSets),
-                                        formatClusterReps(slot.clusterPattern!!),
-                                    )
-                                    else -> stringResource(
-                                        R.string.session_set_normal,
-                                        formatPersianInt(renderedPosition.setIndex + 1),
-                                        formatPersianInt(slot.plannedSets),
-                                        formatPersianInt(slot.exercise.repMin),
-                                        formatPersianInt(slot.exercise.repMax),
-                                    )
+                                } else {
+                                    val totalWarmupSets = (active.preview.warmup?.ramp?.size ?: 1)
+                                        .coerceAtLeast(renderedPosition.setIndex + 1)
+                                    val subtitle = when {
+                                        renderedPosition.isWarmup -> stringResource(
+                                            R.string.session_set_warmup,
+                                            formatPersianInt(renderedPosition.setIndex + 1),
+                                            formatPersianInt(totalWarmupSets),
+                                        )
+                                        else -> stringResource(
+                                            R.string.session_set_normal,
+                                            formatPersianInt(renderedPosition.setIndex + 1),
+                                            formatPersianInt(slot.plannedSets),
+                                            formatPersianInt(slot.exercise.repMin),
+                                            formatPersianInt(slot.exercise.repMax),
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = subtitle,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (renderedPosition.isWarmup) colors.accent else colors.inkMuted,
+                                            modifier = Modifier.testTag("set_subtitle"),
+                                        )
+                                        if (!renderedPosition.isWarmup && slot.plannedSets > 0) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                for (i in 0 until slot.plannedSets) {
+                                                    val isDone = i < renderedPosition.setIndex
+                                                    val isCurrent = i == renderedPosition.setIndex
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .height(6.dp)
+                                                            .width(if (isCurrent) 24.dp else 12.dp)
+                                                            .clip(RoundedCornerShape(999.dp))
+                                                            .background(
+                                                                when {
+                                                                    isDone -> colors.easyBorder
+                                                                    isCurrent -> colors.accent
+                                                                    else -> colors.borderStrong
+                                                                },
+                                                            ),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
-                                Text(
-                                    text = subtitle,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (renderedPosition.isWarmup) colors.accent else colors.inkMuted,
-                                    modifier = Modifier.testTag("set_subtitle"),
-                                )
                             }
 
-                            CompactActionChip(
-                                text = stringResource(R.string.session_swap_btn),
-                                tag = "session_swap_button",
-                                onClick = {
-                                    scope.launch {
-                                        val subs = dependencies.plan.substitutes(active.preview.type, renderedPosition.slotOrder)
-                                        activeSheet = ActiveSheet.Substitute(subs, afterPain = false)
-                                    }
-                                },
-                            )
-                            CompactActionChip(
-                                text = stringResource(R.string.session_skip_btn),
-                                tag = "session_skip_button",
-                                onClick = { activeSheet = ActiveSheet.ConfirmSkip },
-                            )
-                            CompactActionChip(
-                                text = stringResource(R.string.session_history_btn),
-                                tag = "session_logged_sets_button",
-                                onClick = { activeSheet = ActiveSheet.LoggedSets },
-                            )
+                            SlotActions(renderedPosition)
                         }
 
                         // Standing warm-up cardio card on warmup set 0 (driven by WarmupPlan, never hardcoded)
@@ -679,7 +757,7 @@ fun ActiveSessionScreen(
                                 }
                                 Surface(
                                     onClick = { cardioDismissed = true },
-                                    modifier = Modifier.heightIn(min = 40.dp).testTag("skip_cardio_button"),
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("skip_cardio_button"),
                                     shape = RoundedCornerShape(8.dp),
                                     color = colors.bgElev,
                                     border = BorderStroke(1.dp, colors.borderStrong),
@@ -695,9 +773,11 @@ fun ActiveSessionScreen(
                             }
                         }
 
-                        // Central Direction A area: Exercise Animation (ExerciseMedia) + cues + YouTube link
+                        val currentExercise = dependencies.catalog.exercise(slot.exercise.id) ?: slot.exercise
                         ExerciseMediaStage(
-                            exercise = slot.exercise,
+                            exercise = currentExercise,
+                            compact = !renderedPosition.isWarmup,
+                            onExpand = onOpenExercise?.let { open -> { open(slot.exercise.id) } },
                             media = dependencies.catalog.media(slot.exercise.id),
                             onOpenYoutube = ::openYoutube,
                             reduceMotion = reduceMotion,
@@ -726,16 +806,6 @@ fun ActiveSessionScreen(
                                         handleLogResult(dependencies.session.answerDrop(renderedPosition, question, choice))
                                     }
                                 },
-                            )
-                        }
-
-                        // Cluster progress strip when in a cluster set (SES-07)
-                        if (renderedPosition.clusterPart != null && slot.clusterPattern != null) {
-                            ClusterPartsStrip(
-                                clusterIndex = renderedPosition.setIndex,
-                                currentPart = renderedPosition.clusterPart!!,
-                                pattern = slot.clusterPattern!!,
-                                pendingReps = active.pendingClusterReps,
                             )
                         }
 
@@ -815,6 +885,10 @@ fun ActiveSessionScreen(
                             onStepDown = { draftReps = (draftReps - 1).coerceAtLeast(minReps) },
                         )
 
+                        if (!renderedPosition.isWarmup) {
+                            ExerciseCues(currentExercise)
+                        }
+
                         // Quiet end-session option below steppers
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -822,7 +896,7 @@ fun ActiveSessionScreen(
                         ) {
                             Surface(
                                 onClick = { requestFinish() },
-                                modifier = Modifier.heightIn(min = 40.dp).testTag("session_finish_early_button"),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("session_finish_early_button"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = colors.bgSubtle,
                                 border = BorderStroke(1.dp, colors.border),
@@ -841,7 +915,7 @@ fun ActiveSessionScreen(
             }
 
             // Bottom Thumb-Reach Dock
-            if (oldSessionConfirmed && renderedPosition != null && slot != null && !active.awaitingPainDecision) {
+            if (oldSessionConfirmed && renderedPosition != null && slot != null && target != null && !active.awaitingPainDecision) {
                 if (runningTimer != null && remainingSeconds > 0) {
                     RestTimerDock(
                         kind = runningTimer.kind,
@@ -866,6 +940,7 @@ fun ActiveSessionScreen(
                     )
                 } else {
                     BottomLoggingDock(
+                        restFinished = timerState is TimerState.Finished,
                         position = renderedPosition,
                         slot = slot,
                         loadGrams = draftLoadGrams,
@@ -949,7 +1024,9 @@ fun ActiveSessionScreen(
             is ActiveSheet.Substitute -> if (slot != null && renderedPosition != null) {
                 SubstitutePickerSheet(
                     originalExerciseName = slot.exercise.nameFa,
+                    muscle = slot.exercise.primaryMuscle,
                     substitutes = sheet.candidates,
+                    equipment = equipment,
                     dumbbellMode = dumbbellMode,
                     allowSkipSlot = true,
                     onSelect = { chosen ->
@@ -1032,6 +1109,7 @@ fun ActiveSessionScreen(
 
 @Composable
 private fun BottomLoggingDock(
+    restFinished: Boolean,
     position: SetPosition,
     slot: PlannedSlot,
     loadGrams: Int?,
@@ -1075,7 +1153,7 @@ private fun BottomLoggingDock(
             }
             isIntermediateCluster -> {
                 Text(
-                    text = stringResource(R.string.session_cluster_part_hint),
+                    text = stringResource(if (restFinished) R.string.session_cluster_ready else R.string.session_cluster_part_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkMuted,
                     textAlign = TextAlign.Center,
@@ -1095,10 +1173,11 @@ private fun BottomLoggingDock(
                 )
             }
             else -> {
-                val hint = if (clusterPart != null) {
-                    stringResource(R.string.session_cluster_last_hint)
-                } else {
-                    stringResource(R.string.session_normal_hint)
+                val hint = when {
+                    clusterPart != null && restFinished -> stringResource(R.string.session_cluster_last_ready)
+                    clusterPart != null -> stringResource(R.string.session_cluster_last_hint)
+                    restFinished -> stringResource(R.string.timer_finished_banner)
+                    else -> stringResource(R.string.session_normal_hint)
                 }
                 Text(
                     text = hint,
@@ -1177,8 +1256,6 @@ private fun LastRecordAndReasonStrip(
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.ink,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("last_record_line"),
                 )
             } else if (showFirstLog) {
@@ -1187,7 +1264,6 @@ private fun LastRecordAndReasonStrip(
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.accent,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
                 )
             }
             reason?.let {
@@ -1195,8 +1271,6 @@ private fun LastRecordAndReasonStrip(
                     text = formatReason(it, exerciseName, equipmentName),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkMuted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1206,6 +1280,7 @@ private fun LastRecordAndReasonStrip(
 @Composable
 private fun ClusterPartsStrip(
     clusterIndex: Int,
+    totalSets: Int,
     currentPart: Int,
     pattern: List<Int>,
     pendingReps: List<Int>,
@@ -1217,7 +1292,7 @@ private fun ClusterPartsStrip(
             .clip(RoundedCornerShape(10.dp))
             .background(colors.clusterSoft)
             .border(1.dp, colors.clusterAccent, RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
             .testTag("cluster_progress_strip"),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -1226,11 +1301,13 @@ private fun ClusterPartsStrip(
             text = stringResource(
                 R.string.session_cluster_strip,
                 formatPersianInt(clusterIndex + 1),
+                formatPersianInt(totalSets),
                 formatPersianInt(currentPart + 1),
                 formatPersianInt(pattern.size),
             ),
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = colors.ink,
+            modifier = Modifier.weight(1f),
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1279,23 +1356,37 @@ private fun CompactActionChip(
     text: String,
     tag: String,
     onClick: () -> Unit,
+    icon: ImageVector? = null,
+    emphasized: Boolean = false,
 ) {
     val colors = BadansaziThemeTokens.colors
     Surface(
         onClick = onClick,
         modifier = Modifier
-            .heightIn(min = 42.dp)
+            .sizeIn(minHeight = 48.dp, minWidth = 48.dp)
             .testTag(tag),
-        shape = RoundedCornerShape(8.dp),
-        color = colors.bgElev,
-        border = BorderStroke(1.dp, colors.border),
+        shape = RoundedCornerShape(12.dp),
+        color = if (emphasized) colors.accentSoft else colors.bgElev,
+        border = BorderStroke(1.dp, if (emphasized) colors.accent.copy(alpha = 0.4f) else colors.border),
     ) {
-        Box(Modifier.padding(horizontal = 9.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (emphasized) colors.accent else colors.inkMuted,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                color = colors.ink,
-                maxLines = 1,
+                color = if (emphasized) colors.accent else colors.ink,
+                fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
             )
         }
     }

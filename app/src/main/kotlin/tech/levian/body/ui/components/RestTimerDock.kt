@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -51,12 +52,12 @@ fun RestTimerDock(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(colors.timerBg)
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("rest_timer_dock"),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -88,8 +89,8 @@ fun RestTimerDock(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .height(8.dp)
+                .clip(RoundedCornerShape(999.dp))
                 .background(colors.timerBarTrack)
                 .progressSemantics(progress)
                 .testTag("timer_progress"),
@@ -98,7 +99,7 @@ fun RestTimerDock(
                 modifier = Modifier
                     .fillMaxWidth(progress)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(colors.timerBar),
             )
         }
@@ -130,7 +131,7 @@ fun RestTimerDock(
                 text = stringResource(R.string.timer_skip),
                 containerColor = colors.timerBar,
                 borderColor = colors.timerBar,
-                textColor = Color(0xFF111316),
+                textColor = Color(0xFF151B27),
                 bold = true,
                 tag = "timer_skip",
                 onClick = onSkip,
@@ -181,10 +182,10 @@ private fun TimerControlButton(
         modifier = modifier
             .heightIn(min = BadansaziThemeTokens.touchMin)
             .testTag(tag),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(14.dp),
         color = containerColor,
         contentColor = textColor,
-        border = BorderStroke(1.5.dp, borderColor),
+        border = BorderStroke(1.dp, borderColor),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
@@ -215,10 +216,10 @@ private fun TimerSecondaryButton(
         modifier = modifier
             .heightIn(min = 48.dp)
             .testTag(tag),
-        shape = RoundedCornerShape(8.dp),
-        color = Color.Transparent,
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0x12FFFFFF),
         contentColor = Color(0xFFE2E8F0),
-        border = BorderStroke(1.dp, Color(0x33FFFFFF)),
+        border = BorderStroke(1.dp, Color(0x28FFFFFF)),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -267,9 +268,35 @@ fun RestAvailabilityBanner(
     availability: RestAvailability,
     onEnableNotifications: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     if (availability == RestAvailability.AVAILABLE) return
     val colors = BadansaziThemeTokens.colors
+    if (compact) {
+        val enable = onEnableNotifications.takeIf { availability == RestAvailability.NOTIFICATIONS_DISABLED }
+        Box(modifier.testTag("rest_availability_banner")) {
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.warnBg)
+                    .border(1.dp, colors.warnBorder, RoundedCornerShape(12.dp))
+                    .then(if (enable != null) Modifier.clickable(onClick = enable)
+                        .testTag("enable_notifications_button") else Modifier)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(stringResource(R.string.timer_alerts_compact),
+                    style = MaterialTheme.typography.labelSmall, color = colors.warnInk)
+                if (enable != null) {
+                    Text(stringResource(R.string.timer_notif_enable_btn), fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelSmall, color = colors.warnInk)
+                }
+            }
+        }
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -297,7 +324,7 @@ fun RestAvailabilityBanner(
             Surface(
                 onClick = onEnableNotifications,
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("enable_notifications_button"),
                 shape = RoundedCornerShape(8.dp),
                 color = colors.bgElev,

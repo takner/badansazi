@@ -1,6 +1,7 @@
 package tech.levian.body.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.Notification
 import android.content.Intent
@@ -39,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tech.levian.body.contract.AppContainer
+import tech.levian.body.data.ReminderDelivery
 import tech.levian.body.data.openGym
 import tech.levian.body.model.*
 import tech.levian.body.platform.MainActivity
@@ -110,10 +112,28 @@ class RealRoomEndToEndTest {
         compose.onNodeWithTag("preview_start_button").assertExists()
     }
 
+    private fun tinyValidJpeg(): ByteArray {
+        val bmp = android.graphics.Bitmap.createBitmap(120, 160, android.graphics.Bitmap.Config.ARGB_8888)
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+        bmp.recycle()
+        return out.toByteArray()
+    }
+
+    private fun captureStartPhoto() {
+        waitForTag("photo_camera_screen")
+        compose.onNodeWithTag("photo_start_badge").assertIsDisplayed()
+        compose.onNodeWithTag("camera_timer_0").performScrollTo().performClick()
+        compose.onNodeWithTag("camera_capture_button").performClick()
+        waitForTag("photo_review_save_button")
+        compose.onNodeWithTag("photo_review_save_button").performClick()
+    }
+
     @Test fun onboardingToUpperAWithClusterNormalSetRecreateResumeFinishAndHistory() {
         val initialContainer = runBlocking { openGym(appContext, fixedClock) }
         var containerState by mutableStateOf<AppContainer>(initialContainer)
         var recreateEpoch by mutableIntStateOf(0)
+        val sampleJpeg = tinyValidJpeg()
 
         compose.setContent {
             key(recreateEpoch) {
@@ -123,6 +143,10 @@ class RealRoomEndToEndTest {
                     nowProvider = { fixedInstant },
                     armingDelayMs = 0L,
                     zoneId = ZoneOffset.UTC,
+                    initialCameraPermissionGranted = true,
+                    cameraPreviewOverride = { _, registerCapture ->
+                        registerCapture { onBytes -> onBytes(sampleJpeg) }
+                    },
                 )
             }
         }
@@ -175,11 +199,12 @@ class RealRoomEndToEndTest {
         }
         compose.onNodeWithTag("home_preview_button").performClick()
 
-        // Start Upper A
+        // Start Upper A with the suggested photo
         compose.waitUntil(5_000L) {
             compose.onAllNodesWithTag("preview_start_button").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("preview_start_button").performClick()
+        captureStartPhoto()
         compose.waitUntil(5_000L) {
             compose.onAllNodesWithTag("active_session_screen").fetchSemanticsNodes().isNotEmpty()
         }
@@ -215,9 +240,9 @@ class RealRoomEndToEndTest {
         }
         assertTrue("Expected at least 1 warm-up set", warmupLogged >= 1)
 
-        // Now on Cluster Set 1 (2+2+2): set working weight if empty (first session has no history)
+        // Now on Set 1 of 3 (simple 3-set plan, no clusters): set working weight if empty
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("cluster_part_done_button").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("rate_ok").fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
         if (runBlocking { initialContainer.session.active.first()?.target?.loadGrams } == null) {
@@ -225,33 +250,15 @@ class RealRoomEndToEndTest {
             compose.waitForIdle()
         }
 
-        // Part 1 -> intra-cluster rest -> skip
-        compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled().performClick()
-        skipTimerUi("cluster_part_1")
+        // Set 1 -> rate OK -> rest -> skip
+        compose.onNodeWithTag("rate_ok").assertIsEnabled().performClick()
+        skipTimerUi("set_1")
 
-        // Part 2 -> intra-cluster rest -> skip
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("cluster_part_done_button").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.waitForIdle()
-        compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled().performClick()
-        skipTimerUi("cluster_part_2")
-
-        // Part 3 -> rate OK to finish the cluster -> inter-cluster rest -> skip
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("rate_ok").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.waitForIdle()
-        compose.onNodeWithTag("rate_ok").performClick()
-        skipTimerUi("cluster_part_3")
-
-        // The next cluster is ready without another weight entry.
+        // The next set is ready without another weight entry.
         compose.onNodeWithText("وزنهٔ ست قبلی همین جلسه").assertExists()
         compose.onNodeWithText("اولین ثبت این حرکت").assertDoesNotExist()
-        compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled().performClick()
-        skipTimerUi("cluster_2_part_1")
 
-        // Skip remaining sets of the cluster slot so we reach the normal-set exercise (slot 1)
+        // Skip remaining sets of slot 0 so we reach slot 1
         compose.onNodeWithTag("session_skip_button").performClick()
         compose.waitUntil(5_000L) {
             compose.onAllNodesWithTag("skip_slot_confirm_button").fetchSemanticsNodes().isNotEmpty()
@@ -336,7 +343,15 @@ class RealRoomEndToEndTest {
             openGym(appContext, fixedClock).also { seedOnboarding(it, allNoHealthAnswers()) }
         })
         compose.setContent { key(gym) { AppRoot(gym, nowProvider = fixedClock::instant, zoneId = fixedClock.zone) } }
-        click("home_open_food_button")
+        // The preview and week cards load above Food and move its tap target.
+        fun openFood(label: Int) {
+            waitForTag("home_preview_button")
+            waitForTag("home_open_streak_button")
+            val button = hasTestTag("home_open_food_button") and hasText(appContext.getString(label))
+            compose.waitUntil(5000) { compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+            click("home_open_food_button")
+        }
+        openFood(tech.levian.body.R.string.home_food_setup_btn)
         click("food_window_start_plus")
         click("food_setup_next_button")
         click("food_allergen_DAIRY")
@@ -386,7 +401,7 @@ class RealRoomEndToEndTest {
         compose.waitUntil(5000) { readDay().choices.isEmpty() }
         val reopened = runBlocking { openGym(appContext, fixedClock) }
         compose.runOnIdle { gym = reopened }
-        click("home_open_food_button")
+        openFood(tech.levian.body.R.string.home_food_open_btn)
         waitForTag("food_meal_dish_name_0")
         checkMeals(readDay())
         assertEquals(LocalTime.of(9, 0), readDay().trainingTime)
@@ -441,7 +456,7 @@ class RealRoomEndToEndTest {
         compose.waitUntil(5_000L) { compose.onAllNodesWithTag("home_resume_button").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("home_resume_button").performClick()
         val original = requireNotNull(delayed.value.position)
-        runBlocking { assertEquals(LogResult.Saved(original), real.session.logClusterPart(original, 20_000, 2)) }
+        runBlocking { assertEquals(LogResult.Saved(original), real.session.logSet(original, 20_000, 8, SetRating.OK)) }
 
         // Room has committed rest, but the UI still has the previous cursor.
         assertTrue(runBlocking { real.timer.state.first() } is TimerState.Running)
@@ -452,7 +467,7 @@ class RealRoomEndToEndTest {
         compose.waitUntil(5_000L) { runBlocking { real.timer.state.first() } == TimerState.Idle }
         delayed.value = realSession(real)
         compose.onNodeWithTag("timer_skip").assertDoesNotExist()
-        assertEquals(original.copy(clusterPart = 1), delayed.value.position)
+        assertEquals(original.copy(setIndex = 1), delayed.value.position)
     }
 
     private fun waitForTag(tag: String) = compose.waitUntil(10_000L) {
@@ -527,6 +542,7 @@ class RealRoomEndToEndTest {
         val container = runBlocking {
             openGym(appContext, fixedClock).also { seedOnboarding(it, allNoHealthAnswers()) }
         }
+        val sampleJpeg = tinyValidJpeg()
         compose.setContent {
             AppRoot(
                 dependencies = container,
@@ -535,6 +551,10 @@ class RealRoomEndToEndTest {
                 armingDelayMs = 0L,
                 reduceMotion = false,
                 zoneId = ZoneOffset.UTC,
+                initialCameraPermissionGranted = true,
+                cameraPreviewOverride = { _, registerCapture ->
+                    registerCapture { onBytes -> onBytes(sampleJpeg) }
+                },
             )
         }
 
@@ -555,19 +575,19 @@ class RealRoomEndToEndTest {
                 compose.onAllNodesWithTag("preview_start_button").fetchSemanticsNodes().isNotEmpty()
             }
 
-            // Every slot must have real bundled animated media, decodable asset, non-empty cues, and a working exercise page
+            // Every slot has verified video or the designated search link, non-empty cues, 3 normal sets, and a working exercise page
             for (slot in expectedPreview.slots) {
                 val ex = slot.exercise
+                assertEquals(3, slot.plannedSets)
+                assertNull(slot.clusterPattern)
+                if (ex.id == "hanging_leg_raise") assertTrue(ex.youtube is YoutubeLink.Search)
+                else assertTrue("Expected verified YouTube video for ${ex.id}", ex.youtube is YoutubeLink.Verified)
                 assertTrue("Expected non-empty Persian cues for ${ex.id}", ex.cuesFa.isNotEmpty())
-                val media = container.catalog.media(ex.id)
-                assertTrue("Expected bundled Animated media for ${ex.id}", media is ExerciseMedia.Animated)
-                val path = (media as ExerciseMedia.Animated).path
-                assertNotNull("Expected decodable asset $path", loadMediaDrawableSafely(appContext, path, stillOnly = true))
 
                 compose.onNodeWithTag("preview_exercise_${ex.id}").performScrollTo().performClick()
                 compose.waitUntil(5_000L) {
                     compose.onAllNodesWithTag("exercise_detail_screen").fetchSemanticsNodes().isNotEmpty() &&
-                        compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+                        compose.onAllNodesWithTag("exercise_media_animated", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithTag("exercise_cues_card").performScrollTo().assertIsDisplayed()
                 openedExerciseIds += ex.id
@@ -578,8 +598,9 @@ class RealRoomEndToEndTest {
                 }
             }
 
-            // Only the first workout on this local date starts immediately.
+            // Choose a photo before starting, same-day confirmation applies on index > 0.
             compose.onNodeWithTag("preview_start_button").performClick()
+            captureStartPhoto()
             if (index > 0) {
                 waitForTag("confirm_second_session")
                 assertNull(runBlocking { container.session.active.first() })
@@ -733,6 +754,11 @@ class RealReminderEntryEndToEndTest {
         compose.onNodeWithTag("reminder_kind_MISSED").performScrollTo().performClick()
         compose.onNodeWithTag("reminders_save_button").performClick()
         compose.waitUntil(5000) { runBlocking { ReminderKind.MISSED in gym.reminders.settings.first().enabled } }
+
+        // Let the settings observer register the alarm before jumping the clock three days.
+        val alarms = Shadows.shadowOf(app.getSystemService(AlarmManager::class.java))
+        val nextCheck = runBlocking { requireNotNull((gym.reminders as ReminderDelivery).schedule().nextCheck) }
+        compose.waitUntil(5000) { alarms.scheduledAlarms.any { it.triggerAtMs == nextCheck.toEpochMilli() } }
 
         fun missAt(iso: String): Notification {
             app.now = Instant.parse(iso)

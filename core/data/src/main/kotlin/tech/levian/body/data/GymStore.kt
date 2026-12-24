@@ -138,7 +138,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     fun inputs(): PlanInputs {
         val style = profile().trainingStyle?.unpack<OnboardingAnswer.TrainingStyle>()
-        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, style?.clusters ?: true, painStates(), focus = settings().muscles.unpack())
+        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack())
     }
     fun summary(row: Workout) = execution(row, dao.sets(row.id), dao.pain(row.id))
 
@@ -237,11 +237,10 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         return planner.warmupForLoad(plan, inputs, working?.loadGrams)
     }
     fun target(cursor: ActiveCursor, plan: SessionPreview,
-        activeRecords: List<SetRecord> = dao.sets(cursor.sessionId).map(SetLog::record)): SetTarget? {
+        activeRecords: List<SetRecord> = dao.sets(cursor.sessionId).map(SetLog::record), inputs: PlanInputs = inputs()): SetTarget? {
         val at = cursor.position?.unpack<SetPosition>() ?: return null
         if (cursor.awaitingPain) return null
         val slot = plan.slots.single { it.order == at.slotOrder }
-        val inputs = inputs()
         if (!planner.canPerform(slot, inputs)) return null
         val gear = inputs.equipment.single { it.id == slot.equipmentId }
         if (at.isWarmup) {
@@ -256,7 +255,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val mode = if (slot.exercise.loadType == LoadType.BODYWEIGHT)
             activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams?.let(BodyweightMode::of) else null
         return progressionTarget(slot, at.setIndex, at.clusterPart, comparableHistory(slot.exercise.id), gear,
-            Instant.parse(dao.workout(cursor.sessionId).startedAt), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
+            clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
             inputs.pain[slot.exercise.id], plan.deload, cursor.pendingLoad, answer?.choice, mode, activeRecords)
     }
 

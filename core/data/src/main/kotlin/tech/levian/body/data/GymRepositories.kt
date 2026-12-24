@@ -121,11 +121,22 @@ internal class GymRepositories(private val store: GymStore, permissionCheck: () 
         previewVariant = variant
         store.preview(variant)
     }
-    override suspend fun substitutes(type: SessionType, slotOrder: Int) = store.guardedTransaction(StorageAction.PLAN, emptyList()) {
-        val current = dao.cursor()?.let { dao.workout(it.sessionId).plan.unpack<SessionPreview>() }
-            ?: store.preview(previewVariant ?: defaultVariant())
-        if (current == null || current.type != type) emptyList()
-        else store.planner.substitutes(current, slotOrder, store.inputs())
+    override suspend fun substitutes(type: SessionType, slotOrder: Int) = substitutes(type, slotOrder, emptyMap())
+    override suspend fun substitutes(type: SessionType, slotOrder: Int, swaps: Map<Int, String>) = store.guardedTransaction(StorageAction.PLAN, emptyList()) {
+        val activePlan = dao.cursor()?.let { dao.workout(it.sessionId).plan.unpack<SessionPreview>() }
+        val base = activePlan ?: store.preview(previewVariant ?: defaultVariant())
+        if (base == null || base.type != type) return@guardedTransaction emptyList()
+        var current: SessionPreview = base
+        val inputs = store.inputs()
+        if (activePlan == null && swaps.isNotEmpty()) {
+            for ((order, id) in swaps.toSortedMap()) {
+                val replacement = store.planner.replacement(current, order, id, inputs) ?: continue
+                current = current.copy(slots = current.slots.map {
+                    if (it.order == order) store.adjusted(replacement, current.deload) else it
+                })
+            }
+        }
+        store.planner.substitutes(current, slotOrder, inputs)
     }
     private fun painInActiveSession(id: String) = dao.cursor()?.let { cursor ->
         dao.pain(cursor.sessionId).any { it.exerciseId == id }

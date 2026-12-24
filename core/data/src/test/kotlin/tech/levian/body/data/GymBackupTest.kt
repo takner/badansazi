@@ -100,16 +100,11 @@ class GymBackupTest {
             assertEquals(LogResult.Saved(point), gym.logWarmup(point, 12_500, 8))
             gym.timer.skip()
         }
-        repeat(2) {
-            val at = active().position!!
-            assertEquals(LogResult.Saved(at), gym.logClusterPart(at, 22_500, 2))
-            gym.timer.skip()
-        }
-        val last = active().position!!
-        assertEquals(LogResult.Saved(last), gym.finishCluster(last, 22_500, 1, SetRating.OK))
+        val first = active().position!!
+        assertEquals(LogResult.Saved(first), gym.logSet(first, 22_500, 8, SetRating.OK))
         gym.timer.skip()
         val logged = requireNotNull(active().position)
-        assertEquals(LogResult.Saved(logged), gym.logClusterPart(logged, 22_500, 2))
+        assertEquals(LogResult.Saved(logged), gym.logSet(logged, 22_500, 8, SetRating.OK))
         val session = active()
         val timer = gym.timer.state.first()
         val app = gym.container(backup)
@@ -118,7 +113,7 @@ class GymBackupTest {
         app.focus.setFocus(setOf(Muscle.BACK))
         photo()
         val info = export(true)
-        assertEquals(1, info.setCount) // One finished cluster across both sessions, alongside skips, warm-ups and a partial.
+        assertEquals(2, info.setCount) // Two finished working sets alongside skips and warm-ups.
         assertEquals(2, info.sessionCount)
         assertTrue(info.photosIncluded)
         assertEquals(1, info.photoCount)
@@ -136,8 +131,41 @@ class GymBackupTest {
         open()
         assertEquals(session, active())
         assertEquals(timer, gym.timer.state.first())
-        assertEquals(LogResult.AlreadyLogged(logged), gym.logClusterPart(logged, 22_500, 2))
+        assertEquals(LogResult.AlreadyLogged(logged), gym.logSet(logged, 22_500, 8, SetRating.OK))
         assertEquals(LogResult.Saved(logged), gym.undo(logged))
+    }
+
+    @Test fun positiveClusterPartRequiresPendingDataExceptWhileDecidingAfterPain() = runBlocking {
+        start()
+        // 0.3 and 0.4 share the same schema six archive writer.
+        suspend fun roundTrip(versionCode: Int) {
+            backup = gym.backup(context, versionCode)
+            val expected = active()
+            val info = export()
+            assertEquals(InspectResult.Valid(info), backup.inspect(uri.toString(), password))
+            assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
+            assertEquals(expected, active())
+        }
+        roundTrip(4)
+        val store = GymStore(db, TrainingData.load(context.assets), clock)
+        store.transaction {
+            val cursor = store.dao.cursor()!!
+            val row = store.dao.workout(cursor.sessionId)
+            val plan = row.plan.unpack<SessionPreview>()
+            val first = plan.slots.first().copy(clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20)
+            store.dao.update(row.copy(plan = plan.copy(slots = listOf(first) + plan.slots.drop(1)).pack()))
+            val at = SetPosition(row.id, first.order, false, 0, 2)
+            store.dao.update(cursor.copy(position = at.pack(), pendingLoad = 40000, pendingReps = listOf(2, 1).pack()))
+        }
+        roundTrip(3)
+        assertEquals(listOf(2, 1), active().pendingClusterReps)
+        gym.reportPain(active().position!!, BodyArea.WRIST, null)
+        roundTrip(3)
+        assertTrue(active().awaitingPainDecision)
+        store.transaction { store.dao.update(store.dao.cursor()!!.copy(awaitingPain = false)) }
+        export()
+        assertEquals(InspectResult.Failed(BackupFailure.CORRUPT), backup.inspect(uri.toString(), password))
+        assertEquals(RestoreResult.Failed(BackupFailure.CORRUPT), backup.restore(uri.toString(), password))
     }
 
     @Test fun schemaSixRestoresFoodOverridesLogsPausesMovesAndOptInSettings() = runBlocking {

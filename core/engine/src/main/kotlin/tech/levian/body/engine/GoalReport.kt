@@ -55,14 +55,23 @@ private fun liftIndicator(series: LiftSeries, span: Span, history: List<SessionS
     val attempts = history.filter { it.status == SessionStatus.COMPLETED }.mapNotNull { session ->
         val slot = session.plannedSlots.singleOrNull { it.order == 0 && it.exercise.id == series.exerciseId &&
             it.equipmentId == series.equipmentId && it.exercise.loadType == series.loadType } ?: return@mapNotNull null
-        val pattern = slot.clusterPattern ?: return@mapNotNull null
-        if (slot.plannedSets != EngineConfig.clusterSets) return@mapNotNull null
+        val pattern = slot.clusterPattern
+        val expectedSets = if (pattern != null) EngineConfig.clusterSets else EngineConfig.ordinarySets
+        if (slot.plannedSets < expectedSets) return@mapNotNull null
         val work = session.records.filter { it.isWorkingSetOf(slot) && it.position.slotOrder == slot.order }
             .sortedBy { it.position.setIndex }
-        if (work.size != EngineConfig.clusterSets || work.withIndex().any { (index, record) ->
+        val valid = if (pattern != null) {
+            work.size == EngineConfig.clusterSets && work.withIndex().none { (index, record) ->
                 record.position.setIndex != index || record.reps.size != pattern.size || record.loadGrams == null ||
                     pattern.indices.any { record.reps[it] < pattern[it] }
-            }) return@mapNotNull null
+            }
+        } else {
+            work.size == slot.plannedSets && work.withIndex().none { (index, record) ->
+                record.position.setIndex != index || record.reps.size != 1 || record.loadGrams == null ||
+                    record.reps.single() < slot.exercise.repMin
+            }
+        }
+        if (!valid) return@mapNotNull null
         val load = requireNotNull(work.first().loadGrams)
         if (work.any { it.loadGrams != load }) return@mapNotNull null
         if (series.loadType == LoadType.BODYWEIGHT && !BodyweightMode.of(span.target).matches(load)) return@mapNotNull null

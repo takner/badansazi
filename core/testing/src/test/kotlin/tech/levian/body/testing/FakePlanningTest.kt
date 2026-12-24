@@ -96,17 +96,17 @@ class FakePlanningTest {
         val app = fakeApp(clock = clock)
         assertEquals(52500, app.equipment.loadStep("barbell", 50000, true))
         assertNull(app.equipment.loadStep("barbell", 20000, false))
-        for (bodyweight in listOf(false, true)) for (clusters in listOf(false, true)) {
-            app.onboarding.save(OnboardingAnswer.TrainingStyle(bodyweight, clusters))
+        for (bodyweight in listOf(false, true)) {
+            app.onboarding.save(OnboardingAnswer.TrainingStyle(bodyweight, false))
             val plan = requireNotNull(app.plan.preview(SessionVariant.FULL))
             assertEquals(bodyweight, plan.slots.any { it.exercise.loadType == LoadType.BODYWEIGHT })
-            assertEquals(clusters, plan.slots.first().clusterPattern != null)
+            assertTrue(plan.slots.all { it.clusterPattern == null && it.plannedSets == 3 })
         }
         assertEquals(StartResult.InvalidSwap(0), app.session.start(SessionVariant.SHORT, mapOf(0 to "lat_pulldown")))
         assertNull(app.session.active.first())
         app.session.start(SessionVariant.SHORT, mapOf(0 to "dumbbell_bench_press"))
         val plan = app.session.active.first()!!.preview
-        assertEquals(listOf(3, 2, 2), plan.slots.map { it.plannedSets })
+        assertEquals(listOf(3, 3, 3), plan.slots.map { it.plannedSets })
         assertEquals("dumbbell_bench_press", plan.slots.first().exercise.id)
         assertEquals(ReasonCode.SUBSTITUTED, plan.slots.first().reason.code)
     }

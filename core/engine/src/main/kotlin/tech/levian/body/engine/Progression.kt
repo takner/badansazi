@@ -71,12 +71,13 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         lastRegular?.at(setIndex)?.loadGrams?.let(bodyweightMode::matches) == true)
     val performances = if (mode == null || restoreCycle) executions else executions.mapNotNull { it.inMode(mode) }
     fun calibration(): SetTarget {
+        val seed = clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload)
         val previous = activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams
-        if (previous != null && pain?.status != PainStatus.RETURNING &&
+        if (previous != null && seed.allowsCarryOver(previous) && pain?.status != PainStatus.RETURNING &&
             (mode == null || mode.matches(previous)) &&
             (lift.loadType != LoadType.BODYWEIGHT || previous >= 0 || roundDown(gear, -1) != null))
             return target(previous, min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
-        return target(null, min, ReasonCode.FIRST_LOG)
+        return seed ?: target(null, min, ReasonCode.FIRST_LOG)
     }
     val latest = performances.firstOrNull { it.work.isNotEmpty() } ?: return calibration()
     val actual = latest.at(setIndex)?.loadGrams

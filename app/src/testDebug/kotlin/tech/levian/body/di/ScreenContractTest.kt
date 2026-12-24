@@ -21,6 +21,11 @@ import tech.levian.body.testing.*
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ScreenContractTest {
+    @Test fun releaseIdentity() {
+        assertEquals(5, tech.levian.body.BuildConfig.VERSION_CODE)
+        assertEquals("0.5", tech.levian.body.BuildConfig.VERSION_NAME)
+    }
+
     /** Run the same screen-field assertions on both containers. Add a seeded case when a
      * new screen switches to persisted data. Never use fake repositories to build the real case. */
     private suspend fun checkScreen(fake: AppContainer, real: AppContainer,

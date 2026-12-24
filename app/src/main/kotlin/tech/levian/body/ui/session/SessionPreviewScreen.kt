@@ -6,8 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import tech.levian.body.R
 import tech.levian.body.model.*
@@ -26,11 +27,15 @@ import tech.levian.body.ui.components.BadansaziPrimaryButton
 import tech.levian.body.ui.components.BadansaziSecondaryButton
 import tech.levian.body.ui.components.LoadMeaningText
 import tech.levian.body.ui.format.*
+import tech.levian.body.ui.theme.BadansaziIcons
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
 /**
- * Session preview screen: switch FULL / SHORT variant, swap busy equipment,
- * inspect health notices & removed slots, and start the session.
+ * Modern Session Preview screen:
+ * - FULL / SHORT pill switcher
+ * - Suggested start photo
+ * - Simple 3-set exercise list with same-muscle "Change Exercise" button
+ * - Sticky bottom dock with both start options
  */
 @Composable
 fun SessionPreviewScreen(
@@ -50,6 +55,8 @@ fun SessionPreviewScreen(
     onStart: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    startPhotoTaken: Boolean = false,
+    onTakeStartPhoto: (() -> Unit)? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
     val effectiveSlots = preview.slots.map { slot ->
@@ -68,25 +75,35 @@ fun SessionPreviewScreen(
             .background(colors.bg)
             .testTag("preview_screen"),
     ) {
-        // Header bar
+        // Modern Header bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.bgElev)
                 .statusBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
                 onClick = onBack,
-                modifier = Modifier.heightIn(min = 44.dp),
-                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
+                shape = RoundedCornerShape(999.dp),
                 color = colors.bgSubtle,
                 border = BorderStroke(1.dp, colors.border),
             ) {
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = BadansaziIcons.ArrowForwardRtl,
+                        contentDescription = null,
+                        tint = colors.ink,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Text(
                         text = stringResource(R.string.preview_back),
                         style = MaterialTheme.typography.labelMedium,
@@ -94,13 +111,11 @@ fun SessionPreviewScreen(
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.Start, modifier = Modifier.weight(1f).padding(start = 10.dp)) {
+            Column(horizontalAlignment = Alignment.Start, modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.preview_title, stringResource(preview.type.labelRes())),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(
@@ -111,8 +126,6 @@ fun SessionPreviewScreen(
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -123,14 +136,14 @@ fun SessionPreviewScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Variant toggle (FULL vs SHORT)
+            // Pill Variant toggle (FULL vs SHORT)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(colors.bgSubtle)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -151,14 +164,20 @@ fun SessionPreviewScreen(
                 )
             }
 
+            StartPhotoCard(
+                enabled = effectiveSlots.isNotEmpty() && preview.deloadOffer == null,
+                photoTaken = startPhotoTaken,
+                onTakePhoto = onTakeStartPhoto ?: onStart,
+            )
+
             if (errorMessage != null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(colors.painBg)
-                        .border(1.5.dp, colors.painBorder, RoundedCornerShape(10.dp))
-                        .padding(10.dp),
+                        .border(1.dp, colors.painBorder, RoundedCornerShape(14.dp))
+                        .padding(12.dp),
                 ) {
                     Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = colors.painInk)
                 }
@@ -168,10 +187,10 @@ fun SessionPreviewScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(colors.accentSoft)
-                        .border(1.5.dp, colors.accent, RoundedCornerShape(12.dp))
-                        .padding(14.dp)
+                        .border(1.dp, colors.accent.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                        .padding(16.dp)
                         .testTag("preview_deload_offer_card"),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -207,10 +226,10 @@ fun SessionPreviewScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(colors.accentSoft)
-                        .border(1.dp, colors.accent, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .border(1.dp, colors.accent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                         .testTag("preview_deload_active_banner"),
                 ) {
                     Text(
@@ -229,14 +248,22 @@ fun SessionPreviewScreen(
 
             // Health notices
             preview.healthNotices.forEach { notice ->
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(colors.warnBg)
-                        .border(1.dp, colors.warnBorder, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .border(1.dp, colors.warnBorder.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Icon(
+                        imageVector = BadansaziIcons.AlertTriangle,
+                        contentDescription = null,
+                        tint = colors.warnInk,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Text(
                         text = stringResource(notice.labelRes()),
                         style = MaterialTheme.typography.bodySmall,
@@ -250,12 +277,12 @@ fun SessionPreviewScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(colors.painBg)
-                        .border(1.5.dp, colors.painBorder, RoundedCornerShape(10.dp))
-                        .padding(12.dp)
+                        .border(1.dp, colors.painBorder.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                        .padding(14.dp)
                         .testTag("preview_pain_followups"),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.pain_followup_title),
@@ -280,9 +307,9 @@ fun SessionPreviewScreen(
                                             onClick = { onAnswerStillInPain(followUp.exerciseId, true) },
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 44.dp)
+                                                .heightIn(min = 48.dp)
                                                 .testTag("pain_followup_yes_${followUp.exerciseId}"),
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(12.dp),
                                             color = colors.bgElev,
                                             border = BorderStroke(1.dp, colors.painBorder),
                                         ) {
@@ -298,9 +325,9 @@ fun SessionPreviewScreen(
                                             onClick = { onAnswerStillInPain(followUp.exerciseId, false) },
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 44.dp)
+                                                .heightIn(min = 48.dp)
                                                 .testTag("pain_followup_no_${followUp.exerciseId}"),
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(12.dp),
                                             color = colors.easyBg,
                                             border = BorderStroke(1.dp, colors.easyBorder),
                                         ) {
@@ -323,9 +350,9 @@ fun SessionPreviewScreen(
                                     Surface(
                                         onClick = { onReactivateManually(followUp.exerciseId) },
                                         modifier = Modifier
-                                            .heightIn(min = 44.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("pain_followup_reactivate_${followUp.exerciseId}"),
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         color = colors.bgElev,
                                         border = BorderStroke(1.dp, colors.painBorder),
                                     ) {
@@ -344,7 +371,7 @@ fun SessionPreviewScreen(
                 }
             }
 
-            // Dynamic WarmupPlan card (filtered by health & equipment)
+            // Dynamic WarmupPlan card
             preview.warmup?.let { warmupPlan ->
                 val activityLabels = warmupPlan.activities.map { stringResource(it.labelRes()) }
                 val cardioLine = if (activityLabels.isNotEmpty()) {
@@ -359,18 +386,29 @@ fun SessionPreviewScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.accentSoft)
-                        .border(1.dp, colors.accent, RoundedCornerShape(10.dp))
-                        .padding(12.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.bgElev)
+                        .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                        .padding(14.dp)
                         .testTag("preview_warmup_card"),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.warmup_preview_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.ink,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = BadansaziIcons.Flame,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.warmup_preview_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.ink,
+                        )
+                    }
                     Text(
                         text = cardioLine,
                         style = MaterialTheme.typography.bodySmall,
@@ -402,10 +440,10 @@ fun SessionPreviewScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(colors.painBg)
-                        .border(1.5.dp, colors.painBorder, RoundedCornerShape(12.dp))
-                        .padding(14.dp),
+                        .border(1.dp, colors.painBorder, RoundedCornerShape(18.dp))
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
@@ -437,10 +475,10 @@ fun SessionPreviewScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(colors.bgElev)
-                        .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-                        .padding(12.dp),
+                        .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
@@ -460,21 +498,110 @@ fun SessionPreviewScreen(
             }
         }
 
-        // Sticky start dock
-        Box(
+        val canStart = effectiveSlots.isNotEmpty() && preview.deloadOffer == null
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.bgDock)
                 .border(1.dp, colors.border)
                 .navigationBarsPadding()
-                .padding(14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             BadansaziPrimaryButton(
-                text = stringResource(R.string.preview_start_session),
-                enabled = effectiveSlots.isNotEmpty() && preview.deloadOffer == null,
-                onClick = onStart,
+                text = stringResource(
+                    if (startPhotoTaken) R.string.preview_start_session else R.string.preview_start_with_photo,
+                ),
+                icon = if (startPhotoTaken) BadansaziIcons.Play else BadansaziIcons.Camera,
+                enabled = canStart,
+                onClick = if (startPhotoTaken) onStart else onTakeStartPhoto ?: onStart,
                 modifier = Modifier.testTag("preview_start_button"),
             )
+            if (!startPhotoTaken && onTakeStartPhoto != null) {
+                BadansaziSecondaryButton(
+                    text = stringResource(R.string.skip_start_photo),
+                    enabled = canStart,
+                    onClick = onStart,
+                    modifier = Modifier.testTag("preview_skip_photo"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StartPhotoCard(
+    enabled: Boolean,
+    photoTaken: Boolean,
+    onTakePhoto: () -> Unit,
+) {
+    val colors = BadansaziThemeTokens.colors
+    val bg = if (photoTaken) colors.easyBg else colors.accentSoft
+    val borderColor = if (photoTaken) colors.easyBorder.copy(alpha = 0.6f) else colors.accent.copy(alpha = 0.5f)
+    val accentTint = if (photoTaken) colors.easyInk else colors.accent
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(bg)
+            .border(1.2.dp, borderColor, RoundedCornerShape(18.dp))
+            .padding(14.dp)
+            .testTag("preview_photo_card"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(accentTint.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (photoTaken) BadansaziIcons.CheckCircle else BadansaziIcons.Camera,
+                contentDescription = null,
+                tint = accentTint,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(
+                    if (photoTaken) R.string.preview_photo_done_title else R.string.preview_photo_suggested_title,
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (photoTaken) colors.easyInk else colors.ink,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = stringResource(
+                    if (photoTaken) R.string.preview_photo_done_body else R.string.preview_photo_suggested_body,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (photoTaken) colors.easyInk.copy(alpha = 0.85f) else colors.inkMuted,
+            )
+        }
+        Surface(
+            enabled = enabled,
+            onClick = onTakePhoto,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("preview_take_photo_button"),
+            shape = RoundedCornerShape(999.dp),
+            color = if (photoTaken) colors.bgElev else colors.accent,
+            border = if (photoTaken) BorderStroke(1.dp, colors.easyBorder) else null,
+        ) {
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(
+                        if (photoTaken) R.string.preview_photo_retake_btn else R.string.preview_photo_take_btn,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (photoTaken) colors.easyInk else colors.accentInk,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
@@ -493,9 +620,10 @@ private fun VariantTab(
         modifier = modifier
             .heightIn(min = 48.dp)
             .testTag(tag),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (selected) colors.bgElev else colors.bgSubtle,
-        border = if (selected) BorderStroke(1.5.dp, colors.borderStrong) else null,
+        shadowElevation = if (selected) 2.dp else 0.dp,
+        border = if (selected) BorderStroke(1.dp, colors.border) else null,
     ) {
         Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
             Text(
@@ -503,8 +631,6 @@ private fun VariantTab(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                 color = if (selected) colors.ink else colors.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -523,20 +649,36 @@ private fun PreviewSlotRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(colors.bgElev)
-            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+            .padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Numbered circular badge
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(colors.accentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = formatPersianInt(displayIndex),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.accent,
+                fontWeight = FontWeight.Black,
+            )
+        }
+
         Column(
             modifier = Modifier
                 .weight(1f)
                 .let { mod ->
                     if (onOpenExercise != null) {
                         mod
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = onOpenExercise)
                             .testTag("preview_exercise_${slot.exercise.id}")
                     } else mod
@@ -544,45 +686,36 @@ private fun PreviewSlotRow(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = "${formatPersianInt(displayIndex)}. ${slot.exercise.nameFa}",
+                text = slot.exercise.nameFa,
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.ink,
             )
-            val pattern = slot.clusterPattern
-            Text(
-                text = if (pattern != null) {
-                    stringResource(
-                        R.string.preview_slot_sets_cluster,
-                        formatPersianInt(slot.plannedSets),
-                        formatClusterReps(pattern),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colors.bgSubtle)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = stringResource(slot.exercise.primaryMuscle.labelRes()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.inkMuted,
                     )
-                } else {
-                    stringResource(
+                }
+                Text(
+                    text = stringResource(
                         R.string.preview_slot_sets_normal,
                         formatPersianInt(slot.plannedSets),
                         formatPersianInt(slot.exercise.repMin),
                         formatPersianInt(slot.exercise.repMax),
-                    )
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.inkMuted,
-            )
-            if (pattern != null) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(colors.clusterSoft)
-                        .border(1.dp, colors.clusterAccent, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.preview_cluster_badge, formatClusterReps(pattern)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.clusterAccent,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                    )
-                }
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                )
             }
             LoadMeaningText(
                 loadType = slot.exercise.loadType,
@@ -598,16 +731,25 @@ private fun PreviewSlotRow(
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .testTag("preview_swap_${slot.order}"),
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(12.dp),
             color = colors.bgSubtle,
             border = BorderStroke(1.dp, colors.border),
         ) {
-            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = BadansaziIcons.Swap,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(16.dp),
+                )
                 Text(
                     text = stringResource(R.string.preview_machine_busy),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.ink,
-                    maxLines = 2,
                 )
             }
         }

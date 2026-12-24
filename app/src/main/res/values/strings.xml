@@ -87,6 +87,7 @@
     <string name="unit_reps">تکرار</string>
     <string name="load_tap_for_keypad">کیلوگرم · لمس برای ویرایش</string>
     <string name="load_empty_dash">—</string>
+    <string name="cluster_load_locked">کیلوگرم · وزنهٔ ثابت خوشه</string>
     <string name="load_empty_hint">وزنه را وارد کن</string>
 
     <!-- Ratings (SES-03, SES-04) -->
@@ -110,6 +111,7 @@
     <string name="timer_edit_last">ویرایش ست قبلی</string>
     <string name="timer_next_preview_hint">مقادیر ست بعدی — همین الان هم قابل تغییر است</string>
     <string name="timer_notif_disabled_banner">اعلان تایمر خاموش است؛ تایمر داخل اپ کار می‌کند ولی با صفحهٔ قفل هشدار نمی‌دهد.</string>
+    <string name="timer_alerts_compact">هشدار فقط در اپ</string>
     <string name="timer_notif_enable_btn">فعال‌کردن اعلان</string>
     <string name="timer_start_restricted_banner">گوشی اجرای سرویس پس‌زمینهٔ تایمر را محدود کرده است؛ تایمر داخل اپ دقیق می‌ماند ولی در پس‌زمینه ممکن است هشدار ندهد.</string>
 
@@ -118,6 +120,7 @@
     <string name="reason_short_session">نسخهٔ کوتاه برای زمان کمتر</string>
     <string name="reason_substituted">جایگزین «%1$s»</string>
     <string name="reason_previous_set_this_session">وزنهٔ ست قبلی همین جلسه</string>
+    <string name="reason_from_cluster">از ست خوشه‌ای قبلی، کمی سبک‌تر</string>
     <string name="reason_first_log">اولین ثبت — وزنه‌ای بردار که حدود ۳ تکرار دیگر جا داشته باشی.</string>
     <string name="reason_last_comparable_set">بر اساس آخرین ثبت قابل مقایسه در همین دستگاه</string>
     <string name="reason_warmup">ست گرم‌کردن پیشرونده برای آماده‌سازی مفصل و عضله</string>
@@ -161,7 +164,7 @@
 
     <!-- Start results -->
     <string name="start_fail_gate_closed">شروع جلسه فعلاً مسدود است؛ ابتدا غربالگری سلامت را تکمیل یا بررسی کن.</string>
-    <string name="start_fail_onboarding">پیش از شروع جلسه، راه‌اندازی اولیه باید کامل شود.</string>
+    <string name="start_fail_onboarding">پیش از شروع جلسه، راه‌اندازی اولیه را کامل کن.</string>
     <string name="start_fail_no_exercises">با محدودیت‌ها و تجهیزات فعلی حرکتی برای این جلسه باقی نمانده است.</string>
     <string name="start_fail_invalid_swap">یکی از جایگزین‌های انتخاب‌شده دیگر معتبر نیست.</string>
     <string name="start_fail_save">شروع جلسه ذخیره نشد؛ دوباره تلاش کن.</string>
@@ -208,7 +211,7 @@
     <string name="preview_back">بازگشت</string>
     <string name="preview_start_session">شروع جلسه</string>
     <string name="preview_short_hint">وقت کمتر دارم</string>
-    <string name="preview_machine_busy">دستگاه اشغال است</string>
+    <string name="preview_machine_busy">تغییر حرکت</string>
     <string name="preview_removed_title">حرکت‌های حذف‌شده به‌علت فیلترها</string>
     <string name="preview_empty_title">هیچ حرکتی برای اجرا نماند</string>
     <string name="preview_empty_body">همهٔ جایگاه‌های این جلسه به‌علت محدودیت‌های سلامت یا نبود تجهیزات حذف شدند. تنظیمات تجهیزات و محدودیت‌ها را بررسی کن.</string>
@@ -226,7 +229,6 @@
     <string name="session_finish_btn">پایان</string>
     <string name="session_slot_progress">حرکت %1$s از %2$s · %3$s</string>
     <string name="session_set_normal">ست %1$s از %2$s · هدف: %3$s تا %4$s تکرار</string>
-    <string name="session_set_cluster">خوشهٔ %1$s از %2$s · الگو: %3$s</string>
     <string name="session_set_warmup">گرم‌کردن %1$s از %2$s · پیشرونده</string>
     <string name="session_swap_btn">جایگزین</string>
     <string name="session_skip_btn">عبور</string>
@@ -245,7 +247,9 @@
     <string name="session_reps_header">تکرار</string>
     <string name="session_reps_cluster_header">تکرار بخش %1$s</string>
     <string name="session_reps_range">بازه %1$s تا %2$s</string>
-    <string name="session_cluster_strip">خوشهٔ %1$s · بخش %2$s از %3$s</string>
+    <string name="session_cluster_strip">خوشهٔ %1$s از %2$s · بخش %3$s از %4$s</string>
+    <string name="session_cluster_ready">مکث تمام شد، بخش بعدی را انجام بده</string>
+    <string name="session_cluster_last_ready">مکث تمام شد، تکرار آخر و سختی کل خوشه را ثبت کن</string>
     <string name="session_cluster_part_done">زدم (بخش %1$s از %2$s)</string>
     <string name="session_cluster_part_hint">ثبت بخش فعلی و شروع مکث کوتاه ۲۰ ثانیه‌ای</string>
     <string name="session_cluster_last_hint">بخش آخر خوشه: یک لمس = ثبت تکرار آخر و سختی کل خوشه</string>
@@ -286,8 +290,8 @@
     <string name="pain_sheet_footer">اگر درد ادامه داشت، محدودیت‌های حرکتی را مرور کن و با متخصص مشورت کن.</string>
 
     <!-- Substitute sheet (PLN-03, 9.6) -->
-    <string name="sub_sheet_title">جایگزین مجاز برای %1$s</string>
-    <string name="sub_sheet_subtitle">فیلترهای سلامت، تجهیزات و بدون تماس با زمین اعمال شده‌اند.</string>
+    <string name="sub_sheet_title">تغییر حرکت — %1$s</string>
+    <string name="sub_sheet_subtitle">دستگاه پر است یا حرکت دیگری برای همین عضله می‌خواهی؟ همهٔ گزینه‌ها با فیلتر سلامت، تجهیزات و بدون تماس با زمین سازگارند.</string>
     <string name="sub_sheet_empty">جایگزین مجازی موجود نیست؛ می‌توانی از این جایگاه عبور کنی.</string>
     <string name="sub_sheet_select">انتخاب</string>
     <string name="sub_sheet_skip_slot">عبور از این جایگاه</string>
@@ -596,7 +600,7 @@
     <string name="backup_fail_no_space">فضای خالی گوشی کافی نیست. کمی فضا آزاد کن و دوباره امتحان کن.</string>
     <string name="backup_fail_file_unavailable">دسترسی به فایل ممکن نبود یا فایل دیگر وجود ندارد. دوباره فایل را انتخاب کن.</string>
     <string name="backup_fail_empty_password">لطفاً یک رمز عبور غیرخالی وارد کن.</string>
-    <string name="backup_fail_preview_required">پیش از بازیابی باید ابتدا دکمهٔ «بررسی و پیش‌نمایش فایل» را بزنی تا محتوای پشتیبان تأیید شود.</string>
+    <string name="backup_fail_preview_required">پیش از بازیابی ابتدا دکمهٔ «بررسی و پیش‌نمایش فایل» را بزن تا محتوای پشتیبان تأیید شود.</string>
     <string name="backup_fail_unavailable">سرویس پشتیبان‌گیری در حال حاضر در دسترس نیست.</string>
 
     <!-- B5: Update screen (UPD-01..UPD-03) -->
@@ -624,7 +628,7 @@
     <string name="update_open_install_settings">باز کردن تنظیمات اجازهٔ نصب</string>
     <string name="update_open_settings_failed">باز کردن صفحهٔ تنظیمات روی این گوشی ممکن نبود. از تنظیمات گوشی اجازهٔ نصب را فعال کن.</string>
     <string name="update_installer_opened">نصب‌کنندهٔ گوشی باز شد؛ برای تکمیل، تأیید نهایی را بزن.</string>
-    <string name="update_installer_permission_required">ابتدا باید در تنظیمات گوشی اجازهٔ نصب از این اپ را فعال کنی.</string>
+    <string name="update_installer_permission_required">ابتدا در تنظیمات گوشی اجازهٔ نصب از این اپ را فعال کن.</string>
     <string name="update_installer_invalid_apk">فایل نصب معتبر نبود و حذف شد. لطفاً دوباره دانلود کن.</string>
     <string name="update_installer_unavailable">باز کردن نصب‌کننده در این گوشی ممکن نبود.</string>
     <string name="update_hash_mismatch_title">سلامت فایل تأیید نشد</string>
@@ -859,7 +863,7 @@
     <string name="photo_camera_capture_failed">گرفتن عکس انجام نشد؛ دوباره امتحان کن.</string>
     <string name="photo_camera_unavailable">دوربین روی این گوشی در دسترس نیست.</string>
     <string name="photo_camera_permission_title">اجازهٔ دوربین لازم است</string>
-    <string name="photo_camera_permission_body">برای گرفتن عکس پیشرفت باید اجازهٔ دوربین را بدهی. بدون دوربین هم تمرین، ثبت ست و بقیهٔ بخش‌های اپ کامل کار می‌کنند.</string>
+    <string name="photo_camera_permission_body">برای گرفتن عکس پیشرفت اجازهٔ دوربین را بده. بدون دوربین هم تمرین، ثبت ست و بقیهٔ بخش‌های اپ کامل کار می‌کنند.</string>
     <string name="photo_camera_permission_request">دادن اجازهٔ دوربین</string>
     <string name="photo_camera_permission_settings">باز کردن تنظیمات گوشی</string>
     <string name="photo_review_title">بررسی عکس پیش از ذخیره</string>
@@ -981,7 +985,7 @@
     <string name="food_setup_training_toggle">امروز / معمولاً تمرین دارم</string>
     <string name="food_setup_training_time">ساعت معمول تمرین</string>
     <string name="food_setup_training_rest_note">در حالت بدون ساعت تمرین، پیشنهاد روز استراحت نمایش داده می‌شود.</string>
-    <string name="food_setup_invalid_times">وعده‌ها باید به ترتیب و داخل پنجرهٔ غذا باشند.</string>
+    <string name="food_setup_invalid_times">وعده‌ها را به ترتیب و داخل پنجرهٔ غذا انتخاب کن.</string>
 
     <string name="food_setup_step2_title">حساسیت‌ها، علایق و مواد در دسترس</string>
     <string name="food_setup_step2_desc">حساسیت‌ها و «دوست ندارم»ها فیلتر سخت هستند و روی همهٔ جایگزین‌ها هم اعمال می‌شوند.</string>
@@ -998,7 +1002,7 @@
     <string name="food_setup_shake_meal_label">همراه کدام وعده باشد؟</string>
     <string name="food_setup_shake_meal_none">بدون انتخاب</string>
     <string name="food_setup_target_toggle">هدف پروتئین روزانه دارم</string>
-    <string name="food_setup_target_origin_note">اپ هرگز از روی وزن بدن هدف پروتئین یا کالری نمی‌سازد؛ این عدد فقط باید از طرف خودت یا متخصص تغذیه باشد.</string>
+    <string name="food_setup_target_origin_note">اپ هرگز از روی وزن بدن هدف پروتئین یا کالری نمی‌سازد؛ برای این عدد از انتخاب خودت یا نظر متخصص تغذیه استفاده کن.</string>
     <string name="food_setup_target_grams_label">هدف پروتئین روزانه (گرم)</string>
     <string name="food_setup_target_grams_hint">مثلاً ۱۴۰</string>
     <string name="food_setup_save_btn">ذخیرهٔ تنظیمات تغذیه</string>
@@ -1195,4 +1199,40 @@
     <string name="reminder_example_unavailable">برای وضعیت فعلی هفته نمونه‌ای وجود ندارد.</string>
     <string name="second_session_question">امروز یک جلسه ثبت کرده‌ای. جلسهٔ دیگری شروع می‌کنی؟</string>
     <string name="second_session_confirm">شروع جلسهٔ دوم</string>
+
+    <!-- YouTube iframe player -->
+    <string name="youtube_player_error">پخش ویدیو ممکن نشد.</string>
+    <string name="youtube_search_short">جست‌وجو در یوتیوب</string>
+    <string name="youtube_iframe_loading">در حال بارگذاری ویدیوی آموزش حرکت…</string>
+    <string name="youtube_iframe_offline_title">ویدیو نیاز به اینترنت دارد</string>
+    <string name="youtube_iframe_offline_body">در حالت آفلاین مشکلی برای ثبت تمرین نیست؛ با اتصال اینترنت ویدیوی آموزشی پخش می‌شود.</string>
+    <string name="youtube_iframe_retry">تلاش مجدد</string>
+    <string name="youtube_iframe_search_fallback">ویدیوی این حرکت در یوتیوب قابل مشاهده است.</string>
+    <string name="youtube_open_external">باز کردن در یوتیوب</string>
+
+    <!-- Optional start photo -->
+    <string name="skip_start_photo">این بار بدون عکس</string>
+    <string name="preview_photo_suggested_title">عکس شروع تمرین</string>
+    <string name="preview_photo_suggested_body">اگر دوست داری، برای مقایسهٔ پیشرفتت عکس بگیر.</string>
+    <string name="preview_photo_done_title">عکس شروع تمرین ثبت شد</string>
+    <string name="preview_photo_done_body">عکست در حافظهٔ خصوصی گوشی ذخیره شد. الان می‌توانی تمرین را شروع کنی.</string>
+    <string name="preview_photo_take_btn">گرفتن عکس</string>
+    <string name="preview_photo_retake_btn">عکس دوباره</string>
+    <string name="preview_start_with_photo">ثبت عکس و شروع تمرین</string>
+    <string name="photo_start_camera_title">عکس شروع تمرین</string>
+    <string name="photo_start_camera_badge">اختیاری</string>
+    <string name="photo_start_camera_banner">بعد از ذخیرهٔ عکس، تمرین شروع می‌شود.</string>
+    <string name="photo_start_save_and_begin">ذخیرهٔ عکس و شروع تمرین</string>
+    <string name="photo_start_permission_body">برای عکس گرفتن، دسترسی دوربین را فعال کن. می‌توانی بدون عکس هم تمرین کنی.</string>
+
+    <!-- Same-muscle exercise swap -->
+    <string name="sub_sheet_title_muscle">حرکت‌های جایگزین عضلهٔ %1$s</string>
+    <string name="sub_sheet_current_label">حرکت فعلی: %1$s</string>
+    <string name="sub_sheet_count">%1$s گزینهٔ سازگار برای این عضله</string>
+
+    <!-- Theme mode -->
+    <string name="settings_theme_system">خودکار (سیستم)</string>
+    <string name="settings_theme_dark">تیره</string>
+    <string name="settings_theme_light">روشن</string>
+    <string name="home_style_simple_3sets">همهٔ حرکات ۳ ست ساده</string>
 </resources>
