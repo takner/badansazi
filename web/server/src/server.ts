@@ -102,7 +102,7 @@ export function createApp({ dir, origin, root, now = Date.now, send }: Options) 
       switch (action) {
         case 'GET /api/me': return { ok: true, vapidPublicKey: keys.publicKey }
         case 'POST /api/logout': revoke(db, id); break
-        case 'POST /api/sync': return sync(db, input)
+        case 'POST /api/sync': return sync(db, input, id)
         case 'POST /api/push/subscription': subscribe(db, id, input); break
         case 'DELETE /api/push/subscription':
           db.prepare('DELETE FROM subscriptions WHERE session=?').run(id)

@@ -37,7 +37,7 @@ function page(db: DB, cursor: number) {
   return { cursor, more: false, changes }
 }
 
-export function sync(db: DB, input: Fields) {
+export function sync(db: DB, input: Fields, session: string) {
   check(Number.isSafeInteger(input.schema))
   check(input.schema === 6, 409, 'schema')
   const device = string(input.deviceId, 128)
@@ -56,12 +56,13 @@ export function sync(db: DB, input: Fields) {
   const upsert = db.prepare('INSERT OR REPLACE INTO heads VALUES(?,?,?)')
   const remove = db.prepare('DELETE FROM heads WHERE "table"=? AND key=?')
   const applied = new Set<string>()
-  for (const transaction of transactions) {
+  function apply(transaction: unknown, validateOnly = false) {
     const { id, at, changes } = object(transaction)
     check(typeof id === 'string' && uuid.test(id))
     check(Array.isArray(changes) && changes.length > 0)
     const tx = id.toLowerCase()
-    const fresh = begin.run(tx, device, new Date(timestamp(at)).toISOString()).changes
+    const time = new Date(timestamp(at)).toISOString()
+    const fresh = !validateOnly && begin.run(tx, device, time).changes
     applied.add(id)
     for (const change of changes) {
       const item = object(change)
@@ -76,5 +77,29 @@ export function sync(db: DB, input: Fields) {
       else upsert.run(name, key, lastInsertRowid)
     }
   }
+  if (input.upload) {
+    const {id, part, total} = object(input.upload)
+    check(typeof id === 'string' && uuid.test(id) && transactions.length === 1)
+    check(typeof total === 'number' && Number.isSafeInteger(total) && total > 1)
+    check(typeof part === 'number' && Number.isSafeInteger(part) && part >= 0 && part < total)
+    if (part === 0) {
+      check(object(transactions[0]).id === id)
+      db.prepare('DELETE FROM upload WHERE session=?').run(session)
+    }
+    const count = db.prepare('SELECT count(*) n FROM upload WHERE session=? AND device=? AND id=? AND total=?')
+      .get(session, device, id, total)!.n
+    check(count === part)
+    if (part < total - 1) {
+      apply(transactions[0], true)
+      db.prepare('INSERT INTO upload VALUES(?,?,?,?,?,?)')
+        .run(session,device,id,part,total,JSON.stringify(transactions[0]))
+      return { staged: true, applied: [], cursor, changes: [], more: false }
+    }
+    // Stream parts back under the final request's write transaction.
+    for (const row of db.prepare('SELECT payload FROM upload WHERE session=? ORDER BY part').iterate(session))
+      apply(JSON.parse(String(row.payload)))
+    db.prepare('DELETE FROM upload WHERE session=?').run(session)
+  }
+  for (const transaction of transactions) apply(transaction)
   return { applied: [...applied], ...page(db, cursor) }
 }

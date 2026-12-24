@@ -111,3 +111,17 @@ test('SQLITE_FULL rolls back the batch and a retry succeeds', async t => {
   db.exec('PRAGMA max_page_count=100000')
   assert.equal((await sync(a, body)).data.cursor, 2)
 })
+
+test('an interrupted import stays invisible to sync and export until final commit',async t => {
+  const {login,sync,http} = await fixture(t)
+  const a = await login(), b = await login()
+  const first = tx(set(1)), last = tx(set(2))
+  const send = (transaction, part) => sync(a,{...batch([transaction]),guarded:true,
+    upload:{id:first.id,part,total:2}})
+  assert.equal((await send(first,0)).status,200)
+  assert.equal((await sync(b,batch())).data.cursor,0)
+  assert.deepEqual((await http('/api/export','GET',undefined,b)).data.rows,[])
+  await send(first,0)
+  assert.deepEqual((await send(last,1)).data.applied,[first.id,last.id])
+  assert.equal((await sync(b,batch())).data.cursor,2)
+})

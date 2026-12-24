@@ -31,6 +31,7 @@ function transactions(changes, split, at, index) {
     entries.at(-1).changes.push(change)
     size += bytes
   }
+  if (entries.length > 1) for (const entry of entries) entry.group = entries[0].id
   return entries
 }
 
@@ -369,18 +370,28 @@ export async function createCore({
       await serialize(catchUp)
       do {
         const startingCursor = meta.cursor
-        const sending = pull ? [] : outbox.slice(0, 1).map(({ id, at, changes }) => ({ id, at, changes }))
+        const group = outbox[0]?.group
+        const sending = pull ? [] : group ? outbox.filter(e => e.group === group) : outbox.slice(0,1)
+        let part = 0
         const reset = !!meta.reset
         let cursor = reset ? 0 : meta.cursor, more, rebase = false
         const changes = [], applied = new Set()
         do {
-          const response = await transport({ deviceId: meta.deviceId, schema: 6, cursor, guarded: true, transactions: more ? [] : sending })
+          const chunk = more ? [] : sending.slice(part,part+1).map(({id,at,changes}) => ({id,at,changes}))
+          const upload = chunk.length && sending.length > 1 ? {id:sending[0].id,part,total:sending.length} : undefined
+          const response = await transport({deviceId:meta.deviceId,schema:6,cursor,guarded:true,upload,transactions:chunk})
           if (response.status !== 200) {
             if (response.status === 401 && !meta.reset) await markReset()
             status = ({ 401: 'LOGIN_EXPIRED', 409: 'SCHEMA_CONFLICT', 413: 'TOO_LARGE' })[response.status] ?? 'ERROR'
             return failed('SYNC_FAILED')
           }
           const page = response.data
+          if (page.staged) {
+            if (!upload || ++part >= sending.length) throw new Error('Invalid upload acknowledgement')
+            more = false
+            continue
+          }
+          part = sending.length
           if (page.rebase && page.cursor > cursor) rebase = true
           if (!Number.isSafeInteger(page.cursor) || page.cursor < cursor || (page.more && page.cursor === cursor))
             throw new Error('Invalid cursor')
@@ -393,8 +404,8 @@ export async function createCore({
           }
           cursor = page.cursor
           more = page.more
-        } while (more)
-        if (sending.length && !rebase && !applied.size) { status = 'ERROR'; return failed('SYNC_FAILED') }
+        } while (more || part < sending.length)
+        if (sending.length && !rebase && applied.size !== sending.length) { status = 'ERROR'; return failed('SYNC_FAILED') }
         const result = await serialize(() => {
           if (meta.cursor !== startingCursor || reset !== !!meta.reset) return {type:'Retry'}
           return reconcile(changes, applied, cursor, reset)

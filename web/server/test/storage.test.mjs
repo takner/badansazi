@@ -17,13 +17,13 @@ test('migrations from empty and 001 keep rows, reject newer DB and enforce forei
     INSERT INTO heads VALUES('ProfileRow','1',1)`)
   db.close()
   db = openDatabase(dir)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3)
   assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal')
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1)
   assert.throws(() => db.exec("INSERT INTO timer VALUES(1,'missing',0)"))
   migrate(db)
   assert.equal(db.prepare('SELECT id FROM ProfileRow').get().id, 1)
-  db.exec('PRAGMA user_version=3')
+  db.exec('PRAGMA user_version=4')
   assert.throws(() => migrate(db))
   db.close()
 })
@@ -74,7 +74,7 @@ test('daily retention, interrupted staging cleanup, invalid restore, offline res
   assert.deepEqual(readdirSync(path).sort(), files)
   const copy = new DatabaseSync(join(path, files[0]), { readOnly: true })
   assert.equal(copy.prepare('SELECT count(*) n FROM SetLog').get().n, 1)
-  for (const table of ['sessions', 'owner', 'subscriptions', 'timer']) {
+  for (const table of ['sessions', 'owner', 'subscriptions', 'timer', 'upload']) {
     assert.equal(copy.prepare('SELECT count(*) n FROM ' + table).get().n, 0)
   }
   copy.close()
@@ -109,7 +109,7 @@ test('erase reauthenticates, removes all devices, history and backups, preserves
   assert.match(erased.raw, /Max-Age=0/)
   assert.deepEqual(readdirSync(path), [])
   assert.equal((await sync(b, batch())).status, 401)
-  for (const table of ['transactions', 'changes', 'heads', 'sessions', 'subscriptions', 'timer']) {
+  for (const table of ['transactions', 'changes', 'heads', 'sessions', 'subscriptions', 'timer', 'upload']) {
     assert.equal(db.prepare('SELECT count(*) n FROM ' + table).get().n, 0)
   }
   assert.equal((await sync(await login(), batch())).data.cursor, 0)
