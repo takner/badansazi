@@ -91,12 +91,14 @@ function useLoadStep(
       {fmt(s.keypad_high_weight_confirm_btn, load)}
     </button>
   ) : conversion?.nearest != null ? (
-    <button onClick={event => {
-      // The numeric keyboard can scroll the heading offscreen. Return to
-      // the exercise and both fields when the suggestion collapses.
-      event.currentTarget.closest('main.entry')?.scrollTo(0, 0)
-      setLoad(kg(conversion.nearest))
-    }}>
+    <button
+      onClick={(event) => {
+        // The numeric keyboard can scroll the heading offscreen. Return to
+        // the exercise and both fields when the suggestion collapses.
+        event.currentTarget.closest('main.entry')?.scrollTo(0, 0)
+        setLoad(kg(conversion.nearest))
+      }}
+    >
       {fmt(s.keypad_nearest_suggestion, kg(conversion.nearest))}
     </button>
   ) : null
@@ -113,7 +115,7 @@ function useLoadStep(
       else setLoad((current) => (current === load ? shown(state, exercise, r.grams) : current))
     }
   }
-  return { step, suggestion, loadGrams: high ? null : conversion?.stored ?? null }
+  return { step, suggestion, loadGrams: high ? null : (conversion?.stored ?? null) }
 }
 function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
   const { state, send } = useApp()
@@ -281,7 +283,7 @@ function Log({
                 : s.session_cluster_last_hint
               : finished
                 ? s.timer_finished_banner
-                : 'برای ثبت ست، سختی‌اش را بگو'}
+                : 'برای ثبت ست، سختی‌اش را انتخاب کن'}
       </small>
       {at.isWarmup || more ? (
         <button className="primary" disabled={disabled} onClick={() => log()}>
@@ -292,7 +294,11 @@ function Log({
           {(Object.keys(ratings) as SetRating[]).map((k) => (
             <button key={k} aria-label={ratings[k]} className={k} disabled={disabled} onClick={() => log(k)}>
               {ratings[k]}
-              <span className="effort" aria-hidden="true"><i /><i /><i /></span>
+              <span className="effort" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
             </button>
           ))}
         </div>
@@ -349,13 +355,21 @@ function Entry({
     question = target.dropQuestion
   const { step, suggestion, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
   const slots = a.preview.slots
-  const next = slots[slots.findIndex(x => x.order === slot.order) + 1]?.exercise
+  const index = slots.findIndex((x) => x.order === slot.order)
+  const next = index < 0 ? undefined : slots[index + 1]?.exercise
   const meaning = loadLabel(state, e.loadType, loadGrams, e, gear?.barWeightGrams)
   return (
     <>
       <main className="entry">
-        <button className="bare stage" aria-label={'راهنمای ' + e.nameFa} onClick={() => go({ exercise: e.id })}>
-          <span className="name">{e.nameFa} <Icon name="Info" /></span>
+        <button
+          className="bare stage"
+          aria-label={'راهنمای ' + e.nameFa}
+          onClick={() => go({ exercise: e.id })}
+        >
+          <span className="name">{e.nameFa}</span>
+          <span className="stage-info">
+            <Icon name="Info" />
+          </span>
           <Picture id={e.id} motion />
         </button>
         {part != null && pattern ? (
@@ -375,16 +389,18 @@ function Entry({
           </b>
         ) : (
           <div className="row set-count">
-            <b className="grow">ست {fa(at.setIndex + 1)} از {fa(slot.plannedSets)}</b>
+            <b className="grow">
+              ست {fa(at.setIndex + 1)} از {fa(slot.plannedSets)}
+            </b>
             {Array.from({ length: slot.plannedSets }, (_, i) => (
               <i key={i} className={i === at.setIndex ? 'now' : i < at.setIndex ? 'done' : ''} />
             ))}
           </div>
         )}
         {at.isWarmup && warm && at.setIndex === 0 && !dismissed && (
-          <section className="row resume">
+          <section className="row cardio">
             <div className="grow">
-              <b>{s.session_warmup_cardio_title}</b>
+              <b>اول گرم کن</b>
               <p>{cardio(warm)}</p>
             </div>
             <button onClick={() => dismiss(true)}>{s.session_warmup_cardio_skip}</button>
@@ -415,49 +431,60 @@ function Entry({
         )}
         {left > 0 && <small className="inset center">{s.timer_next_preview_hint}</small>}
         <div className="grid cols2 fields">
-        {(['weight', 'reps'] as const).map((field) => {
-          const weight = field === 'weight',
-            title = weight
-              ? s.session_weight_header
-              : part != null
-                ? fmt(s.session_reps_cluster_header, part + 1)
-                : s.session_reps_header
-          const controls = (up: boolean) => (
-            <button
-              disabled={weight && locked}
-              aria-label={
-                weight
-                  ? up
-                    ? s.cd_increase_weight
-                    : s.cd_decrease_weight
-                  : up
-                    ? s.cd_increase_reps
-                    : s.cd_decrease_reps
-              }
-              onClick={() => (weight ? step(up) : setRaw(fa(Math.max(0, (reps ?? 0) + (up ? 1 : -1)))))}
-            >
-              {up ? '+' : '−'}
-            </button>
-          )
-          return (
-            <section key={field} className="stepper">
-              <b>{title}{weight && ' (کیلوگرم)'}</b>
-              <Numeric
-                title={title}
-                decimal={weight}
-                locked={weight && locked}
-                value={weight ? load : raw}
-                set={weight ? setLoad : setRaw}
-                hint={s.load_empty_dash}
-              />
-              <small>
-                {weight ? locked ? s.cluster_load_locked : meaning
-                  : pattern && !at.isWarmup ? repsText(pattern) : fmt(s.session_reps_range, e.repMin, e.repMax)}
-              </small>
-              <div className="grid cols2">{controls(true)}{controls(false)}</div>
-            </section>
-          )
-        })}
+          {(['weight', 'reps'] as const).map((field) => {
+            const weight = field === 'weight',
+              title = weight
+                ? s.session_weight_header
+                : part != null
+                  ? fmt(s.session_reps_cluster_header, part + 1)
+                  : s.session_reps_header
+            const controls = (up: boolean) => (
+              <button
+                disabled={weight && locked}
+                aria-label={
+                  weight
+                    ? up
+                      ? s.cd_increase_weight
+                      : s.cd_decrease_weight
+                    : up
+                      ? s.cd_increase_reps
+                      : s.cd_decrease_reps
+                }
+                onClick={() => (weight ? step(up) : setRaw(fa(Math.max(0, (reps ?? 0) + (up ? 1 : -1)))))}
+              >
+                {up ? '+' : '−'}
+              </button>
+            )
+            return (
+              <section key={field} className="stepper">
+                <b>
+                  {title}
+                  {weight && ' (کیلوگرم)'}
+                </b>
+                <Numeric
+                  title={title}
+                  decimal={weight}
+                  locked={weight && locked}
+                  value={weight ? load : raw}
+                  set={weight ? setLoad : setRaw}
+                  hint={s.load_empty_dash}
+                />
+                <small>
+                  {weight
+                    ? locked
+                      ? s.cluster_load_locked
+                      : meaning
+                    : pattern && !at.isWarmup
+                      ? repsText(pattern)
+                      : fa(e.repMin) + ' تا ' + fa(e.repMax) + ' تکرار'}
+                </small>
+                <div className="grid cols2">
+                  {controls(true)}
+                  {controls(false)}
+                </div>
+              </section>
+            )
+          })}
         </div>
         {!locked && suggestion}
         {e.loadType === 'BODYWEIGHT' && !locked && (
@@ -467,7 +494,10 @@ function Entry({
         {next && (
           <button className="bare upcoming" onClick={() => go({ exercise: next.id })}>
             <Picture id={next.id} />
-            <span className="grow"><small>بعدی · {names[next.muscle]}</small>{next.nameFa}</span>
+            <span className="grow">
+              <small>بعدی · {names[next.muscle]}</small>
+              {next.nameFa}
+            </span>
             <Icon name="Next" />
           </button>
         )}
@@ -517,7 +547,8 @@ export function Session({ a }: { a: ActiveSession }) {
       {target && sets}
       {target && !at?.isWarmup && prefs.notifications !== 'ON' && (
         <button aria-label={s.timer_alerts_compact} onClick={() => go('settings')}>
-          <Icon name="Bell" />هشدار
+          <Icon name="Bell" />
+          هشدار
         </button>
       )}
     </div>
@@ -531,12 +562,8 @@ export function Session({ a }: { a: ActiveSession }) {
         <div className="grow">
           {slot && (
             <b>
-              {fmt(
-                s.session_slot_progress,
-                preview.slots.findIndex((x) => x.order === slot.order) + 1,
-                preview.slots.length,
-                names[slot.exercise.muscle],
-              )}
+              حرکت {fa(preview.slots.findIndex((x) => x.order === slot.order) + 1)} از{' '}
+              {fa(preview.slots.length)} <span className="current-muscle">{names[slot.exercise.muscle]}</span>
             </b>
           )}
         </div>
@@ -547,11 +574,7 @@ export function Session({ a }: { a: ActiveSession }) {
           </button>
         )}
       </header>
-      <progress
-        aria-label={w.progress}
-        max={a.plannedWorkSets || 1}
-        value={a.doneWorkSets}
-      />
+      <progress aria-label={w.progress} max={a.plannedWorkSets || 1} value={a.doneWorkSets} />
       {!at || !slot ? (
         <>
           <main>

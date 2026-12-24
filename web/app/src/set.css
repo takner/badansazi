@@ -1,9 +1,12 @@
 .shell .sessionBar { padding-block: 4px; font-size: var(--body); }
+.current-muscle { display: inline-block; }
+.current-muscle::before { content: "· "; color: var(--muted); }
 .sessionBar .bare { margin-inline-start: -8px; justify-content: center; }
 .sessionBar .bare svg { width: 24px; height: 24px; }
 .sessionBar .chip { background: transparent; color: var(--pain); font-size: var(--caption); }
 .entry { padding-top: 0; gap: 10px; }
 .stage {
+  position: relative;
   flex-direction: column;
   margin-inline: calc(-1 * var(--gutter));
   border-radius: 0 0 28px 28px;
@@ -12,12 +15,25 @@
   gap: 0;
 }
 .name { min-height: 48px; align-content: center; text-align: center; font-size: 1.375rem; }
-.name svg { color: var(--muted); vertical-align: middle; }
-.stage .picture, .media .picture { width: 100%; height: clamp(150px, 100dvh - 19rem - 292px, 300px); }
+.stage-info {
+  position: absolute;
+  top: 58px;
+  left: var(--gutter);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--page);
+}
+.cardio { font-size: var(--caption); padding: 10px; }
+.cardio button { font-size: inherit; }
+.stage .picture, .media .picture { width: 100%; height: clamp(150px, 100dvh - 19rem - 292px, 320px); }
 .stage img, .media img { width: auto; max-height: 100%; border-radius: 16px; }
 .set-count { gap: 5px; }
 .set-count i { height: 7px; width: 23px; border-radius: 4px; background: var(--stroke); }
-.set-count .now { background: var(--gold); width: 38px; }
+.set-count .now { background: var(--gold); width: 38px; outline: 1px solid var(--accent); }
 .set-count .done { background: var(--ink); }
 .cluster span { padding: 4px 10px; border-radius: 8px; background: var(--surface); }
 .cluster .current { background: var(--gold); color: var(--gold-ink); }
@@ -43,15 +59,16 @@
 .stepper .grid { margin-top: 10px; }
 .stepper button { font-size: var(--headline); font-weight: 500; line-height: 1; }
 .upcoming { gap: 12px; font-size: var(--body); padding-block: 2px; }
-.upcoming .picture { width: 60px; height: 52px; border-radius: var(--inset); background: var(--surface); }
-.actions { flex-wrap: wrap; gap: 6px; border-block: 1px solid var(--line); padding-block: 4px; }
+.upcoming .picture { flex: none; width: 60px; height: 52px; border-radius: var(--inset); background: var(--surface); }
+.actions { flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
+.reason { padding-block: 12px; }
 .actions button { background: transparent; flex: 1 auto; font-size: var(--caption); padding-inline: 6px; }
 .ratings button {
   gap: 6px;
   padding-inline: 4px;
   white-space: nowrap;
   min-height: 64px;
-  font-size: 1.0625rem;
+  font-size: 1rem;
   border-radius: 16px;
 }
 .ratings .OK:enabled { background: var(--gold); color: var(--gold-ink); }
