@@ -221,6 +221,9 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
             {amount(item)}
             {item.loadGrams != null && ' · ' + kg(item.loadGrams) + ' کیلو'}
           </b>
+          {atHome && item.step === 1 && ['plank', 'side_plank'].includes(item.moveId) && (
+            <p>زانوها را روی زیرانداز بگذار.</p>
+          )}
           {atHome && !move?.cuesFa?.length && <p>نفس را حبس نکن. اگر درد داشتی، ادامه نده.</p>}
           {move?.cuesFa?.map((c) => (
             <small key={c}>{c}</small>
@@ -234,7 +237,7 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
           {item.kind === 'STRETCH' && !move?.cuesFa?.length && (
             <p>فقط کمی کشش حس کن. اگر درد داشتی، ادامه نده.</p>
           )}
-          {item.kind === 'SPEED' && <p>با کنترل و سریع بالا ببر و آرام پایین بیاور.</p>}
+          {item.kind === 'SPEED' && <p>حرکت را سریع و با کنترل انجام بده و آرام برگرد.</p>}
           {item.seconds != null && item.seconds >= 10 && <Countdown seconds={item.seconds} stamp={stamp} />}
           {item.restSeconds != null && (
             <>

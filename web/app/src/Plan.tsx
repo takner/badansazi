@@ -321,7 +321,7 @@ const orderNotes = {
   AFTER_PRESSES: 'بعد از حرکت‌های پرسی',
   AFTER_PULLS: 'بعد از حرکت‌های کشیدنی',
   SMALL_AFTER_BIG: 'بعد از عضلات بزرگ‌تر',
-  TRUNK_LAST: 'در پایان تمرین، تا میان‌تنه خسته نشود',
+  TRUNK_LAST: 'آخر تمرین، تا میان‌تنه زود خسته نشود',
 }
 function RecentVisits({ day }: { day: DayPlan }) {
   const { send, busy, go, state } = useApp()
@@ -381,8 +381,10 @@ function RecentVisits({ day }: { day: DayPlan }) {
       {day.advice === 'NONE' && !!day.preview.slots.length && (
         <small>
           {day.focus === 'CUSTOM'
-            ? 'حرکت‌ها را به ترتیب تمرین چیدیم.'
-            : 'اولویت و آمادگی عضله‌ها را در نظر گرفتیم.'}
+            ? 'این برنامه را خودت چیدی.'
+            : day.daysSinceSession === null
+              ? 'از اولویت‌های تو شروع می‌کنیم.'
+              : 'عضله‌های آماده‌تر در اولویت‌اند.'}
         </small>
       )}
       {day.advice === 'SMALLER_DAY' && (
@@ -493,14 +495,14 @@ function Today({ day }: { day: DayPlan }) {
         return (
           <Fragment key={m.muscle}>
             <div className="group">
-              <div className="row">
+              <div className="row group-title">
                 <button className="bare grow" onClick={() => choose(m.muscle)}>
                   <span className="ordinal">{fa(index + 1)}</span>
                   <h2>{names[m.muscle]}</h2>
                 </button>
                 <small>
-                  اولویت {fa(status?.level ?? m.level)} · {ago(m.daysSince)}
-                  {status && !status.ready && ' · در حال استراحت'}
+                  <span>اولویت {fa(status?.level ?? m.level)}</span> · <span>{ago(m.daysSince)}</span>
+                  {status && !status.ready && <small>در حال استراحت</small>}
                 </small>
               </div>
               {m.why && <small className="order-note">{orderNotes[m.why]}</small>}

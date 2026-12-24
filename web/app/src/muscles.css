@@ -91,9 +91,10 @@ i[data-tone] { width: 14px; height: 14px; }
 [data-dark] .figure path[data-tone="3"] { stroke: #dab184; }
 [data-tone="0"]:not(path) { background: var(--page); color: var(--muted); border: 1px dashed var(--stroke); }
 .off { background: transparent; color: var(--muted); }
+button.off[aria-pressed=true] { background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 2px var(--stroke); }
 .parts { padding: 12px 14px; border-radius: var(--inset); background: var(--page); }
 .parts .row { margin-top: 8px; }
-.row.visits { font-size: var(--caption); margin-bottom: 10px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+.row.visits { font-size: var(--caption); margin-bottom: 4px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
 .visits > .grow { grid-row: span 2; justify-content: start; }
 .visits > small { text-align: center; align-self: end; }
 .visits .marks { align-self: start; }

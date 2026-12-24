@@ -1,8 +1,8 @@
 .home { padding-top: 0; gap: 12px; }
 .day-heading { padding: 4px var(--gutter) 14px; margin-inline: calc(-1 * var(--gutter)); border-radius: 0 0 28px 28px; background: var(--surface); }
-.day-heading h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.day-heading h1 { font-size: 1.375rem; margin: 0 0 4px; }
 .day-heading strong { font-size: 2.25rem; line-height: 1; }
-.day-heading .figure { max-width: clamp(180px, 36dvh - 84px, 280px); }
+.day-heading .figure { max-width: clamp(180px, 45dvh - 10rem, 280px); }
 .shorter { font-size: var(--caption); }
 .shorter i { width: 38px; background: var(--stroke); border-radius: 20px; padding: 3px; }
 .shorter i::before { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); }
@@ -12,6 +12,10 @@
 .tip button { color: var(--accent); font-size: var(--caption); }
 .tip button:last-child, .info { justify-content: center; }
 .group { display: grid; gap: 0; }
+.group-title button { min-width: min-content; }
+.group-title > small { text-align: end; }
+.group-title span { white-space: nowrap; }
+.group-title > small small { font-size: inherit; color: var(--accent); }
 .options { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .option { position: relative; }
 .pick, .pick[aria-pressed=true] {
@@ -49,6 +53,7 @@
 .ordinal {
   display: grid;
   place-items: center;
+  flex: none;
   width: 1.8em;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -65,5 +70,5 @@
 .resume p { color: var(--ink); }
 .day-heading h1 { line-height: 1.35; text-wrap: balance; }
 
-.order-note { margin: -4px 0 8px; }
+.order-note { margin: 0 0 8px; }
 .visits .focus { text-align: start; color: var(--accent); font-size: inherit; }
