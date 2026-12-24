@@ -98,6 +98,7 @@ fun ActiveSessionScreen(
     LaunchedEffect(renderedPosition) { scroll.scrollTo(0) }
     val slot = active.currentSlot
     val target = active.target
+    val unavailable = slot != null && target == null && !active.awaitingPainDecision
     val gear = slot?.let { s -> equipment.firstOrNull { it.id == s.equipmentId } }
 
     // Draft weight & reps keyed by the exact SetPosition (including revision)
@@ -109,10 +110,10 @@ fun ActiveSessionScreen(
     }
 
     var cardioDismissed by remember(active.id) { mutableStateOf(false) }
-    var activeSheet by remember { mutableStateOf<ActiveSheet?>(null) }
+    var activeSheet by remember(unavailable) { mutableStateOf<ActiveSheet?>(null) }
     var feedbackMessageRes by remember { mutableStateOf<Int?>(null) }
     var feedbackIsError by remember { mutableStateOf(false) }
-    var retryAction by remember { mutableStateOf<RetryableLogAction?>(null) }
+    var retryAction by remember(unavailable) { mutableStateOf<RetryableLogAction?>(null) }
     var retryFinish by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var oldSessionConfirmed by remember(active.id, active.resumeConfirmationRequired) {
@@ -276,6 +277,38 @@ fun ActiveSessionScreen(
         }
     }
 
+    @Composable
+    fun SlotActions(position: SetPosition) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompactActionChip(
+                text = stringResource(R.string.session_swap_btn),
+                tag = "session_swap_button",
+                icon = BadansaziIcons.Swap,
+                emphasized = true,
+                onClick = {
+                    scope.launch {
+                        val subs = dependencies.plan.substitutes(active.preview.type, position.slotOrder)
+                        activeSheet = ActiveSheet.Substitute(subs, afterPain = false)
+                    }
+                },
+            )
+            CompactActionChip(
+                text = stringResource(R.string.session_skip_btn),
+                tag = "session_skip_button",
+                onClick = { activeSheet = ActiveSheet.ConfirmSkip },
+            )
+            if (!unavailable) CompactActionChip(
+                text = stringResource(R.string.session_history_btn),
+                tag = "session_logged_sets_button",
+                onClick = { activeSheet = ActiveSheet.LoggedSets },
+            )
+        }
+    }
+
     val slotIdx = slot?.let { s -> active.preview.slots.indexOfFirst { it.order == s.order } } ?: -1
     val totalSlots = active.preview.slots.size.coerceAtLeast(1)
     val plannedWorkSets = active.plannedWorkSets.coerceAtLeast(1)
@@ -351,7 +384,7 @@ fun ActiveSessionScreen(
                     }
                 }
 
-                PainActionButton(
+                if (!unavailable) PainActionButton(
                     enabled = renderedPosition != null && !active.awaitingPainDecision,
                     onClick = { activeSheet = ActiveSheet.Pain },
                 )
@@ -381,7 +414,7 @@ fun ActiveSessionScreen(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                RestAvailabilityBanner(
+                if (!unavailable) RestAvailabilityBanner(
                     availability = restAvailability,
                     onEnableNotifications = dependencies.restAlerts?.let { alerts ->
                         { alerts.enableNotifications() }
@@ -452,7 +485,7 @@ fun ActiveSessionScreen(
                     }
                 }
 
-                if (timerState is TimerState.Finished && renderedPosition != null) {
+                if (!unavailable && timerState is TimerState.Finished && renderedPosition != null) {
                     TimerFinishedBanner()
                 }
 
@@ -579,6 +612,17 @@ fun ActiveSessionScreen(
                         Spacer(Modifier.navigationBarsPadding())
                     }
 
+                    unavailable -> {
+                        Text(slot.exercise.nameFa, style = MaterialTheme.typography.headlineSmall, color = colors.ink)
+                        Text(
+                            stringResource(R.string.log_fail_exercise_unavailable),
+                            color = colors.warnInk,
+                            modifier = Modifier.fillMaxWidth().background(colors.warnBg)
+                                .padding(12.dp).testTag("unavailable_slot"),
+                        )
+                        SlotActions(renderedPosition)
+                    }
+
                     // Case 3: Active exercise logging / resting (Direction A)
                     else -> {
                         // Exercise title + 3-set indicator + full-width action row
@@ -663,34 +707,7 @@ fun ActiveSessionScreen(
                                 }
                             }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CompactActionChip(
-                                    text = stringResource(R.string.session_swap_btn),
-                                    tag = "session_swap_button",
-                                    icon = BadansaziIcons.Swap,
-                                    emphasized = true,
-                                    onClick = {
-                                        scope.launch {
-                                            val subs = dependencies.plan.substitutes(active.preview.type, renderedPosition.slotOrder)
-                                            activeSheet = ActiveSheet.Substitute(subs, afterPain = false)
-                                        }
-                                    },
-                                )
-                                CompactActionChip(
-                                    text = stringResource(R.string.session_skip_btn),
-                                    tag = "session_skip_button",
-                                    onClick = { activeSheet = ActiveSheet.ConfirmSkip },
-                                )
-                                CompactActionChip(
-                                    text = stringResource(R.string.session_history_btn),
-                                    tag = "session_logged_sets_button",
-                                    onClick = { activeSheet = ActiveSheet.LoggedSets },
-                                )
-                            }
+                            SlotActions(renderedPosition)
                         }
 
                         // Standing warm-up cardio card on warmup set 0 (driven by WarmupPlan, never hardcoded)
@@ -899,7 +916,7 @@ fun ActiveSessionScreen(
             }
 
             // Bottom Thumb-Reach Dock
-            if (oldSessionConfirmed && renderedPosition != null && slot != null && !active.awaitingPainDecision) {
+            if (oldSessionConfirmed && renderedPosition != null && slot != null && target != null && !active.awaitingPainDecision) {
                 if (runningTimer != null && remainingSeconds > 0) {
                     RestTimerDock(
                         kind = runningTimer.kind,
@@ -921,13 +938,6 @@ fun ActiveSessionScreen(
                                 activeSheet = ActiveSheet.EditSet(rec)
                             }
                         },
-                    )
-                } else if (target == null) {
-                    Text(
-                        stringResource(R.string.log_fail_exercise_unavailable),
-                        color = colors.warnInk,
-                        modifier = Modifier.fillMaxWidth().background(colors.warnBg).navigationBarsPadding()
-                            .padding(12.dp).testTag("unavailable_slot"),
                     )
                 } else {
                     BottomLoggingDock(
