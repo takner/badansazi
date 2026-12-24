@@ -31,7 +31,12 @@
       ],
       "youtubeVideoId": "hWbUlkb5Ms4",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ]
     },
     {
       "id": "dumbbell_bench_press",
@@ -58,7 +63,12 @@
       ],
       "youtubeVideoId": "mTaiQemkEpU",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ]
     },
     {
       "id": "machine_chest_press",
@@ -84,7 +94,12 @@
       ],
       "youtubeVideoId": "P8Hx90LdGH4",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ]
     },
     {
       "id": "incline_dumbbell_press",
@@ -113,7 +128,12 @@
       ],
       "youtubeVideoId": "8fXfwG4ftaQ",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ]
     },
     {
       "id": "smith_incline_press",
@@ -140,7 +160,12 @@
       ],
       "youtubeVideoId": "VXaBbUYMfIs",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ]
     },
     {
       "id": "dip",
@@ -170,7 +195,12 @@
       ],
       "youtubeVideoId": "85u_8mz5lBA",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ]
     },
     {
       "id": "seated_dumbbell_shoulder_press",
@@ -202,7 +232,12 @@
       ],
       "youtubeVideoId": "k6tzKisR3NY",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "FRONT_DELT",
+      "helpers": [
+        "SIDE_DELT",
+        "TRICEPS"
+      ]
     },
     {
       "id": "machine_shoulder_press",
@@ -230,7 +265,12 @@
       ],
       "youtubeVideoId": "Gkk-6q7Rq-s",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "FRONT_DELT",
+      "helpers": [
+        "SIDE_DELT",
+        "TRICEPS"
+      ]
     },
     {
       "id": "dumbbell_lateral_raise",
@@ -258,7 +298,9 @@
       ],
       "youtubeVideoId": "Kl3LEzQ5Zqs",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "SIDE_DELT",
+      "helpers": []
     },
     {
       "id": "machine_lateral_raise",
@@ -284,7 +326,9 @@
       ],
       "youtubeVideoId": "NNAs8jx_zJI",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "SIDE_DELT",
+      "helpers": []
     },
     {
       "id": "face_pull",
@@ -312,7 +356,11 @@
       ],
       "youtubeVideoId": "IeOqdw9WI90",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "REAR_DELT",
+      "helpers": [
+        "UPPER_BACK"
+      ]
     },
     {
       "id": "reverse_pec_deck",
@@ -338,7 +386,11 @@
       ],
       "youtubeVideoId": "7tgx6QHB0-A",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "REAR_DELT",
+      "helpers": [
+        "UPPER_BACK"
+      ]
     },
     {
       "id": "chest_supported_row",
@@ -367,7 +419,13 @@
       ],
       "youtubeVideoId": "2ByilQ4NaAs",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "UPPER_BACK",
+      "helpers": [
+        "LATS",
+        "REAR_DELT",
+        "BICEPS"
+      ]
     },
     {
       "id": "seated_cable_row",
@@ -396,7 +454,12 @@
       ],
       "youtubeVideoId": "vwHG9Jfu4sw",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "UPPER_BACK",
+      "helpers": [
+        "LATS",
+        "BICEPS"
+      ]
     },
     {
       "id": "one_arm_dumbbell_row",
@@ -423,7 +486,12 @@
       ],
       "youtubeVideoId": "i9BJwVCK5VQ",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ]
     },
     {
       "id": "lat_pulldown",
@@ -454,7 +522,12 @@
       ],
       "youtubeVideoId": "SALxEARiMkw",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ]
     },
     {
       "id": "pull_up",
@@ -485,7 +558,12 @@
       ],
       "youtubeVideoId": "ym1V5H35IpA",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ]
     },
     {
       "id": "cable_triceps_pushdown",
@@ -513,7 +591,9 @@
       ],
       "youtubeVideoId": "4NWWB0f0vzQ",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "TRICEPS",
+      "helpers": []
     },
     {
       "id": "overhead_cable_triceps_extension",
@@ -541,7 +621,9 @@
       ],
       "youtubeVideoId": "9Ark9S11uXw",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "TRICEPS",
+      "helpers": []
     },
     {
       "id": "dumbbell_curl",
@@ -569,7 +651,11 @@
       ],
       "youtubeVideoId": "av7-8igSXTs",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ]
     },
     {
       "id": "cable_curl",
@@ -595,7 +681,11 @@
       ],
       "youtubeVideoId": "Hv9vkwHvFFU",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ]
     },
     {
       "id": "hanging_knee_raise",
@@ -627,7 +717,11 @@
       ],
       "youtubeVideoId": "Fl8rJJ7mZJM",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "LOWER_ABS",
+      "helpers": [
+        "UPPER_ABS"
+      ]
     },
     {
       "id": "hanging_leg_raise",
@@ -656,6 +750,10 @@
       "cuesFa": [
         "بدن را زیر میله ثابت کن.",
         "پاها را با هم بالا بیاور و آرام برگردان."
+      ],
+      "muscle": "LOWER_ABS",
+      "helpers": [
+        "UPPER_ABS"
       ]
     },
     {
@@ -686,7 +784,11 @@
       ],
       "youtubeVideoId": "UqmbxvOgnX4",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "LOWER_ABS",
+      "helpers": [
+        "UPPER_ABS"
+      ]
     },
     {
       "id": "pallof_press",
@@ -714,7 +816,11 @@
       ],
       "youtubeVideoId": "aqh6L6s3ZhI",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "OBLIQUES",
+      "helpers": [
+        "UPPER_ABS"
+      ]
     },
     {
       "id": "barbell_back_squat",
@@ -747,7 +853,12 @@
       ],
       "youtubeVideoId": "dW3zj79xfrc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ]
     },
     {
       "id": "hack_squat",
@@ -777,7 +888,12 @@
       ],
       "youtubeVideoId": "g9i05umL5vc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ]
     },
     {
       "id": "leg_press",
@@ -808,7 +924,12 @@
       ],
       "youtubeVideoId": "EotSw18oR9w",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ]
     },
     {
       "id": "goblet_squat",
@@ -836,7 +957,12 @@
       ],
       "youtubeVideoId": "lRYBbchqxtI",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ]
     },
     {
       "id": "bulgarian_split_squat",
@@ -867,7 +993,12 @@
       ],
       "youtubeVideoId": "or1frhkjBDc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ]
     },
     {
       "id": "dumbbell_step_up",
@@ -894,7 +1025,12 @@
       ],
       "youtubeVideoId": "P9gOoqgHpEE",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "KNEE_QUADS",
+      "helpers": [
+        "QUADS",
+        "GLUTES"
+      ]
     },
     {
       "id": "leg_extension",
@@ -922,7 +1058,11 @@
       ],
       "youtubeVideoId": "uM86QE59Tgc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "KNEE_QUADS",
+      "helpers": [
+        "QUADS"
+      ]
     },
     {
       "id": "seated_leg_curl",
@@ -950,7 +1090,9 @@
       ],
       "youtubeVideoId": "xdbEG3xGLI8",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "HAMSTRINGS",
+      "helpers": []
     },
     {
       "id": "lying_leg_curl",
@@ -976,7 +1118,9 @@
       ],
       "youtubeVideoId": "lGNeJsdqJwg",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "HAMSTRINGS",
+      "helpers": []
     },
     {
       "id": "romanian_deadlift",
@@ -1009,7 +1153,12 @@
       ],
       "youtubeVideoId": "5rIqP63yWFg",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "HAMSTRINGS",
+      "helpers": [
+        "GLUTES",
+        "LOWER_BACK"
+      ]
     },
     {
       "id": "barbell_deadlift",
@@ -1042,7 +1191,13 @@
       ],
       "youtubeVideoId": "ZaTM37cfiDs",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "LOWER_BACK",
+      "helpers": [
+        "GLUTES",
+        "HAMSTRINGS",
+        "TRAPS"
+      ]
     },
     {
       "id": "back_extension_45",
@@ -1072,7 +1227,12 @@
       ],
       "youtubeVideoId": "9XN23dIEqLE",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "LOWER_BACK",
+      "helpers": [
+        "GLUTES",
+        "HAMSTRINGS"
+      ]
     },
     {
       "id": "cable_pull_through",
@@ -1100,7 +1260,11 @@
       ],
       "youtubeVideoId": "IU-ERkjTKXA",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "GLUTES",
+      "helpers": [
+        "HAMSTRINGS"
+      ]
     },
     {
       "id": "standing_calf_raise",
@@ -1130,7 +1294,9 @@
       ],
       "youtubeVideoId": "95itLfMBG40",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "CALVES",
+      "helpers": []
     },
     {
       "id": "seated_calf_raise",
@@ -1158,7 +1324,9 @@
       ],
       "youtubeVideoId": "BxfKOyI8sUg",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "CALVES",
+      "helpers": []
     },
     {
       "id": "hammer_curl",
@@ -1189,7 +1357,12 @@
       ],
       "youtubeVideoId": "Hy5L3-QJETc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM",
+        "FOREARMS"
+      ]
     },
     {
       "id": "incline_dumbbell_curl",
@@ -1221,7 +1394,11 @@
       ],
       "youtubeVideoId": "uH3eBjuvhvI",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ]
     },
     {
       "id": "barbell_curl",
@@ -1252,7 +1429,11 @@
       ],
       "youtubeVideoId": "54x2WF1_Suc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ]
     },
     {
       "id": "dumbbell_overhead_triceps_extension",
@@ -1285,7 +1466,9 @@
       ],
       "youtubeVideoId": "b_r_LW4HEcM",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "TRICEPS",
+      "helpers": []
     },
     {
       "id": "bench_dumbbell_skull_crusher",
@@ -1315,7 +1498,9 @@
       ],
       "youtubeVideoId": "iuYB_fLp26Q",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "TRICEPS",
+      "helpers": []
     },
     {
       "id": "rope_triceps_pushdown",
@@ -1344,7 +1529,9 @@
       ],
       "youtubeVideoId": "1FoWlRS2Edc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "TRICEPS",
+      "helpers": []
     },
     {
       "id": "leg_press_calf_raise",
@@ -1375,7 +1562,9 @@
       ],
       "youtubeVideoId": "-pktcXXJo7A",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "CALVES",
+      "helpers": []
     },
     {
       "id": "smith_standing_calf_raise",
@@ -1406,7 +1595,9 @@
       ],
       "youtubeVideoId": "wlqTemUXPXY",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "CALVES",
+      "helpers": []
     },
     {
       "id": "dumbbell_romanian_deadlift",
@@ -1440,7 +1631,12 @@
       ],
       "youtubeVideoId": "hu3jRvTc_po",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "HAMSTRINGS",
+      "helpers": [
+        "GLUTES",
+        "LOWER_BACK"
+      ]
     },
     {
       "id": "cable_glute_kickback",
@@ -1471,7 +1667,9 @@
       ],
       "youtubeVideoId": "CyJtnoZRxPw",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "GLUTES",
+      "helpers": []
     },
     {
       "id": "pec_deck_fly",
@@ -1500,7 +1698,11 @@
       ],
       "youtubeVideoId": "a9vQ_hwIksU",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT"
+      ]
     },
     {
       "id": "straight_arm_pulldown",
@@ -1532,7 +1734,649 @@
       ],
       "youtubeVideoId": "hAMcfubonDc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "muscle": "LATS",
+      "helpers": []
+    },
+    {
+      "id": "incline_dumbbell_fly",
+      "nameFa": "قفسهٔ بالاسینه دمبل",
+      "nameEn": "Incline Dumbbell Fly",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "SHOULDER_EXTENSION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "کتف‌ها را به نیمکت تکیه بده.",
+        "آرنج‌ها را کمی خم نگه دار."
+      ],
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "low_to_high_cable_fly",
+      "nameFa": "کراس‌اور تک‌دست از پایین به بالا",
+      "nameEn": "Low To High Cable Fly",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "دسته را از پایین بگیر.",
+        "دست را آرام به سمت بالای سینه ببر."
+      ],
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "dumbbell_front_raise",
+      "nameFa": "نشر جلو دمبل",
+      "nameEn": "Dumbbell Front Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "تنه را ثابت نگه دار.",
+        "دمبل‌ها را تا ارتفاع شانه بالا ببر."
+      ],
+      "muscle": "FRONT_DELT",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "cable_front_raise",
+      "nameFa": "نشر جلو سیم‌کش",
+      "nameEn": "Cable Front Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت به قرقره بایست.",
+        "دسته را تا ارتفاع شانه بالا ببر."
+      ],
+      "muscle": "FRONT_DELT",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "cable_lateral_raise",
+      "nameFa": "نشر جانب سیم‌کش تک‌دست",
+      "nameEn": "Cable Lateral Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "آرنج را کمی خم کن.",
+        "دست را از پهلو تا ارتفاع شانه ببر."
+      ],
+      "muscle": "SIDE_DELT",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "chest_supported_rear_delt_raise",
+      "nameFa": "نشر خم دمبل با تکیه روی نیمکت",
+      "nameEn": "Chest Supported Rear Delt Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "سینه را روی نیمکت شیب‌دار بگذار.",
+        "بازوها را به دو طرف باز کن."
+      ],
+      "muscle": "REAR_DELT",
+      "helpers": [
+        "UPPER_BACK"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "seated_concentration_curl",
+      "nameFa": "جلوبازو تمرکزی نشسته",
+      "nameEn": "Seated Concentration Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "TOTAL",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت بازو را به داخل ران تکیه بده.",
+        "دمبل را آهسته پایین بیاور."
+      ],
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "incline_bench_preacher_curl",
+      "nameFa": "جلوبازو لاری دمبل روی پشتی نیمکت",
+      "nameEn": "Incline Bench Preacher Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "TOTAL",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "بازو را روی پشتی نیمکت بگذار.",
+        "آرنج را ثابت نگه دار."
+      ],
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "high_cable_curl",
+      "nameFa": "جلوبازو سیم‌کش تک‌دست از بالا",
+      "nameEn": "High Cable Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "بازو را هم‌سطح شانه نگه دار.",
+        "دسته را به سمت سر بکش."
+      ],
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "standing_cable_crunch",
+      "nameFa": "کرانچ سیم‌کش ایستاده",
+      "nameEn": "Standing Cable Crunch",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "طناب را کنار سر بگیر.",
+        "دنده‌ها را به لگن نزدیک کن."
+      ],
+      "muscle": "UPPER_ABS",
+      "helpers": [
+        "LOWER_ABS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "seated_cable_crunch",
+      "nameFa": "کرانچ سیم‌کش نشسته روی نیمکت",
+      "nameEn": "Seated Cable Crunch",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "روی نیمکت بنشین و پاها را ثابت کن.",
+        "بالاتنه را با کنترل جمع کن."
+      ],
+      "muscle": "UPPER_ABS",
+      "helpers": [
+        "LOWER_ABS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "cable_terminal_knee_extension",
+      "nameFa": "صاف‌کردن زانو ایستاده با سیم‌کش",
+      "nameEn": "Cable Terminal Knee Extension",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "بند را پشت زانو جا بده.",
+        "زانو را آرام صاف کن."
+      ],
+      "muscle": "KNEE_QUADS",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "dumbbell_good_morning",
+      "nameFa": "سلام ژاپنی با دمبل",
+      "nameEn": "Dumbbell Good Morning",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 10,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE",
+        "AXIAL",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دمبل را نزدیک سینه نگه دار.",
+        "با عقب بردن لگن خم شو."
+      ],
+      "muscle": "LOWER_BACK",
+      "helpers": [
+        "HAMSTRINGS",
+        "GLUTES"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "standing_cable_woodchop",
+      "nameFa": "چرخش تنه با سیم‌کش ایستاده",
+      "nameEn": "Standing Cable Woodchop",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دسته را با دو دست بگیر.",
+        "تنه را آرام و کنترل‌شده بچرخان."
+      ],
+      "muscle": "OBLIQUES",
+      "helpers": [
+        "UPPER_ABS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "dumbbell_side_bend",
+      "nameFa": "خم‌شدن به پهلو با دمبل",
+      "nameEn": "Dumbbell Side Bend",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دمبل را در یک دست بگیر.",
+        "به پهلو خم شو و آرام برگرد."
+      ],
+      "muscle": "OBLIQUES",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "standing_cable_hip_abduction",
+      "nameFa": "بازکردن پا به پهلو با سیم‌کش",
+      "nameEn": "Standing Cable Hip Abduction",
+      "primaryMuscle": "GLUTES",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "با دست به دستگاه تکیه بده.",
+        "پا را بدون چرخاندن لگن به پهلو ببر."
+      ],
+      "muscle": "GLUTES",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "dumbbell_shrug",
+      "nameFa": "شراگ دمبل",
+      "nameEn": "Dumbbell Shrug",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "STANDING",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "AXIAL",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دمبل‌ها را کنار بدن بگیر.",
+        "شانه‌ها را بدون چرخش بالا ببر."
+      ],
+      "muscle": "TRAPS",
+      "helpers": [
+        "FOREARMS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "barbell_shrug",
+      "nameFa": "شراگ هالتر",
+      "nameEn": "Barbell Shrug",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "هالتر را جلوی ران بگیر.",
+        "شانه‌ها را آرام بالا و پایین ببر."
+      ],
+      "muscle": "TRAPS",
+      "helpers": [
+        "FOREARMS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "cable_shrug",
+      "nameFa": "شراگ سیم‌کش",
+      "nameEn": "Cable Shrug",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دسته را از پایین بگیر.",
+        "با آرنج صاف شانه‌ها را بالا ببر."
+      ],
+      "muscle": "TRAPS",
+      "helpers": [
+        "FOREARMS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "seated_dumbbell_wrist_curl",
+      "nameFa": "ساعد دمبل نشسته",
+      "nameEn": "Seated Dumbbell Wrist Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "ساعدها را روی ران‌ها بگذار.",
+        "کف دست‌ها رو به بالا باشد و فقط مچ را خم کن."
+      ],
+      "muscle": "FOREARMS",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "seated_dumbbell_reverse_wrist_curl",
+      "nameFa": "ساعد دمبل برعکس نشسته",
+      "nameEn": "Seated Dumbbell Reverse Wrist Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "ساعدها را روی ران‌ها بگذار.",
+        "پشت دست‌ها را با حرکت مچ بالا بیاور."
+      ],
+      "muscle": "FOREARMS",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "barbell_reverse_curl",
+      "nameFa": "جلوبازو هالتر مچ‌برعکس",
+      "nameEn": "Barbell Reverse Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "میله را با کف دست رو به پایین بگیر.",
+        "آرنج‌ها را کنار بدن نگه دار."
+      ],
+      "muscle": "FOREARMS",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true
     }
   ]
 }
