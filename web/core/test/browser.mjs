@@ -808,6 +808,10 @@ test('open extras survive restart, recheck safety, and stay outside every streng
   await c.dispatch({type:'finish'})
   await c.dispatch(limits([]))
   await c.dispatch(begin(picks))
+  await c.dispatch({type:"skipSlot",at:active().position})
+  assert.equal(speed(),undefined)
+  await c.dispatch({type:"finish"})
+  await c.dispatch(begin(picks))
   const before = active().extras
   assert.deepEqual(before.map(b => b.kind), ['BALANCE','SPEED','STRETCH'])
   await reopen()
@@ -950,4 +954,176 @@ test('type switches reach start, real rests protect neighbours and never grow', 
   assert.equal(active().target.loadGrams, 0)
   assert.equal((await c.dispatch(entry(c))).cause, 'INVALID_LOAD')
   assert.equal((await c.dispatch({...entry(c),loadGrams:0})).type, 'Saved')
+})
+
+const finishBlock = id => ({type:'finishExtra',id,easy:false})
+const press = [pick('CHEST','machine_chest_press')]
+const painAt = (c,area='SHOULDER') => ({type:'reportPain',at:c.getState().active.position, area, noteFa:null})
+async function warm(c) {
+  while (c.getState().active.position?.isWarmup) {
+    assert.equal((await c.dispatch(entry(c))).type,'Saved')
+    await c.dispatch({type:'skip'})
+  }
+}
+async function devices(t, name, count=2) {
+  const {transport} = server()
+  const clients = []
+  for (let i=0;i<count;i++) {
+    const port=await indexedDBPort(name+i)
+    const c=await connect(port,transport,42+i)
+    t.after(()=>c.close())
+    clients.push(c)
+  }
+  await onboard(clients[0])
+  return clients
+}
+async function takeover(a,b) {
+  await sync(a); await sync(b)
+  assert.equal((await b.dispatch({type:'takeOver'})).type,'Ok')
+  await sync(b)
+}
+
+test('joined rejected finish cannot skip remote extras',async t=>{
+  const [a,b]=await devices(t,'auto-skips')
+  await a.dispatch(begin(press)); await warm(a)
+  await takeover(a,b)
+  const id=b.getState().active.extras.find(x=>x.kind==='BALANCE').id
+  await b.dispatch(finishBlock(id)); await sync(b)
+  await a.dispatch({type:'finish'}); await sync(a); await sync(b)
+  assert.equal(b.getState().active.extras.find(x=>x.id===id).state,'DONE')
+  assert.deepEqual(a.getState().active,b.getState().active)
+  while(b.getState().active.position) {
+    await b.dispatch(entry(b)); await b.dispatch({type:'skip'})
+  }
+  assert.ok(b.getState().active.extras.some(x=>x.kind==='STRETCH' && x.state==='OPEN'))
+})
+
+test('joined offline visits stay finished after replay',async t=>{
+  const [a,b]=await devices(t,'two-finished')
+  await onboard(b)
+  for (const c of [a,b]) {
+    await c.dispatch(begin(press)); await c.dispatch(entry(c)); await c.dispatch({type:'finish'})
+  }
+  await sync(b); await sync(a); await sync(b)
+  for (const c of [a,b]) {
+    assert.equal(c.getState().active?.id,undefined)
+    assert.equal(c.getState().history.length,2)
+  }
+})
+
+test('joined restore deleting parent cannot strand offline set',async t=>{
+  const [a,b]=await devices(t,'remote-restore')
+  await a.dispatch(begin(press)); await takeover(a,b)
+  await a.dispatch(entry(a))
+  await inspect(b,file('v6')); await restore(b); await sync(b)
+  assert.equal((await sync(a)).type,'Ok')
+  assert.equal(a.getState().sync.pending,0)
+  await sync(b)
+  assert.ok(b.getState().history.some(s=>s.records.some(r=>r.reps[0]===8)))
+})
+
+test('joined same-clock repeated pain defeats stale clearance',async t=>{
+  const [a,b]=await devices(t,'pain-clear')
+  await a.dispatch(begin(press)); await takeover(a,b)
+  await a.dispatch(painAt(a)); await a.dispatch({type:'finish'})
+  await a.dispatch({type:'answerStillInPain',exerciseId:'machine_chest_press',yes:false})
+  await b.dispatch(painAt(b)); await sync(b)
+  await sync(a); await sync(b)
+  await b.dispatch({type:'finish'})
+  assert.equal(b.getState().day.preview.painFollowUps.find(f=>f.exerciseId==='machine_chest_press')?.kind,
+    'DISCUSS_REPEATED_PAIN_WITH_CLINICIAN')
+})
+
+test('joined home alone requires export',async t=>{
+  const [c]=await devices(t,'home-guard',1)
+  await c.dispatch(finishBlock(c.getState().home.moves[0].id))
+  await inspect(c,file('v6'))
+  assert.equal((await c.dispatch({type:'restore',confirmed:true,exportDownloaded:false})).cause,'CONFIRM_EXPORT_REQUIRED')
+  assert.equal(c.getState().restoreNeedsExport,true)
+})
+
+test('joined pain hides optional blocks and home',async t=>{
+  const [c]=await devices(t,'pain-extras',1)
+  await c.dispatch(begin(press))
+  await c.dispatch(painAt(c))
+  await c.dispatch({type:'skipSlot',at:c.getState().active.position})
+  assert.deepEqual(c.getState().active.extras.filter(e=>e.state==='OPEN').map(e=>e.kind),[])
+  assert.equal(c.getState().home,null)
+  await c.dispatch({type:'finish'})
+  assert.equal(c.getState().home,null)
+})
+
+test('joined blocks enforce working-set phases on direct commands',async t=>{
+  const [c]=await devices(t,'phases',1)
+  await c.dispatch(begin(press))
+  const active=()=>c.getState().active
+  const id=active().id+'-1'
+  assert.equal((await c.dispatch(finishBlock(id))).cause,'INVALID_INPUT')
+  await warm(c)
+  const balance=active().extras.find(e=>e.kind==='BALANCE')
+  await c.dispatch(entry(c))
+  assert.equal((await c.dispatch(finishBlock(balance.id))).cause,'INVALID_INPUT')
+  await c.dispatch({type:'skipSlot',at:active().position})
+  assert.equal((await c.dispatch(finishBlock(id))).type,'Ok')
+})
+
+test('joined disabled picks cannot return or replace',async t=>{
+  const [c]=await devices(t,'no-lats',1)
+  const picks=[pick('LATS','lat_pulldown')]
+  await c.dispatch(planDay(picks))
+  await c.dispatch({type:'setMuscleLevel',muscle:'LATS',level:0})
+  assert.equal(c.getState().day.preview.slots.length,0)
+  assert.equal((await c.dispatch(begin(picks))).type,'NoAllowedExercises')
+  await c.dispatch({type:'resetMuscleLevels'})
+  assert.equal(c.getState().day.preview.slots.length,0)
+  await c.dispatch(begin(picks))
+  await c.dispatch({type:'setMuscleLevel',muscle:'LATS',level:0})
+  assert.deepEqual((await c.dispatch(substitutes)).exercises,[])
+  assert.equal((await c.dispatch({type:'swap',at:entry(c).at,exerciseId:'one_arm_dumbbell_row'})).cause,'SUBSTITUTE_UNAVAILABLE')
+})
+
+test('joined next lift rechecks filters on read',async t=>{
+  const [c]=await devices(t,'upcoming',1)
+  await c.dispatch(begin([...press,pick('LATS','lat_pulldown')]))
+  assert.equal(c.getState().active.next?.exercise.id,'lat_pulldown')
+  await c.dispatch(limits(['OVERHEAD']))
+  assert.equal(c.getState().active.next,null)
+  assert.equal(c.getState().active.nextBlocked,true)
+})
+
+test('joined manual order promotes shoulder press past flies',async t=>{
+  const [c]=await devices(t,'promote',1)
+  await c.dispatch(planDay([pick('UPPER_CHEST','low_to_high_cable_fly'),pick('CHEST','high_to_low_cable_fly'),
+    pick('FRONT_DELT','machine_shoulder_press')]))
+  assert.equal(c.getState().day.preview.slots[0].exercise.id,'machine_shoulder_press')
+})
+
+test('joined explicit knee focus is short or unavailable, never another type',async t=>{
+  const [c]=await devices(t,'short-knee',1)
+  const cmd={...planDay(null,'SHORT'),focus:'KNEE_AND_BACK'}
+  await c.dispatch(cmd)
+  assert.equal(c.getState().day.focus,cmd.focus)
+  assert.equal(c.getState().day.preview.slots.length,5)
+  for (const muscle of ['QUADS','KNEE_QUADS','HAMSTRINGS','CALVES'])
+    await c.dispatch({type:'setMuscleLevel',muscle,level:0})
+  const option=c.getState().day.focusOptions.find(o=>o.focus===cmd.focus)
+  assert.ok(!option.available && option.reason)
+  assert.equal(c.getState().day.focus,cmd.focus)
+  assert.equal((await c.dispatch({...begin(null),variant:'SHORT'})).type,'NoAllowedExercises')
+})
+
+test('joined expired posture offer accepts only the existing rest completion',async t=>{
+  let clock=Date.parse(now())
+  const c=await createCore({port:indexedDBPort('buffer'),transport:server().transport,autoSync:false,zone,now:()=>new Date(clock).toISOString()})
+  t.after(()=>c.close()); await onboard(c); await c.dispatch(begin(null))
+  const active=()=>c.getState().active
+  while (!active().restMove && active().position) {
+    assert.equal((await c.dispatch(entry(c))).type,'Saved')
+    if(!active().restMove) await c.dispatch({type:'skip'})
+  }
+  const {restMove,timer}=active()
+  clock=Date.parse(timer.endsAt)-33000
+  await c.dispatch({type:'refresh'})
+  assert.equal(active().restMove,null)
+  assert.equal((await c.dispatch(finishBlock(restMove.id))).type,'Ok')
 })

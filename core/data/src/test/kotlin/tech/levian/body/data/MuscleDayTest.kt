@@ -49,6 +49,21 @@ class MuscleDayTest {
             records, emptyList(), plannedSlots = slots)
     }
 
+    @Test fun lateFinishDoesNotResetAbsence() {
+        for (id in listOf("assisted_pull_up", "machine_chest_press")) {
+            val pick = DayPick(requireNotNull(catalog.getValue(id).muscle), listOf(id))
+            val slot = engine().select(full, listOf(pick))!!.slots.single()
+            val gear = fullGym.single { it.id == slot.equipmentId }
+            val past = listOf(session(0, listOf(slot)), session(2, listOf(slot)))
+            val late = past.take(1) + past.last().copy(endedAt = time(30))
+            fun target(history: List<SessionSummary>) =
+                progressionTarget(slot, 0, null, history, gear, time(32), true)!!
+            assertEquals(id, target(past), target(late))
+            assertEquals(ReasonCode.ABSENCE_RETURN, target(late).reason.code)
+            assertEquals(30, engine(history = late, at = time(32)).daysSinceSession)
+        }
+    }
+
     @Test fun calendarRecoveryAndLastComparableUseOnlyClosedActualWork() {
         val slot = engine().select(full, listOf(DayPick(BodyMuscle.CHEST, listOf("dumbbell_bench_press"))))!!.slots.single()
         val original = session(0, listOf(slot))

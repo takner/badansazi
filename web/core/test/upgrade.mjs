@@ -146,3 +146,28 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   const sets = peer.getState().history.flatMap(s => s.records).filter(r => r.exerciseId === 'assisted_pull_up')
   assert.deepEqual(sets.filter(r => !r.position.isWarmup).map(r => r.loadGrams), [-20000, -20000, -15000])
 })
+
+test('legacy split cannot log retired lift through any command', async t => {
+  const old = await import(pathToFileURL(resolve(process.env.RELEASE_ROOT, 'web/core/build/dist/core.mjs')))
+  const port = await old.indexedDBPort('legacy-retired')
+  const transport = async () => ({status:200,data:{cursor:0,changes:[],applied:[]}})
+  const prior = await old.createCore({port, transport, now, zone, autoSync:false})
+  await onboard(prior,true)
+  await prior.dispatch({type:'start',variant:'SHORT',swaps:{},confirmedSameDay:true})
+  assert.equal(prior.getState().active.currentSlot.exercise.id,'barbell_bench_press')
+  const data = await port.load()
+  await prior.close()
+  for (const [type,isWarmup,clusterPart] of [['logWarmup',true,null],['logSet',false,null],
+    ['logClusterPart',false,0],['finishCluster',false,2]]) {
+    const snapshot=structuredClone(data)
+    const row=name=>snapshot.rows.find(r=>r.table===name).row
+    const cursor=row('ActiveCursor'), plan=JSON.parse(row('Workout').plan)
+    cursor.position=JSON.stringify({...JSON.parse(cursor.position),isWarmup,clusterPart,setIndex:0})
+    if(clusterPart!=null) plan.slots[0].clusterPattern=[2,2,2]
+    if(clusterPart===2){ cursor.pendingReps='[2,2]';cursor.pendingLoad=20000 }
+    row('Workout').plan=JSON.stringify(plan)
+    const c=await createCore({port:{load:async()=>snapshot,commit:async()=>{}},transport,now,zone,autoSync:false})
+    t.after(()=>c.close())
+    assert.equal((await c.dispatch({...entry(c),type})).cause,'EXERCISE_UNAVAILABLE',type)
+  }
+})
