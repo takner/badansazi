@@ -40,6 +40,19 @@ class GymMigrationTest {
         }
     }
 
+    @Test fun versionSixAddsEmptyPrioritiesWithoutChangingAnswers() = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+        createLegacy(6) { it.execSQL("INSERT INTO AnswerRow VALUES ('currentPain','UNKNOWN','2026-01-01T00:00:00Z')") }
+        val migrated = GymDatabase.open(context, name)
+        try {
+            assertEquals(7, migrated.openHelper.writableDatabase.version)
+            assertEquals(AnswerRow("currentPain", HealthAnswer.UNKNOWN, "2026-01-01T00:00:00Z"), migrated.gym().answers().single())
+            assertTrue(migrated.gym().priorities().isEmpty())
+            val priority = MusclePriority(BodyMuscle.LATS, 1)
+            migrated.gym().put(priority)
+            assertEquals(priority, migrated.gym().priorities().single())
+        } finally { migrated.close() }
+    }
+
     @Test fun versionFourKeepsHistoryAndNormalizesLegacyPhotos() = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
         val jpeg = javaClass.getResourceAsStream("/fixtures/rotated-camera.jpg")!!.use { it.readBytes() }
         createLegacy(4) { old ->

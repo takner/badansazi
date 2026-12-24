@@ -1,7 +1,7 @@
 # Body server
 
 Use Node 26 LTS. From this directory run `npm ci --ignore-scripts`, `npm run typecheck`,
-`npm test` and `npm run build`. The build reads the checked-in Room schema 6.
+`npm test` and `npm run build`. The build reads the checked-in Room schema 7.
 Node provides HTTP, SQLite, scrypt, randomness and the test runner. The only
 runtime dependency, `web-push`, handles VAPID, encrypted payloads and delivery.
 `typescript` compiles the server and `@types/node` and `@types/web-push` type its
@@ -16,7 +16,7 @@ contain an `error` code. Never cache `/api` requests in the service worker.
   `not_set_up`. Login and GET `/api/me` return `{ok:true,vapidPublicKey}`.
   Login and erase share a rolling 15-minute limit of five failures per address
   and 30 overall. Retry later on 429. POST `/api/logout` takes no body.
-- POST `/api/sync` as in WEB.md. Send schema 6, a stable string deviceId,
+- POST `/api/sync` as in WEB.md. Send schema 7, a stable string deviceId,
   a numeric cursor starting at zero, and UUID transaction IDs. Times are UTC ISO
   strings ending in Z or integer Unix milliseconds. Requests are limited to
   4 MiB for sync and 8 KiB elsewhere. Keep each transaction together.
@@ -45,7 +45,7 @@ contain an `error` code. Never cache `/api` requests in the service worker.
   DELETE the timer to cancel, or DELETE the subscription to revoke it.
   Logout and password rotation also revoke subscriptions. A deadline is
   claimed once before sending. Delivery is best effort and expires quickly.
-- GET `/api/export` downloads `{schema:6,rows:[{table,key,row}]}`.
+- GET `/api/export` downloads `{schema:7,rows:[{table,key,row}]}`.
   POST `/api/erase` with `{password}` removes synced data, replay history,
   subscriptions, timers, all logins and server backups. Clear device storage
   separately. Stop old outboxes before logging in again.

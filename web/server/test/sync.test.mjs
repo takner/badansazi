@@ -33,7 +33,7 @@ test('two devices, active handoff, offline history, idempotent replay, receipt o
   assert.deepEqual((await sync(b, batch([tx(del)], 6, 'b'))).data.changes, [{ ...del, seq: 7, deviceId: 'b' }])
   const res = await http('/api/export', 'GET', undefined, b)
   assert.match(res.headers.get('content-disposition'), /attachment/)
-  assert.deepEqual(res.data, { schema: 6, rows: [active, set(1, '[2]'), set(3)] })
+  assert.deepEqual(res.data, { schema: 7, rows: [active, set(1, '[2]'), set(3)] })
   assert.equal((await sync(a, batch())).data.changes.length, 7)
   await http('/api/logout', 'POST', {}, a)
   const outbox = batch([tx(set(4))], 7)
@@ -48,7 +48,7 @@ test('every allowed Room table and column, including unscreened tables and compo
     const parts = key.map(k => row[k])
     return { table, key: parts.length > 1 ? JSON.stringify(parts) : String(parts[0]), row }
   })
-  assert.equal(rows.length, 23)
+  assert.equal(rows.length, 24)
   const res = await sync(await login(), batch([tx(...rows)]))
   assert.equal(res.status, 200)
   for (const { table, row } of rows) assert.deepEqual({ ...db.prepare('SELECT * FROM "' + table + '"').get() }, row)
@@ -84,7 +84,7 @@ test('invalid requests never partially commit, reject newer schema, photos, unkn
     tx({ ...set(1), row: {} }), tx({ ...set(1), row: { ...set(1).row, photo: 'x' } }),
     tx({ ...set(1), row: { ...set(1).row, sessionId: 2 ** 53 } })
   ]) assert.equal((await sync(a, batch([good, bad]))).status, 400)
-  assert.equal((await sync(a, { ...batch([good]), schema: 7 })).status, 409)
+  assert.equal((await sync(a, { ...batch([good]), schema: 8 })).status, 409)
   assert.equal((await sync(a, batch([], 10))).status, 409)
   assert.equal((await sync(a, batch([], -1))).status, 400)
   const exact = JSON.stringify(batch()).padEnd(4 * 2 ** 20)

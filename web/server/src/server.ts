@@ -38,7 +38,7 @@ function json(res: ServerResponse, value: unknown, status = 200) {
 async function download(dir: string, res: ServerResponse) {
   const reader = new DatabaseSync(join(dir, 'body.sqlite'), { readOnly: true })
   function* chunks() {
-    yield '{"schema":6,"rows":['
+    yield '{"schema":7,"rows":['
     let separator = ''
     for (const { table, key, row } of reader.prepare('SELECT "table",key,row FROM current_rows ORDER BY seq').iterate()) {
       yield separator + JSON.stringify({ table, key, row: JSON.parse(String(row)) })

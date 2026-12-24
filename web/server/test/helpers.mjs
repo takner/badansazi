@@ -11,7 +11,7 @@ export const origin = 'https://app.example.invalid'
 export const day = 86400000
 export const password = randomUUID()
 export const tx = (...changes) => ({ id: randomUUID(), at: new Date().toISOString(), changes })
-export const batch = (transactions = [], cursor = 0, deviceId = 'a') => ({ transactions, cursor, deviceId, schema: 6 })
+export const batch = (transactions = [], cursor = 0, deviceId = 'a') => ({ transactions, cursor, deviceId, schema: 7 })
 export const set = (id, reps = '[]') => ({
   table: 'SetLog', key: String(id),
   row: { id, sessionId: 1, token: '{}', exerciseId: 'x', equipmentId: 'y',

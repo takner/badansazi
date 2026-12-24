@@ -1,4 +1,4 @@
-// Schema 6 column objects, including SQLite integer booleans. All SQL identifiers
+// Schema 7 column objects, including SQLite integer booleans. All SQL identifiers
 // come from the checked-in Room schema, never from the payload.
 const excluded = new Set(['Photo', 'PhotoPart', 'PhotoThumb', 'ReminderSent'])
 export const identity = ({ table, key }) => JSON.stringify([table, key])

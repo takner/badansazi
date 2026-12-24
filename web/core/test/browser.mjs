@@ -16,7 +16,7 @@ const restore = c => c.dispatch({ type: 'restore', confirmed: true, exportDownlo
 function server() {
   const log = [], ids = new Set()
   const transport = async ({ cursor, transactions, deviceId, schema }) => {
-    assert.equal(schema, 6)
+    assert.equal(schema, 7)
     const applied = []
     for (const { id, changes } of transactions) {
       if (!ids.has(id)) {
@@ -169,12 +169,12 @@ test('foreign active device blocks writes, takeover preserves offline sets', asy
   await b.close()
 })
 
-test('import schemas 1–6, skip photos, wrong password and damaged archive preserve rows', async () => {
+test('import schemas 1–7, skip photos, wrong password and damaged archive preserve rows', async () => {
   const port = await indexedDBPort('import')
   const c = await connect(port,server().transport)
   await setup(c)
   const original = await port.load()
-  for (const name of ['v1','v2','v3','v4','v4-photo','v5','v6','shipped-v01','shipped-v02']) {
+  for (const name of ['v1','v2','v3','v4','v4-photo','v5','v6','v7','shipped-v01','shipped-v02']) {
     const result = await inspect(c,file(name))
     assert.equal(result.type,'Valid',name)
     assert.equal(result.info.photoCount,['shipped-v02','v4-photo'].includes(name) ? 1 : 0)

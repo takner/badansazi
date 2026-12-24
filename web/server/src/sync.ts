@@ -40,7 +40,7 @@ function page(db: DB, cursor: number, requester?: string) {
 
 export function sync(db: DB, input: Fields, session: string) {
   check(Number.isSafeInteger(input.schema))
-  check(input.schema === 6, 409, 'schema')
+  check(input.schema === 7, 409, 'schema')
   const device = string(input.deviceId, 128)
   const { cursor, transactions } = input
   check(typeof cursor === 'number' && Number.isSafeInteger(cursor) && cursor >= 0)

@@ -5,7 +5,7 @@ import androidx.room.*
 
 @Database(entities = [ProfileRow::class, ScreeningRow::class, AnswerRow::class, LimitRow::class, EquipmentRow::class, ExercisePain::class,
     Workout::class, ActiveCursor::class, LogReceipt::class, SetLog::class, PainRow::class, BackupLog::class, Photo::class, PhotoPart::class, PhotoThumb::class, GoalRow::class, MeasureRow::class, ProgressSettings::class, DeloadResponse::class,
-    PastSchedule::class, FoodSettings::class, FoodEdit::class, MealEntry::class, PauseRow::class, ReminderRow::class, MoveRow::class, ReminderSent::class], version = GYM_VERSION, exportSchema = true)
+    PastSchedule::class, FoodSettings::class, FoodEdit::class, MealEntry::class, PauseRow::class, ReminderRow::class, MoveRow::class, ReminderSent::class, MusclePriority::class], version = GYM_VERSION, exportSchema = true)
 internal abstract class GymDatabase : RoomDatabase() {
     abstract fun progress(): ProgressDao
     abstract fun days(): DayDao
@@ -20,6 +20,6 @@ internal abstract class GymDatabase : RoomDatabase() {
                         db.query("PRAGMA journal_mode=TRUNCATE").use { check(it.moveToFirst() && it.getString(0).equals("truncate", true)) }
                         db.query("PRAGMA secure_delete=ON").use { check(it.moveToFirst() && it.getInt(0) == 1) }
                     }
-                }).addMigrations(fromVersionOne, fromVersionTwo, fromVersionThree, fromVersionFour, fromVersionFive).build()
+                }).addMigrations(fromVersionOne, fromVersionTwo, fromVersionThree, fromVersionFour, fromVersionFive, fromVersionSix).build()
     }
 }
