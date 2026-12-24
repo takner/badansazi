@@ -10,7 +10,7 @@ import { atomic, openDatabase } from './database.js'
 import { body, check, HttpError } from './input.js'
 import { deliver, sender, setTimer, subscribe, vapid, type Sender } from './push.js'
 import { serve } from './static.js'
-import { sync } from './sync.js'
+import { restoreRevision, sync } from './sync.js'
 
 const headers = {
   'Content-Security-Policy': [
@@ -47,6 +47,8 @@ async function download(dir: string, res: ServerResponse) {
     yield ']}'
   }
   try {
+    reader.exec('BEGIN')
+    res.setHeader('X-Restore-Revision', restoreRevision(reader))
     res.setHeader('Content-Disposition', 'attachment; filename="body.json"')
     await pipeline(Readable.from(chunks()), res, { signal: AbortSignal.timeout(120000) })
   } finally { reader.close() }

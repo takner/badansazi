@@ -18,6 +18,12 @@ function encode(table: Table, key: string, value: unknown) {
   return JSON.stringify(row)
 }
 
+// The transaction UUID distinguishes equal log lengths across server restores.
+export function restoreRevision(db: DB) {
+  const head = db.prepare('SELECT seq,tx FROM changes ORDER BY seq DESC LIMIT 1').get()
+  return head ? head.seq + ':' + head.tx : '0'
+}
+
 function page(db: DB, cursor: number, requester?: string) {
   const rows = db.prepare(`SELECT seq, c.tx, "table", key, row, deviceId FROM changes c
     JOIN transactions t ON c.tx=t.id WHERE seq>? ORDER BY seq`)
@@ -35,7 +41,7 @@ function page(db: DB, cursor: number, requester?: string) {
     previous = tx
     cursor = Number(seq)
   }
-  return { cursor, more: false, changes }
+  return { cursor, more: false, changes, ...(requester ? {restoreRevision: restoreRevision(db)} : {}) }
 }
 
 export function sync(db: DB, input: Fields, session: string) {
@@ -78,6 +84,9 @@ export function sync(db: DB, input: Fields, session: string) {
       else upsert.run(name, key, lastInsertRowid)
     }
   }
+  const invalid = db.prepare(`SELECT c.id FROM ActiveCursor c LEFT JOIN Workout w ON w.id=c.sessionId
+    WHERE w.status IS NOT 'ACTIVE' OR w.endedAt IS NOT NULL`)
+  const wasInvalid = transactions.length && invalid.get()
   if (input.upload) {
     const {id, part, total} = object(input.upload)
     check(typeof id === 'string' && uuid.test(id) && transactions.length === 1)
@@ -103,7 +112,16 @@ export function sync(db: DB, input: Fields, session: string) {
   }
   for (const transaction of transactions) apply(transaction)
   if (transactions.length) {
-    check(!db.prepare("SELECT 1 FROM ActiveCursor c LEFT JOIN Workout w ON w.id=c.sessionId WHERE w.status IS NOT 'ACTIVE' OR w.endedAt IS NOT NULL LIMIT 1").get())
+    const broken = invalid.all()
+    check(!broken.length || !!wasInvalid)
+    // Older writers could leave a dangling cursor. Log its removal so every
+    // replica (including the author of this unrelated write) sees the repair.
+    if (broken.length) {
+      const id = crypto.randomUUID()
+      apply({id, at: new Date().toISOString(), changes: broken.map(({id}) =>
+        ({table: 'ActiveCursor', key: String(id), row: null}))})
+      applied.delete(id)
+    }
   }
   return { applied: [...applied], ...page(db, cursor, input.guarded ? device : undefined) }
 }
