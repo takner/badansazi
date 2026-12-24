@@ -4,12 +4,12 @@ import { equipment } from './equipment.js';
 import { rigChecks } from './checks.js';
 import { evaluate } from './rig.js';
 
-const background = 0xe5e8e4;
+
 export function render(spec, steps) {
   const [w, h] = spec.size;
   const scene = new T.Scene();
-  scene.background = new T.Color(background);
-  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+
+  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(w * 1.5, h * 1.5, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.VSMShadowMap;
@@ -30,8 +30,8 @@ export function render(spec, steps) {
       .add(target)
   );
   camera.lookAt(target);
-  scene.add(new T.HemisphereLight(0xfffaf2, 0xa5b5bc, 1.85));
-  const sun = new T.DirectionalLight(0xfff1e0, 2.35);
+  scene.add(new T.HemisphereLight(0xf5f8ff, 0x9ba9bc, 1.55));
+  const sun = new T.DirectionalLight(0xfff9ed, 2.3);
   sun.position.set(3, 6, 2);
   sun.target.position.set(0, 0.65, 0);
   scene.add(sun, sun.target);
@@ -44,7 +44,7 @@ export function render(spec, steps) {
     near: 0.5,
     far: 12
   });
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(768, 768);
   sun.shadow.radius = 4;
   sun.shadow.blurSamples = 8;
   sun.shadow.normalBias = 0.004;
@@ -60,14 +60,6 @@ export function render(spec, steps) {
       m.receiveShadow = true;
     }
   });
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(50, 50),
-    new T.ShadowMaterial({ color: 0x566468, opacity: 0.095 })
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.004;
-  floor.receiveShadow = true;
-  scene.add(floor);
   if (spec.camera.fit) {
     camera.updateMatrixWorld();
     const bounds = new T.Box2();
@@ -77,7 +69,7 @@ export function render(spec, steps) {
       figure.update(p, kit);
       scene.updateMatrixWorld(true);
       scene.traverse((m) => {
-        if (!m.isMesh || m === floor) return;
+        if (!m.isMesh) return;
         const g = m.geometry;
         g.computeBoundingBox();
         const { min, max } = g.boundingBox;
@@ -100,6 +92,32 @@ export function render(spec, steps) {
     camera.top = center.y + extent;
     camera.updateProjectionMatrix();
   }
+  // Ground contact falls off smoothly, including at the edges of the card.
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const fade = ctx.createRadialGradient(64,64,0,64,64,64);
+  fade.addColorStop(0, 'rgba(8,16,24,.44)');
+  fade.addColorStop(1, 'rgba(8,16,24,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0,0,128,128);
+  const mat = new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(canvas), transparent: true, depthWrite: false
+  });
+  function shadow(x, z, w, d) {
+    const m = new T.Mesh(new T.PlaneGeometry(w,d),mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, -.004, z);
+    scene.add(m);
+    return m;
+  }
+  const feet = figure.limbs.map(() => shadow(0,0,.36,.52));
+  const bases = [];
+  scene.traverse(m => {
+    if (m.isMesh && m.geometry.type === 'BoxGeometry' && m.position.y <= .05 && m.scale.x + m.scale.z > .27)
+      bases.push(m.getWorldPosition(v()));
+  });
+  for (const pos of bases) shadow(pos.x,pos.z,.76,.42);
   const frames = [];
   const check = rigChecks(spec, figure, kit, steps);
   // Also evaluate the next cycle's first pose without encoding a duplicate endpoint.
@@ -110,6 +128,11 @@ export function render(spec, steps) {
     scene.updateMatrixWorld(true);
     check(p, i);
     if (i < steps) {
+      feet.forEach((m,k) => {
+        const {ankle} = p.sides[k];
+        m.visible = ankle.y < .19;
+        m.position.set(ankle.x,-.004,ankle.z+.055);
+      });
       renderer.render(scene, camera);
       frames.push(renderer.domElement.toDataURL('image/png').split(',')[1]);
     }

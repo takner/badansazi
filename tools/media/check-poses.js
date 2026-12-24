@@ -5,9 +5,16 @@ import { athlete } from './athlete.js';
 import { equipment } from './equipment.js';
 import { rigChecks } from './checks.js';
 
+import { motionHash } from './motion.js';
+const read = file => JSON.parse(fs.readFileSync(new URL(file, import.meta.url)));
+const targets = read('muscles.json');
+const approved = read('approved-motion.json');
 const poses = new URL('./poses/', import.meta.url);
 for (const filename of fs.readdirSync(poses).filter((f) => f.endsWith('.json'))) {
   const spec = JSON.parse(fs.readFileSync(new URL(filename, poses), 'utf8'));
+  spec.targets = targets[spec.id];
+  if (approved[spec.id] && approved[spec.id] !== motionHash(spec))
+    throw Error('Approved motion changed: ' + spec.id);
   try {
     const scene = new T.Scene(),
       figure = athlete(scene, spec),
@@ -25,3 +32,7 @@ for (const filename of fs.readdirSync(poses).filter((f) => f.endsWith('.json')))
     throw Error(filename + ': ' + error.message, { cause: error });
   }
 }
+for (const id of Object.keys(approved)) {
+  if (!fs.existsSync(new URL(id + '.json', poses))) throw Error('Missing approved pose: ' + id);
+}
+console.log('Matched ' + Object.keys(approved).length + ' approved motions');
