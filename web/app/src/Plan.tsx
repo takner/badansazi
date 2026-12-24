@@ -214,8 +214,7 @@ export function Home() {
           !muscles.some((m) => m.muscle === group.muscle && m.level && m.exerciseIds.includes(id)),
       ),
     ) ||
-      day.preview.slots.some((slot) => !available(state, slot.exercise.id)) ||
-      (day.preview.warmup && !available(state, day.preview.warmup.slot.exercise.id)))
+      day.preview.slots.some((slot) => !available(state, slot.exercise.id)))
   const plan = visible && !stale ? day : null
   return (
     <>
@@ -462,7 +461,8 @@ function Today({ day }: { day: DayPlan }) {
     (id) => available(state, id) && !day.muscles.some((m) => m.picked.includes(id)),
   )
   const hasExercises = state.muscles.some((m) => m.exerciseIds.length)
-  const warm = day.preview.warmup
+  const warmup = day.preview.warmup
+  const warm = warmup && available(state, warmup.slot.exercise.id) ? warmup : null
   const short = day.variant === 'SHORT'
   async function update(muscle: BodyMuscle, exerciseIds: string[] | null) {
     const next = picks(day).filter((m) => exerciseIds !== null || m.muscle !== muscle)

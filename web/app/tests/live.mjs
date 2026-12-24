@@ -475,6 +475,12 @@ async function importAndroid(p,name) {
   await tap(p,s.backup_inspect_button)
   await p.getByText('۱ ' + w.skipped).waitFor({timeout:30000})
   await shot(p,'import-' + name)
+  const confirm = p.getByRole('checkbox')
+  if (await confirm.count()) {
+    await expect(button(p,s.backup_confirm_restore_button)).toBeDisabled()
+    await Promise.all([p.waitForEvent('download'),tap(p,w.export)])
+    await confirm.check()
+  }
   await tap(p,s.backup_confirm_restore_button)
   await button(p,s.resume).waitFor({timeout:60000})
 }
