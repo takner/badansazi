@@ -20,7 +20,7 @@ function server() {
     const applied = []
     for (const { id, changes } of transactions) {
       if (!ids.has(id)) {
-        for (const change of changes) log.push({ ...change, seq: log.length + 1, deviceId })
+        for (const change of changes) log.push({ ...change, seq: log.length + 1, deviceId, receipt:id })
         ids.add(id)
       }
       applied.push(id)
@@ -370,4 +370,185 @@ test('restore before a workout retains the parent of unsent sets without re-uplo
   assert.ok(!saved.rows.some(c => c.table === 'SetLog' && c.row.id === oldSet))
   assert.equal(saved.rows.length,backend.log.length)
   await c.close()
+})
+
+test('late sets from the old owner cannot block the new position or be erased by undo', async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('receipt-a'),transport)
+  const b = await connect(await indexedDBPort('receipt-b'),transport,92)
+  await setup(a)
+  await sync(a)
+  await sync(b)
+  await b.dispatch({type:'takeOver'})
+  await sync(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await sync(a)
+  await sync(b)
+  assert.equal((await b.dispatch({...entry(b), reps:11})).type,'Saved')
+  assert.equal((await b.dispatch({type:'undo',at:b.getState().active.undoPosition})).type,'Saved')
+  await sync(b)
+  await sync(a)
+  assert.deepEqual(a.getState().active.records.map(x=>x.reps),[[8]])
+  await a.close()
+  await b.close()
+})
+
+test('a clock behind the last synced id cannot overwrite an offline set at takeover', async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('clock-a'),transport)
+  const b = await createCore({port:indexedDBPort('clock-b'), transport, autoSync:false,
+    deviceNumber:77, zone, now:()=>'2026-03-20T14:30:01.123Z'})
+  await setup(a)
+  await sync(a)
+  await sync(b)
+  await b.dispatch({type:'takeOver'})
+  await sync(b)
+  assert.equal((await b.dispatch({...entry(b), reps:11})).type,'Saved')
+  await sync(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await sync(a)
+  await sync(b)
+  assert.deepEqual(b.getState().active.records.map(x=>x.reps[0]).sort((x,y)=>x-y),[8,11])
+  await a.close()
+  await b.close()
+})
+
+test('offline starts with identical clocks and device numbers keep both sessions and their sets', async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('same-a'),transport)
+  const b = await connect(await indexedDBPort('same-b'),transport)
+  await setup(a)
+  await setup(b)
+  await a.dispatch(entry(a))
+  await b.dispatch({...entry(b),reps:11})
+  await sync(b)
+  assert.equal((await sync(a)).type,'Ok')
+  assert.equal((await sync(b)).type,'Ok')
+  assert.deepEqual(b.getState().active.records.map(x=>x.reps),[[11]])
+  assert.deepEqual(b.getState().history.map(x=>x.records.map(y=>y.reps)),[[[8]]])
+  await a.close()
+  await b.close()
+})
+
+test('offline finish losing to a takeover does not leave an active session in history', async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('ended-a'),transport)
+  const b = await connect(await indexedDBPort('ended-b'),transport,92)
+  await setup(a)
+  await sync(a)
+  await sync(b)
+  await b.dispatch({type:'takeOver'})
+  await sync(b)
+  await a.dispatch({type:'finish'})
+  await sync(a)
+  assert.ok(a.getState().active)
+  assert.deepEqual(a.getState().history,[])
+  await a.close()
+  await b.close()
+})
+
+for (const first of ['clearance','answers']) test('concurrent '+first+' cannot clear a different red flag',async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort(first+'-a'),transport)
+  const b = await connect(await indexedDBPort(first+'-b'),transport,67)
+  await setup(a)
+  await a.dispatch({type:'finish'})
+  const prior = structuredClone(answers)
+  prior.redFlags.EXERTIONAL_CHEST_PAIN = 'YES'
+  await a.dispatch({type:'updateHealth',answers:prior})
+  await sync(a)
+  await sync(b)
+  await a.dispatch({type:'confirmClearance',date:'2026-03-21'})
+  assert.equal(a.getState().gate.type,'Open')
+  prior.redFlags.ADVISED_AGAINST_EXERCISE = 'YES'
+  await b.dispatch({type:'updateHealth',answers:prior})
+  assert.equal(b.getState().gate.type,'Blocked')
+  for (const c of first === 'clearance' ? [a,b,a] : [b,a,b]) assert.equal((await sync(c)).type,'Ok')
+  for (const c of [a,b]) {
+    assert.equal(c.getState().gate.type,'Blocked')
+    assert.equal((await c.dispatch({type:'start',variant:'FULL',swaps:{},confirmedSameDay:true})).type,'GateClosed')
+    await c.close()
+  }
+})
+
+test('idle sync in a second tab does not break the first tab and refresh reads durable edits',async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('tabs'),transport)
+  await setup(a)
+  await sync(a)
+  const b = await connect(await indexedDBPort('tabs'),transport)
+  await sync(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await b.dispatch({type:'refresh'})
+  assert.deepEqual(b.getState().active.records,a.getState().active.records)
+  assert.equal((await sync(b)).type,'Ok')
+  await a.dispatch({type:'refresh'})
+  assert.equal(a.getState().sync.pending,0)
+  assert.equal((await a.dispatch({type:'skip'})).type,'Ok')
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await a.close()
+  await b.close()
+})
+
+test('a reset_cursor response triggers a fresh pull without flushing pending work or retrying schema errors',async () => {
+  let backend = server()
+  const c = await connect(await indexedDBPort('reset-cursor'), req => req.cursor > backend.log.length
+    ? {status:409,resetCursor:true} : backend.transport(req))
+  await setup(c)
+  await sync(c)
+  await c.dispatch(entry(c))
+  backend = server()
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(backend.log.filter(c => c.table === 'SetLog').length,1)
+  assert.equal(c.getState().sync.pending,0)
+  await c.close()
+})
+
+test('a timezone change during a live tab affects the next local calendar decision', async () => {
+  const {transport} = server()
+  const prior = process.env.TZ
+  try {
+    process.env.TZ = 'Asia/Tehran'
+    const c = await createCore({port:indexedDBPort('new-zone'),autoSync:false,now,transport})
+    await setup(c)
+    await c.dispatch({type:'finish'})
+    process.env.TZ = 'America/Los_Angeles'
+    await c.dispatch({type:'refresh'})
+    await c.dispatch({type:'save',step:{type:'Schedule',days:['MONDAY'],time:'12:00',canReschedule:true}})
+    assert.equal(c.getState().onboarding.schedule.effectiveFrom,'2026-03-20')
+    await c.close()
+  } finally {
+    if (prior === undefined) delete process.env.TZ
+    else process.env.TZ = prior
+  }
+})
+
+test('a lost acknowledgement followed by a takeover edit must not replay the original set',async () => {
+  const {transport} = server()
+  let drop = false
+  const a = await connect(await indexedDBPort('ack-a'), async req => {
+    const result = await transport(req)
+    if (drop && req.transactions.length) throw new Error('lost reply')
+    return result
+  })
+  const b = await connect(await indexedDBPort('ack-b'),transport,99)
+  await setup(a)
+  while (a.getState().active.position.isWarmup) {
+    await a.dispatch(entry(a))
+    await a.dispatch({type:'skip'})
+  }
+  await sync(a)
+  drop = true
+  await a.dispatch(entry(a))
+  assert.equal((await sync(a)).type,'Failed')
+  drop = false
+  await sync(b)
+  await b.dispatch({type:'takeOver'})
+  const setId = b.getState().active.records.at(-1).id
+  assert.equal((await b.dispatch({type:'editSet',setId,loadGrams:12000,reps:[7],rating:'OK'})).type,'Saved')
+  await sync(b)
+  await sync(a)
+  assert.deepEqual(a.getState().active.records,b.getState().active.records)
+  await a.close()
+  await b.close()
 })

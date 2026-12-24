@@ -27,5 +27,8 @@ export const secondsLeft = (endsAt: string, now = Date.now()) =>
 export const clock = (seconds: number) =>
   fa([Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':'))
 export const date = (iso: string) =>
-  new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(new Date(iso))
+  new Intl.DateTimeFormat('fa-IR', {
+    dateStyle: 'medium',
+    timeZone: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? 'UTC' : undefined,
+  }).format(new Date(iso))
 export const today = () => new Intl.DateTimeFormat('sv-SE').format(new Date())

@@ -152,12 +152,12 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
 }
 
 @JsExport
-fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String, now: dynamic): dynamic {
+fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dynamic): dynamic {
     sqlModule = sql
     val db = GymDatabase(raw)
     val clock = object : Clock() {
         override fun instant() = Instant.parse(now())
-        override fun getZone() = ZoneId.of(zone)
+        override fun getZone() = zone?.let(ZoneId::of) ?: ZoneId.systemDefault()
         override fun withZone(zone: ZoneId) = fixed(instant(), zone)
     }
     val browser = Browser(db, clock)

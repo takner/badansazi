@@ -47,7 +47,13 @@ const migrations = [
      id INTEGER PRIMARY KEY CHECK(id=1),
      session TEXT NOT NULL REFERENCES subscriptions(session) ON DELETE CASCADE,
      endsAt INTEGER NOT NULL
-   ) STRICT;`
+   ) STRICT;`,
+  // 003. Incomplete imports belong to a login, never to a snapshot.
+  `CREATE TABLE upload (
+    session TEXT NOT NULL REFERENCES sessions(digest) ON DELETE CASCADE,
+    device TEXT NOT NULL, id TEXT NOT NULL, part INTEGER NOT NULL, total INTEGER NOT NULL,
+    payload TEXT NOT NULL, PRIMARY KEY (session, part)
+  ) STRICT;`
 ]
 
 export function atomic<T>(db: DB, operation: () => T): T {

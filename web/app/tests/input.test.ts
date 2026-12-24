@@ -43,3 +43,16 @@ test('shared entry mode rounds to storage grams, handles single dumbbells and su
   assert.equal(loadEntry('PER_HAND',2,'BOTH_HANDS',7500,false,gear).display,15000)
   assert.equal(loadEntry('TOTAL',2,'BOTH_HANDS',7500,false,gear).display,7500)
 })
+
+test('screening dates are calendar days even west of UTC, workout instants follow local time', async () => {
+  const {date} = await import('../src/input.ts')
+  const old = process.env.TZ
+  try {
+    process.env.TZ = 'America/Los_Angeles'
+    assert.equal(date('2026-03-21'),date('2026-03-21T12:00:00Z'))
+    assert.equal(date('2026-03-21T01:00:00Z'),date('2026-03-20'))
+  } finally {
+    if (old == null) delete process.env.TZ
+    else process.env.TZ = old
+  }
+})

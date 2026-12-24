@@ -1,3 +1,4 @@
+import { useBack } from './back'
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import type { Command, CoreState, Exercise, OnboardingStep, Result, SessionSummary } from './core/contract'
 import type { Prefs } from './browser'
@@ -75,6 +76,7 @@ export function Dock({ children }: { children: ReactNode }) {
   return <footer>{children}</footer>
 }
 export function Sheet({ children, title, close }: { children: ReactNode; title: string; close: () => void }) {
+  useBack('sheet', true, close)
   const ref = useRef<HTMLDialogElement>(null)
   const { error } = useApp()
   useEffect(() => {

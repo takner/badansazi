@@ -26,7 +26,8 @@ function prune(path: string, retain: number) {
 }
 
 function verify(db: DB) {
-  if (db.prepare('PRAGMA user_version').get()!.user_version !== version ||
+  // Version 2 snapshots have the same three data tables.
+  if (![2,version].includes(Number(db.prepare('PRAGMA user_version').get()!.user_version)) ||
       db.prepare('PRAGMA integrity_check').get()!.integrity_check !== 'ok' ||
       db.prepare('PRAGMA foreign_key_check').get()) throw Error('Invalid snapshot')
 }

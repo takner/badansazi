@@ -31,19 +31,23 @@ export interface PersistencePort {
 export interface SyncRequest {
   deviceId: string
   schema: 6
+  guarded?: boolean
+  upload?: {id: string; part: number; total: number}
   cursor: number
   transactions: Transaction[]
 }
 export interface SyncResponse {
   applied: string[]
+  rebase?: boolean
+  staged?: boolean
   cursor: number
   more: boolean
-  changes: (Change & { seq: number; deviceId: string })[]
+  changes: (Change & { seq: number; deviceId: string; receipt?: string })[]
 }
 export function indexedDBPort(name?: string): Promise<PersistencePort>
 export function createCore(options?: {
   port?: PersistencePort | Promise<PersistencePort>
-  transport?: (body: SyncRequest) => Promise<{ status: number; data: SyncResponse | null }>
+  transport?: (body: SyncRequest) => Promise<{ status: number; data: SyncResponse | null; resetCursor?: boolean }>
   afterLogin?: boolean
   autoSync?: boolean
   zone?: string

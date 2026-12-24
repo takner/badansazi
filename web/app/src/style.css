@@ -805,14 +805,14 @@ dialog h2 {
   }
 }
 @media (max-height: 510px) {
-  .shell {
+  .shell:not(:has(> .entry)) {
     overflow: auto;
   }
-  .shell main {
+  .shell:not(:has(> .entry)) main {
     flex: none;
     overflow: visible;
   }
-  .shell > footer {
+  .shell:not(:has(> .entry)) > footer {
     max-height: none;
   }
 }

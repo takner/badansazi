@@ -1,3 +1,4 @@
+import { useBack } from './back'
 import { useState } from 'react'
 import type {
   DayOfWeek,
@@ -281,6 +282,7 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
     name = step === 'TRAINING_STYLE' ? 'style' : step.toLowerCase()
   const title = edit === 'EQUIPMENT' ? s.equip_screen_title : label('onb_' + name + '_title')
   const blocked = !edit && index > 2 && gate.type !== 'Open'
+  useBack('onboarding', !edit && index > 0 && !blocked, () => set(index - 1))
   async function save(answer: OnboardingAnswer) {
     if (!(await send({ type: 'save', step: answer }))) return
     if (edit) back()
@@ -349,7 +351,7 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
                 {step === 'HEALTH' && (
                   <>
                     <Notices />
-                    <Questionnaire
+                    <Questionnaire key={JSON.stringify(screening.answers)}
                       initial={screening.answers}
                       save={(answers) => save({ type: 'Health', answers })}
                     />

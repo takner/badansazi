@@ -19,7 +19,7 @@ const parity = '../../core/data/build/parity/testDebugUnitTest/'
 const fixtureKey = 'synthetic-fixture'
 const button = (p, name) => p.getByRole('button', { name, exact: true })
 async function tap(p, name) {
-  await button(p, name).click()
+  await button(p, name).tap()
   if (name === s.timer_skip || name === s.timer_undo_last) await p.getByRole('timer').waitFor({state:'hidden'})
 }
 const shot = async (p, name) => {
@@ -54,7 +54,7 @@ async function site(t) {
     await once(server, 'listening')
     port = server.address().port
     origin = 'https://127.0.0.1:' + port
-    app = createApp({ origin, dir, root })
+    app = createApp({ origin, dir, root, send: async () => {} })
   }
   async function stop() {
     server.closeAllConnections()
@@ -550,8 +550,10 @@ test('large Android import interrupted mid-upload and resumed with stable transa
   await importAndroid(p,'history')
   await expect.poll(() => count,{timeout:30000}).toBe(2)
   const before = await local(p)
-  assert.equal(before.outbox[0].id,interrupted)
-  assert.ok(host.rows().length > 0 && host.rows().length < before.rows.length)
+  assert.equal(host.rows().length,0)
+  assert.equal(before.outbox[1].id,interrupted)
+  await host.stop()
+  await host.start()
   assert.equal(before.rows.filter(r => r.table === 'Workout').length,300)
   await p.reload()
   await button(p,s.resume).waitFor({timeout:30000})
@@ -683,4 +685,242 @@ if (process.env.BENCH) for (const variant of ['wasm','asm']) test('benchmark ' +
     t.diagnostic(JSON.stringify({variant,rate,load,samples}))
     if (variant === 'wasm' && rate === 4) assert.ok(Math.max(...samples) < 200)
   }
+})
+
+test('finish between a stale pull and push cannot reopen the session', async t => {
+  const host = await site(t), a = await setup(host), b = await host.device()
+  await host.login(b)
+  await button(b,w.transfer).waitFor()
+  let release, paused
+  const held = new Promise(resolve => { release = resolve })
+  const ready = new Promise(resolve => { paused = resolve })
+  await a.route('**/api/sync', async route => {
+    if (route.request().postDataJSON().transactions.length) {
+      paused()
+      await held
+    }
+    await route.continue()
+  })
+  await step(a)
+  await ready
+  try {
+    await tap(b,w.transfer)
+    await tap(b,s.resume)
+    await finish(b)
+    await synced(b,host)
+  } finally { release() }
+  await synced(a,host)
+  assert.equal(host.rows().filter(c=>c.table==='ActiveCursor').length,0)
+  assert.ok(host.rows().find(c=>c.table==='Workout').row.endedAt)
+  assert.equal(allSets(host).filter(c=>c.row.rating==='OK').length,1)
+})
+
+test('an open questionnaire cannot silently undo a synced red flag', async t => {
+  const host = await site(t), a = await host.device(), b = await host.device()
+  await host.login(a)
+  await onboard(a)
+  await synced(a,host)
+  await host.login(b)
+  for (const p of [a,b]) {
+    await tap(p,s.home_nav_health)
+    await tap(p,s.health_tab_questionnaire)
+  }
+  const yes = p => button(p.locator('#EXERTIONAL_CHEST_PAIN'),s.health_answer_yes)
+  await yes(b).tap()
+  await tap(b,s.onb_health_save_continue)
+  await synced(b,host)
+  await online(a)
+  await expect.poll(async () => (await local(a)).rows.find(c => c.key==='EXERTIONAL_CHEST_PAIN').row.answer).toBe('YES')
+  await expect(yes(a)).toHaveAttribute('aria-pressed','true')
+  await tap(a,s.onb_health_save_continue)
+  await a.getByText(s.gate_blocked_title).waitFor()
+  await synced(a,host)
+})
+
+test('a preview picker is invalidated when another device changes movement limits', async t => {
+  const host = await site(t), a = await host.device(), b = await host.device()
+  await host.login(a)
+  await onboard(a)
+  await synced(a,host)
+  await host.login(b)
+  await tap(a,s.home_start_preview)
+  await button(a,s.preview_machine_busy).first().tap()
+  await a.getByRole('dialog').waitFor()
+  await tap(b,s.home_nav_health)
+  for (const item of await b.locator('button.limit').all()) await item.tap()
+  await tap(b,s.limits_save)
+  await synced(b,host)
+  await online(a)
+  await expect.poll(async () => (await local(a)).rows.some(c=>c.table==='LimitRow')).toBe(true)
+  await expect(a.getByRole('dialog')).toHaveCount(0)
+})
+
+test('logout closes sibling views and login recovers the shared unsent set', async t => {
+  const host = await site(t), a = await setup(host)
+  const b = await a.context().newPage()
+  await b.goto(host.origin)
+  await tap(b,s.resume)
+  await b.route('**/api/sync',r=>r.abort())
+  await step(b)
+  await b.getByText(w.syncLabels.OFFLINE,{exact:true}).waitFor()
+  await tap(a,s.session_home_btn)
+  await tap(a,s.home_nav_settings)
+  await tap(a,w.logout)
+  await tap(a.getByRole('dialog'),w.logout)
+  await button(a,w.login).waitFor()
+  await expect(button(b,w.login)).toBeVisible()
+  await host.login(a,false)
+  await synced(a,host)
+  assert.equal(allSets(host).filter(c=>c.row.rating==='OK').length,1)
+})
+
+test('touch navigation, system back, rotation, short keyboard viewport and a suspended rest at 412', async t => {
+  const host = await site(t), p = await host.device()
+  const portrait = {width:412,height:915}
+  await p.setViewportSize(portrait)
+  const cdp = await p.context().newCDPSession(p)
+  await host.login(p)
+  await button(p,s.onb_restore_backup).waitFor()
+  await p.evaluate(async () => { await navigator.serviceWorker.ready })
+  const {data} = await cdp.send('Page.getAppManifest')
+  const manifest = JSON.parse(data)
+  assert.deepEqual([manifest.lang,manifest.dir,manifest.display,manifest.start_url],['fa','rtl','standalone','/'])
+  assert.deepEqual(manifest.icons.map(i=>i.sizes),['192x192','512x512'])
+  await p.getByRole('checkbox').check()
+  await button(p,s.onb_disclaimer_accept).tap()
+  await button(p,s.onb_next).waitFor()
+  async function back(name) {
+    await p.goBack()
+    await expect(button(p,name)).toBeVisible()
+  }
+  await back(s.onb_disclaimer_accept)
+  await onboard(p)
+  await synced(p,host)
+  await button(p,s.home_nav_settings).tap()
+  for (const name of [s.onb_profile_title,s.onb_style_title,s.settings_schedule_edit,s.settings_item_equipment_title,
+    s.settings_item_health_title,s.settings_item_backup_title]) {
+    await button(p,name).tap()
+    await back(w.logout)
+  }
+  for (const name of [w.logout,w.erase,w.eraseLocal]) {
+    await button(p,name).tap()
+    await p.getByRole('dialog').waitFor()
+    await back(w.sync)
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+  }
+  await back(s.home_start_preview)
+  await button(p,w.catalog).tap()
+  await p.locator('main button').first().tap()
+  await back(s.preview_back)
+  await back(s.home_start_preview)
+  await button(p,s.home_start_preview).tap()
+  await button(p,s.preview_machine_busy).first().tap()
+  await p.getByRole('dialog').waitFor()
+  await back(s.preview_start_session)
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await back(s.home_start_preview)
+  await begin(p)
+  await work(p)
+  for (const name of [s.session_history_btn,s.pain_button,s.session_skip_btn,s.session_swap_btn,s.session_finish_btn]) {
+    await button(p,name).tap()
+    await p.getByRole('dialog').waitFor()
+    await back(s.rating_ok)
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+  }
+  await input(p).tap()
+  await input(p).fill('۲۰')
+  for (const size of [{width:412,height:480},{width:915,height:412},portrait]) {
+    await p.setViewportSize(size)
+    await shot(p,'short-'+size.height)
+    await expect(input(p)).toBeInViewport({ratio:1})
+    for (const name of [s.rating_easy,s.rating_ok,s.rating_hard])
+      await expect(button(p,name)).toBeInViewport({ratio:1})
+    assert.equal(await p.evaluate(()=>document.body.scrollWidth),size.width)
+    await expect(input(p)).toHaveValue('۲۰')
+  }
+  await p.emulateMedia({colorScheme:'dark'})
+  await p.evaluate(()=>{document.documentElement.style.fontSize='130%'})
+  await shot(p,'touch-dark-412')
+  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:500,downloadThroughput:128000,uploadThroughput:64000})
+  await button(p,s.rating_ok).tap()
+  await p.getByRole('timer').waitFor()
+  await synced(p,host)
+  await tap(p,s.timer_edit_last)
+  await p.getByRole('dialog').waitFor()
+  await back(s.timer_skip)
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  const background = await p.context().newPage()
+  await background.bringToFront()
+  await p.clock.setFixedTime(new Date(Date.now()+600000))
+  await p.bringToFront()
+  await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+  await expect(button(p,s.rating_ok)).toBeEnabled()
+  await back(s.resume)
+  await tap(p,s.resume)
+  await finish(p)
+  await back(s.home_nav_history)
+  await tap(p,s.home_nav_history)
+  await p.locator('.history').first().tap()
+  await back(s.preview_back)
+  await back(s.home_start_preview)
+  await synced(p,host)
+})
+
+test('an expired session can still sign out locally with its queue intact', async t => {
+  const host = await site(t), p = await setup(host)
+  host.db.exec('UPDATE sessions SET expires=1')
+  await step(p)
+  await p.getByText(w.expired,{exact:false}).waitFor()
+  await tap(p,s.session_home_btn)
+  await tap(p,s.home_nav_settings)
+  await tap(p,w.logout)
+  await tap(p.getByRole('dialog'),w.logout)
+  await expect(button(p,w.login)).toBeVisible()
+  assert.equal((await local(p)).outbox.length,1)
+  await host.login(p,false)
+  await synced(p,host)
+  assert.equal(allSets(host).filter(c=>c.row.rating==='OK').length,1)
+})
+
+test('evicted storage pulls the complete synced history and treats Persian notes as text',async t => {
+  const host = await site(t), p = await setup(host)
+  const note = 'یادداشت تمرینی <b>آزمون ۱۲</b> & "کمر"'
+  await tap(p,s.pain_button)
+  await p.locator('textarea').fill(note)
+  await tap(p,s.pain_sheet_submit)
+  await tap(p,s.keypad_close)
+  await finish(p)
+  const expected = await synced(p,host)
+  await p.close()
+  const next = await p.context().newPage()
+  const cdp = await p.context().newCDPSession(next)
+  await cdp.send('Storage.clearDataForOrigin',{origin:host.origin,storageTypes:'indexeddb,local_storage,cache_storage,service_workers'})
+  await next.goto(host.origin)
+  await tap(next,s.home_nav_history)
+  await next.locator('.history').first().tap()
+  await expect(next.getByText(note,{exact:false})).toHaveCount(1)
+  assert.deepEqual(sorted((await synced(next,host)).rows),sorted(expected.rows))
+})
+
+test('after login renewal the existing notification subscription can schedule a rest without a prompt',async t => {
+  const host = await site(t), p = await setup(host)
+  const {createECDH, randomBytes} = await import('node:crypto')
+  const sub = {endpoint:'https://fcm.googleapis.com/fcm/send/synthetic',
+    keys:{auth:randomBytes(16).toString('base64url'),p256dh:createECDH('prime256v1').generateKeys('base64url')}}
+  await p.evaluate(sub => {
+    localStorage.setItem('prefs',JSON.stringify({notifications:'ON'}))
+    return fetch('/api/push/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)})
+  },sub)
+  await p.addInitScript(sub=>{
+    PushManager.prototype.getSubscription = async ()=>({toJSON:()=>sub})
+    Notification.requestPermission = async ()=>{throw Error('unexpected prompt')}
+  },sub)
+  await p.reload()
+  await tap(p,s.resume)
+  host.db.exec('DELETE FROM sessions')
+  await step(p)
+  await p.getByText(w.expired,{exact:false}).tap()
+  await host.login(p,false)
+  await synced(p,host)
+  await expect.poll(()=>host.db.prepare('SELECT count(*) n FROM timer').get().n).toBe(1)
 })

@@ -1,3 +1,4 @@
+import { useBack } from './back'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Command, Core, Result } from './core/contract'
@@ -40,7 +41,13 @@ function Shell({
     [busy, setBusy] = useState(false),
     [status, announce] = useState('')
   const [stack, setStack] = useState<Page[]>(['root']),
-    [swaps, setSwaps] = useState<Swaps>({})
+    [choices, setChoices] = useState<{ basis: string; swaps: Swaps }>()
+  // Lists returned by Kotlin are valid only for the inputs that produced them.
+  const sessionBasis = JSON.stringify([state.screening, state.equipment])
+  const basis = JSON.stringify([sessionBasis, state.preview?.type, state.preview?.variant,
+    state.preview?.painFollowUps])
+  const swaps = choices?.basis === basis ? choices.swaps : {}
+  const setSwaps = (swaps: Swaps) => setChoices({ basis, swaps })
   const [expiredLogin, setExpired] = useState(expired)
   useEffect(() => setExpired(expired), [expired])
   const locked = useRef(false)
@@ -51,12 +58,15 @@ function Shell({
   const { sync, active, gate, preview } = state
   const go = (next: Page) => {
     notify('')
-    setStack((prev) => [...prev, next])
+    setStack((prev) =>
+      next === 'active' || (typeof next === 'object' && 'summary' in next && prev.at(-1) !== 'history')
+        ? ['root', next] : [...prev, next])
   }
   const back = () => {
     notify('')
     setStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))
   }
+  useBack('page', stack.length > 1, back)
   const home = () => {
     notify('')
     setStack(['root'])
@@ -102,9 +112,14 @@ function Shell({
     }
     document.addEventListener('visibilitychange', visible)
     window.addEventListener('online', syncNow)
+    // A visible tab may stay open while another device edits screening.
+    const poll = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine) syncNow()
+    }, 30000)
     return () => {
       document.removeEventListener('visibilitychange', visible)
       window.removeEventListener('online', syncNow)
+      clearInterval(poll)
     }
   }, [refresh, syncNow])
   useEffect(() => {
@@ -121,7 +136,7 @@ function Shell({
   useWake(training)
   const left = useTimer(
     training ? state.timer : { type: 'Idle' },
-    sync.otherDeviceActive ? { ...prefs, notifications: 'OFF' } : prefs,
+    sync.otherDeviceActive || sync.status === 'LOGIN_EXPIRED' ? { ...prefs, notifications: 'OFF' } : prefs,
     refresh,
     notify,
   )
@@ -221,10 +236,10 @@ function Shell({
       case 'catalog':
         return <Catalog />
       case 'preview':
-        if (preview && gate.type === 'Open' && !sync.otherDeviceActive) return <Preview plan={preview} />
+        if (preview && gate.type === 'Open' && !sync.otherDeviceActive) return <Preview key={basis} plan={preview} />
         break
       case 'active':
-        if (active && training) return <Session a={active} />
+        if (active && training) return <Session key={active.id + sessionBasis} a={active} />
         break
     }
     if (state.onboarding.currentStep !== 'COMPLETE') return <Setup />
@@ -310,6 +325,23 @@ function App() {
     [error, fail] = useState(''),
     [expired, expire] = useState(false)
   const [login, ask] = useState(false)
+  useEffect(() => {
+    function signedOut() {
+      if (localStorage.getItem('owner') === 'signed-out') location.reload()
+    }
+    function changed(e: StorageEvent) {
+      if (e.key === 'owner' && e.newValue === 'signed-out') signedOut()
+    }
+    function restored(e: PageTransitionEvent) {
+      if (e.persisted && core) signedOut()
+    }
+    window.addEventListener('storage', changed)
+    window.addEventListener('pageshow', restored)
+    return () => {
+      window.removeEventListener('storage', changed)
+      window.removeEventListener('pageshow', restored)
+    }
+  }, [core])
   const prepare = useCallback(async (afterLogin = false) => {
     try {
       localStorage.setItem('owner', '1')
