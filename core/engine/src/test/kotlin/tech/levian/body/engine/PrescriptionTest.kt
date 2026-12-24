@@ -21,7 +21,7 @@ class PrescriptionTest {
     private fun session(vararg records: SetRecord, daysAgo: Long = 0): SessionSummary {
         val stop = end.minus(Duration.ofDays(daysAgo))
         return SessionSummary(1, SessionType.LOWER_A, SessionVariant.FULL, SessionStatus.COMPLETED, stop.minusSeconds(1800),
-            stop, records.size, records.toList(), emptyList())
+            stop, records.size, records.map { it.copy(loggedAt = stop) }, emptyList())
     }
 
     @Test fun finishConfirmationCountsWholeWorkingSetsEvenWhenTheCursorIsExhausted() {

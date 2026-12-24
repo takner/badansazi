@@ -17,7 +17,8 @@ enum class BodyweightMode {
     fun matches(grams: Int) = this == of(grams)
 }
 
-private val sessionOrder = compareBy(SessionSummary::endedAt, SessionSummary::id)
+private fun workOrder(matches: (SetRecord) -> Boolean) =
+    compareBy<SessionSummary> { it.records.filter(matches).maxOf { set -> set.loggedAt } }.thenBy { it.id }
 
 /** Use the requested set number in the most recent comparable execution, including actual edited reps.
  * A shorter recent execution cannot fill a missing set number from an older one. */
@@ -30,7 +31,7 @@ private fun lastComparable(slot: PlannedSlot, index: Int, history: List<SessionS
     }
 
     val latest = history.asSequence().filter { it.status != SessionStatus.ACTIVE && it.records.any(::matches) }
-        .maxWithOrNull(sessionOrder) ?: return null
+        .maxWithOrNull(workOrder(::matches)) ?: return null
     return latest.records.filter { matches(it) && it.position.setIndex == index }
         .maxWithOrNull(compareBy(SetRecord::loggedAt, SetRecord::id))
 }
@@ -46,10 +47,10 @@ internal fun clusterSeed(slot: PlannedSlot, index: Int, history: List<SessionSum
     val closed = history.filter { it.status != SessionStatus.ACTIVE }
     if (closed.any { it.records.any { set -> matches(set) && set.reps.size == 1 } }) return null
     val last = closed.filter { it.records.any { set -> matches(set) && set.reps.size > 1 } }
-        .maxWithOrNull(sessionOrder) ?: return null
+        .maxWithOrNull(workOrder(::matches)) ?: return null
     val work = last.records.filter { matches(it) && it.reps.size > 1 }
     val source = work.firstOrNull { it.position.setIndex == index } ?: work.maxBy { it.loggedAt }
-    val days = now?.let { java.time.Duration.between(last.endedAt, it).toDays() } ?: 0
+    val days = now?.let { java.time.Duration.between(work.maxOf { set -> set.loggedAt }, it).toDays() } ?: 0
     // All ceilings refer to the same actual load. Apply the most conservative one before rounding.
     val drop = maxOf(EngineConfig.clusterTransitionDropPercent,
         if (pain?.status == PainStatus.RETURNING) EngineConfig.painReturnDropPercent else 0,

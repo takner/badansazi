@@ -39,7 +39,8 @@ class Extras(
         if (recent.any { it < Config.speedGap } || recent.distinct().size >= Config.speedFrequency) return null
         for (slot in plan.slots) {
             val lift = slot.exercise
-            if (!lift.speed || lift.loadType !in setOf(LoadType.PLATES_ADDED, LoadType.MACHINE_STACK) ||
+            if (slot.reason.code == ReasonCode.SUBSTITUTED) continue
+            if (slot.targetMuscle in inputs.disabledMuscles || !lift.speed || lift.loadType !in setOf(LoadType.PLATES_ADDED, LoadType.MACHINE_STACK) ||
                 filters.exclude(lift) != null || inputs.pain[lift.id]?.status == PainStatus.RETURNING) continue
             val gear = filters.equipment(lift)?.takeIf { it.id == slot.equipmentId } ?: continue
             val records = history.filter { it.status != SessionStatus.ACTIVE && it.deload == null }
@@ -77,9 +78,49 @@ class Extras(
             (it.kind == ExtraKind.BALANCE || plan.slots.any { s -> s.exercise.muscle in it.muscles }) }
     }
 
-    fun home(): HomeRound? {
+    /** Recheck at display and completion. A saved prescription alone never authorizes a block. */
+    fun visible(extra: Extra, active: ActiveSession, catalog: Map<String, Exercise>): Boolean {
+        if (!visible(extra, active.preview)) return false
+        if (extra.state != ExtraState.OPEN) return true
+        if (active.painEvents.isNotEmpty()) return false
+        val at = active.position
+        val work = active.records.filter { !it.position.isWarmup && it.status == SetStatus.DONE }
+        return when (extra.kind) {
+            ExtraKind.BALANCE -> at != null && !at.isWarmup && at.slotOrder == active.preview.slots.first().order &&
+                work.isEmpty() && at.setIndex == 0
+            ExtraKind.SPEED -> at != null && !at.isWarmup && active.currentSlot?.exercise?.id == extra.moveId &&
+                at.setIndex == 0 && work.none { it.position.slotOrder == at.slotOrder }
+            ExtraKind.STRETCH -> at == null && moves.any { move -> move.id == extra.moveId &&
+                work.any { catalog[it.exerciseId]?.muscle in move.muscles } }
+            else -> false
+        }
+    }
+
+    fun home(events: List<PainEvent> = emptyList(), catalog: Map<String, Exercise> = emptyMap()): HomeRound? {
         if (!open || ExtraKind.HOME in disabled) return null
         val date = now.atZone(zone).toLocalDate()
+        if (events.any { it.createdAt.atZone(zone).toLocalDate() >= date }) return null
+        // Only offer unloaded work in a clearly unrelated region. Floor supports and
+        // stretches can load more than their catalog target muscles.
+        var safe: Set<String>? = null
+        for ((id, state) in inputs.pain) {
+            if (state.status != PainStatus.NEEDS_CHECK && state.status != PainStatus.SUSPENDED) continue
+            val lift = catalog[id] ?: return null
+            val reports = events.filter { it.exerciseId == id }
+            if (reports.isEmpty()) return null
+            for (event in reports) {
+                val options = when (event.area) {
+                    BodyArea.SHOULDER, BodyArea.ELBOW, BodyArea.WRIST, BodyArea.CHEST ->
+                        setOf("quad_set", "straight_leg_raise")
+                    BodyArea.KNEE, BodyArea.ANKLE -> setOf("chin_tuck", "lying_chest_opener")
+                    else -> return null
+                }
+                val loaded = lift.helpers + requireNotNull(lift.muscle)
+                val unrelated = moves.filter { m -> m.id in options && m.muscles.none { it in loaded } &&
+                    (m.id != "chin_tuck" || BodyMuscle.TRAPS !in loaded) }.map { it.id }.toSet()
+                safe = safe?.intersect(unrelated) ?: unrelated
+            }
+        }
         val prefix = "home-$date-"
         val results = previous.filter { it.extra.kind == ExtraKind.HOME }
         val done = results.filter { it.extra.state == ExtraState.DONE }
@@ -87,7 +128,7 @@ class Extras(
         val blocks = homeGroups.mapIndexedNotNull { group, options ->
             val key = "$prefix$group-"
             val saved = results.firstOrNull { it.extra.id.startsWith(key) }?.extra
-            val move = moves.filter { it.id in options && allowed(it, ExtraKind.HOME) && (saved == null || it.id == saved.moveId) }
+            val move = moves.filter { it.id in options && safe?.contains(it.id) != false && allowed(it, ExtraKind.HOME) && (saved == null || it.id == saved.moveId) }
                 .minByOrNull { m -> earlier.indexOfLast { it.extra.moveId == m.id } } ?: return@mapIndexedNotNull null
             val days = earlier.filter { it.extra.moveId == move.id && it.easy }.map { it.at.atZone(zone).toLocalDate() }.distinct()
             val step = minOf(Config.maxExtraStep, 1 + days.size / Config.homeEasyDays)
@@ -99,7 +140,7 @@ class Extras(
     }
 
     /** No clock mutation. Re-evaluate the two actual neighbours and the remaining time on every read and tap. */
-    fun rest(active: ActiveSession, current: List<Extra>, catalog: Map<String, Exercise>): Extra? {
+    fun rest(active: ActiveSession, current: List<Extra>, catalog: Map<String, Exercise>, completing: Boolean = false): Extra? {
         if (!open || ExtraKind.POSTURE in disabled || active.awaitingPainDecision || active.painEvents.isNotEmpty()) return null
         val timer = active.timer as? TimerState.Running ?: return null
         if (timer.kind != TimerKind.REST || timer.totalSeconds < Config.minPostureRest) return null
@@ -126,11 +167,13 @@ class Extras(
         val move = priority.ifEmpty { candidates }.minWithOrNull(compareBy<Move> { used[it.id] ?: 0 }
             .thenBy { m -> previous.indexOfLast { it.extra.state == ExtraState.DONE && it.extra.moveId == m.id } }) ?: return null
         val block = drill(key + move.id, move.id, ExtraKind.POSTURE)
-        val seconds = (block.seconds ?: Config.slowMoveSeconds) * (block.reps.takeIf { block.seconds != null } ?: 1) *
-            (if (block.perSide) 2 else 1)
-        // A reserved drill may already be underway. Its completion still needs the buffer.
-        val start = if (reserved == null) now else timer.startedAt
-        return block.takeIf { start.plusSeconds((seconds + Config.restBuffer).toLong()) <= timer.endsAt &&
-            now.plusSeconds(Config.restBuffer.toLong()) <= timer.endsAt }
+        if (completing) return block.takeIf { reserved == block && now < timer.endsAt }
+        return block.takeIf { now <= restOfferUntil(block, timer) }
     }
+}
+
+fun restOfferUntil(block: Extra, timer: TimerState.Running): Instant {
+    val seconds = (block.seconds ?: Config.slowMoveSeconds) * (block.reps.takeIf { block.seconds != null } ?: 1) *
+        (if (block.perSide) 2 else 1)
+    return timer.endsAt.minusSeconds((seconds + Config.restBuffer).toLong())
 }

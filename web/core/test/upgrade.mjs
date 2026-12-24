@@ -72,7 +72,16 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   for (const tx of before.outbox) {
     assert.equal(api.db.prepare('SELECT count(*) n FROM changes WHERE tx=?').get(tx.id).n, tx.changes.length)
   }
-  while (c.getState().active.position) await work(c)
+  const logged = c.getState().active.records.at(-1)
+  assert.equal((await c.dispatch({type:'editSet',setId:logged.id,reps:[9],rating:'OK',loadGrams:20000})).type,'Saved')
+  while (c.getState().active.position) {
+    const { currentSlot, position } = c.getState().active
+    if (!c.getState().catalog[currentSlot.exercise.id].exercise.careful) await work(c)
+    else {
+      assert.equal((await c.dispatch(entry(c))).cause,'EXERCISE_UNAVAILABLE')
+      assert.equal((await c.dispatch({type:'skipSlot',at:position})).type,'Saved')
+    }
+  }
   assert.equal((await c.dispatch({ type: 'finish' })).summary.status, 'COMPLETED')
   assert.equal(c.getState().history.length, 2)
   await c.dispatch({ type: 'setMuscleLevel', muscle: 'LATS', level: 1 })
@@ -116,6 +125,11 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   assert.equal((await c.dispatch(pending)).type, 'Started')
   const home = c.getState().home.moves[0]
   assert.equal((await c.dispatch({type:"finishExtra", id:home.id, easy:true})).type, "Ok")
+  while (c.getState().active.position?.isWarmup) {
+    assert.equal((await c.dispatch(entry(c))).cause, 'INVALID_LOAD')
+    assert.equal((await c.dispatch({...entry(c),loadGrams:-20000})).type,'Saved')
+    await c.dispatch({type:'skip'})
+  }
   const balance = c.getState().active.extras.find(e => e.kind === 'BALANCE')
   assert.equal((await c.dispatch({ type:'finishExtra', id:balance.id, easy:true })).type, 'Ok')
   while (c.getState().active.position) {

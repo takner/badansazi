@@ -12,6 +12,7 @@ fun deloadSets(sets: Int) = maxOf(EngineConfig.deloadMinSets, (sets * EngineConf
 private data class Performance(
     val session: SessionSummary, val expected: Int?, val work: List<SetRecord>, val painful: Boolean,
 ) {
+    val lastWorkAt = work.maxOfOrNull { it.loggedAt } ?: session.endedAt
     fun at(index: Int) = work.singleOrNull { it.position.setIndex == index }
     fun sameLoad(grams: Int) = work.isNotEmpty() && work.all { it.loadGrams == grams }
     fun inMode(mode: BodyweightMode): Performance? {
@@ -64,8 +65,8 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     if (assistance && (!gear.validMachineRange() || pattern != null || pendingLoad != null)) return null
     if (pendingLoad != null) return target(pendingLoad, min, ReasonCode.CLUSTER_IN_PROGRESS)
 
-    val executions = history.mapNotNull { it.performance(slot) }
-        .sortedWith(compareByDescending<Performance> { it.session.endedAt }.thenByDescending { it.session.id })
+    val recentFirst = compareByDescending<Performance> { it.lastWorkAt }.thenByDescending { it.session.id }
+    val executions = history.mapNotNull { it.performance(slot) }.sortedWith(recentFirst)
     val latestExecution = executions.firstOrNull { it.work.isNotEmpty() }
     // Assistance and zero are consecutive stops on the same stack. A mode change must
     // never reach past a harder or more recent set to find older progression evidence.
@@ -76,7 +77,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     val lastRegular = executions.firstOrNull { it.work.isNotEmpty() && it.session.deload == null }
     val restoreCycle = latestExecution?.session?.deload != null && (bodyweightMode == null ||
         lastRegular?.at(setIndex)?.loadGrams?.let(bodyweightMode::matches) == true)
-    val performances = if (mode == null || restoreCycle) executions else executions.mapNotNull { it.inMode(mode) }
+    val performances = if (mode == null || restoreCycle) executions else executions.mapNotNull { it.inMode(mode) }.sortedWith(recentFirst)
     fun calibration(): SetTarget {
         val seed = clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload)
         val previous = activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams
@@ -91,7 +92,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         val last = latestExecution?.work.orEmpty()
         val hard = (last + active).filter { it.rating == SetRating.HARD }.mapNotNull { it.loadGrams }.minOrNull()
         val actual = last.mapNotNull { it.loadGrams }.minOrNull()
-        val days = latestExecution?.let { Duration.between(it.session.endedAt, now).toDays() }
+        val days = latestExecution?.let { Duration.between(it.lastWorkAt, now).toDays() }
         val absence = EngineConfig.absenceDrops.firstOrNull { days != null && days >= it.first }
         val returning = pain?.status == PainStatus.RETURNING || latestExecution?.painful == true
         val drop = maxOf(if (returning) EngineConfig.painReturnDropPercent else 0,
@@ -115,7 +116,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             }
         }
         val today = now.atZone(zone).toLocalDate()
-        if (latestExecution == null || latestExecution.session.endedAt.atZone(zone).toLocalDate() >= today ||
+        if (latestExecution == null || latestExecution.lastWorkAt.atZone(zone).toLocalDate() >= today ||
             latestExecution.session.deload != null || actual != held || !latestExecution.sameLoad(held))
             return target(held, min, ReasonCode.HOLD_LOAD)
     }
@@ -154,7 +155,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             else actual?.let { last -> load?.let { roundDown(gear, minOf(it, last).toLong()) } }
         return reductionTarget(safeLoad, ReasonCode.DELOAD, ReasonArg.Cycle(deload))
     }
-    val days = Duration.between(latest.session.endedAt, now).toDays()
+    val days = Duration.between(latest.lastWorkAt, now).toDays()
     val tier = EngineConfig.absenceDrops.firstOrNull { days >= it.first }
     if (tier != null) {
         val from = if (allowIncrease || actual == null) grams else minOf(grams, actual)
@@ -191,7 +192,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     val recent = performances.take(EngineConfig.progressSuccesses)
     val canAdvance = lift.autoLoad && next != null && recent.size == EngineConfig.progressSuccesses &&
         recent.all { it.session.deload == null && it.success(grams, pattern ?: listOf(ceiling)) }
-    if (canAdvance && (!assistance || recent.map { it.session.endedAt.atZone(zone).toLocalDate() }.distinct().size == recent.size)) {
+    if (canAdvance && (!assistance || recent.map { it.lastWorkAt.atZone(zone).toLocalDate() }.distinct().size == recent.size)) {
         val active = activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams
         if (!assistance || active == null || active >= requireNotNull(next))
             return target(next, min, ReasonCode.PROGRESS_STEP)

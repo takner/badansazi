@@ -46,7 +46,8 @@ class MuscleDay(
     private val catalog: List<Exercise>, rules: HealthRules, inputs: PlanInputs,
     history: List<SessionSummary>, levels: Map<BodyMuscle, Int>, now: Instant, private val zone: ZoneId,
 ) {
-    private val filters = Filters(inputs.copy(web = true), rules.assess(inputs.screening))
+    private val off = inputs.disabledMuscles + BodyMuscle.entries.filter { (levels[it] ?: it.defaultLevel) == 0 }
+    private val filters = Filters(inputs.copy(web = true, disabledMuscles = off), rules.assess(inputs.screening))
     private val byId = catalog.associateBy { it.id }
     private val date = now.atZone(zone).toLocalDate()
     private val today = date.toEpochDay()
@@ -83,7 +84,7 @@ class MuscleDay(
             for (set in session.records) {
                 if (set.status != SetStatus.DONE || set.position.isWarmup) continue
                 val days = age(set.loggedAt).coerceAtLeast(0)
-                latest = maxOf(latest ?: session.endedAt, session.endedAt)
+                latest = maxOf(latest ?: set.loggedAt, set.loggedAt)
                 val visit = visits.getOrPut(days) { mutableSetOf() }
                 if (days < Config.volumeDays) total++
                 if (days >= Config.volumeDays - 2 && days < Config.volumeDays) expiringInTwoDays++
@@ -321,21 +322,26 @@ class MuscleDay(
         return picks.map { DayPick(it.key, it.value) }
     }
 
-    /** Invalid or stale picks reject the entire request. An explicit empty list stays empty. */
+    /** Forget disabled choices, including helpers selected under a different muscle. */
+    fun enabled(picks: List<DayPick>) = picks.filter { it.muscle !in off }.map { pick ->
+        pick.copy(exerciseIds = pick.exerciseIds.filter { byId[it]?.muscle !in off })
+    }.filter { it.exerciseIds.isNotEmpty() }
+
+    /** Other stale picks reject the entire request. An explicit empty list stays empty. */
     fun select(variant: SessionVariant, picks: List<DayPick>?, focus: DayFocus? = null): DaySelection? {
         if (filters.health.gate != TrainingGate.Open) return null
         val short = variant == SessionVariant.SHORT
         val count = if (short) Config.shortSlots else places
         val order = rotation()
-        val candidates = buildList {
-            if (focus != null && focus != DayFocus.CUSTOM && (focus != DayFocus.KNEE_AND_BACK || count > Config.shortSlots)) add(focus)
+        val requested = focus?.takeUnless { it == DayFocus.CUSTOM }
+        val candidates = if (requested != null) listOf(requested) else buildList {
             if (kneeDue && !short) add(DayFocus.KNEE_AND_BACK)
             if (trainedDays.size <= Config.sparseVisits) add(DayFocus.FULL_UPPER)
             addAll(order)
             add(DayFocus.FULL_UPPER)
         }.distinct()
-        var focusOfDay = DayFocus.CUSTOM
-        val chosen = picks ?: candidates.firstNotNullOfOrNull { type ->
+        var focusOfDay = if (picks == null && requested != null) requested else DayFocus.CUSTOM
+        val chosen = picks?.let(::enabled) ?: candidates.firstNotNullOfOrNull { type ->
             val proposed = suggested(type, if (type == DayFocus.KNEE_AND_BACK) maxOf(count, Config.smallerSlots) else count)
             if (type == DayFocus.KNEE_AND_BACK &&
                 proposed.filter { it.muscle in legs }.sumOf { it.exerciseIds.size } < Config.kneeExercises) return@firstNotNullOfOrNull null
@@ -374,7 +380,12 @@ class MuscleDay(
         // Group by the actual lift, including a helper picked under another heading.
         val byMuscle = lifts.groupBy { requireNotNull(it.second.muscle) }
         val sorted = byMuscle.keys.sortedWith(compareBy<BodyMuscle> {
-            if (knee && it in legs) legOrder.indexOf(it) - legOrder.size else it.phase()
+            when {
+                knee && it in legs -> legOrder.indexOf(it) - legOrder.size
+                picks != null && it.phase() in 1..2 && byMuscle.getValue(it).any { lift -> lift.second.compound } -> 1
+                picks != null && it.phase() in 1..2 -> 2
+                else -> it.phase()
+            }
         }.thenBy { if (it == UPPER_CHEST) 0 else 1 }
             .thenByDescending { byMuscle.getValue(it).any { lift -> lift.second.compound } })
             .flatMap { m -> byMuscle.getValue(m).sortedByDescending { it.second.compound } }
