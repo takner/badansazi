@@ -14,7 +14,7 @@ export type BodyArea = 'NECK' | 'SHOULDER' | 'ELBOW' | 'WRIST' | 'CHEST' | 'UPPE
 export type BioTag = 'AXIAL' | 'OVERHEAD' | 'DEEP_KNEE' | 'HIP_HINGE' | 'GRIP' | 'SHOULDER_EXTENSION' | 'HIGH_BRACING' | 'SPINAL_FLEXION' | 'FLOOR_CONTACT'
 export type HealthAnswer = 'YES' | 'NO' | 'UNKNOWN'
 export type PainFollowUpKind = 'ASK_IF_STILL_IN_PAIN' | 'DISCUSS_REPEATED_PAIN_WITH_CLINICIAN'
-export type WarmupActivity = 'TREADMILL_WALK' | 'STATIONARY_BIKE' | 'STANDING_MARCH'
+export type WarmupActivity = 'TREADMILL_WALK' | 'STATIONARY_BIKE' | 'ELLIPTICAL' | 'STANDING_MARCH'
 export type HealthTag = 'LOWER_BACK' | 'NECK' | 'SHOULDER' | 'KNEE' | 'WRIST_ELBOW' | 'HIGH_BP' | 'HERNIA' | 'PREGNANCY' | 'KIDNEY' | 'DIABETES' | 'GLUCOSE_LOWERING_MED' | 'EATING_DISORDER'
 export type RedFlag = 'EXERTIONAL_CHEST_PAIN' | 'EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS' | 'BREATHLESSNESS_WITH_LIGHT_ACTIVITY' | 'HEART_DISEASE_WITHOUT_CLEARANCE' | 'ADVISED_AGAINST_EXERCISE' | 'RECENT_SURGERY_WITHOUT_CLEARANCE'
 export type ReasonCode = 'PLANNED' | 'SHORT_SESSION' | 'SUBSTITUTED' | 'FIRST_LOG' | 'LAST_COMPARABLE_SET' | 'WARMUP' | 'LIGHT_WARMUP' | 'MISSING_EQUIPMENT' | 'MOVEMENT_LIMIT' | 'FLOOR_CONTACT' | 'PAIN_SUSPENSION' | 'BODYWEIGHT_DISABLED' | 'NO_ALLOWED_SUBSTITUTE' | 'PAIN_RETURN' | 'PAIN_RETURN_AT_MINIMUM' | 'PREVIOUS_SET_THIS_SESSION' | 'PROGRESS_STEP' | 'BUILD_REPS' | 'LARGE_STEP' | 'HOLD_LOAD' | 'ASSESSMENT_HOLD' | 'ABSENCE_RETURN' | 'BODYWEIGHT_MINIMUM' | 'REPEATED_MISS' | 'KEEP_CHOSEN' | 'LIGHTER_CHOSEN' | 'DELOAD' | 'RESUME_LOAD' | 'CLUSTER_IN_PROGRESS' | 'FROM_CLUSTER'
@@ -207,6 +207,8 @@ export interface RemovedSlot {
   reason: Reason
 }
 
+// assisted_pullup_machine uses BODYWEIGHT. Store help as negative grams (0 = unassisted).
+// Its grid is signed too. A step up means less assistance.
 export interface Equipment {
   id: string
   type: string
@@ -372,6 +374,7 @@ export interface CoreState {
   healthNotices: HealthNotice[]
   needsAssessment: HealthTag[]
   equipment: Equipment[]
+  newEquipment: Equipment[] // Missing types for a saved gym, initially enabled. Empty during first setup.
   muscles: MuscleStatus[]
   day: DayPlan | null
   active: ActiveSession | null
@@ -402,6 +405,7 @@ export type Command =
   | ({ type: 'setMovementLimits' } & MovementLimits)
   | { type: 'confirmClearance'; date: string }
   | { type: 'updateEquipment'; item: Equipment }
+  | { type: 'confirmNewEquipment'; items: Equipment[] } // Pass all newEquipment, including disabled items.
   | { type: 'loadStep'; equipmentId: string; fromGrams: number; up: boolean }
   | { type: 'setMuscleLevel'; muscle: BodyMuscle; level: MuscleLevel }
   | { type: 'resetMuscleLevels' }
