@@ -3,7 +3,7 @@ import type { Exercise, PlannedSlot, SessionPreview, SessionVariant, WarmupPlan 
 import { s, label, fmt, loadLabel, reason, exerciseName, equipmentName, repsText } from './labels'
 import { clock, fa, date } from './input'
 import { Choices, Dock, Header, Icon, Sheet, useApp, type Swaps } from './ui'
-import { Gate } from './Health'
+import { Gate, Notices } from './Health'
 import { w } from './web'
 
 const sessionName = (p: SessionPreview) => label('session_type_' + p.type)
@@ -65,7 +65,10 @@ export function Home() {
         </button>
       </div>
       {gate.type !== 'Open' ? (
-        <Gate />
+        <>
+          <Notices />
+          <Gate />
+        </>
       ) : (
         !sync.otherDeviceActive && (
           <>
@@ -207,7 +210,7 @@ export function Substitutes({
             <p>
               {equipmentName(state, e.equipmentType)} · {fmt(s.session_reps_range, e.repMin, e.repMax)}
             </p>
-            <small>{loadLabel(e.loadType, null, e)}</small>
+            <small>{loadLabel(state, e.loadType, null, e)}</small>
           </div>
           <button className="primary chip" onClick={() => choose(e)}>
             {s.sub_sheet_select}
@@ -338,6 +341,7 @@ export function Preview({ plan: p }: { plan: SessionPreview }) {
                   </small>
                   <small>
                     {loadLabel(
+                      state,
                       e.loadType,
                       null,
                       e,

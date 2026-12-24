@@ -322,7 +322,7 @@ export interface BackupInfo {
 }
 
 export interface SyncStatus {
-  status: 'NEVER_SYNCED' | 'SYNCING' | 'SYNCED' | 'OFFLINE' | 'LOGIN_EXPIRED' | 'SCHEMA_CONFLICT' | 'ERROR'
+  status: 'NEVER_SYNCED' | 'SYNCING' | 'SYNCED' | 'OFFLINE' | 'LOGIN_EXPIRED' | 'SCHEMA_CONFLICT' | 'TOO_LARGE' | 'ERROR'
   ready: boolean // false until the initial pull completes, including all pages
   pending: number
   otherDeviceActive: boolean
@@ -331,6 +331,7 @@ export interface CoreState {
   onboarding: OnboardingState
   screening: HealthScreening
   gate: TrainingGate
+  healthNotices: HealthNotice[]
   needsAssessment: HealthTag[]
   equipment: Equipment[]
   next: SessionPreview | null // home
@@ -379,12 +380,12 @@ export type Command =
   | { type: 'reportPain'; at: SetPosition; area: BodyArea; noteFa: string | null }
   | { type: 'swap'; at: SetPosition; exerciseId: string }
   | { type: 'adjust'; seconds: number }
-  | { type: 'skip' | 'finish' | 'takeOver' | 'sync' | 'refresh' | 'cancelImport' }
+  | { type: 'skip' | 'finish' | 'takeOver' | 'sync' | 'loginSync' | 'refresh' | 'cancelImport' }
   | { type: 'inspect'; file: ArrayBuffer; password: string }
   | { type: 'restore'; confirmed: boolean; exportDownloaded: boolean }
 
 export type Failure = LogFailure | BackupFailure | 'OTHER_DEVICE_ACTIVE' | 'INITIAL_SYNC_REQUIRED'
-  | 'CONFIRM_EXPORT_REQUIRED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED'
+  | 'CONFIRM_EXPORT_REQUIRED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
 export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure }
   | { type: 'Ok' }
   | { type: 'LoadStep'; grams: number | null }

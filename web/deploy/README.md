@@ -5,12 +5,34 @@ should be able to reach the container. It must append the peer address to
 X-Forwarded-For. Keep request headers, cookies and bodies out of proxy logs.
 Use a private, local filesystem for the named volume.
 
-From this directory copy `.env.example` to `.env` and fill in the four values.
-Use the DNS host alone, without a scheme or trailing slash. Use BuildKit so
-the Dockerfile-specific context exclusions apply. Supply prebuilt Kotlin/JS
-output in `web/core` before building the client. When `web/app/package.json`
-exists the frontend stage runs its locked install and build. Until then the
-image serves a Persian placeholder.
+## Build from a clean checkout
+
+Start in the repository root. Use JDK 21, the project's Android SDK, Node 26
+with npm, Python 3 and Docker. The Gradle task produces both required local
+artifacts. The image build uses only these two files from build directories.
+The Python stage generates the Persian text, theme, icons, font and licensed
+media from checked-in Android assets. The Node stage builds the production
+app and precaches the hashed WebAssembly URL in the service worker.
+
+```sh
+export JAVA_HOME="$HOME/.local/opt/jdk-21" ANDROID_HOME="$HOME/Android/Sdk"
+./gradlew :web:core:browserBundle
+test -s web/core/build/dist/core.mjs
+test -s web/core/build/dist/sql-wasm-browser.wasm
+docker build -f web/deploy/Dockerfile -t body-w4:test .
+node web/server/test/image.mjs
+```
+
+The root `.dockerignore` limits the build context on both Docker builders.
+The smoke test uses a disposable Compose project with no network. It checks
+the production shell and compiles the shipped WebAssembly module, tests
+hidden password entry, login and sync, restores a snapshot and removes its
+test volume. A missing frontend or core is a build failure.
+
+## Configure the service
+
+From `web/deploy` copy `.env.example` to `.env` and fill in the four values.
+Use the DNS host alone, without a scheme or trailing slash.
 
 ```sh
 docker compose config -q
@@ -38,15 +60,3 @@ Check that restore succeeded before restarting. An invalid file or failed
 transaction leaves the previous database intact. The current password and
 VAPID keys stay in place. A new volume needs password setup. Sign in again,
 rebuild local state from cursor zero and review pending outboxes before sync.
-
-## Isolated image check
-
-From the repository root with BuildKit and Compose, build the image and run
-the smoke test. It uses a disposable project with no network, verifies the
-health check, interactive login and sync, then stops the service, runs the
-restore command and removes the test volume.
-
-```sh
-docker build -f web/deploy/Dockerfile -t body-w2:test .
-node web/server/test/image.mjs
-```

@@ -1,5 +1,5 @@
 import { test } from 'node:test'
-import init from '../build/node_modules/sql.js/dist/sql-asm-memory-growth.js'
+import init from '../build/node_modules/sql.js/dist/sql-wasm.js'
 import suite from '../build/compileSync/js/test/testDevelopmentExecutable/kotlin/Badansazi-web-core-test.js'
 
 suite.cases(await init(), (name, run) => test(name, async () => {

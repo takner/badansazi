@@ -35,7 +35,7 @@ export type UI = {
   error: string
   swaps: Swaps
   setSwaps: (items: Swaps) => void
-  signOut: (erase: boolean, password: string) => Promise<void>
+  signOut: (action: 'erase' | 'local' | 'logout', password: string) => Promise<void>
 }
 export const Context = createContext<UI>(null!)
 export const useApp = () => useContext(Context)

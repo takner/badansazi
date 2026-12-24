@@ -8,6 +8,7 @@ export async function indexedDBPort(name = 'training') {
     open.onerror = () => reject(open.error)
     open.onsuccess = () => resolve(open.result)
   })
+  db.onversionchange = () => db.close()
   const stores = ['rows', 'outbox', 'meta']
   return {
     close: () => db.close(),

@@ -76,9 +76,10 @@ export function Settings() {
     notify,
     signOut,
   } = useApp()
-  const [action, ask] = useState<'erase' | 'logout' | null>(null)
+  const [action, ask] = useState<'erase' | 'local' | 'logout' | null>(null)
   const [busy, set] = useState(false)
   const erase = action === 'erase'
+  const title = erase ? w.erase : action === 'local' ? w.eraseLocal : w.logout
   async function toggle() {
     if (busy) return
     set(true)
@@ -145,13 +146,14 @@ export function Settings() {
           <button onClick={() => send({ type: 'sync' })}>{w.sync}</button>
           <small>{w.privacy}</small>
           <button onClick={() => ask('logout')}>{w.logout}</button>
+          <button onClick={() => ask('local')}>{w.eraseLocal}</button>
           <button className="danger" onClick={() => ask('erase')}>
             {w.erase}
           </button>
         </section>
         {action && (
-          <Sheet title={erase ? w.erase : w.logout} close={() => ask(null)}>
-            <p>{erase ? w.eraseWarn : w.logoutWarn}</p>
+          <Sheet title={title} close={() => ask(null)}>
+            <p>{erase ? w.eraseWarn : action === 'local' ? w.localWarn : w.logoutWarn}</p>
             {!!sync.pending && (
               <aside>
                 {w.unsent} ({fa(sync.pending)})
@@ -163,7 +165,7 @@ export function Settings() {
                 if (busy) return
                 set(true)
                 try {
-                  await signOut(erase, String(new FormData(e.currentTarget).get('password') ?? ''))
+                  await signOut(action, String(new FormData(e.currentTarget).get('password') ?? ''))
                 } catch (err) {
                   notify(httpMessage(err))
                 } finally {
@@ -178,7 +180,7 @@ export function Settings() {
                 </label>
               )}
               <button className="red" disabled={busy}>
-                {erase ? w.erase : w.logout}
+                {title}
               </button>
             </form>
           </Sheet>

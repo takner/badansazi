@@ -10,7 +10,7 @@ theme = main / 'kotlin/tech/levian/body/ui/theme'
 data = Path('../../core/data/src/main/assets')
 public = Path('public')
 generated = Path('src/generated')
-generated.mkdir(exist_ok=True)
+generated.mkdir(parents=True, exist_ok=True)
 public.mkdir(exist_ok=True)
 copytree(data / 'media', public / 'media', dirs_exist_ok=True)
 copy(data / 'catalog.json', public)

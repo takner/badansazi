@@ -1,1 +1,1 @@
-export { createCore, indexedDBPort } from './build/dist/core.mjs'
+export { createCore, indexedDBPort, loadEntry } from './build/dist/core.mjs'

@@ -19,7 +19,9 @@ contain an `error` code. Never cache `/api` requests in the service worker.
 - POST `/api/sync` as in WEB.md. Send schema 6, a stable string deviceId,
   a numeric cursor starting at zero, and UUID transaction IDs. Times are UTC ISO
   strings ending in Z or integer Unix milliseconds. Requests are limited to
-  1 MiB for sync and 8 KiB elsewhere. Keep each transaction together.
+  4 MiB for sync and 8 KiB elsewhere. Keep each transaction together.
+  Split large imports at row boundaries before committing the local outbox.
+  On 413 show the size error and keep the outbox.
 - A row is an object keyed by Room column name. Use Android backup values
   (safe integer, text or null), including 0/1 for flags. Use the string form of
   the primary key. For LogReceipt use `JSON.stringify([sessionId, token])`.
@@ -28,7 +30,9 @@ contain an `error` code. Never cache `/api` requests in the service worker.
   A page ends between transactions. Advance the cursor together with local
   changes. Remove only acknowledged IDs from the outbox. Keep it on 401,
   409 or a network failure. A 409 `schema` requires version reconciliation.
-  A 409 `reset_cursor` requires a fresh pull.
+  A 409 `reset_cursor` requires a fresh pull. After login always pull all
+  pages from zero, replace local rows and overlay unsent transactions before
+  sending. An erase or restore can reuse a previously valid cursor.
 - The last live ActiveCursor change identifies the training device via
   `deviceId`. Show the takeover prompt on another device. On confirmation
   write the cursor under the new device ID. On reconnect, pull first and

@@ -1,15 +1,37 @@
-import init from 'sql.js/dist/sql-asm-memory-growth.js'
+import init from 'sql.js/dist/sql-wasm-browser.js'
 import module from '../../build/compileSync/js/main/productionExecutable/kotlin/Badansazi-web-core.js'
 import { indexedDBPort } from './persistence.mjs'
 import { rowStore, diff, identity } from './rows.mjs'
 import { inspect } from './backup.mjs'
 
 export { indexedDBPort }
+export const { loadEntry } = module.tech.levian.body.data
 const { browserStore, stage } = module.tech.levian.body.data
 const ok = { type: 'Ok' }
 const failed = cause => ({ type: 'Failed', cause })
 const publicValue = value => JSON.parse(JSON.stringify(value), (key, v) =>
   key === 'type' && typeof v === 'string' && v.startsWith('tech.levian.body.model.') ? v.split('.').pop() : v)
+
+class TooLarge extends Error {}
+// Reserve the envelope, UUID, ISO time, maximum cursor and device ID.
+// Only imports can span transactions. Persist all chunks in the same IDB commit.
+const budget = 4 * 1024 * 1024 - 2048
+function transactions(changes, split, at, index) {
+  const encoder = new TextEncoder()
+  const entries = []
+  let size = 0
+  for (const change of changes) {
+    const bytes = encoder.encode(JSON.stringify(change)).length + 1
+    if (bytes > budget || (!split && size + bytes > budget)) throw new TooLarge()
+    if (!size || size + bytes > budget) {
+      entries.push({ id: crypto.randomUUID(), index: ++index, at, changes: [] })
+      size = 0
+    }
+    entries.at(-1).changes.push(change)
+    size += bytes
+  }
+  return entries
+}
 
 async function post(body) {
   const response = await fetch('/api/sync', {
@@ -20,12 +42,15 @@ async function post(body) {
 }
 
 export async function createCore({
-  port = indexedDBPort(), transport = post, autoSync = true,
+  port = indexedDBPort(), transport = post, autoSync = true, afterLogin = false,
   zone = Intl.DateTimeFormat().resolvedOptions().timeZone, now = () => new Date().toISOString(),
   deviceNumber, deviceId,
 } = {}) {
   port = await port
-  const sql = await init()
+  const wasm = new URL('./sql-wasm-browser.wasm', import.meta.url)
+  const sql = await init(wasm.protocol === 'file:'
+    ? { wasmBinary: (await import('node:fs')).readFileSync(wasm) }
+    : { locateFile: () => wasm.href })
   const raw = new sql.Database()
   const loaded = await port.load()
   let meta = loaded.meta ?? {
@@ -39,7 +64,8 @@ export async function createCore({
   raw.run('BEGIN')
   rows.apply(loaded.rows)
   raw.run('COMMIT')
-  let committed = rows.read()
+  const committed = new Map(loaded.rows.map(change => [identity(change), change]))
+  rows.track()
   let outbox = loaded.outbox
   core.resetId(rows.lastId(committed, meta.lastId))
   let state, preview, syncing, closed = false
@@ -69,7 +95,7 @@ export async function createCore({
       try { fn(state) } catch { /* A view exception cannot turn a committed write into a failed one. */ }
     }
   }
-  publish(publicValue(await core.state()))
+  publish(publicValue(await core.state(false)))
 
   function serialize(action) {
     const next = queue.then(() => closed ? failed('UNAVAILABLE') : action())
@@ -79,42 +105,49 @@ export async function createCore({
 
   // SQLite is private to this queue. Pre-render inside the transaction, publish
   // only on IDB completion, and discard all changes on exception or abort.
-  async function atomic(action, sync) {
+  async function atomic(action, sync, activeOnly = false) {
     const last = core.lastId()
     raw.run('BEGIN')
     let saving = false
     try {
       const result = publicValue(await action())
-      const snapshot = publicValue(await core.state())
-      const after = rows.read()
-      const changes = diff(committed, after)
+      const changes = rows.delta(committed)
+      const snapshot = sync && !changes.length ? state
+        : { ...state, ...publicValue(await core.state(activeOnly)) }
       if (result.type === 'TakeOver') {
-        const cursor = [...after.values()].find(c => c.table === 'ActiveCursor')
+        const cursor = [...committed.values()].find(c => c.table === 'ActiveCursor')
         if (!cursor) throw new Error('No cursor')
         changes.push(cursor)
         result.type = 'Ok'
       }
       const cursor = changes.find(c => c.table === 'ActiveCursor')
-      const next = { ...meta, revision: meta.revision + 1, lastId: rows.lastId(after, core.lastId()),
+      const next = { ...meta, revision: meta.revision + 1, lastId: rows.lastId(changes.filter(c => c.row), core.lastId()),
         owner: cursor ? (cursor.row ? meta.deviceId : null) : meta.owner, ...sync?.meta }
-      const append = sync?.append ?? (!sync && changes.length
-        ? { index: next.revision, id: crypto.randomUUID(), at: now(), changes } : null)
-      if (sync || append) {
+      const entries = !sync && changes.length
+        ? transactions(changes, result.type === 'Restored', now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))
+        : []
+      if (sync || entries.length) {
         saving = true
-        await port.commit({ changes, meta: next, append, remove: sync?.remove, replace: sync?.replace })
+        await port.commit({ changes, meta: next, append: sync?.append ?? entries[0] ?? null,
+          remove: sync?.remove, replace: sync?.replace ?? entries.slice(1) })
         meta = next
-        outbox = sync ? sync.pending : [...outbox, append]
+        outbox = sync ? sync.pending : [...outbox, ...entries]
       }
       raw.run('COMMIT')
-      committed = after
+      for (const change of changes) {
+        if (change.row) committed.set(identity(change), change)
+        else committed.delete(identity(change))
+      }
       core.resetId(next.lastId)
       if (result.type === 'Restored') preview = null
       publish(snapshot)
-      if (append && autoSync) void synchronize()
+      if (entries.length && autoSync) void synchronize()
       return result
-    } catch {
+    } catch (error) {
       raw.run('ROLLBACK')
+      core.invalidate()
       core.resetId(last)
+      if (error instanceof TooLarge) return failed('TOO_LARGE')
       return failed(saving ? 'SAVE_FAILED' : 'INVALID_INPUT')
     }
   }
@@ -122,7 +155,7 @@ export async function createCore({
   async function local(c) {
     if (c.type === 'cancelImport') { preview = null; publish(); return ok }
     if (c.type === 'refresh') {
-      publish(publicValue(await core.state()))
+      publish(publicValue(await core.state(false)))
       return ok
     }
     if (!meta.ready) return failed('INITIAL_SYNC_REQUIRED')
@@ -145,17 +178,22 @@ export async function createCore({
       })
     }
     if (c.type === 'takeOver') return remote() ? atomic(() => ({ type: 'TakeOver' })) : ok
-    return atomic(() => core.dispatch(c))
+    const activeOnly = !!state.active && ['logWarmup', 'logSet', 'finishCluster', 'logClusterPart',
+      'skip', 'adjust', 'editSet', 'undo', 'deleteSet', 'skipSlot', 'swap', 'answerDrop'].includes(c.type)
+    return atomic(() => core.dispatch(c), null, activeOnly)
   }
 
   // Never hold the local action queue during fetch. Rebase the response on
   // the *current* pending queue, including edits made while it was in flight.
-  async function reconcile(changes, applied, cursor) {
+  async function reconcile(changes, applied, cursor, reset) {
     const pending = [], remove = [], replace = []
     const latest = new Map()
-    let owner = meta.owner
+    if (reset) {
+      for (const [id, { table, key }] of committed) latest.set(id, { table, key, row: null })
+    }
+    let owner = reset ? null : meta.owner
     let foreignCursor = false
-    let serverSession = meta.serverSession ?? null
+    let serverSession = reset ? null : meta.serverSession ?? null
     const affected = new Set()
     for (const { table, key, row, deviceId } of changes) {
       latest.set(identity({ table, key }), { table, key, row })
@@ -170,7 +208,8 @@ export async function createCore({
     // Concurrent offline starts have different workout IDs. Close our local
     // workout with the shared session controller before installing the winner.
     const localId = state.active?.id
-    const displaced = foreignCursor && serverSession && localId && !affected.has(String(localId))
+    const displaced = foreignCursor && serverSession && localId && !affected.has(String(localId)) &&
+      outbox.some(entry => entry.changes.some(c => c.table === 'Workout' && c.key === String(localId)))
     for (let entry of outbox) {
       if (applied.has(entry.id)) { remove.push(entry.index); continue }
       if (foreignCursor) {
@@ -193,16 +232,42 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { meta: { cursor, ready: true, owner, serverSession }, pending, remove, replace }
+    const batch = { meta: { cursor, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     return atomic(async () => {
+      // A restored snapshot may predate a synced workout with unsent sets.
+      // Replay just the required parent, never its already-synced set history.
+      // Give it a separate ID so retries of the original entries stay idempotent.
+      if (reset && pending.length) {
+        const parents = new Map()
+        for (const { changes } of pending) for (const { row } of changes) {
+          const ref = row?.sessionId ?? row?.afterSessionId
+          if (ref == null) continue
+          const id = identity({ table: 'Workout', key: String(ref) })
+          const parent = committed.get(id)
+          if (parent && !latest.get(id)?.row) parents.set(id, parent)
+        }
+        for (const [id, parent] of parents) {
+          let change = parent
+          if (parent.row.id === localId && serverSession && serverSession !== localId) {
+            await core.dispatch({ type: 'finish' })
+            change = rows.read().get(id)
+          }
+          latest.set(id, change)
+          const [entry] = transactions([change], false, now(), pending[0].index - 2)
+          pending.unshift(entry)
+          replace.push(entry)
+        }
+      }
       if (displaced) {
         await core.dispatch({ type: 'finish' })
         const closedWorkout = rows.read().get(identity({ table: 'Workout', key: String(localId) }))
         latest.set(identity(closedWorkout), closedWorkout)
-        batch.append = { id: crypto.randomUUID(), at: now(), index: meta.revision + 1, changes: [closedWorkout] }
+        batch.append = transactions([closedWorkout], false, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))[0]
         pending.push(batch.append)
       }
-      rows.apply(latest.values())
+      const updates = [...latest].filter(([id, change]) =>
+        JSON.stringify(committed.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
+      if (updates.length) rows.apply(updates)
       return ok
     }, batch)
   }
@@ -214,12 +279,14 @@ export async function createCore({
     try {
       do {
         const sending = pull ? [] : outbox.slice(0, 1).map(({ id, at, changes }) => ({ id, at, changes }))
-        let cursor = meta.cursor, more
+        const reset = !!meta.reset
+        let cursor = reset ? 0 : meta.cursor, more
         const changes = [], applied = new Set()
         do {
           const response = await transport({ deviceId: meta.deviceId, schema: 6, cursor, transactions: more ? [] : sending })
           if (response.status !== 200) {
-            status = response.status === 401 ? 'LOGIN_EXPIRED' : response.status === 409 ? 'SCHEMA_CONFLICT' : 'ERROR'
+            if (response.status === 401 && !meta.reset) await markReset()
+            status = ({ 401: 'LOGIN_EXPIRED', 409: 'SCHEMA_CONFLICT', 413: 'TOO_LARGE' })[response.status] ?? 'ERROR'
             return failed('SYNC_FAILED')
           }
           const page = response.data
@@ -236,26 +303,46 @@ export async function createCore({
           more = page.more
         } while (more)
         if (sending.length && !applied.size) { status = 'ERROR'; return failed('SYNC_FAILED') }
-        const result = await serialize(() => reconcile(changes, applied, cursor))
-        if (result.type !== 'Ok') { status = 'ERROR'; return result }
+        const result = await serialize(() => reconcile(changes, applied, cursor, reset))
+        if (result.type !== 'Ok') {
+          status = result.cause === 'TOO_LARGE' ? 'TOO_LARGE' : 'ERROR'
+          return result
+        }
         pull = false
       } while (outbox.length && !closed)
       status = 'SYNCED'
       return ok
-    } catch {
-      status = 'OFFLINE'
+    } catch (error) {
+      status = error instanceof TooLarge ? 'TOO_LARGE' : 'OFFLINE'
       return failed('SYNC_FAILED')
     } finally { publish() }
+  }
+  function markReset() {
+    return serialize(async () => {
+      meta.reset = true
+      const next = { ...meta, revision: meta.revision + 1 }
+      await port.commit({ changes: [], meta: next, append: null })
+      meta = next
+    })
+  }
+  async function loginSync() {
+    await syncing
+    if (!meta.reset) await markReset()
+    return synchronize()
   }
   function synchronize() {
     if (!syncing) syncing = Promise.resolve().then(exchange).finally(() => { syncing = null })
     return syncing
   }
+  if (afterLogin) await markReset()
   if (autoSync) void synchronize()
   return {
     getState: () => state,
     subscribe(fn) { listeners.add(fn); fn(state); return () => listeners.delete(fn) },
-    dispatch(c) { return c.type === 'sync' ? synchronize() : serialize(() => local(c)) },
+    dispatch(c) {
+      if (c.type === 'loginSync') return loginSync()
+      return c.type === 'sync' ? synchronize() : serialize(() => local(c))
+    },
     close() { closed = true; clearTimeout(timer); listeners.clear(); return queue.then(() => { raw.close(); port.close?.() }) },
   }
 }

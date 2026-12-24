@@ -1,3 +1,4 @@
+import type { SyncRequest, SyncResponse } from '../../core/index.mjs'
 export class HttpError extends Error {
   status: number
   constructor(status: number) {
@@ -20,26 +21,20 @@ async function request(path: string, method = 'GET', data?: unknown) {
   if (!response.ok) throw new HttpError(response.status)
   return response
 }
-type Change = { table: string; key: unknown; row: unknown | null }
-type Pull = {
-  deviceId: string
-  schema: number
-  cursor: number
-  transactions: { id: string; at: string; changes: Change[] }[]
-}
-type Page = {
-  applied: string[]
-  cursor: number
-  more: boolean
-  changes: (Change & { seq: number; deviceId: string })[]
-}
 export const api = {
   me: async (): Promise<{ vapidPublicKey?: string; authenticated?: boolean }> => (await request('me')).json(),
   login: (password: string) => request('login', 'POST', { password }),
   logout: () => request('logout', 'POST'),
   erase: (password: string) => request('erase', 'POST', { password }),
-  // W1 owns the cursor, transaction boundaries, initial pull and retries.
-  sync: async (page: Pull): Promise<Page> => (await request('sync', 'POST', page)).json(),
+  async sync(page: SyncRequest): Promise<{ status: number; data: SyncResponse | null }> {
+    try {
+      const response = await request('sync', 'POST', page)
+      return { status: response.status, data: await response.json() }
+    } catch (error) {
+      if (error instanceof HttpError) return { status: error.status, data: null }
+      throw error
+    }
+  },
   timer: (endsAt: string | null) =>
     endsAt ? request('timer', 'PUT', { endsAt }) : request('timer', 'DELETE'),
   subscribe: (sub: PushSubscription) => request('push/subscription', 'POST', sub.toJSON()),

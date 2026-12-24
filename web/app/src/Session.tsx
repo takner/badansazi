@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import type {
   ActiveSession,
   BodyArea,
@@ -10,7 +10,7 @@ import type {
   SetRecord,
   SetTarget,
 } from './core/contract'
-import { s, label, fmt, loadLabel, recordText, reason, exerciseName, repsText } from './labels'
+import { s, label, fmt, loadLabel, shown, entry, recordText, reason, exerciseName, repsText } from './labels'
 import { clock, fa, grams, count, kg } from './input'
 import { Choices, Dock, Icon, Numeric, Sheet, useApp } from './ui'
 import { Cues, Media } from './History'
@@ -70,37 +70,57 @@ function Pain({
   )
 }
 function useLoadStep(
+  exercise: Exercise,
   equipmentId: string,
   load: string,
   setLoad: React.Dispatch<React.SetStateAction<string>>,
+  locked = false,
 ) {
   const { state, send, notify } = useApp()
   const gear = state.equipment.find((item) => item.id === equipmentId)
-  const loadGrams = grams(load)
+  const input = grams(load)
+  const conversion = input == null ? null : entry(state, exercise, input, true, gear)
+  const [confirmed, confirm] = useState<string | null>(null)
+  useEffect(() => confirm(null), [load])
+  const high = !locked && conversion?.high && confirmed !== load
+  const suggestion = high ? (
+    <button className="danger" onClick={() => confirm(load)}>
+      {fmt(s.keypad_high_weight_confirm_btn, load)}
+    </button>
+  ) : conversion?.nearest != null ? (
+    <button onClick={event => {
+      // The numeric keyboard can scroll the heading offscreen. Return to
+      // the exercise and both fields when the suggestion collapses.
+      event.currentTarget.closest('main.entry')?.scrollTo(0, 0)
+      setLoad(kg(conversion.nearest))
+    }}>
+      {fmt(s.keypad_nearest_suggestion, kg(conversion.nearest))}
+    </button>
+  ) : null
   async function step(up: boolean) {
-    const fromGrams = loadGrams ?? gear?.minGrams
+    const fromGrams = conversion?.stored ?? gear?.minGrams
     if (fromGrams == null) return
     if (!load && gear) {
-      setLoad(kg(gear.minGrams))
+      setLoad(shown(state, exercise, gear.minGrams))
       return
     }
     const r = await send({ type: 'loadStep', equipmentId, fromGrams, up })
     if (r?.type === 'LoadStep') {
       if (r.grams == null) notify(w.unavailable)
-      else setLoad((current) => (current === load ? kg(r.grams) : current))
+      else setLoad((current) => (current === load ? shown(state, exercise, r.grams) : current))
     }
   }
-  return step
+  return { step, suggestion, loadGrams: high ? null : conversion?.stored ?? null }
 }
 function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
   const { state, send } = useApp()
-  const [load, setLoad] = useState(kg(r.loadGrams)),
+  const e = state.catalog[r.exerciseId].exercise
+  const [load, setLoad] = useState(shown(state, e, r.loadGrams)),
     [values, setValues] = useState(r.reps.map(fa)),
     [rating, setRating] = useState(r.rating)
-  const step = useLoadStep(r.equipmentId, load, setLoad)
+  const { step, suggestion, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
   const [deleting, set] = useState(false)
-  const loadGrams = grams(load),
-    reps = values.map(count)
+  const reps = values.map(count)
   async function save() {
     if (rating && loadGrams != null && reps.every((v) => v != null)) {
       if (await send({ type: 'editSet', setId: r.id, loadGrams, reps, rating })) close()
@@ -110,7 +130,7 @@ function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
       <div className="row">
         <b className="grow">{s.session_weight_header}</b>
-        <b className="accent">{loadLabel(r.loadType, loadGrams, state.catalog[r.exerciseId]?.exercise)}</b>
+        <b className="accent">{loadLabel(state, r.loadType, loadGrams, e)}</b>
       </div>
       <div className="row">
         <button aria-label={s.cd_increase_weight} onClick={() => step(true)}>
@@ -121,6 +141,7 @@ function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
           −
         </button>
       </div>
+      {suggestion}
       {r.loadType === 'BODYWEIGHT' && (
         <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
       )}
@@ -288,24 +309,24 @@ function Entry({
   const e = slot.exercise,
     gear = state.equipment.find((item) => item.id === slot.equipmentId),
     pattern = slot.clusterPattern
-  const [load, setLoad] = useState(kg(target.loadGrams)),
+  const [load, setLoad] = useState(shown(state, e, target.loadGrams)),
     [raw, setRaw] = useState(fa(target.reps))
   const [dismissed, dismiss] = useState(false)
-  const loadGrams = grams(load),
-    reps = count(raw),
+  const reps = count(raw),
     locked = a.pendingClusterReps.length > 0
-  const prior = state.history
-    .filter((x) => x.id !== a.id)
-    .map((x) =>
-      x.records.filter(
+  const prior = useMemo(() => {
+    for (const past of state.history) {
+      if (past.id === a.id) continue
+      const records = past.records.filter(
         (r) =>
           r.exerciseId === e.id &&
           r.equipmentId === slot.equipmentId &&
           !r.position.isWarmup &&
           r.status === 'DONE',
-      ),
-    )
-    .find((list) => list.length)
+      )
+      if (records.length) return records
+    }
+  }, [state.history, a.id, e.id, slot.equipmentId])
   const last =
     target.reason.code === 'PREVIOUS_SET_THIS_SESSION'
       ? a.records.findLast(
@@ -315,8 +336,8 @@ function Entry({
   const part = at.clusterPart,
     warm = a.preview.warmup,
     question = target.dropQuestion
-  const meaning = loadLabel(e.loadType, loadGrams, e, gear?.barWeightGrams)
-  const step = useLoadStep(slot.equipmentId, load, setLoad)
+  const { step, suggestion, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
+  const meaning = loadLabel(state, e.loadType, loadGrams, e, gear?.barWeightGrams)
   return (
     <>
       <main className="entry">
@@ -380,7 +401,7 @@ function Entry({
                     ? fmt(s.drop_option_detail_no_load, option.sets, option.reps)
                     : fmt(
                         s.drop_option_detail,
-                        kg(option.loadGrams) + ' ' + s.unit_kg_short + ' ' + meaning,
+                        shown(state, e, option.loadGrams) + ' ' + s.unit_kg_short + ' ' + meaning,
                         option.sets,
                         option.reps,
                       )}
@@ -413,7 +434,7 @@ function Entry({
               onClick={() => (weight ? step(up) : setRaw(fa(Math.max(0, (reps ?? 0) + (up ? 1 : -1)))))}
             >
               {up ? '+' : '−'}
-              <small>{weight ? kg(gear?.stepGrams ?? null) : fa(1)}</small>
+              <small>{weight ? shown(state, e, gear?.stepGrams ?? null) : fa(1)}</small>
             </button>
           )
           return (
@@ -453,6 +474,7 @@ function Entry({
                 </label>
                 {controls(false)}
               </div>
+              {weight && !locked && suggestion}
               {weight && e.loadType === 'BODYWEIGHT' && !locked && (
                 <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
               )}
@@ -564,7 +586,7 @@ export function Session({ a }: { a: ActiveSession }) {
         </main>
       ) : (
         <Entry
-          key={JSON.stringify([at, target.loadGrams, target.reps])}
+          key={JSON.stringify([at, target.loadGrams, target.reps, state.onboarding.gym?.dumbbellMode])}
           a={a}
           slot={slot}
           at={at}

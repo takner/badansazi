@@ -7,13 +7,23 @@ COPY web/server/tsconfig.json web/server/schema.mjs ./
 COPY web/server/src/ src/
 RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
+FROM python:3.13-slim-bookworm AS resources
+WORKDIR /work/web/app
+COPY app/ /work/app/
+COPY core/data/src/main/assets/ /work/core/data/src/main/assets/
+COPY web/app/scripts/assets.py scripts/
+COPY web/app/icons/ icons/
+RUN python3 scripts/assets.py
+
 FROM node:26.15.1-bookworm-slim AS frontend
-WORKDIR /work
-# The context includes the prebuilt Kotlin/JS output alongside the optional app.
-COPY web/ web/
-RUN if [ -f web/app/package.json ]; then \
-      cd web/app && npm ci --ignore-scripts --no-audit --no-fund && npm run build && test -s dist/index.html; \
-    else mkdir -p web/app/dist && cp web/server/placeholder/index.html web/app/dist/; fi
+WORKDIR /work/web/app
+COPY web/app/package*.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY web/app/ ./
+COPY web/core/ ../core/
+COPY --from=resources /work/web/app/public/ public/
+COPY --from=resources /work/web/app/src/generated/ src/generated/
+RUN npm run bundle
 
 FROM node:26.15.1-bookworm-slim
 ENV NODE_ENV=production DATA_DIR=/data

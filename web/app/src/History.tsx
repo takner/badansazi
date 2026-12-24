@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { Exercise, SessionSummary } from './core/contract'
-import { s, fmt, label, exerciseName, recordText, equipmentName, repsText, loadLabel } from './labels'
-import { kg, date, fa } from './input'
+import { s, fmt, label, exerciseName, recordText, equipmentName, repsText, loadLabel, shown } from './labels'
+import { date, fa } from './input'
 import { Dock, Header, Icon, useApp } from './ui'
 import { w } from './web'
 
@@ -236,6 +236,10 @@ export function Summary({ item: x, history }: { item: SessionSummary; history: b
           <small>
             {label('session_type_' + x.type)} · {label('session_variant_' + x.variant)}
           </small>
+          <small>
+            {date(x.startedAt)} · {fmt(s.history_card_duration,
+              Math.round((Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 60000))}
+          </small>
         </div>
         <b className="inset">{label('summary_status_' + x.status)}</b>
       </header>
@@ -275,12 +279,12 @@ export function Summary({ item: x, history }: { item: SessionSummary; history: b
               {fmt(
                 s.summary_partial_cluster_body,
                 exerciseName(state, partial.exerciseId),
-                kg(partial.loadGrams),
+                shown(state, state.catalog[partial.exerciseId]?.exercise, partial.loadGrams),
                 repsText(partial.reps),
               )}
             </p>
             {state.catalog[partial.exerciseId] &&
-              loadLabel(state.catalog[partial.exerciseId].exercise.loadType, partial.loadGrams)}
+              loadLabel(state, state.catalog[partial.exerciseId].exercise.loadType, partial.loadGrams, state.catalog[partial.exerciseId].exercise)}
           </aside>
         )}
         <section>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type {
   DayOfWeek,
   Equipment,
+  DumbbellEntryMode,
   Experience,
   GoalType,
   Muscle,
@@ -186,6 +187,7 @@ function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => 
 }
 function Gym({ save }: { save: Save }) {
   const { state } = useApp()
+  const [mode, setMode] = useState<DumbbellEntryMode>(state.onboarding.gym?.dumbbellMode ?? 'PER_HAND')
   const [items, set] = useState(
     state.equipment.length ? state.equipment : (state.onboarding.gym?.items ?? []),
   )
@@ -193,8 +195,8 @@ function Gym({ save }: { save: Save }) {
     <>
       <section>
         <h3>{s.equip_dumbbell_mode_title}</h3>
-        <b>{s.load_per_hand}</b>
-        <small>{w.perHand}</small>
+        <Choices cols={2} items={{ PER_HAND: s.load_per_hand, BOTH_HANDS: s.load_both_hands }} value={mode} pick={setMode} />
+        <small>{s.equip_dumbbell_mode_note}</small>
       </section>
       {items.map((item) => (
         <Gear
@@ -207,7 +209,7 @@ function Gym({ save }: { save: Save }) {
         <button
           className="primary"
           onClick={() =>
-            save({ type: 'Gym', items, dumbbellMode: state.onboarding.gym?.dumbbellMode ?? 'PER_HAND' })
+            save({ type: 'Gym', items, dumbbellMode: mode })
           }
         >
           {s.equip_save_changes}
@@ -311,7 +313,10 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
       )}
       <main key={step}>
         {blocked ? (
-          <Gate />
+          <>
+            <Notices />
+            <Gate />
+          </>
         ) : (
           <>
             {!edit && <h1>{title}</h1>}

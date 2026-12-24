@@ -15,10 +15,11 @@ import { sync } from './sync.js'
 const headers = {
   'Content-Security-Policy': [
     "default-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
-    "script-src 'self'", "style-src 'self'", "img-src 'self'", "font-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self'", "font-src 'self'",
     "media-src 'self'", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'",
     'frame-src https://www.youtube-nocookie.com'
   ].join('; '),
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Strict-Transport-Security': 'max-age=31536000',
   'X-Content-Type-Options': 'nosniff',
@@ -88,7 +89,7 @@ export function createApp({ dir, origin, root, now = Date.now, send }: Options) 
     }
     const user = session(db, req, now())
     check(user, 401, 'unauthorized')
-    const input = write ? await body(req, action === 'POST /api/sync' ? 2 ** 20 : 8192) : {}
+    const input = write ? await body(req, action === 'POST /api/sync' ? 4 * 2 ** 20 : 8192) : {}
     if (action === 'POST /api/erase') {
       res.setHeader('Set-Cookie', await authenticate(db, req, input.password, now, () => erase(db, dir)))
       db.exec('PRAGMA wal_checkpoint(TRUNCATE)')

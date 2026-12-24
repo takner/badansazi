@@ -34,8 +34,8 @@ export function Notices() {
   const { state } = useApp()
   return (
     <>
-      {!state.screening.rulesReviewed && <aside>{s.notice_unreviewed_rules}</aside>}
-      {state.next?.healthNotices.includes('DISCUSS_FASTING_WITH_CLINICIAN') && (
+      {state.healthNotices.includes('UNREVIEWED_RULES') && <aside>{s.notice_unreviewed_rules}</aside>}
+      {state.healthNotices.includes('DISCUSS_FASTING_WITH_CLINICIAN') && (
         <aside>{s.notice_discuss_fasting}</aside>
       )}
     </>

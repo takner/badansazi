@@ -4,7 +4,7 @@ plugins {
 }
 
 val generateBridge = tasks.register<Exec>("generateBridge") {
-    inputs.files("generate.py", rootProject.fileTree("core/data/src/main") { exclude("assets/media/*.webp") },
+    inputs.files("generate.py", rootProject.file("app/src/main/kotlin/tech/levian/body/ui/format/LoadEntry.kt"), rootProject.fileTree("core/data/src/main") { exclude("assets/media/*.webp") },
         rootProject.fileTree("core/data/schemas"), rootProject.fileTree("core/data/src/test/kotlin"),
         rootProject.fileTree("core/engine/src/test/kotlin"))
     outputs.dir(layout.buildDirectory.dir("bridge"))
@@ -64,7 +64,7 @@ val installWeb = tasks.register<Exec>("installWeb") {
 val browserBundle = tasks.register<Exec>("browserBundle") {
     dependsOn(installWeb, "compileProductionExecutableKotlinJs")
     inputs.files("bundle.mjs", "package-lock.json", fileTree("src/browser"), work.resolve("compileSync/js/main/productionExecutable/kotlin"))
-    outputs.file(work.resolve("dist/core.mjs"))
+    outputs.files(work.resolve("dist/core.mjs"), work.resolve("dist/sql-wasm-browser.wasm"))
     commandLine("node", "bundle.mjs")
 }
 val webTest = tasks.register<Exec>("webTest") {

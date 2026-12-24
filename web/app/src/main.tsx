@@ -80,12 +80,12 @@ function Shell({
     return () => mq.removeEventListener('change', apply)
   }, [prefs.theme])
   const background = useCallback(
-    (type: 'refresh' | 'sync') => {
+    (type: 'refresh' | 'sync' | 'loginSync') => {
       void core
         .dispatch({ type })
         .then((result) => {
           const message = failure(result)
-          if (message) notify(message)
+          if (message && !(result.type === 'Failed' && result.cause === 'SYNC_FAILED')) notify(message)
         })
         .catch(() => notify(type === 'sync' ? w.syncLabels.ERROR : w.storage))
     },
@@ -100,7 +100,6 @@ function Shell({
         if (navigator.onLine) syncNow()
       }
     }
-    visible()
     document.addEventListener('visibilitychange', visible)
     window.addEventListener('online', syncNow)
     return () => {
@@ -113,6 +112,11 @@ function Shell({
     const id = setTimeout(() => announce(''), 1500)
     return () => clearTimeout(id)
   }, [status])
+  useEffect(() => {
+    if (!['ERROR', 'OFFLINE'].includes(sync.status) || !navigator.onLine) return
+    const retry = setTimeout(syncNow, 10000)
+    return () => clearTimeout(retry)
+  }, [sync.status, syncNow])
   const training = !!active && !sync.otherDeviceActive && gate.type === 'Open'
   useWake(training)
   const left = useTimer(
@@ -157,7 +161,8 @@ function Shell({
       setBusy(false)
     }
   }
-  async function signOut(erase: boolean, password: string) {
+  async function signOut(action: 'erase' | 'logout' | 'local', password: string) {
+    const erase = action !== 'logout'
     if (prefs.notifications === 'ON' && !erase) {
       if (!sync.otherDeviceActive) await schedule(null, notify)
       await notifications(false)
@@ -165,9 +170,10 @@ function Shell({
       setPrefs(disabled)
       localStorage.setItem('prefs', JSON.stringify(disabled))
     }
-    if (erase) await api.erase(password)
-    else await api.logout()
-    localStorage.removeItem('owner')
+    if (action === 'erase') await api.erase(password)
+    else if (action === 'logout') await api.logout()
+    else if (navigator.onLine) await api.logout().catch(() => {})
+    localStorage.setItem('owner', 'signed-out')
     if (erase) {
       localStorage.removeItem('prefs')
       await eraseLocal()
@@ -180,8 +186,8 @@ function Shell({
         <Login
           done={() => {
             setExpired(false)
-            syncNow()
-            back()
+            background('loginSync')
+            home()
           }}
           cancel={back}
         />
@@ -273,7 +279,7 @@ function Shell({
             <button onClick={() => send({ type: 'takeOver' })}>{w.transfer}</button>
           </aside>
         )}
-        {sync.ready && ['OFFLINE', 'ERROR', 'SCHEMA_CONFLICT'].includes(sync.status) && (
+        {sync.ready && ['OFFLINE', 'ERROR', 'SCHEMA_CONFLICT', 'TOO_LARGE'].includes(sync.status) && (
           <aside>{w.syncLabels[sync.status]}</aside>
         )}
         {waiting &&
@@ -304,10 +310,10 @@ function App() {
     [error, fail] = useState(''),
     [expired, expire] = useState(false)
   const [login, ask] = useState(false)
-  const prepare = useCallback(async () => {
+  const prepare = useCallback(async (afterLogin = false) => {
     try {
       localStorage.setItem('owner', '1')
-      set(await openCore())
+      set(await openCore(afterLogin))
     } catch {
       fail(w.storage)
     }
@@ -315,8 +321,8 @@ function App() {
   useEffect(() => {
     void (async () => {
       try {
-        if (import.meta.env.DEV) {
-          await prepare()
+        if (localStorage.getItem('owner') === 'signed-out') {
+          ask(true)
           return
         }
         if (localStorage.getItem('owner')) {
@@ -344,7 +350,7 @@ function App() {
         initial={error}
         done={() => {
           ask(false)
-          void prepare()
+          void prepare(true)
         }}
       />
     )

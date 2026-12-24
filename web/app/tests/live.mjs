@@ -1,0 +1,686 @@
+// Run with Node's test runner after building the real frontend, server and JVM fixtures.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium, expect } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { randomUUID, createHash, X509Certificate } from 'node:crypto'
+import { once } from 'node:events'
+import { createServer } from 'node:https'
+import { cpSync, mkdtempSync, readFileSync, rmSync, appendFileSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { createApp } from '../../server/dist/server.js'
+import { setPassword } from '../../server/dist/auth.js'
+import { daily, restore } from '../../server/dist/backup.js'
+import s from '../src/generated/strings.ts'
+import { w } from '../src/web.ts'
+
+const parity = '../../core/data/build/parity/testDebugUnitTest/'
+const fixtureKey = 'synthetic-fixture'
+const button = (p, name) => p.getByRole('button', { name, exact: true })
+async function tap(p, name) {
+  await button(p, name).click()
+  if (name === s.timer_skip || name === s.timer_undo_last) await p.getByRole('timer').waitFor({state:'hidden'})
+}
+const shot = async (p, name) => {
+  if (!process.env.FINAL_SHOTS) return
+  await p.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
+  await p.screenshot({ path: join(process.env.FINAL_SHOTS, name + '.png') })
+}
+const input = p => p.getByRole('textbox', { name: s.session_weight_header })
+const viewport = { width: 360, height: 800 }
+const options = { viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 1, timezoneId: 'UTC' }
+async function site(t) {
+  const work = mkdtempSync(join(tmpdir(), 'training-live-'))
+  const dir = join(work, 'data'), root = join(work, 'app')
+  cpSync('dist', root, { recursive: true })
+  const key = join(work, 'key.pem'), cert = join(work, 'cert.pem')
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+    '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost',
+    '-keyout', key, '-out', cert], { stdio: 'ignore' })
+  const tls = { key: readFileSync(key), cert: readFileSync(cert) }
+  const pin = createHash('sha256').update(new X509Certificate(tls.cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64')
+  const launch = { channel: 'chrome', args: ['--ignore-certificate-errors-spki-list=' + pin] }
+  let app, server, port = 0, origin
+  const password = randomUUID()
+  const errors = [], requests = [], logs = []
+  for (const method of ['error', 'warn', 'log']) t.mock.method(console, method, (...args) => logs.push(args.join(' ')))
+  async function start() {
+    server = createServer(tls, (req, res) => app.server.emit('request', req, res))
+    server.listen(port, '127.0.0.1')
+    await once(server, 'listening')
+    port = server.address().port
+    origin = 'https://127.0.0.1:' + port
+    app = createApp({ origin, dir, root })
+  }
+  async function stop() {
+    server.closeAllConnections()
+    server.close()
+    await once(server, 'close')
+    app.server.emit('close')
+  }
+  await start()
+  t.after(async () => {
+    if (server.listening) await stop()
+    rmSync(work, { recursive: true, force: true })
+    assert.deepEqual(errors, [])
+  })
+  await setPassword(app.db, password)
+  const browser = await chromium.launch(launch)
+  t.after(() => browser.close())
+  async function device(profile, offline = false) {
+    const context = profile
+      ? await chromium.launchPersistentContext(join(work, profile), { ...launch, ...options, offline })
+      : await browser.newContext(options)
+    t.after(async () => { if (context.pages().length) await context.close() })
+    context.on('request', r => requests.push({ url: r.url(), body: r.postDataBuffer() }))
+    const page = context.pages()[0] ?? await context.newPage()
+    page.setDefaultTimeout(8000)
+    page.on('pageerror', e => { errors.push(e.message); process.stderr.write(String(e.stack) + '\n') })
+    page.on('console', m => { if (/Content Security Policy/i.test(m.text())) errors.push(m.text()) })
+    return page
+  }
+  async function login(p, first = true) {
+    if (first) await p.goto(origin)
+    await p.getByLabel(w.password).fill(password)
+    await tap(p, w.login)
+    await p.locator('.shell').waitFor()
+  }
+  function rows() {
+    return app.db.prepare('SELECT "table",key,row FROM current_rows').all()
+      .map(({ table, key, row }) => ({ table, key, row: JSON.parse(row) }))
+  }
+  return { origin, password, dir, root, requests, logs, start, stop, device, login, rows, get db() { return app.db } }
+}
+
+async function local(p) {
+  return p.evaluate(async () => {
+    const db = await new Promise((ok, fail) => {
+      const r = indexedDB.open('training')
+      r.onsuccess = () => ok(r.result)
+      r.onerror = fail
+    })
+    const result = {}
+    for (const name of db.objectStoreNames) {
+      result[name] = await new Promise((ok, fail) => {
+        const r = db.transaction(name).objectStore(name).getAll()
+        r.onsuccess = () => ok(r.result)
+        r.onerror = fail
+      })
+    }
+    db.close()
+    return result
+  })
+}
+function sorted(rows) {
+  return rows.sort((a,b) => JSON.stringify([a.table,a.key]).localeCompare(JSON.stringify([b.table,b.key])))
+}
+async function synced(p, host) {
+  await expect.poll(async () => (await local(p)).outbox?.length, { timeout: 30000 }).toBe(0)
+  const data = await local(p)
+  assert.deepEqual(sorted(data.rows), sorted(host.rows()))
+  return data
+}
+async function onboard(p, answer = 'no') {
+  await p.getByRole('checkbox').check()
+  await tap(p, s.onb_disclaimer_accept)
+  await tap(p, s.onb_next)
+  if (answer !== 'no') {
+    for (const id of ['EXERTIONAL_CHEST_PAIN', 'DIABETES'])
+      await p.locator('#'+id).getByText(s['health_answer_' + answer], {exact:true}).click()
+  }
+  await button(p, s.health_mark_remaining_no).first().click()
+  await tap(p, s.health_mark_remaining_no)
+  for (const k of ['currentPain','relatedSurgery'])
+    await p.locator('#' + k).getByText(s.health_answer_no, { exact: true }).click()
+  await tap(p, s.onb_health_save_continue)
+  if (answer !== 'no') return
+  await tap(p, s.load_both_hands)
+  await tap(p, s.equip_save_changes)
+  await tap(p, s.onb_next)
+  await tap(p, s.onb_finish)
+  await button(p, s.home_start_preview).waitFor()
+}
+async function begin(p) {
+  await tap(p, s.home_start_preview)
+  await button(p,s.preview_start_session).waitFor()
+  await shot(p, 'preview')
+  await tap(p, s.preview_start_session)
+  await p.locator('.entry').waitFor()
+}
+async function step(p, value = '۲۰') {
+  await p.locator('footer button').first().waitFor()
+  if (await button(p, s.timer_skip).count()) await tap(p, s.timer_skip)
+  await input(p).fill(value)
+  await tap(p, await button(p, s.session_warmup_done).count() ? s.session_warmup_done : s.rating_ok)
+  await p.getByRole('timer').waitFor()
+}
+async function work(p) {
+  while (true) {
+    await p.locator('footer button').first().waitFor()
+    if (await button(p, s.timer_skip).count()) await tap(p, s.timer_skip)
+    await p.locator('footer button').first().waitFor()
+    if (await button(p, s.rating_ok).count()) return
+    await step(p)
+  }
+}
+async function finish(p) {
+  await tap(p, s.session_finish_btn)
+  await tap(p, s.finish_session_confirm)
+  await p.getByText(s.summary_title, { exact: true }).waitFor()
+}
+test('HTTPS onboarding and full workout, Android rows, offline shell and privacy', async t => {
+  const host = await site(t), p = await host.device()
+  await p.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'))
+  await host.login(p)
+  await onboard(p)
+  await shot(p, 'home')
+  await begin(p)
+  await shot(p, 'warmup')
+  await work(p)
+  await input(p).fill('۲۱')
+  await p.getByText(s.keypad_nearest_suggestion.split('%')[0], {exact:false}).click()
+  await expect(input(p)).toHaveValue('۲۰')
+  await expect(button(p,s.rating_ok)).toBeEnabled()
+  for (const dark of [false, true]) for (const zoom of [100, 130]) {
+    await p.emulateMedia({ colorScheme: dark ? 'dark' : 'light' })
+    await p.evaluate(scale => { document.documentElement.style.fontSize = scale + '%' }, zoom)
+    await shot(p, 'work-' + (dark ? 'dark-' : 'light-') + zoom)
+    assert.equal(await p.evaluate(() => document.body.scrollWidth), 360)
+    if (zoom === 100) {
+      for (const item of [input(p), p.locator('.entry .name'), p.getByRole('textbox', {name:s.session_reps_header}),
+        ...[s.rating_easy,s.rating_ok,s.rating_hard].map(name => button(p,name))])
+        await expect(item).toBeInViewport({ ratio: 1 })
+    }
+  }
+  await p.evaluate(() => { document.documentElement.style.fontSize = '' })
+  await step(p)
+  await shot(p,'timer')
+  await tap(p, s.timer_undo_last)
+  await step(p)
+  await tap(p, s.timer_plus_30)
+  await expect(button(p, s.timer_undo_last)).toHaveCount(0)
+  await tap(p, s.timer_edit_last)
+  await input(p.getByRole('dialog')).fill('۲۵')
+  await tap(p, s.edit_set_save)
+  await p.getByRole('dialog').waitFor({state:'hidden'})
+  await tap(p, s.timer_skip)
+  await tap(p, s.session_swap_btn)
+  await button(p, s.sub_sheet_select).first().click()
+  await p.getByRole('dialog').waitFor({state:'hidden'})
+  await tap(p, s.pain_button)
+  await tap(p, s.pain_sheet_submit)
+  await tap(p, s.keypad_close)
+  await tap(p, s.session_skip_slot_after_pain)
+  await tap(p, s.session_skip_btn)
+  await tap(p, s.skip_slot_confirm_yes)
+  await p.getByRole('dialog').waitFor({state:'hidden'})
+  let count = 0
+  while (!await button(p,s.session_finish_and_summary).count()) {
+    assert.ok(++count <= 40)
+    await step(p)
+  }
+  await tap(p,s.session_finish_and_summary)
+  await tap(p,s.finish_session_confirm)
+  await p.getByText(s.summary_status_completed).waitFor()
+  for (const value of [s.summary_pain_section_title,s.summary_set_chip_pain,s.summary_set_chip_skipped,
+      s.summary_details_title,s.summary_work_reps_label,s.summary_warmup_sets_label]) {
+    await expect(p.getByText(value, {exact:true}).first()).toBeVisible()
+  }
+  await shot(p,'summary')
+  await p.getByText(s.summary_details_title).scrollIntoViewIfNeeded()
+  await shot(p,'summary-details')
+  const { rows } = await synced(p,host)
+  compareAndroid(rows)
+  assert.ok(rows.some(r => r.table === 'SetLog' && r.row.loadGrams === 25000))
+  assert.ok(rows.some(r => r.table === 'PainRow'))
+  assert.ok(rows.some(r => r.table === 'SetLog' && r.row.status === 'SKIPPED_PAIN' && r.row.rating == null))
+  assert.ok(rows.some(r => r.table === 'SetLog' && r.row.status === 'SKIPPED'))
+  assert.ok(rows.some(r => r.table === 'SetLog' && r.row.loadType === 'PER_HAND' && r.row.loadGrams === 10000))
+  await privacy(p,host)
+})
+async function privacy(p, host) {
+  const tokens = (await p.context().cookies()).map(c => c.value)
+  const forbidden = [host.password, fixtureKey, ...tokens, 'EXERTIONAL_CHEST_PAIN', 'BSBAK001','web-private-marker']
+  const note = host.rows().find(r => r.table === 'MealEntry')?.row.note
+  if (note) forbidden.push(note.slice(0,32))
+  assert.deepEqual(host.logs,[])
+  const paths = host.requests.map(r => r.url)
+  assert.ok(paths.every(url => new URL(url).origin === host.origin && !new URL(url).search))
+  const cached = await p.evaluate(async () => {
+    await navigator.serviceWorker.ready
+    const urls = []
+    for (const key of await caches.keys()) {
+      const store = await caches.open(key)
+      for (const request of await store.keys()) {
+        const response = await store.match(request)
+        const bytes = await response.arrayBuffer()
+        const digest = await crypto.subtle.digest('SHA-256', bytes)
+        urls.push([new URL(request.url).pathname, Array.from(new Uint8Array(digest))])
+      }
+    }
+    return urls
+  })
+  const cache = cached.map(([path,digest]) => {
+    // Every cached byte must be identical to a public build artifact.
+    assert.deepEqual(digest,[...createHash('sha256').update(readFileSync(join(host.root,path))).digest()])
+    return path
+  })
+  assert.ok(cache.some(url => url.endsWith('.wasm')))
+  assert.ok(cache.every(url => !url.startsWith('/api') && !url.includes('?')))
+  for (const value of forbidden) assert.ok(!JSON.stringify([paths,cache,host.logs]).includes(value))
+}
+
+const allSets = host => host.rows().filter(r => r.table === 'SetLog')
+async function setup(host, profile) {
+  const p = await host.device(profile)
+  await host.login(p)
+  await onboard(p)
+  await begin(p)
+  await work(p)
+  await synced(p, host)
+  await p.evaluate(async () => { await navigator.serviceWorker.ready })
+  return p
+}
+const online = async p => {
+  await p.context().setOffline(false)
+  await p.evaluate(() => window.dispatchEvent(new Event('online')))
+}
+test('offline mid-session, reload, browser restart, finish and deliver each set once', async t => {
+  const host = await site(t)
+  let p = await setup(host, 'profile')
+  const before = allSets(host).length
+  await p.context().setOffline(true)
+  await step(p)
+  await p.reload()
+  await tap(p,s.resume)
+  await step(p)
+  await p.context().close()
+  p = await host.device('profile', true)
+  await p.goto(host.origin)
+  await tap(p,s.resume)
+  await step(p)
+  await finish(p)
+  assert.equal(allSets(host).length, before)
+  await online(p)
+  await synced(p,host)
+  assert.equal(allSets(host).length, before + 3)
+  assert.equal(host.db.prepare("SELECT count(*) n FROM changes WHERE \"table\"='SetLog'").get().n, before + 3)
+})
+test('expired login, server outage, restart, snapshot restore and local erase', async t => {
+  const host = await site(t), p = await setup(host)
+  host.db.exec('UPDATE sessions SET expires=1')
+  await step(p)
+  await p.getByText(w.expired, {exact:false}).click()
+  await host.login(p,false)
+  await synced(p,host)
+  await tap(p,s.resume)
+  const before = host.rows()
+  const tomorrow = Date.now() + 86400000
+  daily(host.dir, tomorrow)
+  await host.stop()
+  await step(p)
+  await p.getByText(w.syncLabels.OFFLINE,{exact:true}).waitFor()
+  await host.start()
+  await synced(p,host)
+  assert.ok(host.rows().length > before.length)
+  await host.stop()
+  const { openDatabase } = await import('../../server/dist/database.js')
+  const db = openDatabase(host.dir)
+  restore(db,host.dir,new Date(tomorrow).toISOString().slice(0,10)+'.sqlite')
+  db.close()
+  await host.start()
+  await p.reload()
+  await p.getByText(w.expired,{exact:false}).click()
+  await host.login(p,false)
+  await expect.poll(async () => (await local(p)).rows.length).toBe(before.length)
+  assert.deepEqual(sorted((await synced(p,host)).rows),sorted(before))
+  await tap(p,s.home_nav_settings)
+  await tap(p,w.eraseLocal)
+  await tap(p.getByRole('dialog'),w.eraseLocal)
+  await button(p,w.login).waitFor()
+  assert.ok(!(await p.evaluate(() => indexedDB.databases())).some(d => d.name === 'training'))
+  assert.deepEqual(sorted(host.rows()),sorted(before))
+})
+test('takeover preserves the other device’s offline set without stealing back the cursor', async t => {
+  const host = await site(t), a = await setup(host), b = await host.device()
+  await a.context().setOffline(true)
+  await step(a, '۲۵')
+  await host.login(b)
+  await tap(b, w.transfer)
+  await tap(b,s.resume)
+  await step(b, '۳۰')
+  const {meta} = await synced(b,host)
+  await online(a)
+  await button(a,w.transfer).waitFor()
+  await synced(a,host)
+  assert.equal(host.db.prepare("SELECT deviceId FROM current_rows WHERE \"table\"='ActiveCursor'").get().deviceId,meta[0].deviceId)
+  for (const grams of [25000,30000]) assert.equal(allSets(host).filter(x => x.row.loadGrams === grams).length,1)
+  await b.reload()
+  await expect.poll(async () => (await local(b)).rows.filter(r => r.table === 'SetLog').length).toBe(allSets(host).length)
+  await synced(b,host)
+})
+test('refused IndexedDB and full transaction show an error and retain the position', async t => {
+  const host = await site(t), refused = await host.device()
+  await refused.addInitScript(() => { IDBFactory.prototype.open = () => { throw new DOMException('', 'SecurityError') } })
+  await refused.goto(host.origin)
+  await refused.getByLabel(w.password).fill(host.password)
+  await tap(refused,w.login)
+  await refused.getByText(w.storage).waitFor()
+  const p = await setup(host)
+  const before = await local(p)
+  await p.evaluate(() => {
+    const add = IDBObjectStore.prototype.add
+    IDBObjectStore.prototype.add = function (...args) {
+      if (this.name === 'outbox') {
+        IDBObjectStore.prototype.add = add
+        throw new DOMException('Full','QuotaExceededError')
+      }
+      return add.apply(this,args)
+    }
+  })
+  await input(p).fill('۳۰')
+  await tap(p,s.rating_ok)
+  await expect(p.getByRole('alert')).toContainText(s.log_fail_save_failed)
+  assert.deepEqual((await local(p)).rows,before.rows)
+  assert.deepEqual((await local(p)).outbox,[])
+  await step(p)
+  await synced(p,host)
+})
+for (const answer of ['yes','unknown']) test('red flag on first visit remains blocked offline ' + answer, async t => {
+  const host = await site(t), p = await host.device()
+  await host.login(p)
+  await onboard(p,answer)
+  await p.getByText(s.gate_blocked_title).waitFor()
+  await synced(p,host)
+  await p.evaluate(async () => { await navigator.serviceWorker.ready })
+  await p.context().setOffline(true)
+  await p.reload()
+  await p.getByText(s.gate_blocked_title).waitFor()
+  await expect(button(p,s.home_start_preview)).toHaveCount(0)
+  await expect(p.getByText(s.notice_discuss_fasting)).toBeVisible()
+  await shot(p,'blocked-' + answer)
+})
+
+async function importAndroid(p,name) {
+  await tap(p,s.onb_restore_backup)
+  await p.getByLabel(s.backup_pick_file_button).setInputFiles(parity + name + '.bsbak')
+  await p.getByLabel(s.backup_restore_password_label).fill(fixtureKey)
+  await tap(p,s.backup_inspect_button)
+  await p.getByText('۱ ' + w.skipped).waitFor({timeout:30000})
+  await shot(p,'import-' + name)
+  await tap(p,s.backup_confirm_restore_button)
+  await button(p,s.resume).waitFor({timeout:60000})
+}
+test('Android-import skips photos everywhere and the next normal workout uses the cluster reduction', async t => {
+  const host = await site(t), p = await host.device()
+  await p.clock.setFixedTime(new Date('2026-03-21T02:00:00Z'))
+  await host.login(p)
+  await importAndroid(p,'cluster')
+  const data = await synced(p,host)
+  assert.equal(data.rows.filter(r => r.table === 'SetLog' && r.row.rating != null).length,21)
+  const all = name => data.rows.filter(r => r.table === name)
+  assert.equal(all('MealEntry').length,120)
+  assert.equal(all('GoalRow').length,1)
+  assert.equal(all('Workout').length,3)
+  assert.equal(all('ReminderSent').length,0)
+  assert.equal(all('ActiveCursor')[0].row.pendingReps,'[2,2]')
+  for (const value of [JSON.stringify(data), ...host.requests.map(r => r.body?.toString() ?? ''),
+    ...readdirSync(host.dir).filter(name => name.startsWith('body.sqlite')).map(name => readFileSync(join(host.dir,name)).toString('latin1'))]) {
+    assert.ok(!/web-private-marker|"(?:Photo|PhotoPart|PhotoThumb)"|BSBAK001|synthetic-fixture|\/9j\/|\xff\xd8\xff/.test(value))
+  }
+  await privacy(p,host)
+  await tap(p,s.resume)
+  await expect(input(p)).toHaveAttribute('readonly','')
+  await shot(p,'cluster')
+  await tap(p,s.rating_hard)
+  await p.getByRole('timer').waitFor()
+  await finish(p)
+  await tap(p,s.summary_back_home)
+  await tap(p,s.home_start_preview)
+  await tap(p,s.preview_start_session)
+  await tap(p,s.second_session_confirm)
+  await work(p)
+  await expect(input(p)).toHaveValue('۲۵')
+  await expect(p.getByText(s.reason_from_cluster)).toBeVisible()
+  await shot(p,'reduced')
+  await synced(p,host)
+})
+test('video is tap-only, with a real verified embed', async t => {
+  const host = await site(t), p = await setup(host)
+  await privacy(p,host)
+  if (!process.env.LIVE_VIDEO) await p.route('https://www.youtube-nocookie.com/**', route => route.abort())
+  await tap(p,s.session_youtube_btn)
+  await p.locator('iframe').waitFor()
+  await expect.poll(() => host.requests.some(r => r.url.startsWith('https://www.youtube-nocookie.com/embed/'))).toBe(true)
+  if (process.env.LIVE_VIDEO) {
+    const frame = p.frameLocator('iframe')
+    const video = frame.locator('video').first()
+    await video.waitFor({state:'attached', timeout:20000}).catch(async error => {
+      await shot(p,'video-unavailable')
+      t.diagnostic((await frame.locator('body').innerText()).slice(0,160))
+      throw error
+    })
+    await expect.poll(() => video.evaluate(v => v.currentTime > 1 && !v.paused),{timeout:20000}).toBe(true)
+    await shot(p,'playing')
+  }
+})
+
+function compareAndroid(rows) {
+  const expected = JSON.parse(readFileSync(parity + 'session.json'))
+  const workout = rows.find(r => r.table === 'Workout').row.id
+  const actual = {}
+  for (const { table, row } of rows) {
+    const converted = Object.fromEntries(Object.entries(row).map(([k, v]) =>
+      [k, v == null ? null : String(v).replaceAll(String(workout), expected.Workout[0].id)]))
+    ;(actual[table] ??= []).push(converted)
+  }
+  for (const group of [actual,expected]) {
+    for (const table of ['SetLog','PainRow'])
+      group[table].sort((a,b) => Number(a.id) - Number(b.id)).forEach((r,i) => { r.id = String(i) })
+    for (const table of Object.keys(group))
+      group[table].sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+  }
+  assert.deepEqual(actual,expected)
+}
+async function harness(host,p) {
+  cpSync('../core/build/dist', host.root, {recursive:true})
+  appendFileSync(join(host.root,'harness.html'), '<!doctype html><title>Test</title>')
+  await p.goto(host.origin + '/harness.html')
+}
+test('Room matrix for each answer, condition, red flag and movement limit in Chrome', async t => {
+  const host = await site(t), p = await host.device()
+  await host.login(p)
+  await harness(host,p)
+  const cases = JSON.parse(readFileSync(parity+'health.json')).map(row =>
+    Object.fromEntries(Object.entries(row).map(([k,v]) => [k,JSON.parse(v,(field,value) =>
+      field === 'type' ? value.split('.').pop() : value)])))
+  await p.evaluate(async () => {
+    const { createCore, indexedDBPort } = await import('/core.mjs')
+    const core = window.core = await createCore({ autoSync:false, port:indexedDBPort('matrix'),
+      zone:'UTC', now:() => '2026-12-20T12:00:00Z' })
+    await core.dispatch({type:'sync'})
+    await core.dispatch({ type:'save', step:{type:'Gym',items:core.getState().equipment,dumbbellMode:'PER_HAND'} })
+  })
+  await p.context().setOffline(true)
+  for (const {answers,tags,specialist,gate,plan,alternatives,notices} of cases) {
+    const actual = await p.evaluate(async ({answers,tags,specialist}) => {
+      const { dispatch, getState } = window.core
+      await dispatch({type:'updateHealth', answers})
+      await dispatch({type:'setMovementLimits',tags,fromSpecialist:specialist,noteFa:null})
+      await dispatch({type:'preview',variant:'FULL'})
+      const { gate, preview:plan, healthNotices:notices } = getState()
+      const alternatives = {}
+      for (const slot of plan?.slots ?? []) {
+        const result = await dispatch({type:'substitutes',sessionType:plan.type,slotOrder:slot.order,swaps:{}})
+        alternatives[slot.order] = result.exercises.map(e => e.id)
+      }
+      if (gate.type === 'Blocked') {
+        const start = await dispatch({type:'start',variant:'FULL',swaps:{},confirmedSameDay:true})
+        if (start.type !== 'GateClosed') throw Error('Offline gate')
+      }
+      return { gate,plan,alternatives,notices }
+    },{answers,tags,specialist})
+    assert.deepEqual(actual,{gate,plan,alternatives,notices})
+  }
+  t.diagnostic(cases.length+' Android cases')
+})
+
+test('large Android import interrupted mid-upload and resumed with stable transaction IDs',async t => {
+  const host = await site(t), p = await host.device()
+  await host.login(p)
+  let count = 0, interrupted
+  const sizes = []
+  await p.route('**/api/sync', async route => {
+    const req = route.request()
+    const {transactions} = req.postDataJSON()
+    if (transactions.length) {
+      sizes.push(req.postDataBuffer().length)
+      if (++count === 2) {
+        interrupted = transactions[0].id
+        await p.context().setOffline(true)
+        return route.abort('internetdisconnected')
+      }
+    }
+    return route.continue()
+  })
+  await importAndroid(p,'history')
+  await expect.poll(() => count,{timeout:30000}).toBe(2)
+  const before = await local(p)
+  assert.equal(before.outbox[0].id,interrupted)
+  assert.ok(host.rows().length > 0 && host.rows().length < before.rows.length)
+  assert.equal(before.rows.filter(r => r.table === 'Workout').length,300)
+  await p.reload()
+  await button(p,s.resume).waitFor({timeout:30000})
+  await online(p)
+  const result = await synced(p,host)
+  assert.equal(result.rows.length,before.rows.length)
+  assert.equal(host.db.prepare('SELECT count(*) n FROM transactions WHERE id=?').get(interrupted).n,1)
+  assert.ok(sizes.every(size => size <= 4 * 1024 * 1024))
+  t.diagnostic(JSON.stringify({rows:result.rows.length,sizes}))
+  await privacy(p,host)
+})
+
+test('erase on A invalidates B even when replacement data is beyond its cursor',async t => {
+  const host = await site(t), a = await host.device(), b = await host.device()
+  await host.login(a)
+  await onboard(a)
+  await tap(a, s.home_nav_health)
+  await a.locator('textarea').fill('synthetic-old-limit')
+  await tap(a,s.limits_save)
+  await button(a,s.home_nav_settings).waitFor()
+  await synced(a,host)
+  await host.login(b)
+  await button(b,s.home_nav_settings).waitFor()
+  const prior = await synced(b,host)
+  const old = prior.meta[0].cursor
+  const sortedOld = prior.rows.map(r => JSON.stringify([r.table,r.key]))
+  await b.context().setOffline(true)
+  await tap(b,s.home_nav_equipment)
+  await tap(b,s.load_per_hand)
+  await tap(b,s.equip_save_changes)
+  await button(b,s.home_nav_settings).waitFor()
+  assert.ok((await local(b)).outbox.length)
+  await tap(a,s.home_nav_settings)
+  await tap(a,w.erase)
+  await a.getByLabel(w.password).fill(host.password)
+  await tap(a.getByRole('dialog'),w.erase)
+  await button(a,w.login).waitFor()
+  assert.equal(host.rows().length,0)
+  assert.deepEqual(readdirSync(join(host.dir,'backups')),[])
+  assert.deepEqual(await a.evaluate(() => indexedDB.databases()),[])
+  await host.login(a,false)
+  await importAndroid(a,'cluster')
+  assert.ok((await synced(a,host)).meta[0].cursor > old)
+  const onServer = new Set(host.rows().map(r => JSON.stringify([r.table,r.key])))
+  await online(b)
+  await b.getByText(w.expired,{exact:false}).click()
+  const offset = host.requests.length
+  await host.login(b,false)
+  await button(b,w.transfer).waitFor()
+  const result = await synced(b,host)
+  const first = host.requests.slice(offset).find(r => r.url.endsWith('/api/sync'))
+  assert.equal(JSON.parse(first.body).cursor,0)
+  assert.equal(result.rows.find(r => r.table === 'ProfileRow').row.dumbbellMode,'PER_HAND')
+  assert.equal(result.rows.filter(r => r.table === 'MealEntry').length,120)
+  const oldOnly = sortedOld.filter(k => !onServer.has(k))
+  assert.ok(oldOnly.length > 0)
+  assert.ok(!result.rows.some(r => oldOnly.includes(JSON.stringify([r.table,r.key]))))
+})
+test('update waits until the live session is finished',async t => {
+  const host = await site(t), p = await setup(host)
+  await step(p)
+  const saved = (await synced(p,host)).rows
+  appendFileSync(join(host.root,'sw.js'),'\n// new release\n')
+  await p.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
+  await p.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting)
+  await expect(p.getByText(w.apply,{exact:false})).toHaveCount(0)
+  assert.deepEqual(sorted((await local(p)).rows),sorted(saved))
+  await finish(p)
+  await synced(p,host)
+  await p.getByText(w.apply,{exact:false}).click()
+  await button(p,s.home_start_preview).waitFor()
+  await synced(p,host)
+  assert.equal(host.db.prepare("SELECT count(*) n FROM Workout WHERE endedAt IS NOT NULL").get().n,1)
+})
+
+// Build the deprecated variant only in an isolated test directory. The production
+// build always imports the WebAssembly version.
+async function asm(root) {
+  const { build } = await import('../../core/build/node_modules/esbuild/lib/main.js')
+  const vite = await import('vite')
+  const outfile = join(root,'..','baseline.mjs')
+  await build({
+    entryPoints:['../core/src/browser/core.mjs'], nodePaths:[resolve('../core/build/node_modules')],
+    bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,outfile,
+    define:{ 'globalThis.process':'undefined', process:'undefined' },external:['node:fs','node:crypto'],
+    alias:{'sql.js/dist/sql-wasm-browser.js':'sql.js/dist/sql-asm-memory-growth.js'},
+  })
+  await vite.build({ logLevel:'error', build:{ outDir:root,emptyOutDir:true },
+    resolve:{alias:{'../../../core/index.mjs':outfile,'../../core/index.mjs':outfile}} })
+  execFileSync(process.execPath,['scripts/precache.mjs',root])
+}
+if (process.env.BENCH) for (const variant of ['wasm','asm']) test('benchmark ' + variant, async t => {
+  const host = await site(t)
+  if (variant === 'asm') await asm(host.root)
+  const p = await host.device()
+  await host.login(p)
+  await importAndroid(p,'history')
+  await synced(p,host)
+  await p.evaluate(async () => { await navigator.serviceWorker.ready })
+  const cdp = await p.context().newCDPSession(p)
+  await p.context().setOffline(true)
+  for (const rate of [4,6]) {
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate})
+    await p.reload({timeout:60000})
+    await button(p,s.resume).waitFor({timeout:60000})
+    const load = Math.round(await p.evaluate(() => performance.now()))
+    await tap(p,s.resume)
+    const samples = []
+    for (let i=0;i<5;i++) {
+      await input(p).fill('۳۰')
+      await expect(button(p,s.rating_ok)).toBeEnabled()
+      const elapsed = await button(p,s.rating_ok).evaluate(btn => new Promise(resolve => {
+        const stop = setTimeout(() => resolve(Infinity), 8000)
+        const watch = new MutationObserver(() => {
+          if (document.querySelector('[role=timer]')) {
+            clearTimeout(stop)
+            watch.disconnect()
+            resolve(performance.now() - start)
+          }
+        })
+        watch.observe(document.body,{childList:true,subtree:true})
+        const start = performance.now()
+        btn.click()
+      }))
+      assert.ok(Number.isFinite(elapsed))
+      samples.push(Math.round(elapsed))
+      await tap(p,s.timer_skip)
+    }
+    t.diagnostic(JSON.stringify({variant,rate,load,samples}))
+    if (variant === 'wasm' && rate === 4) assert.ok(Math.max(...samples) < 200)
+  }
+})

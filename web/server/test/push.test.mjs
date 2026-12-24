@@ -22,11 +22,14 @@ test('only known HTTPS push paths with valid browser keys', async t => {
     'https://fcm.googleapis.com.bad.invalid/fcm/send/x', 'https://127.0.0.1/fcm/send/x',
     'https://fcm.googleapis.com:80/fcm/send/x', 'https://fcm.googleapis.com/fcm/send/../x',
     'https://fcm.googleapis.com/fcm/send/x?redirect=https://localhost', 'https://fcm.googleapis.com/private',
-    'https://web.push.apple.com/%2e%2e', 'https://[::1]/x'
+    'https://web.push.apple.com/%2e%2e', 'https://[::1]/x',
+    'https://jmt17.google.com/wp/x', 'https://jmt18.google.com/fcm/send/x',
+    'https://fcm.googleapis.com/wp/a/b', 'https://fcm.googleapis.com/wp/'
   ]) assert.equal((await http(push, 'POST', { ...sub, endpoint }, a)).status, 400)
   assert.equal((await http(push, 'POST', { ...sub, keys: { ...sub.keys, p256dh: 'x'.repeat(87) } }, a)).status, 400)
   assert.equal((await http(timer, 'PUT', { endsAt: Date.UTC(2030,0,1) }, a)).status, 409)
-  for (const endpoint of ['https://web.push.apple.com/abc', 'https://updates.push.services.mozilla.com/wpush/v2/test', sub.endpoint]) {
+  for (const endpoint of ['https://fcm.googleapis.com/wp/a:bc', 'https://jmt17.google.com/fcm/send/a-b',
+    'https://web.push.apple.com/abc', 'https://updates.push.services.mozilla.com/wpush/v2/test', sub.endpoint]) {
     assert.equal((await http(push, 'POST', { ...sub, endpoint }, a)).status, 200)
   }
   const fresh = await login()

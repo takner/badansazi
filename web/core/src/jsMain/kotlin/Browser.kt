@@ -8,6 +8,23 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.*
 import tech.levian.body.model.*
+import tech.levian.body.engine.nextUp
+import tech.levian.body.engine.roundDown
+import tech.levian.body.ui.format.*
+
+@JsExport
+fun loadEntry(loadType: String, count: Int, mode: String, grams: Int, fromDisplay: Boolean, equipment: dynamic): dynamic {
+    val type = LoadType.valueOf(loadType)
+    val pref = DumbbellEntryMode.valueOf(mode)
+    fun show(value: Int) = displayGramsForMode(value, type, count, pref)
+    val stored = if (fromDisplay) storageGramsFromDisplay(grams, type, count, pref) else grams
+    val gear = if (equipment != null) decode<Equipment>(equipment) else null
+    val high = gear != null && gear.maxGrams > 0 && stored > gear.maxGrams
+    val nearest = if (gear == null || gear.stepGrams <= 0 || high) null else
+        listOfNotNull(roundDown(gear, stored.toLong()), nextUp(gear, stored))
+            .minByOrNull { kotlin.math.abs(it.toLong() - stored) }?.takeUnless { it == stored }
+    return json("display" to show(stored), "stored" to stored, "high" to high, "nearest" to nearest?.let(::show))
+}
 
 private inline fun <reified T> T.wire(): dynamic = JSON.parse<dynamic>(pack())
 private inline fun <reified T> decode(value: dynamic): T = JSON.stringify(value).unpack()
@@ -23,7 +40,7 @@ private fun SessionSummary.summary(): dynamic {
 internal val training by lazy { TrainingData.load(Context().assets) }
 
 private class Browser(val db: GymDatabase, val clock: Clock) {
-    val store = GymStore(db, training, clock)
+    val store = GymStore(db, training, clock, closedCache = mutableMapOf())
     val gym = GymRepositories(store)
     var variant: SessionVariant? = null
 
@@ -35,10 +52,25 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         result
     }
 
-    suspend fun state(): dynamic {
-        val user = store.onboarding()
-        val health = store.screening()
-        val assessment = training.healthRules.assess(health)
+    // Project the same closed sets and pain rows as the DAO, once per full
+    // snapshot. Switching exercises during a session then needs no history scan.
+    private fun history(): Array<dynamic> {
+        val closed = store.history()
+        val byExercise = mutableMapOf<String, MutableList<SessionSummary>>()
+        for (past in closed.asReversed()) {
+            val logs = past.records.groupBy { it.exerciseId }
+            val pain = past.painEvents.groupBy { it.exerciseId }
+            for (id in logs.keys + pain.keys) {
+                byExercise.getOrPut(id) { mutableListOf() }.add(past.copy(
+                    records = logs[id].orEmpty(), painEvents = pain[id].orEmpty()))
+            }
+        }
+        requireNotNull(store.closedCache).apply { clear(); putAll(byExercise) }
+        return closed.map { it.summary() }.toTypedArray()
+    }
+
+    suspend fun state(activeOnly: Boolean): dynamic {
+        val history = if (activeOnly) emptyArray<dynamic>() else history()
         val active = gym.active.first()
         val session = active?.wire()
         if (active != null) {
@@ -49,16 +81,19 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             val timer = active.timer
             if (timer is TimerState.Running) session.timer.totalSeconds = timer.totalSeconds
         }
+        if (activeOnly) return json("active" to session, "timer" to (session?.timer ?: "Idle".tag()))
+        val user = store.onboarding()
+        val health = store.screening()
+        val assessment = training.healthRules.assess(health)
         val next = gym.next.first()
         val plan = variant?.let { gym.preview(it) } ?: next
-        val history = store.history().map { it.summary() }.toTypedArray()
         fun step(answer: OnboardingAnswer?) = answer.wire()
         return json(
             "onboarding" to json("currentStep" to user.currentStep.name, "disclaimer" to step(user.disclaimer),
                 "profile" to step(user.profile), "health" to step(user.health), "gym" to step(user.gym),
                 "style" to step(user.style), "schedule" to step(user.schedule)),
             "screening" to health.wire(), "gate" to assessment.gate.wire(),
-            "needsAssessment" to assessment.needsAssessment.wire(),
+            "needsAssessment" to assessment.needsAssessment.wire(), "healthNotices" to assessment.notices.map { it.name }.toTypedArray(),
             "equipment" to (if (user.gym == null && store.gear().isEmpty()) defaultGear(Context(), training) else store.gear()).wire(),
             "catalog" to catalog, "next" to next.wire(), "preview" to plan.wire(),
             "active" to session, "timer" to (session?.timer ?: "Idle".tag()),
@@ -72,7 +107,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         fun setId() = decode<Long>(c.setId)
         fun rating() = decode<SetRating>(c.rating)
         fun alternatives(exercises: List<Exercise>) = json("type" to "Substitutes", "exercises" to exercises.wire())
-        gym.refreshGear()
+        if (c.type == "loadStep") gym.refreshGear()
         val result: Any = when (c.type as String) {
             "save" -> {
                 val step = JSON.parse<dynamic>(JSON.stringify(c.step))
@@ -131,7 +166,8 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String, now: dyn
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     return json(
         "tables" to schema.map { json("name" to it.name, "keys" to it.keys.toTypedArray(), "auto" to it.auto) }.toTypedArray(),
-        "state" to { scope.promise { browser.state() } },
+        "state" to { activeOnly: Boolean -> scope.promise { browser.state(activeOnly) } },
+        "invalidate" to { browser.store.closedCache?.clear() },
         "dispatch" to { command: dynamic -> scope.promise {
             db.failed = false
             val result = browser.dispatch(command)

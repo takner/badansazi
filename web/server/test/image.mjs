@@ -20,6 +20,14 @@ try {
     assert.equal(statSync('/data/vapid.json').mode & 0o777, 0o600)
     const base = 'http://127.0.0.1:8080'
     assert.match(await (await fetch(base + '/')).text(), /dir="rtl"/)
+    const worker = await (await fetch(base + '/sw.js')).text()
+    const assets = JSON.parse(worker.match(/const files = (.*)/)[1])
+    const wasm = await fetch(base + assets.find(path => path.endsWith('.wasm')))
+    assert.equal(wasm.headers.get('content-type'), 'application/wasm')
+    await WebAssembly.compileStreaming(wasm)
+    assert.ok(assets.includes('/media/manifest.json'))
+    const js = await (await fetch(base + assets.find(path => path.startsWith('/assets/index-') && path.endsWith('.js')))).text()
+    assert.ok(!js.includes('body-demo-v1') && js.includes('/api/'))
     const headers = { origin: process.env.ORIGIN, 'content-type': 'application/json' }
     const post = (path, body) => fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) })
     const login = await post('/api/login', { password: readFileSync(0, 'utf8') })

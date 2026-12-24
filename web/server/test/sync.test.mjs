@@ -87,12 +87,14 @@ test('invalid requests never partially commit, reject newer schema, photos, unkn
   assert.equal((await sync(a, { ...batch([good]), schema: 7 })).status, 409)
   assert.equal((await sync(a, batch([], 10))).status, 409)
   assert.equal((await sync(a, batch([], -1))).status, 400)
+  const exact = JSON.stringify(batch()).padEnd(4 * 2 ** 20)
+  assert.equal((await sync(a, exact)).status, 200)
   const valid = JSON.stringify(batch([good])).slice(0, -1)
   for (const extra of ['"__proto__":{}', '"extra":{"constructor":{}}', '"prototype":{}',
     '"nested":' + '['.repeat(30000) + ']'.repeat(30000)]) {
     assert.equal((await sync(a, valid + ',' + extra + '}')).status, 400)
   }
-  assert.equal((await sync(a, 'x'.repeat(2 ** 20 + 1))).status, 413)
+  assert.equal((await sync(a, 'x'.repeat(4 * 2 ** 20 + 1))).status, 413)
   assert.equal((await http('/api/sync', 'POST', batch([good]), a, { 'content-type':'text/plain' })).status, 415)
   assert.equal(db.prepare('SELECT count(*) n FROM transactions').get().n, 0)
   assert.equal((await sync(a, batch([good]))).data.cursor, 1)

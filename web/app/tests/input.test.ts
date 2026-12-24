@@ -28,3 +28,18 @@ test('Android input punctuation and Arabic-Indic display', () => {
   assert.equal(grams('١٢/۵'), 12500)
   assert.equal(grams('۴،۲۵'), 4250)
 })
+
+import { loadEntry } from '../../core/index.mjs'
+test('shared entry mode rounds to storage grams, handles single dumbbells and suggests available loads', () => {
+  const gear = { id:'d',type:'d',nameFa:'د',available:true,minGrams:5000,maxGrams:30000,stepGrams:2500,
+    extraLoadsGrams:[8250],barWeightGrams:null }
+  const both = (grams:number) => loadEntry('PER_HAND',2,'BOTH_HANDS',grams,true,gear)
+  assert.equal(both(15001).stored,7501)
+  assert.equal(both(16000).nearest,16500)
+  assert.equal(both(12500).nearest,10000)
+  assert.equal(both(15000).nearest,null)
+  assert.equal(both(65000).high,true)
+  assert.equal(loadEntry('PER_HAND',1,'BOTH_HANDS',7500,false,gear).display,7500)
+  assert.equal(loadEntry('PER_HAND',2,'BOTH_HANDS',7500,false,gear).display,15000)
+  assert.equal(loadEntry('TOTAL',2,'BOTH_HANDS',7500,false,gear).display,7500)
+})

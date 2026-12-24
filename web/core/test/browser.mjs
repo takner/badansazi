@@ -317,3 +317,57 @@ test('browser catalog returns the bundled media records and locally verified fil
   }
   await c.close()
 })
+
+test('a single oversized change is rejected visibly without publishing or poisoning the outbox',async () => {
+  const port = await indexedDBPort('oversize')
+  const c = await connect(port,server().transport)
+  await sync(c)
+  const result = await c.dispatch({type:'setMovementLimits',tags:[],fromSpecialist:false,noteFa:'ن'.repeat(2 ** 21)})
+  assert.equal(result.cause,'TOO_LARGE')
+  assert.equal(c.getState().screening.limits.length,0)
+  assert.equal((await port.load()).outbox.length,0)
+  await c.close()
+})
+
+test('401 survives restart, replaces stale rows and overlays only unsent edits',async () => {
+  const old = server(), fresh = server()
+  let expired = false
+  const open = async transport => connect(await indexedDBPort('new-login'),transport)
+  const a = await open(req => expired ? {status:401} : old.transport(req))
+  await setup(a)
+  await sync(a)
+  await a.dispatch({type:'setMovementLimits',tags:['OVERHEAD'],fromSpecialist:false,noteFa:null})
+  expired = true
+  await sync(a)
+  await a.close()
+  let first
+  const b = await open(req => { first ??= req; return fresh.transport(req) })
+  assert.equal((await sync(b)).type,'Ok')
+  assert.equal(first.cursor,0)
+  assert.equal(b.getState().active,null)
+  assert.equal(b.getState().onboarding.currentStep,'DISCLAIMER')
+  assert.deepEqual(b.getState().screening.limits[0].tags,['OVERHEAD'])
+  assert.deepEqual(fresh.log.map(c => c.table),['LimitRow'])
+  await b.close()
+})
+
+test('restore before a workout retains the parent of unsent sets without re-uploading old sets', async () => {
+  let backend = server()
+  const port = await indexedDBPort('lost-parent')
+  const c = await connect(port, req => backend.transport(req))
+  await setup(c)
+  assert.equal((await c.dispatch(entry(c))).type,'Saved')
+  await c.dispatch({type:'skip'})
+  await sync(c)
+  const oldSet = c.getState().active.records[0].id
+  assert.equal((await c.dispatch(entry(c))).type,'Saved')
+  backend = server()
+  assert.equal((await c.dispatch({type:'loginSync'})).type,'Ok')
+  const saved = await port.load()
+  assert.equal(saved.outbox.length,0)
+  assert.equal(backend.log.filter(x => x.table === 'Workout').length,1)
+  assert.equal(backend.log.filter(x => x.table === 'SetLog').length,1)
+  assert.ok(!saved.rows.some(c => c.table === 'SetLog' && c.row.id === oldSet))
+  assert.equal(saved.rows.length,backend.log.length)
+  await c.close()
+})

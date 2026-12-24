@@ -20,6 +20,7 @@ def quote(text):
     return json.dumps(text, ensure_ascii=False).replace('$', '\\$')
 
 
+(out / 'LoadEntry.kt').write_text(Path('../../app/src/main/kotlin/tech/levian/body/ui/format/LoadEntry.kt').read_text())
 assets = data / 'assets'
 payloads = [*sorted(assets.glob('*.json')), assets/'media/manifest.json']
 media = [p.name for p in sorted((assets/'media').iterdir())]

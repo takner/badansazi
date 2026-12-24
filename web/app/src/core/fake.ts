@@ -52,7 +52,7 @@ export function snapshot(scene: Scenario): CoreState {
         style: { type: 'TrainingStyle', bodyweight: true, clusters: false },
         schedule: { type: 'Schedule', days: ['SATURDAY'], time: '14:00', canReschedule: true, effectiveFrom: null } },
     screening: { answers, limits: [], clearanceDate: null, rulesReviewed: false, specialistAssessmentCurrent: false },
-    gate, needsAssessment: [], equipment, next, preview: next, active: next && scene !== 'home' ? active : null,
+    gate, healthNotices: ['UNREVIEWED_RULES'], needsAssessment: [], equipment, next, preview: next, active: next && scene !== 'home' ? active : null,
     timer: active.timer, summary: fresh ? null : summary, history: fresh ? [] : [summary],
     catalog: { demo: { exercise, media: { type: 'Placeholder' } } }, importPreview: null,
     sync: { status: scene === 'offline' || scene === 'neverSynced' ? 'OFFLINE' : scene === 'loginExpired' ? 'LOGIN_EXPIRED' : 'SYNCED',

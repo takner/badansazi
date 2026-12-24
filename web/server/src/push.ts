@@ -17,7 +17,7 @@ export function vapid(dir: string): VapidKeys {
 
 // Exact HTTPS origins and push paths, no arbitrary subdomains, userinfo,
 // query strings, escapes, ports or redirects. Recheck even persisted URLs.
-const service = /^https:\/\/(?:fcm\.googleapis\.com\/fcm\/send|updates\.push\.services\.mozilla\.com\/wpush\/v[12]|web\.push\.apple\.com)\/[\w:=-]+$/
+const service = /^https:\/\/(?:fcm\.googleapis\.com\/(?:fcm\/send|wp)|jmt17\.google\.com\/fcm\/send|updates\.push\.services\.mozilla\.com\/wpush\/v[12]|web\.push\.apple\.com)\/[\w:=-]+$/
 function subscription(input: Fields): PushSubscription {
   const endpoint = string(input.endpoint, 4096)
   check(service.test(endpoint))
