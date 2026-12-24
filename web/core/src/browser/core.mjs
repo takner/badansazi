@@ -101,7 +101,11 @@ export async function createCore({
   const listeners = new Set()
   const remote = () => !!meta.owner && meta.owner !== meta.deviceId
   function publish(snapshot = state) {
-    state = { ...snapshot, restoreNeedsExport: needsExport(committed), importPreview: preview?.info ?? null, sync: {
+    // The download is a server snapshot. A locally changed copy has no matching
+    // export until all its transactions have been acknowledged.
+    const restoreRevision = outbox.length || meta.reset ? 'pending:' + meta.revision
+      : meta.restoreRevision ?? String(meta.cursor)
+    state = { ...snapshot, restoreRevision, restoreNeedsExport: needsExport(committed), importPreview: preview?.info ?? null, sync: {
       status, pending: outbox.length, ready: meta.ready, otherDeviceActive: remote(),
     } }
     scheduleExpiry(snapshot)
@@ -251,11 +255,13 @@ export async function createCore({
       publish()
       return staged.error ? failed(staged.error) : { type: 'Valid', info: staged.info }
     }
+    if (c.type === 'restore' && state.restoreNeedsExport &&
+        (outbox.length || meta.reset || c.exportedRevision !== state.restoreRevision)) return failed('EXPORT_OUTDATED')
     if (remote() && !['takeOver','substitutes','loadStep','planDay'].includes(c.type))
       return failed('OTHER_DEVICE_ACTIVE')
     if (c.type === 'restore') {
       if (!preview) return failed('PREVIEW_REQUIRED')
-      if (!c.confirmed || (state.restoreNeedsExport && !c.exportDownloaded))
+      if (!c.confirmed)
         return failed('CONFIRM_EXPORT_REQUIRED')
       return atomic(() => {
         rows.apply(diff(committed, preview.rows))
@@ -277,8 +283,8 @@ export async function createCore({
 
   // Never hold the local action queue during fetch. Rebase the response on
   // the *current* pending queue, including edits made while it was in flight.
-  async function reconcile(changes, applied, cursor, reset) {
-    if (meta.ready && !reset && !changes.length && !applied.size && meta.cursor === cursor) return ok
+  async function reconcile(changes, applied, cursor, reset, restoreRevision) {
+    if (meta.ready && !reset && !changes.length && !applied.size && meta.cursor === cursor && meta.restoreRevision === restoreRevision && !outbox.length) return ok
     const pending = [], remove = [], replace = []
     const latest = new Map()
     if (reset) {
@@ -403,7 +409,7 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { meta: { cursor, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const batch = { meta: { cursor, restoreRevision, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     return atomic(async () => {
       // A restored snapshot may predate a synced workout with unsent sets.
       // Replay just the required parent, never its already-synced set history.
@@ -476,7 +482,7 @@ export async function createCore({
         const staged = sending.length > 1 && (outbox[0].group || new TextEncoder().encode(JSON.stringify(sending)).length > budget)
         let part = 0
         const reset = !!meta.reset
-        let cursor = reset ? 0 : meta.cursor, more, rebase = false
+        let cursor = reset ? 0 : meta.cursor, more, restoreRevision, rebase = false
         const changes = [], applied = new Set()
         do {
           const chunk = more ? [] : staged ? sending.slice(part,part+1) : sending
@@ -511,13 +517,14 @@ export async function createCore({
             changes.push(change)
             cursor = change.seq
           }
+          restoreRevision = page.restoreRevision ?? String(page.cursor)
           cursor = page.cursor
           more = page.more
         } while (more || part < sending.length)
         if (sending.length && !rebase && sending.some(e => !applied.has(e.id))) { status = 'ERROR'; return failed('SYNC_FAILED') }
         const result = await serialize(() => {
           if (meta.cursor !== startingCursor || reset !== !!meta.reset) return {type:'Retry'}
-          return reconcile(changes, applied, cursor, reset)
+          return reconcile(changes, applied, cursor, reset, restoreRevision)
         })
         if (result.type === 'Retry') { pull = true; continue }
         if (result.type !== 'Ok') {
