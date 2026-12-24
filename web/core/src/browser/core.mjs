@@ -104,6 +104,16 @@ export async function createCore({
     return next
   }
 
+  function answerBasis(overlay) {
+    const answers = new Map()
+    for (const source of [committed, overlay]) for (const { table, key, row } of source.values()) {
+      if (table !== 'AnswerRow') continue
+      if (row) answers.set(key, row.answer)
+      else answers.delete(key)
+    }
+    return JSON.stringify([...answers].sort())
+  }
+
   // SQLite is private to this queue. Pre-render inside the transaction, publish
   // only on IDB completion, and discard all changes on exception or abort.
   async function atomic(action, sync, activeOnly = false) {
@@ -113,6 +123,12 @@ export async function createCore({
     try {
       const result = publicValue(await action())
       const changes = rows.delta(committed)
+      // Kotlin revokes prior approvals when answers change. Send that row
+      // even when it did not differ from this device's unapproved baseline.
+      if (!sync && changes.some(c => c.table === 'AnswerRow') && !changes.some(c => c.table === 'ScreeningRow')) {
+        const screening = committed.get(identity({ table:'ScreeningRow', key:'1' }))
+        if (screening) changes.push(screening)
+      }
       const snapshot = sync && !changes.length ? state
         : { ...state, ...publicValue(await core.state(activeOnly)) }
       if (result.type === 'TakeOver') {
@@ -128,6 +144,8 @@ export async function createCore({
         ? transactions(changes, result.type === 'Restored', now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))
         : []
       if (entries.length && result.type !== 'Restored') {
+        if (changes.some(c => c.table === 'ScreeningRow') && !changes.some(c => c.table === 'AnswerRow'))
+          entries[0].basis = answerBasis(changes)
         const workout = changes.find(c => c.table === 'Workout')
         if (workout) entries[0].priorWorkout = committed.get(identity(workout))
         entries[0].created = changes.filter(c => c.row && ['Workout','SetLog','PainRow'].includes(c.table)
@@ -225,6 +243,13 @@ export async function createCore({
       outbox.some(entry => entry.changes.some(c => c.table === 'Workout' && c.key === String(state.active?.id)))
     for (let entry of outbox) {
       if (applied.has(entry.id)) { remove.push(entry.index); continue }
+      // A pending clearance or specialist confirmation was given for a
+      // specific questionnaire. Never transfer it to a different one.
+      if (entry.basis && entry.basis !== answerBasis(latest)) {
+        entry = {...entry, changes:entry.changes.filter(c => c.table !== 'ScreeningRow')}
+        if (!entry.changes.length) { remove.push(entry.index); continue }
+        replace.push(entry)
+      }
       const mapped = entry.changes.map(remap)
       const created = mapped.filter((_,i) => entry.created?.includes(identity(entry.changes[i]))).map(identity)
       if (foreignCursor) {

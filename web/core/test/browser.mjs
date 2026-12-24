@@ -446,3 +446,27 @@ test('offline finish losing to a takeover does not leave an active session in hi
   await a.close()
   await b.close()
 })
+
+for (const first of ['clearance','answers']) test('concurrent '+first+' cannot clear a different red flag',async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort(first+'-a'),transport)
+  const b = await connect(await indexedDBPort(first+'-b'),transport,67)
+  await setup(a)
+  await a.dispatch({type:'finish'})
+  const prior = structuredClone(answers)
+  prior.redFlags.EXERTIONAL_CHEST_PAIN = 'YES'
+  await a.dispatch({type:'updateHealth',answers:prior})
+  await sync(a)
+  await sync(b)
+  await a.dispatch({type:'confirmClearance',date:'2026-03-21'})
+  assert.equal(a.getState().gate.type,'Open')
+  prior.redFlags.ADVISED_AGAINST_EXERCISE = 'YES'
+  await b.dispatch({type:'updateHealth',answers:prior})
+  assert.equal(b.getState().gate.type,'Blocked')
+  for (const c of first === 'clearance' ? [a,b,a] : [b,a,b]) assert.equal((await sync(c)).type,'Ok')
+  for (const c of [a,b]) {
+    assert.equal(c.getState().gate.type,'Blocked')
+    assert.equal((await c.dispatch({type:'start',variant:'FULL',swaps:{},confirmedSameDay:true})).type,'GateClosed')
+    await c.close()
+  }
+})
