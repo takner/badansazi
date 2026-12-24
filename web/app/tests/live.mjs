@@ -1,4 +1,5 @@
 // Run with Node's test runner after building the real frontend, server and JVM fixtures.
+import { build } from '../../core/build/node_modules/esbuild/lib/main.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium, expect } from '@playwright/test'
@@ -15,7 +16,7 @@ import { daily, restore } from '../../server/dist/backup.js'
 import s from '../src/generated/strings.ts'
 import { w } from '../src/web.ts'
 
-const parity = '../../core/data/build/parity/testDebugUnitTest/'
+const parity = process.env.PARITY_DIR ?? '../../core/data/build/parity/testDebugUnitTest/'
 const fixtureKey = 'synthetic-fixture'
 const button = (p, name) => p.getByRole('button', { name, exact: true })
 async function tap(p, name) {
@@ -142,13 +143,16 @@ async function onboard(p, answer = 'no') {
   await tap(p, s.equip_save_changes)
   await tap(p, s.onb_next)
   await tap(p, s.onb_finish)
-  await button(p, s.home_start_preview).waitFor()
+  await p.locator('.start').waitFor()
 }
 async function begin(p) {
-  await tap(p, s.home_start_preview)
-  await button(p,s.preview_start_session).waitFor()
+  // Use a stack for the signed-in workout, so the edited load is the
+  // displayed value even with both-hands entry enabled for dumbbells.
+  await p.locator('.pick[data-exercise="seated_dumbbell_shoulder_press"]').tap()
+  await p.locator('.pick[data-exercise="machine_shoulder_press"]').tap()
+  await expect(p.locator('.pick[data-exercise="machine_shoulder_press"]')).toHaveAttribute('aria-pressed','true')
   await shot(p, 'preview')
-  await tap(p, s.preview_start_session)
+  await p.locator('.start').tap()
   await p.locator('.entry').waitFor()
 }
 async function step(p, value = '۲۰') {
@@ -172,13 +176,31 @@ async function finish(p) {
   await tap(p, s.finish_session_confirm)
   await p.getByText(s.summary_title, { exact: true }).waitFor()
 }
-test('HTTPS onboarding and full workout, Android rows, offline shell and privacy', async t => {
+for (const split of [true, false]) test(split
+  ? 'HTTPS onboarding and full workout, Android rows, offline shell and privacy'
+  : 'HTTPS muscle day through completion, offline shell and privacy', async t => {
   const host = await site(t), p = await host.device()
   await p.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'))
   await host.login(p)
   await onboard(p)
   await shot(p, 'home')
-  await begin(p)
+  if (split) {
+    // Start a real Android split with the same profile. Resume and complete
+    // it in the production UI, including every row of the JVM comparison.
+    await synced(p,host)
+    await harness(host,p)
+    const result = await p.evaluate(async () => {
+      const {createCore,indexedDBPort} = await import('/core.mjs')
+      const c = await createCore({autoSync:false,port:indexedDBPort('training'),zone:'UTC',
+        now:()=> '2026-12-20T12:00:00Z'})
+      const result = await c.dispatch({type:'splitStart'})
+      await c.close()
+      return result.type
+    })
+    assert.equal(result,'Started')
+    await p.goto(host.origin)
+    await tap(p,s.resume)
+  } else await begin(p)
   await shot(p, 'warmup')
   await work(p)
   await input(p).fill('۲۱')
@@ -234,7 +256,8 @@ test('HTTPS onboarding and full workout, Android rows, offline shell and privacy
   await p.getByText(s.summary_details_title).evaluate(el => el.scrollIntoView({ block: 'start' }))
   await shot(p,'summary-details')
   const { rows } = await synced(p,host)
-  compareAndroid(rows)
+  if (split) compareAndroid(rows)
+  else assert.equal(rows.find(r=>r.table==='Workout').row.type,'MUSCLE_DAY')
   assert.ok(rows.some(r => r.table === 'SetLog' && r.row.loadGrams === 25000))
   assert.ok(rows.some(r => r.table === 'PainRow'))
   assert.ok(rows.some(r => r.table === 'SetLog' && r.row.status === 'SKIPPED_PAIN' && r.row.rating == null))
@@ -400,7 +423,7 @@ for (const answer of ['yes','unknown']) test('red flag on first visit remains bl
   await p.context().setOffline(true)
   await p.reload()
   await p.getByText(s.gate_blocked_title).waitFor()
-  await expect(button(p,s.home_start_preview)).toHaveCount(0)
+  await expect(p.locator('.start')).toHaveCount(0)
   await expect(p.getByText(s.notice_discuss_fasting)).toBeVisible()
   await shot(p,'blocked-' + answer)
 })
@@ -440,8 +463,9 @@ test('Android-import skips photos everywhere and the next normal workout uses th
   await p.getByRole('timer').waitFor()
   await finish(p)
   await tap(p,s.summary_back_home)
-  await tap(p,s.home_start_preview)
-  await tap(p,s.preview_start_session)
+  const first = JSON.parse(all('Workout').find(r=>!r.row.endedAt).row.plan).slots[0].exercise
+  await chooseOnly(p, first.muscle, first.id)
+  await p.locator('.start').tap()
   await tap(p,s.second_session_confirm)
   await work(p)
   await expect(input(p)).toHaveValue('۲۵')
@@ -449,10 +473,24 @@ test('Android-import skips photos everywhere and the next normal workout uses th
   await shot(p,'reduced')
   await synced(p,host)
 })
+
+async function chooseOnly(p, muscle, exercise) {
+  const selected = p.locator('.pick[aria-pressed=true]')
+  for (let left = await selected.count(); left > 0; left--) {
+    await selected.first().tap()
+    await expect(selected).toHaveCount(left - 1)
+  }
+  await button(p,'عضلهٔ دیگر').tap()
+  await p.locator('[data-add-muscle="'+muscle+'"]').tap()
+  await p.locator('[data-add="'+exercise+'"]').tap()
+  await expect(selected).toHaveAttribute('data-exercise',exercise)
+}
+
 test('video is tap-only, with a real verified embed', async t => {
   const host = await site(t), p = await setup(host)
   await privacy(p,host)
   if (!process.env.LIVE_VIDEO) await p.route('https://www.youtube-nocookie.com/**', route => route.abort())
+  await p.locator('.stage').tap()
   await tap(p,s.session_youtube_btn)
   await p.locator('iframe').waitFor()
   await expect.poll(() => host.requests.some(r => r.url.startsWith('https://www.youtube-nocookie.com/embed/'))).toBe(true)
@@ -487,7 +525,18 @@ function compareAndroid(rows) {
   assert.deepEqual(actual,expected)
 }
 async function harness(host,p) {
-  cpSync('../core/build/dist', host.root, {recursive:true})
+  cpSync('../core/build/dist/sql-wasm-browser.wasm',join(host.root,'sql-wasm-browser.wasm'))
+  // Only the temporary harness uses the test executable. It shares the
+  // production adapter's persistence and transactional command path.
+  await build({
+    entryPoints:['../core/src/browser/core.mjs'],outfile:join(host.root,'core.mjs'),
+    format:'esm',bundle:true,platform:'browser',target:'es2022',
+    nodePaths:[resolve('../core/build/node_modules')],
+    define:{'globalThis.process':'undefined',process:'undefined'},external:['node:fs','node:crypto'],
+    plugins:[{name:'split-test',setup(builder) {
+      builder.onResolve({filter:/productionExecutable.*Badansazi-web-core\.js$/},()=>({path:resolve('tests/split.cjs')}))
+    }}],
+  })
   appendFileSync(join(host.root,'harness.html'), '<!doctype html><title>Test</title>')
   await p.goto(host.origin + '/harness.html')
 }
@@ -511,15 +560,15 @@ test('Room matrix for each answer, condition, red flag and movement limit in Chr
       const { dispatch, getState } = window.core
       await dispatch({type:'updateHealth', answers})
       await dispatch({type:'setMovementLimits',tags,fromSpecialist:specialist,noteFa:null})
-      await dispatch({type:'preview',variant:'FULL'})
-      const { gate, preview:plan, healthNotices:notices } = getState()
+      const { plan } = await dispatch({type:'splitPreview'})
+      const { gate, healthNotices:notices } = getState()
       const alternatives = {}
       for (const slot of plan?.slots ?? []) {
         const result = await dispatch({type:'substitutes',sessionType:plan.type,slotOrder:slot.order,swaps:{}})
         alternatives[slot.order] = result.exercises.map(e => e.id)
       }
       if (gate.type === 'Blocked') {
-        const start = await dispatch({type:'start',variant:'FULL',swaps:{},confirmedSameDay:true})
+        const start = await dispatch({type:'start',variant:'FULL',picks:null,confirmedSameDay:true})
         if (start.type !== 'GateClosed') throw Error('Offline gate')
       }
       return { gate,plan,alternatives,notices }
@@ -624,7 +673,7 @@ test('update waits until the live session is finished',async t => {
   await finish(p)
   await synced(p,host)
   await p.getByText(w.apply,{exact:false}).click()
-  await button(p,s.home_start_preview).waitFor()
+  await p.locator('.start').waitFor()
   await synced(p,host)
   assert.equal(host.db.prepare("SELECT count(*) n FROM Workout WHERE endedAt IS NOT NULL").get().n,1)
 })
@@ -743,8 +792,7 @@ test('a preview picker is invalidated when another device changes movement limit
   await onboard(a)
   await synced(a,host)
   await host.login(b)
-  await tap(a,s.home_start_preview)
-  await button(a,s.preview_machine_busy).first().tap()
+  await a.locator('.group .row button').first().tap()
   await a.getByRole('dialog').waitFor()
   await tap(b,s.home_nav_health)
   for (const item of await b.locator('button.limit').all()) await item.tap()
@@ -808,17 +856,18 @@ test('touch navigation, system back, rotation, short keyboard viewport and a sus
     await back(w.sync)
     await expect(p.getByRole('dialog')).toHaveCount(0)
   }
-  await back(s.home_start_preview)
+  await back('عضلهٔ دیگر')
   await button(p,w.catalog).tap()
   await p.locator('main button').first().tap()
   await back(s.preview_back)
-  await back(s.home_start_preview)
-  await button(p,s.home_start_preview).tap()
-  await button(p,s.preview_machine_busy).first().tap()
+  await back('عضلهٔ دیگر')
+  await button(p,'عضلهٔ دیگر').tap()
+  await p.locator('dialog .muscle-list button').first().tap()
   await p.getByRole('dialog').waitFor()
-  await back(s.preview_start_session)
+  await p.goBack()
+  await expect(p.locator('dialog .muscle-list')).toBeVisible()
+  await back('عضلهٔ دیگر')
   await expect(p.getByRole('dialog')).toHaveCount(0)
-  await back(s.home_start_preview)
   await begin(p)
   await work(p)
   for (const name of [s.session_history_btn,s.pain_button,s.session_skip_btn,s.session_swap_btn,s.session_finish_btn]) {
@@ -862,7 +911,7 @@ test('touch navigation, system back, rotation, short keyboard viewport and a sus
   await tap(p,s.home_nav_history)
   await p.locator('.history').first().tap()
   await back(s.preview_back)
-  await back(s.home_start_preview)
+  await back('عضلهٔ دیگر')
   await synced(p,host)
 })
 
