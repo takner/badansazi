@@ -187,7 +187,7 @@ async function replaceRetired(p,host,id,reason) {
   const original = catalog.find(e => e.id === id)
   assert.ok(original.careful)
   await expect(p.locator('main h2')).toHaveText(original.nameFa)
-  await expect(p.locator('main > aside')).toHaveText(reason)
+  await expect(p.locator('main > aside')).toHaveText('دیگر پیشنهادش نمی‌کنیم چون ' + reason)
   await expect(input(p)).toHaveCount(0)
   const before = (await synced(p,host)).rows
   const workout = before.find(r => r.table === 'Workout' && !r.row.endedAt).row

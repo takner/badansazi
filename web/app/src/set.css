@@ -121,3 +121,4 @@
   .timer { gap: 6px; }
 }
 .edit-label { flex: none; }
+aside.retired { background: var(--raised); }

@@ -621,7 +621,7 @@ export function Session({ a }: { a: ActiveSession }) {
     <div className="row actions">
       <button className="soft" onClick={swap}>
         <Icon name="Swap" />
-        {s.session_swap_btn}
+        {!target && e?.careful ? 'گزینه‌های دیگر' : s.session_swap_btn}
       </button>
       <button onClick={() => set('skip')}>{s.session_skip_btn}</button>
       {target && sets}
@@ -681,8 +681,10 @@ export function Session({ a }: { a: ActiveSession }) {
       ) : !target ? (
         <main>
           <h2>{slot.exercise.nameFa}</h2>
-          <aside>
-            {slot.exercise.careful ? caution[slot.exercise.careful] : s.log_fail_exercise_unavailable}
+          <aside className={slot.exercise.careful ? 'retired' : undefined}>
+            {slot.exercise.careful
+              ? 'دیگر پیشنهادش نمی‌کنیم چون ' + caution[slot.exercise.careful]
+              : s.log_fail_exercise_unavailable}
           </aside>
           {slot.exercise.careful && <Replacement a={a} at={at} key={slot.order} />}
           {actions}
