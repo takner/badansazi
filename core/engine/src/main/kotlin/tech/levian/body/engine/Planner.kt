@@ -73,6 +73,12 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         return focusedCycle(cycle, inputs.focus, inputs.pain).single { it.type == type }
     }
 
+    /** Goal records survive changes in equipment and limits. Use the primary lift and its catalog alternatives. */
+    fun supportsKeyLift(exercise: Exercise): Boolean = templates.values.any { rows ->
+        val primary = byId.getValue(rows.first())
+        exercise.id in primary.substitutes || exercise.primaryMuscle == primary.primaryMuscle
+    }
+
     /** Slot 0 of each full session supplies comparable primary-lift strength series. */
     fun keyLifts(inputs: PlanInputs): List<LiftSeries> {
         val filters = openFilters(inputs) ?: return emptyList()

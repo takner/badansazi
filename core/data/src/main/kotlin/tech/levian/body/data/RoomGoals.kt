@@ -69,6 +69,6 @@ internal fun GymStore.validGoal(goal: GoalDraft) =
     (goal.maintainToleranceGrams ?: 1) > 0 &&
         listOfNotNull(goal.weight, goal.waist, goal.arm).all { it.start > 0 && it.target > 0 } &&
         goal.keyLifts.size <= SessionType.entries.size && goal.keyLifts.all { (id, span) ->
-            data.exercises.any { it.id == id && it.clusterEligible &&
+            data.exercises.any { it.id == id && planner.supportsKeyLift(it) &&
                 (it.loadType == LoadType.BODYWEIGHT || minOf(span.start, span.target) >= 0) }
         }
