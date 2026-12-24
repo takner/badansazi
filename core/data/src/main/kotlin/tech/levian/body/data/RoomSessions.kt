@@ -16,7 +16,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
     private fun render(): ActiveSession? {
         val cursor = dao.cursor() ?: return null
         val workout = dao.workout(cursor.sessionId)
-        val saved = workout.plan.unpack<SessionPreview>()
+        val saved = store.resolved(workout)
         val inputs = store.inputs()
         val plan = saved.copy(warmup = saved.warmup?.let { store.planner.filterWarmup(it, inputs) })
         val started = Instant.parse(workout.startedAt)
@@ -34,7 +34,11 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         "EquipmentRow", "ScreeningRow", "ExercisePain", read = ::render)
     override val active: Flow<ActiveSession?> = snapshot.withRestExpiry(clock)
 
-    override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>, confirmedSameDay: Boolean): StartResult = try {
+    override suspend fun start(variant: SessionVariant, swaps: Map<Int, String>, confirmedSameDay: Boolean) =
+        startChecked(confirmedSameDay, swaps) { store.preview(variant) }
+
+    suspend fun startChecked(confirmedSameDay: Boolean, swaps: Map<Int, String> = emptyMap(),
+        build: (PlanInputs) -> SessionPreview?): StartResult = try {
         store.transaction {
             val inputs = store.inputs()
             val gate = store.data.healthRules.assess(inputs.screening).gate
@@ -45,7 +49,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             val day = java.time.LocalDate.now(clock)
             if (!confirmedSameDay && dao.trainedBetween(day.atStartOfDay(clock.zone).toInstant().toString(),
                     day.plusDays(1).atStartOfDay(clock.zone).toInstant().toString())) return@transaction StartResult.ConfirmSameDay
-            var plan = requireNotNull(store.preview(variant))
+            var plan = build(inputs) ?: return@transaction StartResult.NoAllowedExercises
             if (plan.slots.isEmpty()) return@transaction StartResult.NoAllowedExercises
             for ((order, id) in swaps.toSortedMap()) {
                 val replacement = store.planner.replacement(plan, order, id, inputs)

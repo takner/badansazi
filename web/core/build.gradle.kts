@@ -21,7 +21,7 @@ kotlin {
         jsMain {
             kotlin.srcDir("../../core/data/src/main/kotlin")
             kotlin.exclude(listOf("AndroidGym", "GymDatabase", "GymBackup", "BackupArchive", "BackupCrypto",
-                "BackupTables", "DayMigration", "PhotoImages", "StoredPhotos").map { "**/$it.kt" })
+                "BackupTables", "DayMigration", "PhotoImages", "StoredPhotos", "SplitType").map { "**/$it.kt" })
             kotlin.srcDirs("../../core/model/src/main/kotlin", "../../core/engine/src/main/kotlin",
                 layout.buildDirectory.dir("bridge/main"))
             dependencies {

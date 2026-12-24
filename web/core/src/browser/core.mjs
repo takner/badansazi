@@ -223,7 +223,7 @@ export async function createCore({
       publish()
       return staged.error ? failed(staged.error) : { type: 'Valid', info: staged.info }
     }
-    if (remote() && !['takeOver','substitutes','loadStep','preview'].includes(c.type))
+    if (remote() && !['takeOver','substitutes','loadStep','planDay'].includes(c.type))
       return failed('OTHER_DEVICE_ACTIVE')
     if (c.type === 'restore') {
       if (!preview) return failed('PREVIEW_REQUIRED')
@@ -380,7 +380,7 @@ export async function createCore({
         do {
           const chunk = more ? [] : sending.slice(part,part+1).map(({id,at,changes}) => ({id,at,changes}))
           const upload = chunk.length && sending.length > 1 ? {id:sending[0].id,part,total:sending.length} : undefined
-          const response = await transport({deviceId:meta.deviceId,schema:6,cursor,guarded:true,upload,transactions:chunk})
+          const response = await transport({deviceId:meta.deviceId,schema:7,cursor,guarded:true,upload,transactions:chunk})
           if (response.status !== 200) {
             if (response.status === 409 && response.resetCursor && !reset) {
               await markReset()

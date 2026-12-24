@@ -93,7 +93,7 @@ interface HistoryRepository {
 
 interface CatalogRepository {
     fun exercise(id: String): Exercise?
-    fun media(id: String): ExerciseMedia            // Animated(path, sourceNote, releaseReady) | Placeholder
+    fun media(id: String): ExerciseMedia            // Animated(path, sourceNote, releaseReady, posterPath) | Placeholder
 }
 
 interface BackupService {

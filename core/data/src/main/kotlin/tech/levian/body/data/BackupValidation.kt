@@ -22,6 +22,7 @@ internal fun GymStore.validateBackup() {
         while (rows.moveToNext()) DeloadCause.valueOf(rows.getString(0))
     }
     validateDays()
+    dao.priorities().forEach { checkBackup(it.level in 1..4 && it.level != it.muscle.defaultLevel) }
     onboarding()
     screening()
     painStates()

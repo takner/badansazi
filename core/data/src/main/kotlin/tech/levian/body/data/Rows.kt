@@ -76,6 +76,10 @@ internal data class VisitRow(val endedAt: String, val status: SessionStatus)
 
 @Dao
 internal interface GymDao {
+    @Query("SELECT * FROM MusclePriority") fun priorities(): List<MusclePriority>
+    @Upsert fun put(row: MusclePriority)
+    @Query("DELETE FROM MusclePriority WHERE muscle=:muscle") fun resetPriority(muscle: BodyMuscle)
+    @Query("DELETE FROM MusclePriority") fun resetPriorities()
     @Insert fun insert(row: DeloadResponse)
     @Query("SELECT * FROM DeloadResponse ORDER BY afterSessionId DESC LIMIT 1") fun latestDeloadResponse(): DeloadResponse?
     @Query("SELECT * FROM Workout WHERE status='COMPLETED' ORDER BY id DESC") fun completed(): List<Workout>
@@ -135,3 +139,6 @@ internal interface GymDao {
     @Insert fun insert(row: PainRow)
     @Query("SELECT * FROM PainRow WHERE sessionId=:id ORDER BY id") fun pain(id: Long): List<PainRow>
 }
+
+@Entity
+internal data class MusclePriority(@PrimaryKey val muscle: BodyMuscle, val level: Int)

@@ -188,7 +188,7 @@ class ProgressStorageTest {
             }
         }
         store.transaction {
-            for (type in SessionType.entries) {
+            for (type in splitCycle) {
                 val plan = store.planner.preview(type, SessionVariant.FULL, store.inputs())!!
                 record(plan, loads.getValue(plan.slots.first().exercise.id))
             }

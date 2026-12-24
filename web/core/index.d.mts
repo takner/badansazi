@@ -30,7 +30,7 @@ export interface PersistencePort {
 }
 export interface SyncRequest {
   deviceId: string
-  schema: 6
+  schema: 7
   guarded?: boolean
   upload?: {id: string; part: number; total: number}
   cursor: number

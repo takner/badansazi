@@ -59,7 +59,7 @@ export async function inspect(file, password, stage, sql, rows) {
     const decoder = new TextDecoder('utf-8', { fatal: true })
     const manifest = decoder.decode(entries['manifest.json'])
     const { sha256, schemaVersion } = JSON.parse(manifest)
-    verify(schemaVersion <= 6, 'NEWER_SCHEMA')
+    verify(schemaVersion <= 7, 'NEWER_SCHEMA')
     delete entries['manifest.json']
     verify(Object.keys(sha256).length === names.size - 1)
     for (const [name, bytes] of Object.entries(entries)) {

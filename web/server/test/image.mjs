@@ -33,7 +33,7 @@ try {
     const login = await post('/api/login', { password: readFileSync(0, 'utf8') })
     assert.equal(login.status, 200)
     headers.cookie = login.headers.get('set-cookie').split(';')[0]
-    const sync = await post('/api/sync', { schema: 6, deviceId: 'test', cursor: 0, transactions: [] })
+    const sync = await post('/api/sync', { schema: 7, deviceId: 'test', cursor: 0, transactions: [] })
     assert.equal(sync.status, 200)
     assert.deepEqual((await sync.json()).changes, [])
   `

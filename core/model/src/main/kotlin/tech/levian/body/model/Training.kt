@@ -4,8 +4,7 @@ package tech.levian.body.model
 
 import kotlinx.serialization.Serializable
 
-@Serializable
-enum class SessionType { UPPER_A, LOWER_A, UPPER_B, LOWER_B }
+val splitCycle = listOf(SessionType.UPPER_A, SessionType.LOWER_A, SessionType.UPPER_B, SessionType.LOWER_B)
 @Serializable
 enum class SessionVariant { FULL, SHORT }
 enum class SessionStatus { ACTIVE, COMPLETED, INCOMPLETE }
@@ -35,6 +34,9 @@ data class Exercise(
     val tags: Set<BioTag>, val substitutes: List<String>, val cuesFa: List<String>,
     val youtube: YoutubeLink,                       // Verified(videoId) or Search(url)
     val requiredEquipmentTypes: Set<String> = setOf(equipmentType),
+    val muscle: BodyMuscle? = null, // Pre-v7 embedded prescriptions are resolved by ID.
+    val helpers: Set<BodyMuscle> = emptySet(),
+    val dayOnly: Boolean = false,
 )
 
 @Serializable
@@ -136,7 +138,7 @@ sealed interface YoutubeLink {
 @Serializable
 sealed interface ExerciseMedia {
     @Serializable
-    data class Animated(val path: String, val sourceNote: String, val releaseReady: Boolean) : ExerciseMedia
+    data class Animated(val path: String, val sourceNote: String, val releaseReady: Boolean, val posterPath: String) : ExerciseMedia
     @Serializable
     data object Placeholder : ExerciseMedia
 }
@@ -147,6 +149,7 @@ data class PlannedSlot(
     val order: Int, val exercise: Exercise, val equipmentId: String,
     val plannedSets: Int, val clusterPattern: List<Int>?, val restSeconds: Int,
     val intraClusterSeconds: Int?, val reason: Reason,
+    val targetMuscle: BodyMuscle? = null,
 )
 @Serializable
 data class RemovedSlot(val order: Int, val exerciseId: String, val reason: Reason)
