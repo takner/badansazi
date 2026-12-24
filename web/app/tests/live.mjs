@@ -144,7 +144,7 @@ async function onboard(p, answer = 'no') {
   await tap(p, s.equip_save_changes)
   await p.getByText(s.onb_style_title,{exact:true}).waitFor()
   await expect(p.getByText('روزها و ساعت معمول تمرین')).toHaveCount(0)
-  await tap(p, s.onb_finish)
+  await tap(p, w.saveToday)
   await p.locator('.start').waitFor()
 }
 async function begin(p) {
@@ -885,7 +885,7 @@ test('logout closes sibling views and login recovers the shared unsent set', asy
   await b.route('**/api/sync',r=>r.abort())
   await step(b)
   await b.getByText(w.syncLabels.OFFLINE,{exact:true}).waitFor()
-  await tap(a,s.session_home_btn)
+  await tap(a,w.backToday)
   await tap(a,s.home_nav_settings)
   await tap(a,w.logout)
   await tap(a.getByRole('dialog'),w.logout)
@@ -995,7 +995,7 @@ test('an expired session can still sign out locally with its queue intact', asyn
   host.db.exec('UPDATE sessions SET expires=1')
   await step(p)
   await p.getByText(w.expired,{exact:false}).waitFor()
-  await tap(p,s.session_home_btn)
+  await tap(p,w.backToday)
   await tap(p,s.home_nav_settings)
   await tap(p,w.logout)
   await tap(p.getByRole('dialog'),w.logout)
@@ -1225,4 +1225,31 @@ test('short knee day keeps the explicit focus and the five core picks', async t 
   await expect(p.locator('.shorter')).toHaveAttribute('aria-checked','true')
   await expect(p.locator('.pick[aria-pressed=true]')).toHaveCount(5)
   await expect(p.locator('.start')).toBeEnabled()
+})
+
+test('repeated refused uploads keep a working set until the owner retries', async t => {
+  const host = await site(t), p = await setup(host)
+  const before = allSets(host).length
+  let refused = 0
+  await p.route('**/api/sync', route => {
+    if (!route.request().postDataJSON().transactions.length) return route.continue()
+    refused++
+    return route.fulfill({ status: 400, json: {error:'invalid_input'} })
+  })
+  await step(p)
+  await expect(p.getByText(w.retrySync)).toBeVisible()
+  const pending = await local(p)
+  assert.ok(pending.outbox.length)
+  assert.equal(pending.rows.filter(x => x.table === 'SetLog').length, before + 1)
+  const attempts = refused
+  await tap(p, w.retry)
+  await expect.poll(() => refused).toBeGreaterThan(attempts)
+  await expect(p.getByText(w.retrySync)).toBeVisible()
+  assert.deepEqual((await local(p)).outbox,pending.outbox)
+  assert.equal(allSets(host).length,before)
+  await p.unroute('**/api/sync')
+  await tap(p, w.retry)
+  await synced(p,host)
+  await expect(p.getByText(w.retrySync)).toHaveCount(0)
+  assert.equal(allSets(host).length,before + 1)
 })

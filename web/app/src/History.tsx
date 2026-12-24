@@ -375,7 +375,7 @@ export function Summary({ item: x, history }: { item: SessionSummary; history: b
       </main>
       <Dock>
         <button className="primary" onClick={history ? back : home}>
-          {history ? s.summary_back_history : s.summary_back_home}
+          {history ? s.summary_back_history : w.backToday}
         </button>
       </Dock>
     </>

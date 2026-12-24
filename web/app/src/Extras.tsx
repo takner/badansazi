@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ActiveSession, Extra, ExtraKind } from './core/contract'
+import { w } from './web'
 import { alarm } from './browser'
 import { clock, fa, kg } from './input'
 import { Picture } from './Picture'
@@ -154,7 +155,7 @@ export function HomeRoundScreen() {
           <Icon name="Check" />
           <h2>تمرین خانه تمام شد</h2>
           <button className="soft" onClick={back}>
-            برگشت به امروز
+            {w.backToday}
           </button>
         </main>
       </>

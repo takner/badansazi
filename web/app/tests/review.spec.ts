@@ -424,3 +424,28 @@ for (const done of [true, false])
       ])
     },
   )
+
+test('a refused upload keeps the queue, names the safe copy and offers a retry', async ({ page }) => {
+  await open(page, 'offline')
+  for (const ready of [false, true]) {
+    for (const status of ['ERROR', 'TOO_LARGE'] as const) {
+      await page.evaluate(
+        ({ status, ready }) => {
+          const st = window.snapshot!()
+          st.sync = { ...st.sync, ready, status, pending: 6 }
+          window.stage!(st)
+        },
+        { status, ready },
+      )
+      await expect(page.getByText(w.retrySync)).toBeVisible()
+      await button(page, w.retry).tap()
+      expect(await page.evaluate(() => window.snapshot!().sync.pending)).toBe(6)
+    }
+  }
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    st.sync = { ...st.sync, status: 'SYNCED', pending: 0 }
+    window.stage!(st)
+  })
+  await expect(page.getByText(w.retrySync)).toHaveCount(0)
+})

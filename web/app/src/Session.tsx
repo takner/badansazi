@@ -657,9 +657,9 @@ export function Session({ a }: { a: ActiveSession }) {
       <button onClick={() => set('skip')}>{s.session_skip_btn}</button>
       {target && sets}
       {target && !at?.isWarmup && prefs.notifications !== 'ON' && (
-        <button aria-label={s.timer_alerts_compact} onClick={() => go('settings')}>
+        <button aria-label="تنظیمات هشدار" onClick={() => go('settings')}>
           <Icon name="Bell" />
-          هشدار
+          تنظیمات هشدار
         </button>
       )}
     </div>
@@ -667,7 +667,7 @@ export function Session({ a }: { a: ActiveSession }) {
   return (
     <>
       <header className="sessionBar">
-        <button className="bare" aria-label={s.session_home_btn} onClick={home}>
+        <button className="bare" aria-label={w.backToday} onClick={home}>
           <Icon name="ArrowForwardRtl" />
         </button>
         <div className="grow">

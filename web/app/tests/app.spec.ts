@@ -115,7 +115,7 @@ test('one tap, delayed Saved, reload, offline restart and finish', async ({ page
   await button(page, s.finish_session_confirm).click()
   await expect(page.getByText(s.summary_title)).toBeVisible()
   await shot(page, 'summary')
-  await button(page, s.summary_back_home).click()
+  await button(page, 'برگشت به امروز').click()
   await button(page, s.home_nav_history).click()
   await shot(page, 'history')
   expect(await page.evaluate(async () => !!(await caches.match('/api/me')))).toBe(false)
@@ -507,7 +507,7 @@ test('resuming onboarding preserves legacy data without asking for a schedule', 
   await button(page, s.equip_save_changes).click()
   await expect(page.getByText(s.onb_style_title)).toBeVisible()
   await shot(page, 'style')
-  await button(page, s.onb_finish).click()
+  await button(page, w.saveToday).click()
   await expect(page.getByText('روزها و ساعت معمول تمرین')).toHaveCount(0)
   expect(await page.evaluate(() => window.snapshot!().onboarding)).toMatchObject({
     schedule: { days:['SATURDAY'], time:'12:00', canReschedule:true },
@@ -565,7 +565,7 @@ test('flexible onboarding finishes after training style with no weekday prompt',
     state.onboarding.currentStep='TRAINING_STYLE'
     window.stage!(state)
   })
-  await button(page,s.onb_finish).tap()
+  await button(page,w.saveToday).tap()
   await expect(page.locator('.start')).toBeVisible()
   expect(await page.evaluate(()=>window.commands.map(c=>c.type==='save'?c.step.type:c.type))).toEqual(['TrainingStyle'])
   await button(page,s.home_nav_settings).tap()
