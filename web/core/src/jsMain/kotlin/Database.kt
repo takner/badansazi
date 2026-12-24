@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteException
 import kotlinx.coroutines.flow.*
 import java.time.Instant
 
-internal object R { object array { const val equipment_names = 1 } }
+internal object R { object array { const val equipment_names = 1; const val machine_names = 2 } }
 internal object Charsets { const val UTF_8 = "UTF-8" }
 internal fun Map<Int,String>.toSortedMap() = entries.sortedBy { it.key }.associate { it.toPair() }
 internal data class Table(val name: String, val ddl: String, val keys: List<String>, val auto: Boolean)

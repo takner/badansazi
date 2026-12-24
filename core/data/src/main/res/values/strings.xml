@@ -26,4 +26,23 @@
         <item>treadmill|تردمیل</item>
         <item>bike|دوچرخهٔ ثابت</item>
     </string-array>
+    <string-array name="machine_names">
+        <item>incline_bench_station|نیمکت بالاسینه هالتر</item>
+        <item>shoulder_press_station|نیمکت سرشانه هالتر</item>
+        <item>preacher_bench|نیمکت لاری</item>
+        <item>ez_bar|هالتر خم آماده</item>
+        <item>biceps_machine|دستگاه جلوبازو لاری</item>
+        <item>plate_shoulder_machine|دستگاه سرشانه وزنه‌ای</item>
+        <item>plate_chest_machine|دستگاه پرس سینه وزنه‌ای</item>
+        <item>plate_pulldown_machine|دستگاه زیربغل وزنه‌ای</item>
+        <item>plate_incline_machine|دستگاه بالاسینه وزنه‌ای</item>
+        <item>split_smith|اسمیت دسته‌جدا</item>
+        <item>t_bar_row_machine|دستگاه تی‌بار با تکیه‌گاه سینه</item>
+        <item>v_squat_machine|دستگاه اسکوات ایستاده</item>
+        <item>hip_thrust_machine|دستگاه هیپ‌تراست</item>
+        <item>hip_abduction_machine|دستگاه بازکردن پا</item>
+        <item>assisted_pullup_machine|دستگاه بارفیکس و پارالل کمکی</item>
+        <item>decline_bench|نیمکت شکم شیب‌دار</item>
+        <item>elliptical|الپتیکال</item>
+    </string-array>
 </resources>

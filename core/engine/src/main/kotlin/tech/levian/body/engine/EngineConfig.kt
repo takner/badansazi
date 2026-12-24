@@ -42,6 +42,9 @@ object EngineConfig {
     const val strengthShare = 0.4
     const val comparisonDays = 28
     val comparisonDayRange = 14..42
+    const val ezBarMinGrams = 10_000
+    const val ezBarMaxGrams = 30_000
+    const val ezBarStepGrams = 5_000
     const val barGrams = 20000
     const val freeWeightStepGrams = 2500
     const val machineStepGrams = 5000

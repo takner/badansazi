@@ -237,16 +237,16 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     }
 
     fun filterWarmup(warmup: WarmupPlan, inputs: PlanInputs): WarmupPlan {
-        val allowed = openFilters(inputs)?.let(::activities).orEmpty()
+        val allowed = openFilters(inputs)?.let { activities(it, warmup.slot) }.orEmpty()
         return warmup.copy(activities = warmup.activities.filter { it in allowed })
     }
 
-    private fun activities(filters: Filters) =
-        warmupMovements.filter { filters.exclude(it.id, it.tags, it.equipment) == null }.map { it.activity }
+    private fun activities(filters: Filters, slot: PlannedSlot) =
+        (if (slot.targetMuscle == null) warmupMovements else dayWarmups).filter { filters.exclude(it.id, it.tags, it.equipment) == null }.map { it.activity }
 
     private fun ramp(slot: PlannedSlot, filters: Filters, grams: Int?): WarmupPlan? {
         val gear = filters.inputs.equipment.singleOrNull { it.id == slot.equipmentId } ?: return null
-        return WarmupPlan(slot, activities(filters), EngineConfig.cardioMinutes, rampTargets(slot.exercise, grams, gear))
+        return WarmupPlan(slot, activities(filters, slot), EngineConfig.cardioMinutes, rampTargets(slot.exercise, grams, gear))
     }
 }
 
@@ -259,3 +259,8 @@ private val warmupMovements = listOf(
     WarmupMovement(WarmupActivity.STATIONARY_BIKE, "stationary_bike", setOf(BioTag.DEEP_KNEE), setOf("bike")),
     WarmupMovement(WarmupActivity.STANDING_MARCH, "standing_march", emptySet(), emptySet()),
 )
+
+// Only the browser has the additional activity. Apply the same knee limit as the bike.
+private val dayWarmups = warmupMovements + WarmupActivity.entries.filter { it.name == "ELLIPTICAL" }.map {
+    WarmupMovement(it, "elliptical", setOf(BioTag.DEEP_KNEE), setOf("elliptical"))
+}

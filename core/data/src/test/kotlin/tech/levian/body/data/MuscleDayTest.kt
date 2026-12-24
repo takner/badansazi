@@ -16,9 +16,14 @@ import tech.levian.body.model.*
 class MuscleDayTest {
     private val data = TrainingData.load(RuntimeEnvironment.getApplication().assets)
     private val catalog = data.exercises.associateBy { it.id }
+    private val context = RuntimeEnvironment.getApplication()
+    private val oldGym = defaultGear(context, data)
+    private val fullGym = oldGym + machineGear(context, data)
+    private val withoutSix = fullGym.filterNot { it.type in setOf("smith", "lateral_raise_machine",
+        "seated_leg_curl_machine", "standing_calf_machine", "chest_machine", "shoulder_machine") }
     private val base = PlanInputs(HealthScreening(HealthAnswers(HealthTag.entries.associateWith { HealthAnswer.NO },
         RedFlag.entries.associateWith { HealthAnswer.NO }, HealthAnswer.NO, HealthAnswer.NO)),
-        defaultGear(RuntimeEnvironment.getApplication(), data))
+        fullGym)
     private val origin = Instant.parse("2026-01-03T12:00:00Z")
     private val zone = ZoneId.of("Asia/Tehran")
     private val full = SessionVariant.FULL
@@ -34,7 +39,7 @@ class MuscleDayTest {
         val records = slots.flatMap { slot ->
             List(slot.plannedSets) { index ->
                 SetRecord(day * 100L + slot.order * 10 + index, SetPosition(id, slot.order, false, index, null),
-                    slot.exercise.id, slot.equipmentId, slot.exercise.loadType, 5000, listOf(12), SetRating.OK, 2,
+                    slot.exercise.id, slot.equipmentId, slot.exercise.loadType, if (slot.exercise.equipmentType == "assisted_pullup_machine") -20000 else 5000, listOf(12), SetRating.OK, 2,
                     SetStatus.DONE, at)
             }
         }
@@ -67,26 +72,32 @@ class MuscleDayTest {
     }
 
     @Test fun defaultPrioritiesForEightWeeks() {
-        for (days in listOf(setOf(0, 2, 4), setOf(0, 2, 4, 5))) {
-            for (tag in listOf(null) + BioTag.entries) simulate(days, tag)
+        assertEquals(93, catalog.size)
+        assertEquals(74, data.exercises.count { ex -> oldGym.map { it.type }.containsAll(ex.requiredEquipmentTypes) })
+        assertEquals(17, fullGym.size - oldGym.size)
+        assertEquals(6, fullGym.size - withoutSix.size)
+        for (gym in listOf(oldGym, fullGym, withoutSix)) for (days in listOf(setOf(0, 2, 4), setOf(0, 2, 4, 5))) {
+            for (tag in listOf(null) + BioTag.entries) simulate(gym, days, tag)
         }
     }
 
-    private fun simulate(days: Set<Int>, tag: BioTag?) {
-        val inputs = limited(setOfNotNull(tag))
-        val label = "sessions=${days.size} limit=$tag"
+    private fun simulate(gym: List<Equipment>, days: Set<Int>, tag: BioTag?) {
+        val inputs = limited(setOfNotNull(tag)).copy(equipment = gym)
+        val types = gym.map { it.type }
+        val label = "gym=${gym.size} sessions=${days.size} limit=$tag"
         val history = mutableListOf<SessionSummary>()
         val totals = List(56) { BodyMuscle.entries.associateWith { 0 }.toMutableMap() }
-        val trainable = data.exercises.filter { tag == null || tag !in it.tags }.flatMap { it.helpers + it.muscle!! }.toSet()
+        val permitted = data.exercises.filter { types.containsAll(it.requiredEquipmentTypes) && (tag == null || tag !in it.tags) }
+        val trainable = permitted.flatMap { it.helpers + it.muscle!! }.toSet()
         for (d in totals.indices) {
             if (d % 7 !in days) continue
             val today = engine(inputs, history, time(d))
             val plan = today.select(full, null)!!
             assertEquals(7, plan.slots.size)
-            for (s in plan.muscles.flatMap { it.suggestions }) assertTrue(tag == null || tag !in catalog.getValue(s.exerciseId).tags)
+            for (s in plan.muscles.flatMap { it.suggestions }) assertTrue(catalog.getValue(s.exerciseId) in permitted)
             for (slot in plan.slots) {
                 val ex = slot.exercise
-                assertTrue(tag == null || tag !in ex.tags)
+                assertTrue(ex in permitted)
                 assertEquals(3, slot.plannedSets)
                 val tally = totals[d]
                 val m = requireNotNull(ex.muscle)

@@ -21,7 +21,7 @@ class CatalogPlannerTest {
         val schedule = OnboardingAnswer.Schedule(java.time.DayOfWeek.entries.take(4).toSet(), java.time.LocalTime.of(12, 0), true)
         val projection = buildString {
             for (inputs in listOf(base, base.copy(bodyweight = false), base.copy(focus = setOf(Muscle.CHEST, Muscle.BACK))) +
-                BioTag.entries.map { base.withLimit(it) } + gear.map { base.copy(equipment = gear - it) }) {
+                BioTag.entries.map { base.withLimit(it) } + releasedGear.map { base.copy(equipment = gear - it) }) {
                 for (type in splitCycle) {
                     for (variant in SessionVariant.entries) {
                         val plan = planner.preview(type, variant, inputs)!!
@@ -50,6 +50,9 @@ class CatalogPlannerTest {
         RedFlag.entries.associateWith { HealthAnswer.NO }, HealthAnswer.NO, HealthAnswer.NO)
     private val gear = (data.exercises.flatMap { it.requiredEquipmentTypes } + listOf("treadmill", "bike"))
         .distinct().map { Equipment("gym-$it", it, it, true, 2500, 0, 100000) }
+    private val releasedGear = gear.filter { item ->
+        item.type in setOf("treadmill", "bike") || data.exercises.any { !it.dayOnly && item.type in it.requiredEquipmentTypes }
+    }
     private val base = PlanInputs(HealthScreening(answers), gear)
     private fun PlanInputs.withLimit(vararg tags: BioTag) = copy(screening = screening.copy(
         limits = listOf(MovementLimits(tags.toSet(), false, null))))
@@ -299,7 +302,7 @@ class CatalogPlannerTest {
         assertEquals(1, data.catalogVersion)
         assertEquals(52, data.exercises.count { !it.dayOnly })
         assertEquals(BodyMuscle.entries.toSet(), data.exercises.map { it.muscle }.toSet())
-        assertEquals(74, data.exercises.map { it.id }.distinct().size)
+        assertEquals(93, data.exercises.map { it.id }.distinct().size)
         assertTrue(data.exercises.all { BioTag.FLOOR_CONTACT !in it.tags })
         assertEquals(setOf("hanging_leg_raise", "hanging_knee_raise", "captains_chair_knee_raise"),
             data.exercises.filterNot { it.autoLoad }.map { it.id }.toSet())

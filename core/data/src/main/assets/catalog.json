@@ -2377,6 +2377,590 @@
         "BICEPS"
       ],
       "dayOnly": true
+    },
+    {
+      "id": "incline_barbell_press",
+      "nameFa": "پرس بالاسینه هالتر",
+      "nameEn": "Incline Barbell Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell",
+        "incline_bench_station"
+      ],
+      "repMin": 6,
+      "repMax": 10,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "کتف‌ها را به پشتی تکیه بده.",
+        "میله را آرام به بالای سینه نزدیک کن."
+      ],
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "plate_incline_chest_press",
+      "nameFa": "پرس بالاسینه دستگاه وزنه‌ای",
+      "nameEn": "Plate Incline Chest Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "plate_incline_machine",
+      "requiredEquipmentTypes": [
+        "plate_incline_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "دسته‌ها را هم‌سطح بالای سینه تنظیم کن.",
+        "هر دو دسته را با هم جلو ببر."
+      ],
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "split_smith_incline_press",
+      "nameFa": "پرس بالاسینه اسمیت دسته‌جدا",
+      "nameEn": "Split Smith Incline Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "split_smith",
+      "requiredEquipmentTypes": [
+        "split_smith",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "پشتی نیمکت را شیب‌دار کن.",
+        "دو دسته را هم‌زمان پایین بیاور."
+      ],
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "seated_barbell_shoulder_press",
+      "nameFa": "پرس سرشانه هالتر نشسته",
+      "nameEn": "Seated Barbell Shoulder Press",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SEATED",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell",
+        "shoulder_press_station"
+      ],
+      "repMin": 6,
+      "repMax": 10,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD",
+        "AXIAL",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت را به پشتی نیمکت تکیه بده.",
+        "میله را از جلوی صورت بالا ببر."
+      ],
+      "muscle": "FRONT_DELT",
+      "helpers": [
+        "SIDE_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "plate_loaded_shoulder_press",
+      "nameFa": "پرس سرشانه دستگاه وزنه‌ای",
+      "nameEn": "Plate Loaded Shoulder Press",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "plate_shoulder_machine",
+      "requiredEquipmentTypes": [
+        "plate_shoulder_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "ساعدها را عمودی نگه دار.",
+        "دسته‌ها را آرام بالا ببر."
+      ],
+      "muscle": "FRONT_DELT",
+      "helpers": [
+        "SIDE_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "plate_loaded_chest_press",
+      "nameFa": "پرس سینه دستگاه وزنه‌ای",
+      "nameEn": "Plate Loaded Chest Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "plate_chest_machine",
+      "requiredEquipmentTypes": [
+        "plate_chest_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت را به پشتی تکیه بده.",
+        "دسته‌ها را با کنترل به جلو فشار بده."
+      ],
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "plate_loaded_lat_pulldown",
+      "nameFa": "زیربغل دستگاه وزنه‌ای",
+      "nameEn": "Plate Loaded Lat Pulldown",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "plate_pulldown_machine",
+      "requiredEquipmentTypes": [
+        "plate_pulldown_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "ران‌ها را زیر تکیه‌گاه ثابت کن.",
+        "آرنج‌ها را به سمت پهلو پایین بکش."
+      ],
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "chest_supported_t_bar_row",
+      "nameFa": "تی‌بار با تکیه‌گاه سینه",
+      "nameEn": "Chest Supported T-Bar Row",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "t_bar_row_machine",
+      "requiredEquipmentTypes": [
+        "t_bar_row_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "سینه را به بالشتک تکیه بده.",
+        "دسته‌ها را به سمت دنده‌ها بکش."
+      ],
+      "muscle": "UPPER_BACK",
+      "helpers": [
+        "LATS",
+        "REAR_DELT",
+        "BICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "assisted_pull_up",
+      "nameFa": "بارفیکس با دستگاه کمکی",
+      "nameEn": "Assisted Pull Up",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "assisted_pullup_machine",
+      "requiredEquipmentTypes": [
+        "assisted_pullup_machine"
+      ],
+      "repMin": 6,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "زانوها را روی سکوی دستگاه بگذار.",
+        "بدن را بدون تاب بالا بکش."
+      ],
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "assisted_dip",
+      "nameFa": "پارالل با دستگاه کمکی",
+      "nameEn": "Assisted Dip",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "assisted_pullup_machine",
+      "requiredEquipmentTypes": [
+        "assisted_pullup_machine"
+      ],
+      "repMin": 6,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SHOULDER_EXTENSION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "سکوی کمک را با زانوها کنترل کن.",
+        "با خم کردن آرنج‌ها آرام پایین برو."
+      ],
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "v_squat",
+      "nameFa": "اسکوات با دستگاه ایستاده",
+      "nameEn": "V Squat",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "STANDING",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "v_squat_machine",
+      "requiredEquipmentTypes": [
+        "v_squat_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "DEEP_KNEE",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "شانه‌ها را زیر پدها ثابت کن.",
+        "زانوها را هم‌جهت با پنجه‌ها خم کن."
+      ],
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "machine_hip_thrust",
+      "nameFa": "هیپ‌تراست با دستگاه",
+      "nameEn": "Machine Hip Thrust",
+      "primaryMuscle": "GLUTES",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "hip_thrust_machine",
+      "requiredEquipmentTypes": [
+        "hip_thrust_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پد را روی لگن تنظیم کن.",
+        "لگن را بدون قوس دادن به کمر بالا ببر."
+      ],
+      "muscle": "GLUTES",
+      "helpers": [
+        "HAMSTRINGS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "machine_hip_abduction",
+      "nameFa": "بازکردن پا با دستگاه",
+      "nameEn": "Machine Hip Abduction",
+      "primaryMuscle": "GLUTES",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "hip_abduction_machine",
+      "requiredEquipmentTypes": [
+        "hip_abduction_machine"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت را به پشتی تکیه بده.",
+        "زانوها را با کنترل از هم دور کن."
+      ],
+      "muscle": "GLUTES",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "machine_preacher_curl",
+      "nameFa": "جلوبازو لاری با دستگاه",
+      "nameEn": "Machine Preacher Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "biceps_machine",
+      "requiredEquipmentTypes": [
+        "biceps_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت بازوها را روی پد بگذار.",
+        "دسته‌ها را آرام به سمت شانه بکش."
+      ],
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "ez_bar_preacher_curl",
+      "nameFa": "جلوبازو لاری هالتر خم",
+      "nameEn": "EZ Bar Preacher Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "TOTAL",
+      "equipmentType": "ez_bar",
+      "requiredEquipmentTypes": [
+        "ez_bar",
+        "preacher_bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "بازوها را به پد لاری تکیه بده.",
+        "میله را با کنترل پایین بیاور."
+      ],
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "ez_bar_curl",
+      "nameFa": "جلوبازو هالتر خم ایستاده",
+      "nameEn": "EZ Bar Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "ez_bar",
+      "requiredEquipmentTypes": [
+        "ez_bar"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "میله را از قسمت خمیده بگیر.",
+        "آرنج‌ها را کنار تنه ثابت نگه دار."
+      ],
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "ez_bar_skull_crusher",
+      "nameFa": "پشت‌بازو هالتر خم خوابیده روی نیمکت",
+      "nameEn": "EZ Bar Skull Crusher",
+      "primaryMuscle": "TRICEPS",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "TOTAL",
+      "equipmentType": "ez_bar",
+      "requiredEquipmentTypes": [
+        "ez_bar",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "روی نیمکت به پشت دراز بکش.",
+        "میله را با خم کردن آرنج‌ها آرام پایین ببر."
+      ],
+      "muscle": "TRICEPS",
+      "helpers": [],
+      "dayOnly": true
+    },
+    {
+      "id": "ez_bar_reverse_curl",
+      "nameFa": "جلوبازو هالتر خم مچ‌برعکس",
+      "nameEn": "EZ Bar Reverse Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "ez_bar",
+      "requiredEquipmentTypes": [
+        "ez_bar"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "میله را با کف دست رو به پایین بگیر.",
+        "مچ‌ها را در امتداد ساعد نگه دار."
+      ],
+      "muscle": "FOREARMS",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true
+    },
+    {
+      "id": "decline_bench_crunch",
+      "nameFa": "کرانچ روی نیمکت شیب‌دار",
+      "nameEn": "Decline Bench Crunch",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "decline_bench",
+      "requiredEquipmentTypes": [
+        "decline_bench"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پاها را زیر پد نیمکت ثابت کن.",
+        "شانه‌ها را کمی از نیمکت بلند کن."
+      ],
+      "muscle": "UPPER_ABS",
+      "helpers": [
+        "LOWER_ABS"
+      ],
+      "dayOnly": true
     }
   ]
 }
