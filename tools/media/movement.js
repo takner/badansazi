@@ -1,5 +1,5 @@
 // Angles run from the downward vertical towards +Z. Positions are metres.
-import { T, v, X, Z, rad } from './geometry.js';
+import { T, v, X, Y, Z, rad } from './geometry.js';
 import { joint, lengths, local } from './rig.js';
 
 export const handLength = 0.069;
@@ -76,13 +76,20 @@ export function movement(spec, t) {
   for (const side of [-1, 1]) {
     const arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms;
     const leg = side < 0 && spec.legs.left ? spec.legs.left : spec.legs;
-    const hip = local(root, side * 0.089, 0, 0);
+    const roll = rad(spec.trunk.roll ?? 0);
+    const hip = roll
+      ? v(side * 0.089, 0, 0)
+          .applyAxisAngle(Y, roll)
+          .applyAxisAngle(X, root.pitch)
+          .add(root.pelvis)
+      : local(root, side * 0.089, 0, 0);
     const onChest = (pt) => {
       if (root.spine) {
         pt.y -= 0.16;
         pt.applyQuaternion(root.spine);
         pt.y += 0.16;
       }
+      if (roll) pt.applyAxisAngle(Y, roll);
       return pt.applyAxisAngle(X, root.pitch).add(root.pelvis);
     };
     const shoulder = onChest(v(side * 0.19, 0.5 + root.shrug, 0));
@@ -135,7 +142,14 @@ export function movement(spec, t) {
         .addScaledVector(forearm.applyAxisAngle(X, angleAt(arm.wrist, t)), handLength);
     }
     let footPitch = angleAt(leg.shoe ?? [0, 0], t);
-    if (leg.mode === 'fk') {
+    if (leg.mode === 'lateral') {
+      const along = (dir, length) =>
+        v(...dir)
+          .normalize()
+          .multiplyScalar(length);
+      knee = hip.clone().add(along(leg.upper, lengths.thigh));
+      ankle = knee.clone().add(along(leg.lower, lengths.shin));
+    } else if (leg.mode === 'fk') {
       knee = hip.clone().addScaledVector(direction(leg.thigh, leg.flare, t, side), lengths.thigh);
       ankle = knee
         .clone()

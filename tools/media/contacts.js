@@ -76,10 +76,12 @@ export function contacts(spec, p, kit) {
 export function checkClearance(spec, pose, equipment, figure) {
   const cable = spec.apparatus.cable;
   for (const [i, j] of pose.sides.entries()) {
-    // With +Z forward, the lower leg folds back about +X.
+    // With +Z forward the knee folds about +X. In side lying the axis is vertical.
     const thigh = j.knee.clone().sub(j.hip);
     const shin = j.ankle.clone().sub(j.knee);
-    if (thigh.cross(shin).x < -1e-6) throw Error('Reversed knee bend');
+    const bend = thigh.cross(shin);
+    const axis = spec.trunk.roll ? bend.y : bend.x;
+    if (axis < -1e-6) throw Error('Reversed knee bend');
     // Sample inside the sole, below ankle cuffs and foot restraints.
     // Calf raises flex the toe box, so only sample their rigid heel.
     const foot = figure.limbs[i].foot;
@@ -115,12 +117,41 @@ export function checkClearance(spec, pose, equipment, figure) {
   }
 }
 
-// Keep the three single-joint actions distinct throughout the lift and return.
+// Check selected joint paths throughout the lift and return.
 export function checkAction(spec, p) {
   const { shoulder, elbow, grip } = p.sides[1];
   const upper = elbow.clone().sub(shoulder),
     fore = grip.clone().sub(elbow);
   const bend = upper.angleTo(fore);
+  if (spec.id === 'horizontal_cable_triceps_extension') {
+    for (const j of p.sides) {
+      const { outlet, split } = spec.apparatus.cable;
+      const side = Math.sign(j.grip.x);
+      const start = v(side * split, outlet[1], outlet[2]);
+      const tip = j.grip.clone().add(v(side * 0.079, 0, 0));
+      if (separation(start, tip, j.shoulder) < 0.085 || separation(start, tip, j.elbow) < 0.06)
+        throw Error('Cable crosses arm');
+      if (
+        Math.abs(j.elbow.y - j.shoulder.y) > 0.001 ||
+        j.elbow.z - j.shoulder.z < 0.305 ||
+        Math.abs(j.elbow.y - spec.apparatus.cable.outlet[1]) > 0.001
+      )
+        throw Error('Upper arm or pulley not level');
+    }
+    if ((p.t === 0 && bend < rad(90)) || (p.t === 1 && bend > rad(15)))
+      throw Error('Elbow extension range');
+  }
+  if (spec.id === 'supported_dumbbell_calf_raise') {
+    const [x, z, height] = spec.apparatus.post;
+    const hand = p.sides[0].grip;
+    if (Math.hypot(hand.x - x, hand.z - z) > 0.001 || hand.y > height)
+      throw Error('Off support post');
+    for (const leg of p.sides) {
+      const heel = v(0, -0.092, -0.04).applyAxisAngle(X, leg.footPitch).add(leg.ankle);
+      if ((p.t === 0 && Math.abs(heel.y) > 0.001) || (p.t === 1 && heel.y < 0.075))
+        throw Error('Heel travel');
+    }
+  }
   if (spec.id === 'cable_external_rotation') {
     if (
       Math.abs(bend - Math.PI / 2) > 0.001 ||

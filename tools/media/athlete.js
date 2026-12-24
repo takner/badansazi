@@ -67,7 +67,7 @@ function muscle(parent, outline, side, front, relief, color) {
   }
   surface(parent, points, indices, color);
 }
-function torso(root, tint, cuff, lateral, unilateral) {
+function torso(root, tint, cuff, lateral, unilateral, plank) {
   loft(root, ribcage, c.skin);
   const pelvis = [
     [-0.108, 0.037, 0.047],
@@ -174,10 +174,12 @@ function torso(root, tint, cuff, lateral, unilateral) {
       ],
       1
     );
+    // In a prone support the rectus faces the mat. Carry its highlight
+    // over the outer edge so the two upper segments read in profile.
     for (const [bottom, top, width] of [
       [0.095, 0.183, 0.049],
-      [0.189, 0.262, 0.056],
-      [0.268, 0.34, 0.063]
+      [0.189, 0.262, plank ? 0.116 : 0.056],
+      [0.268, 0.34, plank ? 0.134 : 0.063]
     ]) {
       draw(
         bottom < 0.18 ? 'LOWER_ABS' : 'UPPER_ABS',
@@ -190,7 +192,7 @@ function torso(root, tint, cuff, lateral, unilateral) {
           [0.005, bottom + 0.008]
         ],
         1,
-        0.008
+        plank ? 0.019 : 0.008
       );
     }
   }
@@ -268,6 +270,7 @@ function limbSkin(parent, rows, tint, isArm, side) {
     }
   }
   const body = surface(parent, new Float32Array(rows.length * sides * 3), indices, c.skin);
+  body.name = (isArm ? 'arm' : 'leg') + side;
   body.frustumCulled = false;
   // [muscle, start and end along the chain, angular half-width factor].
   const patches = (
@@ -533,8 +536,19 @@ export function athlete(scene, spec) {
     tint,
     spec.apparatus.cable?.cuff,
     spec.apparatus.machine === 'abduct',
-    spec.unilateral
+    spec.unilateral,
+    spec.id === 'plank'
   );
+  if (spec.trunk.headShift) {
+    for (const mesh of root.children.slice(-2)) {
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const a = T.MathUtils.smoothstep(pos.getY(i), 0.515, 0.612);
+        pos.setZ(i, pos.getZ(i) + spec.trunk.headShift * a);
+      }
+      mesh.geometry.computeVertexNormals();
+    }
+  }
   if (spec.trunk.neckTilt) {
     // Bend above the shoulder girdle, blending into the neck at its base.
     for (const mesh of root.children.slice(-2)) {
@@ -613,6 +627,7 @@ export function athlete(scene, spec) {
     if (spec.rig === 'articulated') {
       root.position.copy(p.pelvis);
       root.rotation.x = p.pitch;
+      if (spec.trunk.roll) root.rotation.y = rad(spec.trunk.roll);
     }
     if (rest) shapeTrunk(p);
     if (curl && spec.rig !== 'articulated') curl(p.pitch - root.rotation.x);
@@ -635,7 +650,9 @@ export function athlete(scene, spec) {
           spec.apparatus.machine === 'abduct'
             ? Math.atan2(knee.x - hip.x, knee.z - hip.z)
             : rad((spec.legs.toeOut ?? 0) * side);
-        foot.rotation.set(footPitch, yaw, 0, 'YXZ');
+        const leg = side < 0 && spec.legs.left ? spec.legs.left : spec.legs;
+        if (leg.sideFoot) foot.rotation.set(footPitch, rad(leg.sideFoot), 0, 'XYZ');
+        else foot.rotation.set(footPitch, yaw, 0, 'YXZ');
         limbs[i].toeFlex?.(footPitch + (spec.apparatus.calfPlate ? rad(135) : 0));
         palm.position.copy(grip);
         const arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms;

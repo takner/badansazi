@@ -67,7 +67,7 @@ export function rigChecks(spec, figure, kit, steps) {
         )
           throw Error('contact beyond pad');
       }
-      if (Math.min(j.hip.y, j.knee.y, j.elbow.y, j.grip.y) < 0.047)
+      if (spec.kind !== 'HOME' && Math.min(j.hip.y, j.knee.y, j.elbow.y, j.grip.y) < 0.047)
         throw Error('Non-foot floor contact');
       if (i === steps) {
         for (const name of ['shoulder', 'elbow', 'grip', 'hip', 'knee', 'ankle'])

@@ -1,3 +1,4 @@
+import { accessories } from './mat.js';
 import { machine } from './machines.js';
 import { specialized } from './specialized.js';
 import { attachments } from './attachments.js';
@@ -132,7 +133,7 @@ function cable(g, config, handles) {
     );
   }
   block(stack, [sx + 0.09, 0.362, sz + 0.085], [0.04, 0.014, 0.027], c.trim);
-  const lead = link(g, 0.008, c.darkSteel),
+  const lead = config.split ? null : link(g, 0.008, c.darkSteel),
     lift = link(g, 0.007, c.darkSteel);
   const rope = config.rope ? [link(g, 0.014, c.rubber), link(g, 0.014, c.rubber)] : [];
   if (config.rope)
@@ -142,6 +143,27 @@ function cable(g, config, handles) {
       tube(handle, [0.036, 0, 0], [0.064, 0, 0], 0.026, c.rubber);
       handles[k] = handle;
     }
+  // One stack drives two shoulder-height outlets. The two leads stay
+  // outside the arms and head even when the elbows are almost straight.
+  const leads = [];
+  if (config.split) {
+    const span = config.split;
+    tube(g, [-span, y, z], [span, y, z], 0.034);
+    for (const [i, side] of [-1, 1].entries()) {
+      const wheel = v(side * span, y, z);
+      pulley(g, wheel.toArray(), axis);
+      const grip = group(g);
+      tube(grip, [-0.079, 0, 0], [0.079, 0, 0], 0.018, c.rubber);
+      handles[i] = grip;
+      const line = link(g, 0.009, c.darkSteel);
+      leads.push((p) => {
+        grip.position.copy(p.sides[i].grip);
+        const tip = grip.position.clone().add(v(side * 0.079, 0, 0));
+        line(wheel, tip);
+        return tip.distanceTo(wheel);
+      });
+    }
+  }
   // Single stirrup with two taut sides, or a padded cuff around the working leg.
   const stirrup = config.single ? group(g) : null;
   const strap = config.cuff ? group(g) : null;
@@ -196,12 +218,14 @@ function cable(g, config, handles) {
         if (Math.abs(grip.distanceTo(end) - config.rope) > 1e-6) throw Error('Rope length changed');
       });
     }
-    const length = end.distanceTo(outlet);
+    const length = leads.length
+      ? leads.reduce((sum, branch) => sum + branch(p), 0) / 2
+      : end.distanceTo(outlet);
     if (rest === undefined) rest = length;
     stack.position.y = (config.preload ?? 0.04) + length - rest;
     if (stack.position.y < -0.001 || 0.55 + stack.position.y >= entry.y)
       throw Error('Stack beyond guides');
-    lead(outlet, end);
+    if (!leads.length) lead(outlet, end);
     lift(v(sx, 0.55 + stack.position.y, sz), entry);
   };
 }
@@ -217,6 +241,7 @@ export function station(scene, spec) {
     update = [];
   const axis = cfg.gripAxis === 'z' ? Z : cfg.gripAxis === 'y' ? Y : X,
     handles = [null, null];
+  if (spec.kind) accessories(fixed, spec);
   if (cfg.post) {
     const [x, z, height] = cfg.post;
     base(fixed, x, z, 0.235, 0.245);
@@ -225,8 +250,8 @@ export function station(scene, spec) {
     tube(fixed, [x, 0.06, z], [x, 0.14, z], 0.046, c.darkSteel);
   }
   if (cfg.wall) {
-    const [x, z, width, depth] = cfg.wall;
-    block(fixed, [x, 0.87, z], [width, 1.74, depth], c.frame);
+    const [x, z, width, depth, height = 1.74] = cfg.wall;
+    block(fixed, [x, height / 2, z], [width, height, depth], c.frame);
     block(fixed, [x, 0.045, z], [width + 0.02, 0.09, depth + 0.02], c.darkSteel);
   }
   if (cfg.bench) bench(fixed, cfg.bench);

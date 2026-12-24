@@ -1,3 +1,4 @@
+import { matContacts } from './mat.js';
 import { T, v } from './geometry.js';
 import { athlete } from './athlete.js';
 import { equipment } from './equipment.js';
@@ -55,7 +56,9 @@ export function render(spec, steps) {
   const fill = new T.DirectionalLight(0xe0f3ff, 1.05);
   fill.position.set(-2, 3, -3);
   scene.add(fill);
+  const start = scene.children.length;
   const figure = athlete(scene, spec),
+    parts = scene.children.slice(start),
     kit = equipment(scene, spec);
   scene.traverse((m) => {
     if (m.isMesh) {
@@ -127,7 +130,7 @@ export function render(spec, steps) {
     )
       bases.push(m.getWorldPosition(v()));
   });
-  for (const pos of bases) shadow(pos.x, pos.z, 0.76, 0.42);
+  if (!spec.apparatus.mat) for (const pos of bases) shadow(pos.x, pos.z, 0.76, 0.42);
   const frames = [];
   const check = rigChecks(spec, figure, kit, steps);
   // Also evaluate the next cycle's first pose without encoding a duplicate endpoint.
@@ -140,9 +143,17 @@ export function render(spec, steps) {
     if (i < steps) {
       feet.forEach((m, k) => {
         const { ankle } = p.sides[k];
-        m.visible = ankle.y < 0.19;
+        m.visible = !spec.apparatus.mat && ankle.y < 0.19;
         m.position.set(ankle.x, -0.004, ankle.z + 0.055);
       });
+      if (spec.kind === 'HOME') {
+        for (const contact of matContacts(spec, parts)) {
+          const p = contact.getCenter(v()),
+            size = contact.getSize(v());
+          const patch = shadow(p.x, p.z, size.x + 0.11, size.z + 0.125);
+          patch.position.y = 0.0004;
+        }
+      }
       renderer.render(scene, camera);
       frames.push(renderer.domElement.toDataURL('image/png').split(',')[1]);
     }
