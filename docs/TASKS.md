@@ -104,7 +104,7 @@ Do not add server or Traefik configuration.
 | L5 | A dietitian reviews dishes, portions and referral texts | NUT-06 | F2 | todo |
 | O1 | Owner's 0.4: new design, simple 3-set plan, 12 exercises, start photo, video | PRD owner decisions 2026-12-24 | L4 | done |
 | H1 | 0.5: cluster leftovers, first load, optional photo, set screen, offline media, health tags | PRD owner decisions 2026-12-24 | O1 | done |
-| L6 | Update test from 0.3 and 0.4, signed release 0.5 | UPD-04 | H1 | todo |
+| L6 | Update test from 0.3 and 0.4, signed release 0.5 | UPD-04 | H1 | done |
 
 Version 0.1 was delivered to the owner on 2026-12-11 (tag `v0.1`, database schema 3). From now on
 every release must install over it without losing data. The owner chose photos and goals as the
