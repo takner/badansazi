@@ -60,6 +60,7 @@ function Shell({
   }, [workerError])
   const page = stack.at(-1)!
   const { sync, active, gate } = state
+  const mismatch = sync.status === 'SCHEMA_CONFLICT'
   const go = (next: Page) => {
     notify('')
     setStack((prev) =>
@@ -219,6 +220,12 @@ function Shell({
           cancel={back}
         />
       )
+    if (!sync.ready && mismatch)
+      return (
+        <main className="empty">
+          <Icon name="Info" />
+        </main>
+      )
     if (!sync.ready)
       return (
         <main className="empty">
@@ -307,13 +314,33 @@ function Shell({
             <button onClick={() => send({ type: 'takeOver' })}>{w.transfer}</button>
           </aside>
         )}
-        {sync.ready && ['OFFLINE', 'ERROR', 'SCHEMA_CONFLICT', 'TOO_LARGE'].includes(sync.status) && (
+        {mismatch && (
+          <aside className="version">
+            {w.syncLabels.SCHEMA_CONFLICT}
+            {sync.pending ? (
+              <small>{w.kept}</small>
+            ) : (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (locked.current || core.getState().sync.pending) return
+                  if (waiting) applyUpdate(waiting)
+                  else location.reload()
+                }}
+              >
+                {w.reopen}
+              </button>
+            )}
+          </aside>
+        )}
+        {sync.ready && ['OFFLINE', 'ERROR', 'TOO_LARGE'].includes(sync.status) && (
           <aside className="row">
             <Icon name="Info" />
             {w.syncLabels[sync.status]}
           </aside>
         )}
-        {waiting &&
+        {!mismatch &&
+          waiting &&
           (!active ? (
             <button className="banner" onClick={() => applyUpdate(waiting)}>
               <Icon name="Bell" />

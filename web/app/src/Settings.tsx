@@ -160,7 +160,8 @@ export function Settings() {
         <section>
           <h3>{w.sync}</h3>
           <p>
-            {w.syncLabels[sync.status]} · {fa(sync.pending)} {w.pending}
+            {sync.status !== 'SCHEMA_CONFLICT' && w.syncLabels[sync.status] + ' ·'} {fa(sync.pending)}{' '}
+            {w.pending}
           </p>
           <button onClick={() => send({ type: 'sync' })}>{w.sync}</button>
           <small>{w.privacy}</small>
@@ -215,7 +216,7 @@ export function Backup() {
     [exported, showExport] = useState(false),
     [confirmed, check] = useState(false),
     [working, set] = useState(false)
-  const needsExport = !!(state.history.length || state.active || state.summary)
+  const needsExport = !('restoreNeedsExport' in state) || state.restoreNeedsExport !== false
   const pending = !!state.sync.pending
   useEffect(() => {
     if (pending) {
@@ -266,9 +267,7 @@ export function Backup() {
               <p>
                 {fa(info.photoCount)} {w.skipped}
               </p>
-              <aside>
-                {s.backup_preview_warning} {needsExport && w.replace}
-              </aside>
+              <aside>{needsExport ? w.replace : s.backup_preview_warning}</aside>
               {needsExport && (
                 <label className="row">
                   <input
