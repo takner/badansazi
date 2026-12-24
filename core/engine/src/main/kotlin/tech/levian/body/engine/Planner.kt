@@ -11,6 +11,7 @@ data class PlanInputs(
     /** Optional apparatus chosen for an exercise when the gym has several of the same type. */
     val selectedEquipment: Map<String, String> = emptyMap(),
     val focus: Set<Muscle> = emptySet(),
+    val web: Boolean = false,
 )
 
 internal class Filters(val inputs: PlanInputs, val health: Assessment) {
@@ -22,8 +23,9 @@ internal class Filters(val inputs: PlanInputs, val health: Assessment) {
         return items.find { it.id == selected }
     }
 
-    fun exclude(id: String, tags: Set<BioTag>, required: Set<String>): Reason? {
+    fun exclude(id: String, tags: Set<BioTag>, required: Set<String>, careful: Careful? = null): Reason? {
         if (BioTag.FLOOR_CONTACT in tags) return Reason(ReasonCode.FLOOR_CONTACT)
+        if (inputs.web && careful != null) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE, listOf(ReasonArg.Caution(careful)))
         val limit = BioTag.entries.firstOrNull { it in tags && it in health.forbidden }
         if (limit != null) return Reason(ReasonCode.MOVEMENT_LIMIT, listOf(ReasonArg.Limit(limit)))
         val missing = required.sorted().firstOrNull { it !in available }
@@ -36,7 +38,7 @@ internal class Filters(val inputs: PlanInputs, val health: Assessment) {
 
     fun exclude(exercise: Exercise): Reason? {
         if (health.gate != TrainingGate.Open) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
-        exclude(exercise.id, exercise.tags, exercise.requiredEquipmentTypes)?.let { return it }
+        exclude(exercise.id, exercise.tags, exercise.requiredEquipmentTypes, exercise.careful)?.let { return it }
         if (!inputs.bodyweight && exercise.loadType == LoadType.BODYWEIGHT) return Reason(ReasonCode.BODYWEIGHT_DISABLED)
         if (equipment(exercise) == null) {
             return Reason(ReasonCode.MISSING_EQUIPMENT, listOf(ReasonArg.EquipmentType(exercise.equipmentType)))

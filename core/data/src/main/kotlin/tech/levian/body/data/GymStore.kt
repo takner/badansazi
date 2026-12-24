@@ -11,11 +11,11 @@ import tech.levian.body.model.*
 
 /** Reads composing a screen and writes validating its token use the same database transaction. */
 internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: Clock,
+    val flexibleVisits: Boolean = false,
     // The browser invalidates this on every change outside the active workout.
     internal val closedCache: MutableMap<String, List<SessionSummary>>? = null,
 ) {
     val dao = db.gym()
-    val flexibleVisits: Boolean get() = closedCache != null
     fun step(): OnboardingStep = onboarding().currentStep.let {
         if (flexibleVisits && it == OnboardingStep.SCHEDULE) OnboardingStep.COMPLETE else it
     }
@@ -105,7 +105,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     fun save(screening: HealthScreening) {
         val wasClosed = data.healthRules.assess(this.screening()).gate != TrainingGate.Open
-        if (wasClosed && data.healthRules.assess(screening).gate == TrainingGate.Open) {
+        if (!flexibleVisits && wasClosed && data.healthRules.assess(screening).gate == TrainingGate.Open) {
             val row = profile()
             row.schedule?.unpack<OnboardingAnswer.Schedule>()?.let {
                 saveSchedule(row, it)
@@ -145,7 +145,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     fun inputs(): PlanInputs {
         val style = profile().trainingStyle?.unpack<OnboardingAnswer.TrainingStyle>()
-        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack())
+        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack(), web = flexibleVisits)
     }
     // Older serialized plans predate body muscles. Enrich the read model without
     // changing the saved load, equipment, order, token or unsent row.
@@ -153,10 +153,10 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     fun resolved(row: Workout): SessionPreview {
         val saved = row.plan.unpack<SessionPreview>()
         fun resolve(slot: PlannedSlot): PlannedSlot {
-            if (slot.exercise.parts.isNotEmpty()) return slot
+            if (!flexibleVisits && slot.exercise.parts.isNotEmpty()) return slot
             val current = byId[slot.exercise.id] ?: return slot
             return slot.copy(exercise = slot.exercise.copy(muscle = current.muscle, helpers = current.helpers,
-                parts = current.parts, speed = current.speed, compound = current.compound))
+                parts = current.parts, tags = current.tags, careful = current.careful, speed = current.speed, compound = current.compound))
         }
         return saved.copy(slots = saved.slots.map(::resolve), warmup = saved.warmup?.let { it.copy(slot = resolve(it.slot)) })
     }

@@ -20,7 +20,10 @@ object EngineConfig {
     const val fullLegSlots = 4
     const val smallLegSlots = 3
     const val weekSets = 110
-    const val priorityFloor = 9
+    const val reserveParts = 3
+    const val reserveSets = 4
+    const val partLeadDays = 5
+    const val multiPartBonus = 2
     const val priorityBonus = 100
     const val fillSets = 14
     const val extraSeconds = 30

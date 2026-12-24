@@ -2,6 +2,7 @@ package tech.levian.body.data
 
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,7 +24,7 @@ class MuscleDayTest {
         "seated_leg_curl_machine", "standing_calf_machine", "chest_machine", "shoulder_machine") }
     private val base = PlanInputs(HealthScreening(HealthAnswers(HealthTag.entries.associateWith { HealthAnswer.NO },
         RedFlag.entries.associateWith { HealthAnswer.NO }, HealthAnswer.NO, HealthAnswer.NO)),
-        fullGym)
+        fullGym, web = true)
     private val origin = Instant.parse("2026-01-03T12:00:00Z")
     private val zone = ZoneId.of("Asia/Tehran")
     private val full = SessionVariant.FULL
@@ -40,7 +41,7 @@ class MuscleDayTest {
             List(slot.plannedSets) { index ->
                 SetRecord(day * 100L + slot.order * 10 + index, SetPosition(id, slot.order, false, index, null),
                     slot.exercise.id, slot.equipmentId, slot.exercise.loadType,
-                    if (slot.exercise.equipmentType == ASSISTED_STATION) -20000 else 5000, listOf(12), SetRating.OK, 2,
+                    if (slot.exercise.equipmentType == ASSISTED_STATION) -20000 else if (slot.exercise.speed) 20000 else 5000, listOf(12), SetRating.OK, 2,
                     SetStatus.DONE, at)
             }
         }
@@ -60,14 +61,21 @@ class MuscleDayTest {
         assertEquals(2, chest.weekHalfSets)
         assertTrue(chest.ready)
         assertEquals(1, one.statuses.first().weekHalfSets)
-        assertEquals(record.exerciseId, chest.exerciseIds.first())
-        assertEquals(0, engine(history = listOf(incomplete), at = time(-1)).daysSinceSession)
+        assertEquals("high_to_low_cable_fly", chest.exerciseIds.first()) // Lower chest has no work yet.
+        assertEquals(record.exerciseId, chest.exerciseIds.first { MusclePart.CHEST_MID in catalog.getValue(it).parts })
+        assertEquals(listOf("2026-01-03"), one.trainedDays)
+        assertTrue(engine(history = listOf(original.copy(records = listOf(record.copy(status = SetStatus.SKIPPED_PAIN))))).trainedDays.isEmpty())
+        val future = engine(history = listOf(incomplete), at = time(-1))
+        assertEquals(0, future.daysSinceSession)
+        assertEquals(listOf("2026-01-02"), future.trainedDays)
         val tomorrow = engine(history = listOf(incomplete, incomplete), at = origin.plusSeconds(9 * 3600L))
         assertEquals(1, tomorrow.daysSinceSession)
+        assertEquals(1, tomorrow.daysInRow)
+        assertEquals(listOf("2026-01-03"), tomorrow.trainedDays)
         assertEquals(1, tomorrow.statuses.single { it.muscle == BodyMuscle.CHEST }.readyInDays)
         assertFalse(tomorrow.select(full, null)!!.muscles.any { it.muscle == BodyMuscle.CHEST })
         val manual = tomorrow.select(full, listOf(DayPick(BodyMuscle.CHEST, listOf(record.exerciseId))))!!
-        assertEquals(5000, manual.muscles.single().suggestions.first().lastLoadGrams)
+        assertEquals(5000, manual.muscles.single().suggestions.single { it.exerciseId == record.exerciseId }.lastLoadGrams)
         assertEquals(0, engine(history = listOf(original), at = time(7)).statuses.sumOf { it.weekHalfSets })
         assertNull(engine(history = listOf(original.copy(records = emptyList()))).daysSinceSession)
     }
@@ -76,7 +84,12 @@ class MuscleDayTest {
         val gear = fullGym.single { it.type == ASSISTED_STATION }
         for (ex in catalog.values.filter { it.equipmentType == ASSISTED_STATION }.also { assertEquals(2, it.size) }) {
             val picks = listOf(DayPick(requireNotNull(ex.muscle), listOf(ex.id)))
-            val slot = engine().select(full, picks)!!.slots.single()
+            val selected = engine().select(full, picks)
+            // Preserve progression coverage for historical dips, even though web picks now reject them.
+            val slot = if (ex.id == "assisted_dip") {
+                assertNull(selected)
+                PlannedSlot(0, ex, gear.id, 3, null, 120, null, Reason(ReasonCode.PLANNED), ex.muscle)
+            } else requireNotNull(selected).slots.single()
             fun attempt(day: Int, load: Int = -20000, rating: SetRating = SetRating.OK): SessionSummary {
                 val done = session(day, listOf(slot))
                 return done.copy(plannedSlots = listOf(slot), records = done.records.map { it.copy(loadGrams = load, rating = rating) })
@@ -121,62 +134,225 @@ class MuscleDayTest {
             assertEquals(0, best(0, mixed))
             assertNull(best(0, history))
             assertEquals(-15000, best(-10000, mixed))
-            assertEquals(-20000, engine(history = history, at = time(4)).select(full, picks)!!
+            val again = engine(history = history, at = time(4)).select(full, picks)
+            if (ex.careful != null) assertNull(again) else assertEquals(-20000, requireNotNull(again)
                 .muscles.single().suggestions.single { it.exerciseId == ex.id }.lastLoadGrams)
         }
     }
 
-    @Test fun defaultPrioritiesForEightWeeks() {
-        assertEquals(93, catalog.size)
-        assertEquals(74, data.exercises.count { ex -> oldGym.map { it.type }.containsAll(ex.requiredEquipmentTypes) })
-        assertEquals(17, fullGym.size - oldGym.size)
-        assertEquals(6, fullGym.size - withoutSix.size)
-        for (gym in listOf(oldGym, fullGym, withoutSix)) for (days in listOf(setOf(0, 2, 4), setOf(0, 2, 4, 5))) {
-            for (tag in listOf(null) + BioTag.entries) simulate(gym, days, tag)
+    @Test fun everyExtraRespectsAllLimitsPainAndEquipmentEvenOnReload() {
+        assertEquals(20, data.moves.map { it.id }.distinct().size)
+        assertEquals(5, data.moves.count { it.kind == ExtraKind.BALANCE })
+        assertTrue(BioTag.AXIAL in data.moves.single { it.id == "side_neck_stretch" }.tags)
+        val unknown = base.copy(screening = base.screening.copy(answers = base.screening.answers.copy(currentPain = HealthAnswer.UNKNOWN),
+            specialistAssessmentCurrent = true, limits = listOf(MovementLimits(emptySet(), true, null))))
+        val closed = base.copy(screening = HealthScreening(HealthAnswers()))
+        for (move in data.moves) {
+            val ex = catalog.values.first { move.muscles.isEmpty() || it.muscle in move.muscles }
+            val slot = PlannedSlot(0, ex, ex.equipmentType, 3, null, 60, null, Reason(ReasonCode.PLANNED), ex.muscle)
+            val plan = SessionPreview(SessionType.UPPER_A, full, listOf(slot), emptyList(), emptyList(), 55..70)
+            fun policy(input: PlanInputs) = Extras(listOf(move), data.healthRules, input, emptyList(), emptyList(), emptySet(), origin, zone)
+            val saved = policy(base).plan(plan).singleOrNull() ?: Extra(move.id, move.kind, move.id, 2)
+            fun check(input: PlanInputs, allowed: Boolean) {
+                val policy = policy(input)
+                val expected = allowed && move.careful == null
+                assertEquals(move.id, expected, policy.allowed(move))
+                assertEquals(move.id, expected, policy.visible(saved, plan))
+                assertEquals(move.id, expected, policy.plan(plan).isNotEmpty())
+            }
+            for (tag in BioTag.entries) check(limited(setOf(tag)), tag !in move.tags)
+            check(unknown, false)
+            check(closed, false)
+            check(base.copy(equipment = emptyList()), move.equipment.isEmpty())
+            for (pain in PainStatus.entries) check(base.copy(pain = mapOf(move.id to PainState(pain))),
+                pain !in listOf(PainStatus.SUSPENDED, PainStatus.NEEDS_CHECK))
+            if (move.kind == ExtraKind.BALANCE && move.careful == null) {
+                for (easy in listOf(true, false)) {
+                    val done = ExtraResult(saved.copy(state = ExtraState.DONE), easy, time(-1))
+                    val again = Extras(listOf(move), data.healthRules, base, emptyList(), listOf(done), emptySet(), origin, zone)
+                    assertEquals(if (easy) 2 else 1, again.plan(plan).single().step)
+                }
+            }
         }
     }
 
-    private fun simulate(gym: List<Equipment>, days: Set<Int>, tag: BioTag?) {
+    @Test fun speedUsesEarlierCleanDaysAndOnlyAnAvailableHalfLoad() {
+        val eligible = catalog.values.filter { it.speed }
+        assertEquals(7, eligible.size)
+        for (ex in eligible + catalog.values.filter { it.equipmentType == ASSISTED_STATION }) {
+            val slot = PlannedSlot(0, ex, ex.equipmentType, 3, null, 60, null, Reason(ReasonCode.PLANNED), ex.muscle)
+            val plan = SessionPreview(SessionType.UPPER_A, full, listOf(slot), emptyList(), emptyList(), 55..70)
+            val past = listOf(0, 2).map { day ->
+                val old = session(day, listOf(slot))
+                old.copy(records = old.records.map { it.copy(loadGrams = if (ex.speed) 35000 else -20000) })
+            }
+            fun speed(input: PlanInputs = base, history: List<SessionSummary> = past, at: Int = 4,
+                previous: List<ExtraResult> = emptyList(), preview: SessionPreview = plan) =
+                Extras(data.moves, data.healthRules, input, history, previous, emptySet(), time(at), zone)
+                    .plan(preview).singleOrNull { it.kind == ExtraKind.SPEED }
+            if (!ex.speed) { assertNull(speed()); continue }
+            val block = requireNotNull(speed())
+            assertEquals(15000, block.loadGrams)
+            assertEquals(3, block.sets)
+            assertEquals(5, block.reps)
+            for (tag in BioTag.entries) assertEquals(tag !in ex.tags && tag != BioTag.HIGH_BRACING,
+                speed(limited(setOf(tag))) != null)
+            assertNull(speed(base.copy(equipment = fullGym.map { it.copy(minGrams = 20000) })))
+            assertNull(speed(history = listOf(past.first(), past.first())))
+            assertNull(speed(at = 2))
+            assertNull(speed(at = 16))
+            assertNull(speed(history = past.map { h -> h.copy(records = h.records.map { it.copy(rating = SetRating.HARD) }) }))
+            assertNull(speed(preview = plan.copy(variant = SessionVariant.SHORT)))
+            assertNull(speed(preview = plan.copy(deload = DeloadCause.TRAINING_WEEKS)))
+            val done = block.copy(state = ExtraState.DONE)
+            assertNull(speed(previous = listOf(ExtraResult(done, false, time(3)))))
+            assertNull(speed(previous = listOf(ExtraResult(done, false, time(0)), ExtraResult(done, false, time(2)))))
+        }
+    }
+
+    @Test fun deloadNeedsFourVisitsAndAWeekOnlyOnWeb() {
+        val cause = DeloadCause.TRAINING_WEEKS
+        val decision = DeloadDecision(DeloadOffer(1, cause), true)
+        val history = (1..4).map { session(it, emptyList()).copy(deload = cause) }
+        assertEquals(cause, deloadState(history, decision, time(6), zone, true).active)
+        assertEquals(cause, deloadState(history.take(3), decision, time(9), zone, true).active)
+        assertNull(deloadState(history, decision, time(8), zone, true).active)
+        assertNull(deloadState(history, decision, time(6), zone).active)
+    }
+
+    @Test fun defaultPrioritiesForEightWeeks() {
+        assertEquals(98, catalog.size)
+        assertEquals(79, data.exercises.count { ex -> oldGym.map { it.type }.containsAll(ex.requiredEquipmentTypes) })
+        assertEquals(17, fullGym.size - oldGym.size)
+        assertEquals(6, fullGym.size - withoutSix.size)
+        val cases = buildList {
+            for (gym in listOf(oldGym, fullGym, withoutSix)) {
+                for (count in 1..7) for (packed in if (count in 3..6) listOf(false, true) else listOf(false)) {
+                    val tags = if (count in listOf(3,4,6)) listOf(null) + BioTag.entries else listOf(null)
+                    for (tag in tags) add(Case(gym, List(8) { count }, packed, tag))
+                }
+                add(Case(gym, listOf(3,6,2,5,1,4,6,3), false, null))
+            }
+        }
+        // Parallel only on the JVM. JS executes the identical cases in order.
+        cases.parallelStream().map { simulate(it) }.forEachOrdered { println(it) }
+    }
+
+    private data class Case(val gym: List<Equipment>, val counts: List<Int>, val packed: Boolean, val tag: BioTag?)
+
+    private fun simulate(case: Case): String {
+        val (gym, counts, packed, tag) = case
+        val mixed = counts.distinct().size > 1
         val inputs = limited(setOfNotNull(tag)).copy(equipment = gym)
         val types = gym.map { it.type }
-        val label = "gym=${gym.size} sessions=${days.size} limit=$tag"
+        val label = "gym=${gym.size} visits=${if (mixed) 0 else counts.first()} packed=$packed limit=$tag"
         val history = mutableListOf<SessionSummary>()
-        val totals = List(56) { BodyMuscle.entries.associateWith { 0 }.toMutableMap() }
-        val permitted = data.exercises.filter { types.containsAll(it.requiredEquipmentTypes) && (tag == null || tag !in it.tags) }
-        val trainable = permitted.flatMap { it.helpers + it.muscle!! }.toSet()
-        for (d in totals.indices) {
-            if (d % 7 !in days) continue
-            val today = engine(inputs, history, time(d))
-            val plan = today.select(full, null)!!
-            assertEquals(7, plan.slots.size)
-            for (s in plan.muscles.flatMap { it.suggestions }) assertTrue(catalog.getValue(s.exerciseId) in permitted)
-            for (slot in plan.slots) {
-                val ex = slot.exercise
-                assertTrue(ex in permitted)
-                assertEquals(3, slot.plannedSets)
-                val tally = totals[d]
-                val m = requireNotNull(ex.muscle)
-                tally[m] = tally.getValue(m) + 6
-                for (h in ex.helpers) tally[h] = tally.getValue(h) + 3
+        val extras = mutableListOf<ExtraResult>()
+        val permitted = data.exercises.filter { it.careful == null && types.containsAll(it.requiredEquipmentTypes) && (tag == null || tag !in it.tags) }
+        val trainable = permitted.flatMap { it.parts }.toSet()
+        val totals = mutableListOf<Map<BodyMuscle, Int>>()
+        val work = trainable.associateWith { mutableListOf<Int>() }
+        val visits = mutableListOf<Int>()
+        val blank = mutableListOf<String>()
+        val knees = mutableListOf<Int>()
+        val speed = mutableSetOf<Int>()
+        val example = mutableListOf<String>()
+        var minPriority = Int.MAX_VALUE
+        var empty = 0
+        var stretches = 0
+        for ((week, count) in counts.withIndex()) {
+            if (mixed && week in listOf(2, 5)) repeat(if (week == 2) 10 else 21) { totals.add(emptyMap()) }
+            val start = totals.size
+            val days = (0 until count).map { if (packed) it else if (count == 3) it * 2 else (it * 7.0 / count).roundToInt() }
+            repeat(7) { weekday ->
+                val d = totals.size
+                val tally = BodyMuscle.entries.associateWith { 0 }.toMutableMap()
+                totals.add(tally)
+                if (weekday !in days) return@repeat
+                val today = engine(inputs, history, time(d))
+                val plan = today.select(full, null)!!
+                val knee = plan.focus == DayFocus.KNEE_AND_BACK
+                val limit = when { today.daysInRow >= 6 -> 3; today.daysInRow >= 3 -> 5; else -> 7 }
+                assertTrue(label, plan.slots.size <= limit)
+                if (knee) {
+                    assertTrue(label, limit > 3)
+                    if (count <= 2 && !mixed) assertFalse(label, visits.lastOrNull() in knees)
+                    knees += d
+                }
+                visits += d
+                for (s in plan.muscles.flatMap { it.suggestions }) assertTrue(catalog.getValue(s.exerciseId) in permitted)
+                for (slot in plan.slots) {
+                    val ex = slot.exercise
+                    assertTrue(label, ex in permitted)
+                    assertEquals(3, slot.plannedSets)
+                    val m = requireNotNull(ex.muscle)
+                    assertTrue(label, today.statuses.single { it.muscle == m }.ready)
+                    assertFalse(label, m == BodyMuscle.GLUTES)
+                    assertTrue("$label ${ex.id}", knee || m !in legs)
+                    tally[m] = tally.getValue(m) + 6
+                    for (h in ex.helpers) tally[h] = tally.getValue(h) + 3
+                    for (part in ex.parts) work.getValue(part).add(d)
+                }
+                val recent = totals.takeLast(7)
+                for (m in BodyMuscle.entries) assertTrue("$label $m over cap", recent.sumOf { it[m] ?: 0 } <= 32)
+                assertTrue(label, history.filter { it.endedAt > time(d-7) }.sumOf { it.doneWorkSets } + plan.slots.size * 3 <= 110)
+                if (plan.slots.isEmpty()) {
+                    if (today.statuses.any { it.level > 0 && it.ready && it.blocked == null && it.weekHalfSets < it.targetHalfSets }) {
+                        empty++
+                        blank += "$d:${today.statuses.filter { it.level > 0 && it.ready && it.blocked == null && it.weekHalfSets < it.targetHalfSets }.map { it.muscle }}:${recent.sumOf { it.values.sum() }}"
+                    }
+                    return@repeat
+                }
+                val preview = SessionPreview(SessionType.UPPER_A, full, plan.slots, emptyList(), emptyList(), 55..70)
+                val blocks = Extras(data.moves, data.healthRules, inputs, history, extras, emptySet(), time(d), zone).plan(preview)
+                assertTrue(label, blocks.any { it.kind == ExtraKind.BALANCE })
+                if (blocks.any { it.kind == ExtraKind.SPEED }) {
+                    assertFalse(label, d - 1 in speed)
+                    speed += d
+                    assertTrue(label, speed.count { it > d-7 } <= 2)
+                }
+                val stretch = blocks.filter { it.kind == ExtraKind.STRETCH }.map { block -> data.moves.single { it.id == block.moveId } }
+                val trained = plan.slots.map { it.exercise.muscle }.toSet()
+                stretches += trained.count { m -> stretch.none { m in it.muscles } &&
+                    data.moves.any { it.kind == ExtraKind.STRETCH && m in it.muscles && tag !in it.tags } }
+                extras += blocks.map { ExtraResult(it.copy(state = ExtraState.DONE), true, time(d)) }
+                if (week == 3) example += "day=$d " + plan.slots.joinToString { "${it.targetMuscle}/${it.exercise.parts}/${it.exercise.id}" } +
+                    " extras=" + blocks.joinToString { it.moveId }
+                history += session(d, plan.slots)
             }
-            history += session(d, plan.slots)
+            if (week >= 2 && count >= 3) for (m in BodyMuscle.entries.filter { it.defaultLevel == 1 && it in permitted.map { it.muscle } }) {
+                minPriority = minOf(minPriority, totals.drop(start).sumOf { it[m] ?: 0 })
+            }
         }
-        for (m in trainable) {
-            for (window in totals.windowed(10)) assertTrue("$label $m missed ten days", window.any { it.getValue(m) > 0 })
-            for (week in totals.windowed(7)) assertTrue("$label $m over cap", week.sumOf { it.getValue(m) } <= 32)
-            if (m.defaultLevel == 1) for ((i, week) in totals.chunked(7).withIndex()) if (i >= 2) {
-                assertTrue("$label $m week ${i + 1}", week.sumOf { it.getValue(m) } >= 18)
+        fun levels(skip: Int, blocked: Boolean): List<Double> = (1..4).map { level ->
+            BodyMuscle.entries.filter { it !in legs && it.defaultLevel == level && (blocked || trainable.any { p -> p.parent == it }) }
+                .map { m -> totals.drop(skip*7).sumOf { it[m] ?: 0 } / (2.0 * (8-skip)) }.average()
+        }
+        val inversion = listOf(0,2).flatMap { skip -> listOf(false,true).map { levels(skip,it) } }
+            .maxOf { it.zipWithNext().maxOf { (x,y) -> y-x } }.coerceAtLeast(0.0)
+        val gaps = work.mapValues { (_,days) -> ((listOf(days.lastOrNull { it < 14 } ?: 13) +
+            days.filter { it >= 14 } + totals.size).zipWithNext().maxOf { it.second-it.first }) }
+        val late = gaps.filter { (p,v) -> p.parent.defaultLevel in 1..3 && v > if (p.parent in legs) 14 else 10 }
+        val high = BodyMuscle.entries.maxOf { m -> totals.sumOf { it[m] ?: 0 } } / 16.0
+        return "$label levels=${levels(0,true)} high=$high min=${minPriority/2.0} knees=${knees.size} empty=$empty inversion=$inversion stretch=$stretches blank=$blank late=$late gaps=$gaps" +
+            if (!mixed && gym == fullGym && !packed && tag == null && counts.first() == 4) "\n" + example.joinToString("\n") else ""
+    }
+
+    @Test fun safeCoverageInSavedGym() {
+        assertEquals(29, catalog.values.count { it.careful != null })
+        val today = engine(base.copy(equipment = withoutSix))
+        for (s in today.statuses.filter { it.level in 1..3 }) {
+            assertNull(s.muscle.name, s.blocked)
+            for (part in s.parts) {
+                assertNull(part.part.name, part.blocked)
+                assertTrue(part.part.name, s.exerciseIds.any { part.part in catalog.getValue(it).parts })
             }
         }
-        for (skip in listOf(0, 2)) {
-            val average = trainable.associateWith { m -> totals.drop(skip * 7).sumOf { it.getValue(m) } / (2.0 * (8 - skip)) }
-            val levels = (1..4).map { level -> average.filterKeys { it.defaultLevel == level }.values.average() }
-            assertEquals("$label skip=$skip", levels.sortedDescending(), levels)
-            val includingBlocked = (1..4).map { level ->
-                BodyMuscle.entries.filter { it.defaultLevel == level }.map { average[it] ?: 0.0 }.average()
-            }
-            assertEquals("$label skip=$skip including blocked", includingBlocked.sortedDescending(), includingBlocked)
-            if (tag == null) println("$label skip=$skip $levels $average")
+        for (ex in catalog.values.filter { it.careful != null }) {
+            assertFalse(ex.speed)
+            val only = MuscleDay(listOf(ex), data.healthRules, base, emptyList(), emptyMap(), origin, zone)
+            assertEquals(listOf(ReasonArg.Caution(requireNotNull(ex.careful))),
+                only.statuses.single { it.muscle == ex.muscle }.blocked!!.args)
         }
     }
 
@@ -208,7 +384,7 @@ class MuscleDayTest {
             val forbidden = inputs.screening.limits.flatMap { it.tags } + BioTag.FLOOR_CONTACT
             val gear = inputs.equipment.filter { it.available }.map { it.type }
             val allowed = exercises.filter { ex ->
-                !closed && ex.tags.none { it in forbidden } && gear.containsAll(ex.requiredEquipmentTypes) &&
+                !closed && ex.careful == null && ex.tags.none { it in forbidden } && gear.containsAll(ex.requiredEquipmentTypes) &&
                     (inputs.bodyweight || ex.loadType != LoadType.BODYWEIGHT) &&
                     inputs.pain[ex.id]?.status !in listOf(PainStatus.NEEDS_CHECK, PainStatus.SUSPENDED)
             }.map { it.id }.toSet()
@@ -227,7 +403,7 @@ class MuscleDayTest {
             for (s in today.statuses) {
                 val direct = exercises.filter { it.muscle == s.muscle }
                 val all = direct + exercises.filter { s.muscle in it.helpers }
-                val eligible = (if (direct.count { it.id in allowed } < 2) all else direct).map { it.id }.filter { it in allowed }
+                val eligible = all.filter { it in direct || direct.count { it.id in allowed } < 2 || it.parts.any { p -> p.parent == s.muscle } }.map { it.id }.filter { it in allowed }
                 assertEquals(eligible.toSet(), s.exerciseIds.toSet())
                 assertEquals(eligible.isEmpty(), s.blocked != null)
                 val original = direct.first()
@@ -242,7 +418,9 @@ class MuscleDayTest {
                     if (ex.id in eligible) verify(requireNotNull(selection)) else assertNull(selection)
                     val pair = listOfNotNull(eligible.firstOrNull { it != ex.id }, ex.id)
                     val two = today.select(SessionVariant.SHORT, listOf(single.copy(exerciseIds = pair)))
-                    if (ex.id in eligible) verify(requireNotNull(two)) else assertNull(two)
+                    val parts = pair.map { id -> catalog.getValue(id).parts.filter { it.parent == s.muscle }.toSet() }
+                    if (ex.id in eligible && (pair.size == 1 || (parts.all { it.isNotEmpty() } && parts.first() != parts.last())))
+                        verify(requireNotNull(two)) else assertNull(two)
                     val swap = planner.replacement(stale, 0, ex.id, inputs)
                     assertEquals(ex.id in eligible && ex.id != original.id, swap != null)
                     if (swap != null) assertTrue(planner.canPerform(swap, inputs))

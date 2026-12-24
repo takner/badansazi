@@ -42,7 +42,7 @@ private fun SessionSummary.summary(rows: List<ExtraRow>): dynamic {
 internal val training by lazy { TrainingData.load(Context().assets) }
 
 private class Browser(val db: GymDatabase, val clock: Clock) {
-    val store = GymStore(db, training, clock, closedCache = mutableMapOf())
+    val store = GymStore(db, training, clock, flexibleVisits = true, closedCache = mutableMapOf())
     val gym = GymRepositories(store)
     private val machines = machineGear(Context(), training)
 

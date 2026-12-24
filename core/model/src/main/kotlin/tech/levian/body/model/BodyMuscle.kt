@@ -63,7 +63,8 @@ enum class ExtraKind { BALANCE, SPEED, STRETCH }
 enum class ExtraState { OPEN, DONE, SKIPPED }
 @Serializable
 data class Move(val id: String, val nameFa: String, val kind: ExtraKind, val muscles: Set<BodyMuscle>,
-    val tags: Set<BioTag>, val equipment: Set<String> = emptySet())
+    val tags: Set<BioTag>, val equipment: Set<String> = emptySet(),
+    val careful: Careful? = null, val cuesFa: List<String> = emptyList())
 @Serializable
 data class Extra(val id: String, val kind: ExtraKind, val moveId: String, val sets: Int,
     val seconds: Int? = null, val reps: Int? = null, val perSide: Boolean = true, val loadGrams: Int? = null,

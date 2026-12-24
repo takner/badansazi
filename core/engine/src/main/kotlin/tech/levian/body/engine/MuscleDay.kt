@@ -21,10 +21,6 @@ val legs = setOf(BodyMuscle.KNEE_QUADS, BodyMuscle.QUADS, BodyMuscle.HAMSTRINGS,
 private val backs = listOf(BodyMuscle.LATS, BodyMuscle.UPPER_BACK, BodyMuscle.LOWER_BACK)
 enum class DayAdvice { NONE, SMALLER_DAY, REST_ADVISED, WEEK_FULL }
 enum class DayFocus { UPPER, KNEE_AND_BACK }
-private fun focus(slots: List<PlannedSlot>): DayFocus {
-    return if (slots.count { it.exercise.muscle in legs } >= Config.kneeExercises) DayFocus.KNEE_AND_BACK else DayFocus.UPPER
-}
-
 internal fun daySlot(order: Int, target: BodyMuscle, exercise: Exercise, filters: Filters, reason: Reason) =
     PlannedSlot(order, exercise, requireNotNull(filters.equipment(exercise)).id, Config.ordinarySets, null,
         normalRest(exercise.id), null, reason, target)
@@ -46,7 +42,7 @@ class MuscleDay(
     private val catalog: List<Exercise>, rules: HealthRules, inputs: PlanInputs,
     history: List<SessionSummary>, levels: Map<BodyMuscle, Int>, now: Instant, private val zone: ZoneId,
 ) {
-    private val filters = Filters(inputs, rules.assess(inputs.screening))
+    private val filters = Filters(inputs.copy(web = true), rules.assess(inputs.screening))
     private val byId = catalog.associateBy { it.id }
     private val date = now.atZone(zone).toLocalDate()
     private val today = date.toEpochDay()
@@ -76,8 +72,7 @@ class MuscleDay(
             if (session.status == SessionStatus.ACTIVE) continue
             for (set in session.records) {
                 if (set.status != SetStatus.DONE || set.position.isWarmup) continue
-                val days = age(set.loggedAt)
-                if (days < 0) continue
+                val days = age(set.loggedAt).coerceAtLeast(0)
                 latest = maxOf(latest ?: session.endedAt, session.endedAt)
                 val visit = visits.getOrPut(days) { mutableSetOf() }
                 if (days < Config.volumeDays) total++
@@ -112,7 +107,7 @@ class MuscleDay(
             else -> Config.dayMuscles
         }
         val lastKnee = visits.filterValues { it.size >= Config.kneeExercises }.keys.minOrNull()
-        val upper = visits.keys.count { lastKnee == null || it < lastKnee }
+        val upper = visits.keys.count { it > 0 && (lastKnee == null || it < lastKnee) }
         kneeDue = upper >= Config.upperVisits ||
             (upper >= Config.minUpperVisits && (lastKnee ?: span - 1) >= Config.volumeDays)
         lastSessionAt = latest
@@ -152,9 +147,9 @@ class MuscleDay(
         fun fits(ex: Exercise): Boolean {
             val primary = statuses[requireNotNull(ex.muscle).ordinal]
             if (!primary.ready || primary.level == 0 || ex in chosen) return false
-            val after = projected.toMutableMap()
-            ex.credit(after, Config.ordinarySets)
-            return after.values.none { it > Config.maxWeeklyMuscleSets * Config.directHalfSets }
+            val cap = Config.maxWeeklyMuscleSets * Config.directHalfSets
+            return (projected[primary.muscle] ?: 0) + Config.ordinarySets * Config.directHalfSets <= cap &&
+                ex.helpers.all { (projected[it] ?: 0) + Config.ordinarySets * Config.helperHalfSets <= cap }
         }
         fun room() = chosen.size < count && total + (chosen.size + 1) * Config.ordinarySets <= Config.weekSets
         fun add(m: BodyMuscle, ex: Exercise) {
@@ -182,32 +177,52 @@ class MuscleDay(
             leg(BodyMuscle.KNEE_QUADS, MusclePart.VASTUS_LATERALIS)
             leg(BodyMuscle.HAMSTRINGS)
             for (m in listOf(BodyMuscle.QUADS, BodyMuscle.CALVES).sortedBy { projected[it] ?: 0 }) leg(m)
-            if (chosen.isNotEmpty()) {
+            if (chosen.size >= Config.kneeExercises) {
                 for (m in backs.sortedBy { projected[it] ?: 0 }.take(count - legSlots))
                     if (room()) options(m).firstOrNull { it.muscle !in legs }?.let { add(m, it) }
                 return picks.map { DayPick(it.key, it.value) }
+            }
+            if (chosen.isNotEmpty()) {
+                chosen.clear()
+                picks.clear()
+                projected.clear()
+                projected.putAll(volume)
             }
         }
         while (room()) {
             val candidates = statuses.mapNotNull { s ->
                 val m = s.muscle
                 if (m in legs || s.level == 0 || (m in picks && (s.level > 2 || picks.getValue(m).size >= Config.maxPicksPerMuscle))) return@mapNotNull null
-                val ex = options(m).firstOrNull { it.muscle !in legs } ?: return@mapNotNull null
+                val options = options(m).filter { it.muscle !in legs }
+                // Avoid crowding out a later direct lift with incidental work.
+                val first = options.firstOrNull() ?: return@mapNotNull null
+                val focusParts = first.parts.filter { it.parent == m }
+                val ex = options.firstOrNull { lift -> lift.parts.containsAll(focusParts) && lift.helpers.none { helper ->
+                    val other = statuses[helper.ordinal]
+                    val reserve = if (other.parts.size >= Config.reserveParts && other.level in 1..2)
+                        Config.reserveSets else 0
+                    (projected[helper] ?: 0) >= (Config.fillSets - reserve) * Config.directHalfSets
+                } } ?: first
                 val load = projected[m] ?: 0
                 val deficit = s.targetHalfSets - load
                 val oldest = s.parts.filter { it.blocked == null && chosen.none { ex -> it.part in ex.parts } }
                     .maxOfOrNull { it.daysSince ?: span } ?: 0
                 val overdue = s.level <= 3 && oldest >= Config.coverageDays
+                val pressure = s.level <= 3 && oldest >= Config.partLeadDays &&
+                    (deficit > 0 || s.parts.size >= Config.reserveParts)
                 val score = when {
-                    s.level == 1 && load < Config.priorityFloor * Config.directHalfSets -> Config.priorityBonus + deficit.toDouble()
-                    overdue -> Config.coverageBonus + oldest.toDouble()
+                    s.level == 1 && deficit > 0 -> Config.priorityBonus + deficit.toDouble()
+                    overdue || pressure -> Config.coverageBonus + oldest.toDouble() +
+                        if (m !in picks && s.parts.count { (it.daysSince ?: span) >= Config.coverageDays } > 1) Config.multiPartBonus else 0
+                    s.level >= 3 && deficit < Config.ordinarySets * Config.directHalfSets -> return@mapNotNull null
                     deficit > 0 -> deficit.toDouble() * Config.needWeights[s.level - 1] / s.targetHalfSets
                     s.level <= 2 && load + Config.ordinarySets * Config.directHalfSets <= Config.fillSets * Config.directHalfSets -> -s.level.toDouble()
                     else -> return@mapNotNull null
                 }
                 Triple(m, ex, score)
             }
-            val best = candidates.maxByOrNull { it.third } ?: break
+            val best = candidates.maxWithOrNull(compareBy<Triple<BodyMuscle, Exercise, Double>> { it.third }
+                .thenBy { statuses[it.first.ordinal].daysSince ?: Int.MAX_VALUE }) ?: break
             add(best.first, best.second)
         }
         return picks.map { DayPick(it.key, it.value) }
@@ -226,6 +241,8 @@ class MuscleDay(
             if (group.size == 2 && !distinctParts(muscle, byId[group.first()] ?: return null, byId[group.last()] ?: return null)) return null
             if (group.size > Config.maxPicksPerMuscle || !statuses[muscle.ordinal].exerciseIds.containsAll(group)) return null
         }
+        val focusOfDay = if (ids.count { byId.getValue(it).muscle in legs } >= Config.kneeExercises)
+            DayFocus.KNEE_AND_BACK else DayFocus.UPPER
         val occupied = ids.toMutableSet()
         val groups = statuses.filter { it.muscle in picked || (it.level > 0 && it.blocked != null) }.map { status ->
             val muscle = status.muscle
@@ -233,9 +250,12 @@ class MuscleDay(
             val shown = group.toMutableSet()
             for (id in status.exerciseIds) {
                 if (shown.size >= Config.suggestions) break
+                val ex = byId.getValue(id)
+                if (statuses[requireNotNull(ex.muscle).ordinal].level == 0) continue
+                if (picks == null && focusOfDay == DayFocus.UPPER && ex.muscle in legs) continue
                 if (occupied.add(id)) shown += id
             }
-            val suggestions = status.exerciseIds.filter { it in shown }.map {
+            val suggestions = shown.map {
                 Suggestion(it, byId.getValue(it).muscle != muscle, comparable[it]?.loadGrams, byId.getValue(it).parts)
             }
             DayMuscle(muscle, status.level, status.daysSince, suggestions, group)
@@ -263,6 +283,6 @@ class MuscleDay(
             daysInRow >= Config.shrinkAfter -> DayAdvice.SMALLER_DAY
             else -> DayAdvice.NONE
         }
-        return DaySelection(ordered, slots, followUps, advice, focus(slots))
+        return DaySelection(ordered, slots, followUps, advice, focusOfDay)
     }
 }
