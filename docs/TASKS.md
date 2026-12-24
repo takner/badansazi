@@ -105,10 +105,10 @@ Do not add server or Traefik configuration.
 | O1 | Owner's 0.4: new design, simple 3-set plan, 12 exercises, start photo, video | PRD owner decisions 2026-12-24 | L4 | done |
 | H1 | 0.5: cluster leftovers, first load, optional photo, set screen, offline media, health tags | PRD owner decisions 2026-12-24 | O1 | done |
 | L6 | Update test from 0.3 and 0.4, signed release 0.5 | UPD-04 | H1 | done |
-| W1 | Training rules and storage logic in the browser, backup import | WEB.md | L6 | doing |
-| W2 | Server: login, sync, push, backup, container | WEB.md | L6 | doing |
-| W3 | Persian PWA screens, offline and sync client | WEB.md | W1 | todo |
-| W4 | Review, phone-size browser test, install on the server | WEB.md | W1, W2, W3 | todo |
+| W1 | Training rules and storage logic in the browser, backup import | WEB.md | L6 | done |
+| W2 | Server: login, sync, push, backup, container | WEB.md | L6 | done |
+| W3 | Persian PWA screens, offline and sync client | WEB.md | W1 | done |
+| W4 | Review, phone-size browser test, install on the server | WEB.md | W1, W2, W3 | done |
 | W5 | Web goals, food, week and reminders | WEB.md | W4 | todo |
 | W6 | AI access to the data, read only first | WEB.md | W5 | todo |
 
