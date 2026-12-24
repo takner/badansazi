@@ -212,12 +212,6 @@ export const moves = [
     pelvis: [0, 0.895, 0.046],
     free: arm(-18, -7, 30, 32)
   }),
-  balance('single_leg_reach', [2.3, 1.42, 1.58], leg(-46, -53, 46), {
-    pitch: 48,
-    pelvis: [0, 0.892, -0.07],
-    free: arm(33, 39, 5, 0),
-    rail: [0.646, 1.03, 0.652]
-  }),
   balance('single_leg_knee_drive', [1.94, 0.67, 2.09], leg(87, -7, 0), {
     free: arm(19, 117, 17, 5)
   })
