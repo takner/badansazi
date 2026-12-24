@@ -133,10 +133,19 @@ function Profile({ save }: { save: Save }) {
 // Presentation groups only. The core supplies all machines, availability and ranges.
 const groups = [
   ['وزنه‌های آزاد', 'barbell dumbbell ez_bar rack bench smith cable'],
-  ['سینه و سرشانه', 'chest_machine pec_deck lateral_raise_machine shoulder_machine incline_bench_station shoulder_press_station plate_shoulder_machine plate_chest_machine plate_incline_machine split_smith parallel_bars'],
-  ['پشت', 'lat_pulldown_station seated_cable_row_station pullup_bar assisted_pullup_machine back_extension_bench plate_pulldown_machine t_bar_row_machine'],
+  [
+    'سینه و سرشانه',
+    'chest_machine pec_deck lateral_raise_machine shoulder_machine incline_bench_station shoulder_press_station plate_shoulder_machine plate_chest_machine plate_incline_machine split_smith parallel_bars',
+  ],
+  [
+    'پشت',
+    'lat_pulldown_station seated_cable_row_station pullup_bar assisted_pullup_machine back_extension_bench plate_pulldown_machine t_bar_row_machine',
+  ],
   ['بازو', 'preacher_bench biceps_machine'],
-  ['پا', 'hack_squat_machine leg_extension_machine leg_press_machine lying_leg_curl_machine seated_calf_machine seated_leg_curl_machine standing_calf_machine v_squat_machine hip_thrust_machine hip_abduction_machine'],
+  [
+    'پا',
+    'hack_squat_machine leg_extension_machine leg_press_machine lying_leg_curl_machine seated_calf_machine seated_leg_curl_machine standing_calf_machine v_squat_machine hip_thrust_machine hip_abduction_machine',
+  ],
   ['شکم', 'captains_chair decline_bench'],
   ['گرم‌کردن', 'bike treadmill elliptical'],
 ] as const
@@ -157,16 +166,35 @@ const sketches: Record<string, string> = {
   v_squat_machine: 'M5 41h38M7 41l16-34h17L24 41M12 31l12 6m0-22 10 5m-7-8a5 5 0 1 0 .1 0',
   t_bar_row_machine: 'M4 40h40M8 40l21-19m-7-6 11 11M15 25l10 15m-4-10 21-20m-6 0a5 5 0 1 0 .1 0',
 }
-function GearPicture({type}: {type: string}) {
-  const {state} = useApp()
-  const options = Object.values(state.catalog).filter(({media}) => media.type === 'Animated' && media.posterPath)
-  const art = options.find(({exercise}) => exercise.equipmentType === type) ??
-    options.find(({exercise}) => exercise.requiredEquipmentTypes.includes(type))
+function GearPicture({ type }: { type: string }) {
+  const { state } = useApp()
+  const options = Object.values(state.catalog).filter(
+    ({ media }) => media.type === 'Animated' && media.posterPath,
+  )
+  const art =
+    options.find(({ exercise }) => exercise.equipmentType === type) ??
+    options.find(({ exercise }) => exercise.requiredEquipmentTypes.includes(type))
   const press = type.includes('shoulder') ? 'M17 12h25M21 12v8m18-8v8' : 'M15 10l19 14h8M26 12a5 5 0 1 0 .1 0'
-  const frame = type.includes('station') ? 'M6 40h36M11 40V8m27 32V8M5 14h39M17 21l10 12h9m-6 0v7'
+  const frame = type.includes('station')
+    ? 'M6 40h36M11 40V8m27 32V8M5 14h39M17 21l10 12h9m-6 0v7'
     : 'M6 40h36M11 40V9h6M16 19l5 12h11m-6 0v9' + press
-  return art ? <Picture id={art.exercise.id} /> :
-    <span className="picture"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={sketches[type] ?? frame} /></svg></span>
+  return art ? (
+    <Picture id={art.exercise.id} />
+  ) : (
+    <span className="picture">
+      <svg
+        viewBox="0 0 48 48"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={sketches[type] ?? frame} />
+      </svg>
+    </span>
+  )
 }
 
 function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => void }) {
@@ -187,7 +215,12 @@ function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => 
           </small>
         </div>
         {item.available && item.stepGrams > 0 && (
-          <button className="subtle adjust" aria-expanded={edit} aria-label={edit ? s.equip_done_steps : s.equip_edit_steps} onClick={() => set(!edit)}>
+          <button
+            className="subtle adjust"
+            aria-expanded={edit}
+            aria-label={edit ? s.equip_done_steps : s.equip_edit_steps}
+            onClick={() => set(!edit)}
+          >
             <Icon name="Sliders" />
           </button>
         )}
@@ -230,42 +263,64 @@ function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => 
 function Gym({ save, editing }: { save: Save; editing: boolean }) {
   const { state, send, back, busy } = useApp()
   const [mode, setMode] = useState<DumbbellEntryMode>(state.onboarding.gym?.dumbbellMode ?? 'PER_HAND')
-  const [items, set] = useState(state.equipment.length ? state.equipment : state.onboarding.gym?.items ?? [])
-  const [fresh, setFresh] = useState(editing ? state.newEquipment ?? [] : [])
+  const [items, set] = useState(
+    state.equipment.length ? state.equipment : (state.onboarding.gym?.items ?? []),
+  )
+  const [fresh, setFresh] = useState(editing ? (state.newEquipment ?? []) : [])
   const [changed, mark] = useState(false)
   const sections = [...groups.map(([title]) => title), 'سایر وسایل']
   function rows(list: Equipment[], update: (list: Equipment[]) => void) {
-    return list.map(item => <Gear key={item.id} item={item}
-      change={updated => update(list.map(i => i.id === item.id ? updated : i))} />)
+    return list.map((item) => (
+      <Gear
+        key={item.id}
+        item={item}
+        change={(updated) => update(list.map((i) => (i.id === item.id ? updated : i)))}
+      />
+    ))
   }
   async function submit() {
     if (fresh.length && !changed && mode === state.onboarding.gym?.dumbbellMode) {
-      if (await send({type: 'confirmNewEquipment', items: fresh})) back()
+      if (await send({ type: 'confirmNewEquipment', items: fresh })) back()
     } else save({ type: 'Gym', items: [...items, ...fresh], dumbbellMode: mode })
   }
   return (
     <>
-      {!!fresh.length && <>
-        <h2>دستگاه‌های تازه</h2>
-        <p>هر کدام را که باشگاه ندارد خاموش کن.</p>
-        <div className="gear-list">{rows(fresh, setFresh)}</div>
-      </>}
+      {!!fresh.length && (
+        <>
+          <h2>دستگاه‌های تازه</h2>
+          <p>هر کدام را که باشگاه ندارد خاموش کن.</p>
+          <div className="gear-list">{rows(fresh, setFresh)}</div>
+        </>
+      )}
       <section>
         <h3>{s.equip_dumbbell_mode_title}</h3>
-        <Choices cols={2} items={{ PER_HAND: s.load_per_hand, BOTH_HANDS: s.load_both_hands }} value={mode} pick={setMode} />
+        <Choices
+          cols={2}
+          items={{ PER_HAND: s.load_per_hand, BOTH_HANDS: s.load_both_hands }}
+          value={mode}
+          pick={setMode}
+        />
         <small>{s.equip_dumbbell_mode_note}</small>
       </section>
-      {sections.map(title => {
-        const group = items.filter(i => category(i) === title)
-        return group.length ? <div className="stack" key={title}>
-          <h2>{title}</h2>
-          <div className="gear-list">{rows(group, next => {
-            mark(true)
-            set(items.map(i => next.find(n => n.id === i.id) ?? i))
-          })}</div>
-        </div> : null
+      {sections.map((title) => {
+        const group = items.filter((i) => category(i) === title)
+        return group.length ? (
+          <div className="stack" key={title}>
+            <h2>{title}</h2>
+            <div className="gear-list">
+              {rows(group, (next) => {
+                mark(true)
+                set(items.map((i) => next.find((n) => n.id === i.id) ?? i))
+              })}
+            </div>
+          </div>
+        ) : null
       })}
-      <Dock><button className="primary" disabled={busy} onClick={submit}>{s.equip_save_changes}</button></Dock>
+      <Dock>
+        <button className="primary" disabled={busy} onClick={submit}>
+          {s.equip_save_changes}
+        </button>
+      </Dock>
     </>
   )
 }
@@ -363,7 +418,7 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
           <progress aria-label={s.app_name} max={steps.length} value={index + 1} />
         </>
       )}
-      <main key={step} className={"setup " + step.toLowerCase()}>
+      <main key={step} className={'setup ' + step.toLowerCase()}>
         {blocked ? (
           <>
             <Notices />
@@ -401,13 +456,16 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
                 {step === 'HEALTH' && (
                   <>
                     <Notices />
-                    <Questionnaire key={JSON.stringify(screening.answers)}
+                    <Questionnaire
+                      key={JSON.stringify(screening.answers)}
                       initial={screening.answers}
                       save={(answers) => save({ type: 'Health', answers })}
                     />
                   </>
                 )}
-                {step === 'EQUIPMENT' && <Gym key={JSON.stringify([equipment, newEquipment])} save={save} editing={!!edit} />}
+                {step === 'EQUIPMENT' && (
+                  <Gym key={JSON.stringify([equipment, newEquipment])} save={save} editing={!!edit} />
+                )}
                 {step === 'TRAINING_STYLE' && (
                   <>
                     <p>{s.home_style_simple_3sets}</p>

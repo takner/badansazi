@@ -16,13 +16,35 @@ export function label(key: string) {
 export const exerciseName = (state: CoreState, id: string) => state.catalog[id]?.exercise.nameFa ?? id
 export const equipmentName = (state: CoreState, id: string) =>
   state.equipment.find((e) => e.id === id || e.type === id)?.nameFa ?? id
+export const assisted = (e?: Exercise) => e?.equipmentType === 'assisted_pullup_machine'
 export function entry(state: CoreState, e: Exercise, grams: number, input = false, gear?: Equipment) {
-  return loadEntry(e.loadType, e.implementCount, state.onboarding.gym?.dumbbellMode ?? 'PER_HAND', grams, input, gear)
+  const converted = loadEntry(
+    e.loadType,
+    e.implementCount,
+    state.onboarding.gym?.dumbbellMode ?? 'PER_HAND',
+    input && assisted(e) ? -Math.abs(grams) : grams,
+    input,
+    gear,
+  )
+  if (!assisted(e)) return converted
+  return {
+    ...converted,
+    display: Math.abs(converted.display),
+    nearest: converted.nearest == null ? null : Math.abs(converted.nearest),
+  }
 }
 export function shown(state: CoreState, e: Exercise | undefined, grams: number | null) {
   return kg(grams == null || !e ? grams : entry(state, e, grams).display)
 }
-export function loadLabel(state: CoreState, type: LoadType, g: number | null, exercise?: Exercise, bar?: number | null) {
+export function loadLabel(
+  state: CoreState,
+  type: LoadType,
+  g: number | null,
+  exercise?: Exercise,
+  bar?: number | null,
+) {
+  if (assisted(exercise)) return 'کیلو کمک'
+  if (type === 'TOTAL' && exercise?.equipmentType === 'ez_bar') return 'وزن هالتر آماده'
   if (type === 'TOTAL' && bar) return fmt(s.load_total_with_bar, kg(bar))
   if (type === 'PER_HAND' && exercise?.implementCount === 1) return s.load_single_dumbbell
   if (type === 'PER_HAND' && state.onboarding.gym?.dumbbellMode === 'BOTH_HANDS') return s.load_both_hands
@@ -33,7 +55,21 @@ export const repsText = (reps: number[]) => fa(reps.join('+'))
 export function recordText(r: SetRecord, state: CoreState, last = false) {
   if (r.status !== 'DONE')
     return r.status === 'SKIPPED_PAIN' ? s.summary_set_chip_pain : s.summary_set_chip_skipped
-  const load = r.loadGrams === null ? '' : shown(state, state.catalog[r.exerciseId]?.exercise, r.loadGrams) + ' ' + s.unit_kg_short
+  const load =
+    r.loadGrams === null
+      ? ''
+      : shown(state, state.catalog[r.exerciseId]?.exercise, r.loadGrams) + ' ' + s.unit_kg_short
+  const rating = r.rating ? label('rating_' + r.rating) : ''
+  if (assisted(state.catalog[r.exerciseId]?.exercise)) {
+    const help = shown(state, state.catalog[r.exerciseId].exercise, r.loadGrams) + ' کیلو کمک'
+    return last
+      ? fmt(s.session_last_record, help, repsText(r.reps), rating)
+      : (r.position.isWarmup ? 'گرم‌کردن · ' : '') +
+          help +
+          ' × ' +
+          repsText(r.reps) +
+          (rating ? ' · ' + rating : '')
+  }
   const short = label('load_' + r.loadType + '_short')
   const meaning =
     last && short && r.loadType !== 'PER_HAND'
@@ -45,7 +81,6 @@ export function recordText(r: SetRecord, state: CoreState, last = false) {
           state.catalog[r.exerciseId]?.exercise,
           state.equipment.find((e) => e.id === r.equipmentId)?.barWeightGrams,
         )
-  const rating = r.rating ? label('rating_' + r.rating) : ''
   return last
     ? fmt(s.session_last_record, load + ' ' + meaning, repsText(r.reps), rating)
     : fmt(

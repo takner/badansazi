@@ -1,5 +1,4 @@
 .shell .sessionBar { padding-block: 4px; font-size: var(--body); }
-.current-muscle { display: inline-block; }
 .current-muscle { display: block; color: var(--muted); font-size: var(--caption); font-weight: 500; }
 .sessionBar .bare { margin-inline-start: -8px; justify-content: center; }
 .sessionBar .bare svg { width: 24px; height: 24px; }
@@ -97,3 +96,16 @@
   .entry { gap: 6px; }
   .stepper { padding: 8px; }
 }
+.help { color: var(--accent); }
+.timer { gap: 8px; padding-top: 12px; max-height: 65dvh; overflow-y: auto; }
+.timer > * { flex: none; }
+.timer strong { line-height: 1.2; font-variant-numeric: tabular-nums; }
+.timer progress { height: 6px; border-radius: 8px; overflow: hidden; margin-bottom: 4px; }
+.timer .row:last-child:not(:has(.soft)) button { background: none; font-size: var(--caption); }
+.cardio { flex-direction: row; background: var(--tint); padding: 12px; }
+.cardio p { font-size: var(--caption); color: var(--accent); }
+.cardio button { background: transparent; padding: 0; }
+.swap { flex-direction: row; padding: 10px; gap: 8px; }
+.swap p { font-size: var(--caption); }
+.swap .picture { flex: none; width: 22%; height: 76px; }
+.swap .primary { min-height: 48px; font-size: var(--body); }

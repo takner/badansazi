@@ -10,7 +10,19 @@ import type {
   SetRecord,
   SetTarget,
 } from './core/contract'
-import { s, label, fmt, loadLabel, shown, entry, recordText, reason, exerciseName, repsText } from './labels'
+import {
+  s,
+  label,
+  fmt,
+  assisted,
+  loadLabel,
+  shown,
+  entry,
+  recordText,
+  reason,
+  exerciseName,
+  repsText,
+} from './labels'
 import { clock, fa, grams, count, kg } from './input'
 import { Choices, Dock, Icon, Numeric, Sheet, useApp } from './ui'
 import { Cues } from './History'
@@ -109,13 +121,24 @@ function useLoadStep(
       setLoad(shown(state, exercise, gear.minGrams))
       return
     }
-    const r = await send({ type: 'loadStep', equipmentId, fromGrams, up })
+    const r = await send({ type: 'loadStep', equipmentId, fromGrams, up: assisted(exercise) ? !up : up })
     if (r?.type === 'LoadStep') {
       if (r.grams == null) notify(w.unavailable)
       else setLoad((current) => (current === load ? shown(state, exercise, r.grams) : current))
     }
   }
   return { step, suggestion, loadGrams: high ? null : (conversion?.stored ?? null) }
+}
+function weightButton(e: Exercise, up: boolean) {
+  if (assisted(e)) return up ? 'کمک بیشتر، آسان‌تر' : 'کمک کمتر، سخت‌تر'
+  return up ? s.cd_increase_weight : s.cd_decrease_weight
+}
+function Help({ exercise, load }: { exercise: Exercise; load: string }) {
+  return assisted(exercise) ? (
+    <small className="help center">
+      <strong>{load && load + ' کیلو کمک · '}</strong>کمک بیشتر، حرکت آسان‌تر
+    </small>
+  ) : null
 }
 function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
   const { state, send } = useApp()
@@ -138,16 +161,17 @@ function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
         <b className="accent">{loadLabel(state, r.loadType, loadGrams, e)}</b>
       </div>
       <div className="row">
-        <button aria-label={s.cd_increase_weight} onClick={() => step(true)}>
+        <button aria-label={weightButton(e, true)} onClick={() => step(true)}>
           +
         </button>
         <Numeric title={s.session_weight_header} value={load} decimal set={setLoad} />
-        <button aria-label={s.cd_decrease_weight} onClick={() => step(false)}>
+        <button aria-label={weightButton(e, false)} onClick={() => step(false)}>
           −
         </button>
       </div>
       {suggestion}
-      {r.loadType === 'BODYWEIGHT' && (
+      <Help exercise={e} load={load} />
+      {r.loadType === 'BODYWEIGHT' && !assisted(e) && (
         <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
       )}
       {values.map((v, i) => {
@@ -218,7 +242,7 @@ function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
       <div className="row">
         <button onClick={() => send({ type: 'adjust', seconds: -30 })}>{s.timer_minus_30}</button>
         <button onClick={() => send({ type: 'adjust', seconds: 30 })}>{s.timer_plus_30}</button>
-        <button className="grow" onClick={() => send({ type: 'skip' })}>
+        <button className="soft grow" onClick={() => send({ type: 'skip' })}>
           {s.timer_skip}
         </button>
       </div>
@@ -399,6 +423,7 @@ function Entry({
         )}
         {at.isWarmup && warm && at.setIndex === 0 && !dismissed && (
           <section className="row cardio">
+            <Icon name="Today" />
             <div className="grow">
               <b>اول گرم کن</b>
               <p>{cardio(warm)}</p>
@@ -441,15 +466,7 @@ function Entry({
             const controls = (up: boolean) => (
               <button
                 disabled={weight && locked}
-                aria-label={
-                  weight
-                    ? up
-                      ? s.cd_increase_weight
-                      : s.cd_decrease_weight
-                    : up
-                      ? s.cd_increase_reps
-                      : s.cd_decrease_reps
-                }
+                aria-label={weight ? weightButton(e, up) : up ? s.cd_increase_reps : s.cd_decrease_reps}
                 onClick={() => (weight ? step(up) : setRaw(fa(Math.max(0, (reps ?? 0) + (up ? 1 : -1)))))}
               >
                 {up ? '+' : '−'}
@@ -459,7 +476,7 @@ function Entry({
               <section key={field} className="stepper">
                 <b>
                   {title}
-                  {weight && ' (کیلوگرم)'}
+                  {weight && !assisted(e) && ' (کیلوگرم)'}
                 </b>
                 <Numeric
                   title={title}
@@ -487,7 +504,8 @@ function Entry({
           })}
         </div>
         {!locked && suggestion}
-        {e.loadType === 'BODYWEIGHT' && !locked && (
+        <Help exercise={e} load={load} />
+        {e.loadType === 'BODYWEIGHT' && !assisted(e) && !locked && (
           <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
         )}
         {!load && !locked && <small className="center">{s.load_empty_hint}</small>}

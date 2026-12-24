@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BodyMuscle, DayMuscle, DayPlan, Exercise, SessionPreview, WarmupPlan } from './core/contract'
-import { s, label, fmt, loadLabel, reason, exerciseName, equipmentName, shown } from './labels'
+import { s, label, fmt, assisted, loadLabel, reason, exerciseName, equipmentName, shown } from './labels'
 import { clock, fa } from './input'
 import { Dock, Icon, Sheet, useApp } from './ui'
 import { Gate, Notices } from './Health'
@@ -13,7 +13,7 @@ export function cardio(plan: WarmupPlan) {
   const names = {
     TREADMILL_WALK: s.warmup_activity_treadmill,
     STATIONARY_BIKE: s.warmup_activity_bike,
-    ELLIPTICAL: "الپتیکال",
+    ELLIPTICAL: 'الپتیکال',
     STANDING_MARCH: s.warmup_activity_march,
   }
   return plan.activities.length
@@ -86,7 +86,7 @@ export function Substitutes({
         <small>{fmt(s.sub_sheet_count, items.length)}</small>
       )}
       {items.map((e) => (
-        <section className="row" key={e.id}>
+        <section className="row swap" key={e.id}>
           <Picture id={e.id} />
           <div className="grow">
             <h3>{e.nameFa}</h3>
@@ -174,11 +174,15 @@ function Preparation({ plan: p }: { plan: SessionPreview }) {
 }
 
 function NewEquipment() {
-  const {state, go} = useApp()
+  const { state, go } = useApp()
   if (!state.newEquipment?.length) return null
-  return <button className="new-equipment" onClick={() => go('equipment')}>
-    <Icon name="Dumbbell" /><span className="grow">دستگاه‌های تازه به فهرست اضافه شد</span><Icon name="Next" />
-  </button>
+  return (
+    <button className="new-equipment" onClick={() => go('equipment')}>
+      <Icon name="Dumbbell" />
+      <span className="grow">دستگاه‌های تازه به فهرست اضافه شد</span>
+      <Icon name="Next" />
+    </button>
+  )
 }
 
 export function Home() {
@@ -473,6 +477,7 @@ function Option({
     <div className="option">
       <button
         className="pick"
+        data-exercise={e.id}
         aria-pressed={picked}
         disabled={busy}
         onClick={toggle}
@@ -488,7 +493,11 @@ function Option({
         <Picture id={id} />
         <span>{e.nameFa}</span>
         {helper && <small>عضلهٔ کمکی</small>}
-        {lastLoadGrams !== null && <small>{shown(state, e, lastLoadGrams)} کیلو</small>}
+        {lastLoadGrams !== null && (
+          <small>
+            {shown(state, e, lastLoadGrams)} {assisted(e) ? 'کیلو کمک' : 'کیلو'}
+          </small>
+        )}
       </button>
       <button className="info bare" aria-label={'راهنمای ' + e.nameFa} onClick={open}>
         <Icon name="Info" />
