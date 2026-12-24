@@ -727,6 +727,15 @@ if (process.env.BENCH) for (const variant of ['wasm','asm']) test('benchmark ' +
     await tap(p,s.resume)
     const samples = []
     for (let i=0;i<5;i++) {
+      // The Android archive includes lifts excluded by the web policy.
+      // Advance past only those blocked slots before measuring an actual
+      // set. Keep the full history, sample count and latency limit.
+      await p.locator('main.entry, main > aside').first().waitFor()
+      while (!await p.locator('main.entry').count()) {
+        await tap(p,s.session_skip_btn)
+        await tap(p,s.skip_slot_confirm_yes)
+        await p.getByRole('dialog').waitFor({state:'hidden'})
+      }
       await input(p).fill('۳۰')
       await expect(button(p,s.rating_ok)).toBeEnabled()
       const elapsed = await button(p,s.rating_ok).evaluate(btn => new Promise(resolve => {
@@ -1109,7 +1118,7 @@ test('home round resumes offline with the next move and no gym sets', async t =>
   await p.context().setOffline(true)
   await p.locator('.home-round').tap()
   const first = await p.locator('.drill h1').innerText()
-  await tap(p,'راحت بود')
+  await p.getByRole('switch',{name:'راحت بود'}).tap()
   await tap(p,'انجام شد')
   await expect(p.locator('.drill h1')).not.toHaveText(first)
   const second = await p.locator('.drill h1').innerText()
