@@ -28,6 +28,12 @@ export function ExtraSettings() {
   )
 }
 
+function amount(item: Extra) {
+  const reps = item.reps == null ? '' : fa(item.reps) + ' تکرار'
+  const hold = item.seconds == null ? '' : (reps ? '، هر بار ' : '') + fa(item.seconds) + ' ثانیه'
+  return reps + hold + (item.perSide ? ' برای هر طرف' : '')
+}
+
 function useMove(item: Extra) {
   const { state } = useApp()
   const exercise = state.catalog[item.moveId]?.exercise
@@ -144,10 +150,7 @@ export function Posture({ item }: { item: Extra }) {
       <Picture id={item.moveId} />
       <span className="grow">
         {name}
-        <small>
-          {item.seconds ? fa(item.seconds) + ' ثانیه' : fa(item.reps ?? 0) + ' تکرار'}
-          {item.perSide && ' هر طرف'}
-        </small>
+        <small>{amount(item)}</small>
       </span>
       <button
         className="soft"
@@ -189,9 +192,8 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
           <Picture id={item.moveId} motion />
           <h1>{name}</h1>
           <b>
-            {fa(item.sets)} نوبت ·{' '}
-            {item.seconds ? fa(item.seconds) + ' ثانیه' : fa(item.reps ?? 0) + ' تکرار'}
-            {item.perSide && ' برای هر طرف'}
+            {item.sets > 1 && fa(item.sets) + ' نوبت · '}
+            {amount(item)}
             {item.loadGrams != null && ' · ' + kg(item.loadGrams) + ' کیلو'}
           </b>
           {atHome && !move?.cuesFa?.length && <p>نفس را حبس نکن. اگر درد داشتی، ادامه نده.</p>}
