@@ -72,6 +72,14 @@ class MuscleDayTest {
         assertEquals(1, tomorrow.daysSinceSession)
         assertEquals(1, tomorrow.daysInRow)
         assertEquals(listOf("2026-01-03"), tomorrow.trainedDays)
+        val west = MuscleDay(data.exercises, data.healthRules, base, listOf(incomplete), emptyMap(),
+            origin.plusSeconds(9 * 3600L), ZoneId.of("America/Los_Angeles"))
+        assertEquals(0, west.daysSinceSession)
+        assertEquals(0, west.daysInRow)
+        val helped = engine(history = listOf(original, original.copy(id = 9)))
+        assertEquals(1, helped.statuses.single { it.muscle == BodyMuscle.FRONT_DELT }.readyInDays)
+        assertEquals(1, helped.trainedDays.size)
+
         assertEquals(1, tomorrow.statuses.single { it.muscle == BodyMuscle.CHEST }.readyInDays)
         assertFalse(tomorrow.select(full, null)!!.muscles.any { it.muscle == BodyMuscle.CHEST })
         val manual = tomorrow.select(full, listOf(DayPick(BodyMuscle.CHEST, listOf(record.exerciseId))))!!
@@ -260,6 +268,7 @@ class MuscleDayTest {
             assertEquals(15000, block.loadGrams)
             assertEquals(3, block.sets)
             assertEquals(5, block.reps)
+            assertEquals(90, block.restSeconds)
             for (tag in BioTag.entries) assertEquals(tag !in ex.tags && tag != BioTag.HIGH_BRACING,
                 speed(limited(setOf(tag))) != null)
             assertNull(speed(base.copy(equipment = fullGym.map { it.copy(minGrams = 20000) })))
@@ -318,7 +327,10 @@ class MuscleDayTest {
         val totals = mutableListOf<Map<BodyMuscle, Int>>()
         val work = trainable.associateWith { mutableListOf<Int>() }
         val visits = mutableListOf<Int>()
-        val blank = mutableListOf<String>()
+        val typesPerWeek = mutableListOf<List<DayFocus>>()
+        var missingPostureLift = 0
+        var missingNeck = 0
+        var missingBack = 0
         val knees = mutableListOf<Int>()
         val speed = mutableSetOf<Int>()
         val example = mutableListOf<String>()
@@ -329,11 +341,14 @@ class MuscleDayTest {
             example += "home=" + home.moves.joinToString { it.moveId }
         }
         var minPriority = Int.MAX_VALUE
+        var priorityMisses = 0
+        var tested = 0
         var empty = 0
         var stretches = 0
         for ((week, count) in counts.withIndex()) {
             if (mixed && week in listOf(2, 5)) repeat(if (week == 2) 10 else 21) { totals.add(emptyMap()) }
             val start = totals.size
+            val kinds = mutableListOf<DayFocus>()
             val days = (0 until count).map { if (packed) it else if (count == 3) it * 2 else (it * 7.0 / count).roundToInt() }
             repeat(7) { weekday ->
                 val d = totals.size
@@ -343,10 +358,15 @@ class MuscleDayTest {
                 val today = engine(inputs, history, time(d))
                 val plan = today.select(full, null)!!
                 checkOrder(plan)
+                kinds += plan.focus
+                if (plan.focus in listOf(DayFocus.PULL, DayFocus.SHOULDERS_ARMS) &&
+                    plan.slots.none { it.exercise.id in setOf("face_pull", "incline_bench_y_raise", "cable_external_rotation") })
+                    missingPostureLift++
                 val knee = plan.focus == DayFocus.KNEE_AND_BACK
                 val limit = when { today.daysInRow >= 6 -> 3; today.daysInRow >= 3 -> 5; else -> 7 }
                 assertTrue(label, plan.slots.size <= limit)
                 if (knee) {
+                    assertTrue(label, plan.slots.count { it.exercise.muscle in legs } >= 2)
                     assertTrue(label, limit > 3)
                     if (count <= 2 && !mixed) assertFalse(label, visits.lastOrNull() in knees)
                     knees += d
@@ -371,7 +391,6 @@ class MuscleDayTest {
                 if (plan.slots.isEmpty()) {
                     if (today.statuses.any { it.level > 0 && it.ready && it.blocked == null && it.weekHalfSets < it.targetHalfSets }) {
                         empty++
-                        blank += "$d:${today.statuses.filter { it.level > 0 && it.ready && it.blocked == null && it.weekHalfSets < it.targetHalfSets }.map { it.muscle }}:${recent.sumOf { it.values.sum() }}"
                     }
                     return@repeat
                 }
@@ -380,14 +399,17 @@ class MuscleDayTest {
                 val blocks = policy.plan(preview)
                 assertTrue(blocks.none { it.kind == ExtraKind.HOME || it.moveId == "single_leg_reach" })
                 val posture = mutableListOf<Extra>()
-                for (slot in plan.slots) {
-                    val block = policy.rest(resting(slot, d), posture, catalog) ?: continue
+                for (slot in plan.slots.drop(2)) for (index in 0 until slot.plannedSets) {
+                    val next = if (index + 1 == slot.plannedSets) plan.slots.getOrNull(slot.order + 1) ?: continue else slot
+                    val block = policy.rest(resting(slot, d, index, next), posture, catalog) ?: continue
                     assertTrue(slot.order >= 2 && block.kind == ExtraKind.POSTURE)
                     assertFalse(tag in data.moves.single { it.id == block.moveId }.tags)
                     posture += block.copy(state = ExtraState.DONE)
                 }
                 assertTrue(posture.map { it.moveId }.distinct().size <= 3)
                 assertTrue(posture.groupingBy { it.moveId }.eachCount().values.all { it <= 2 })
+                if (tag != BioTag.AXIAL && posture.none { it.moveId == "chin_tuck" }) missingNeck++
+                if (posture.none { it.moveId in setOf("scapular_squeeze", "wall_slide", "seated_thoracic_extension") }) missingBack++
                 extras += posture.map { ExtraResult(it, false, time(d)) }
                 assertTrue(label, blocks.any { it.kind == ExtraKind.BALANCE })
                 if (blocks.any { it.kind == ExtraKind.SPEED }) {
@@ -404,8 +426,13 @@ class MuscleDayTest {
                     " extras=" + blocks.joinToString { it.moveId } + " posture=" + posture.joinToString { it.moveId }
                 history += session(d, plan.slots)
             }
+            typesPerWeek += kinds
+            if (count == 4 && !mixed) assertEquals(label, 1, kinds.count { it == DayFocus.KNEE_AND_BACK })
             if (week >= 2 && count >= 3) for (m in BodyMuscle.entries.filter { it.defaultLevel == 1 && it in permitted.map { it.muscle } }) {
-                minPriority = minOf(minPriority, totals.drop(start).sumOf { it[m] ?: 0 })
+                val weekSets = totals.drop(start).sumOf { it[m] ?: 0 }
+                tested++
+                if (weekSets < 18) priorityMisses++
+                minPriority = minOf(minPriority, weekSets)
             }
         }
         fun levels(skip: Int, blocked: Boolean): List<Double> = (1..4).map { level ->
@@ -417,8 +444,37 @@ class MuscleDayTest {
         val gaps = work.mapValues { (_,days) -> ((listOf(days.lastOrNull { it < 14 } ?: 13) +
             days.filter { it >= 14 } + totals.size).zipWithNext().maxOf { it.second-it.first }) }
         val late = gaps.filter { (p,v) -> p.parent.defaultLevel in 1..3 && v > if (p.parent in legs) 14 else 10 }
-        val high = BodyMuscle.entries.maxOf { m -> totals.sumOf { it[m] ?: 0 } } / 16.0
-        return "$label levels=${levels(0,true)} high=$high min=${minPriority/2.0} knees=${knees.size} empty=$empty inversion=$inversion stretch=$stretches blank=$blank late=$late gaps=$gaps" +
+        val highest = BodyMuscle.entries.maxBy { m -> totals.sumOf { it[m] ?: 0 } }
+        val high = totals.sumOf { it[highest] ?: 0 } / 16.0
+        val expected = setOf(DayFocus.PUSH, DayFocus.PULL, DayFocus.SHOULDERS_ARMS, DayFocus.KNEE_AND_BACK)
+        val different = typesPerWeek.count { it.size == 4 && it.toSet() != expected }
+        val minimum = if (tested == 0) 0.0 else minPriority / 2.0
+        assertEquals(label, 0, empty)
+        assertTrue(label, high <= 16)
+        // Measure against the original 9 sets and 10/14 days, even where fixed places or
+        // recovery prevent them. Bound the observed misses separately so regressions fail.
+        if (!mixed && !packed) {
+            val visitsPerWeek = counts.first()
+            if (tag == null) {
+                assertTrue(label, inversion == 0.0)
+                val misses = mapOf(3 to 16, 4 to 6, 5 to 9, 6 to 0, 7 to 3)
+                assertTrue(label, priorityMisses <= (misses[visitsPerWeek] ?: 0))
+            }
+            if (visitsPerWeek == 4) {
+                // The first two visits are FULL_UPPER. Every subsequent week has all four types.
+                assertTrue(label, typesPerWeek.drop(1).all { it.toSet() == expected })
+                assertEquals(label, 0, missingPostureLift)
+                assertEquals(label, 0, missingNeck + missingBack)
+                assertTrue(label, minimum >= 6.0)
+                assertTrue(label, late.all { (part, days) -> part.parent == BodyMuscle.CHEST && days <= 14 })
+            }
+            if (visitsPerWeek == 6) assertEquals(label, 0, priorityMisses)
+            if (visitsPerWeek in 3..6) assertTrue(label, late.keys.none { it.parent in legs })
+        }
+        val inactive = work.filterValues { it.none { day -> day >= 14 } }.keys
+        return "$label levels=${levels(0,true)} high=$high highest=$highest min=$minimum knees=${knees.size} empty=$empty " +
+            "inversion=$inversion stretch=$stretches priority=$priorityMisses/$tested types=$different " +
+            "strength=$missingPostureLift neck=$missingNeck back=$missingBack inactive=$inactive late=$late gaps=$gaps" +
             if (!mixed && gym == withoutSix && !packed && tag == null && counts.first() == 4) "\n" + example.joinToString("\n") else ""
     }
 
@@ -468,6 +524,26 @@ class MuscleDayTest {
     }
 
     @Test fun safeCoverageInSavedGym() {
+        val labels = catalog.values.map { it.id to it.careful } + data.moves.map { it.id to it.careful }
+        fun checkLabel(reason: Careful, vararg ids: String) {
+            assertEquals(ids.toSet(), labels.filter { it.second == reason }.map { it.first }.toSet())
+        }
+        checkLabel(Careful.LOADED_BACK,
+            "barbell_deadlift", "romanian_deadlift", "dumbbell_romanian_deadlift",
+            "dumbbell_good_morning", "cable_pull_through", "barbell_back_squat",
+            "v_squat", "barbell_shrug", "dumbbell_side_bend",
+            "standing_cable_woodchop", "machine_hip_thrust")
+        checkLabel(Careful.BAR_OVER_BODY,
+            "barbell_bench_press", "incline_barbell_press", "seated_barbell_shoulder_press",
+            "bench_dumbbell_skull_crusher", "ez_bar_skull_crusher", "dumbbell_overhead_triceps_extension")
+        checkLabel(Careful.KNEE_LOAD,
+            "hack_squat", "goblet_squat", "bulgarian_split_squat",
+            "dumbbell_step_up")
+        checkLabel(Careful.SHOULDER_STRETCH,
+            "dip", "assisted_dip", "incline_dumbbell_fly")
+        checkLabel(Careful.SLIP_OR_SWING,
+            "leg_press_calf_raise", "hanging_leg_raise", "barbell_curl",
+            "barbell_reverse_curl", "decline_bench_crunch", "single_leg_reach")
         assertEquals(29, catalog.values.count { it.careful != null })
         val today = engine(base.copy(equipment = withoutSix))
         for (s in today.statuses.filter { it.level in 1..3 }) {
