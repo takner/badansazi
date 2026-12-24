@@ -26,11 +26,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "7a96f1d4f4ecd195028684233527f49e7bcb55a2f55d51183da9cfa009dc0b9b"
+    "sha256": "7a96f1d4f4ecd195028684233527f49e7bcb55a2f55d51183da9cfa009dc0b9b",
+    "reviewer": "lead"
   },
   {
     "moveId": "side_plank",
@@ -42,11 +43,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "26da79d38c0220ffd8c4074a795d996946404b84b29800afb23776a1b09ae0ec"
+    "sha256": "26da79d38c0220ffd8c4074a795d996946404b84b29800afb23776a1b09ae0ec",
+    "reviewer": "lead"
   },
   {
     "moveId": "dead_bug",
