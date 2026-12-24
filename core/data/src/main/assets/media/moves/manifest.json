@@ -9,11 +9,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "3959e76b5c3ba092fc6e3165afb39de13be230f8edf4a5d63648560c687934ec"
+    "sha256": "3959e76b5c3ba092fc6e3165afb39de13be230f8edf4a5d63648560c687934ec",
+    "reviewer": "lead"
   },
   {
     "moveId": "plank",
@@ -25,11 +26,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "69ab2f2030278229998bae078850ebf0fa668ad98f847f22df6650d6a878a0aa"
+    "sha256": "69ab2f2030278229998bae078850ebf0fa668ad98f847f22df6650d6a878a0aa",
+    "reviewer": "lead"
   },
   {
     "moveId": "side_plank",
@@ -41,11 +43,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "32a53330c25d2ec3561daefba33d64ef38d39f4872894ebf45e902222a1c4a1f"
+    "sha256": "32a53330c25d2ec3561daefba33d64ef38d39f4872894ebf45e902222a1c4a1f",
+    "reviewer": "lead"
   },
   {
     "moveId": "dead_bug",
@@ -57,11 +60,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "3e733ea75bc36ce2ba6e006931a36e59f1c27ee1837c98f147c6cf3b55b5a7a9"
+    "sha256": "3e733ea75bc36ce2ba6e006931a36e59f1c27ee1837c98f147c6cf3b55b5a7a9",
+    "reviewer": "lead"
   },
   {
     "moveId": "curl_up",
@@ -73,11 +77,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "f9619b14d2d0fbdbc5990b4edf1ba67e4a81df19d51ddb0c901eb056e2065f4b"
+    "sha256": "f9619b14d2d0fbdbc5990b4edf1ba67e4a81df19d51ddb0c901eb056e2065f4b",
+    "reviewer": "lead"
   },
   {
     "moveId": "bird_dog",
@@ -89,11 +94,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "c70ef63e6d8da3a9231aa8038ff2e8a90de747a863ae03af4522429d9e28fcb7"
+    "sha256": "c70ef63e6d8da3a9231aa8038ff2e8a90de747a863ae03af4522429d9e28fcb7",
+    "reviewer": "lead"
   },
   {
     "moveId": "prone_y_lift",
@@ -105,11 +111,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "2f91ed0da0379b6a26254fd57f6cbacba13f9a9c8968a26fc02329d0c8476dfd"
+    "sha256": "2f91ed0da0379b6a26254fd57f6cbacba13f9a9c8968a26fc02329d0c8476dfd",
+    "reviewer": "lead"
   },
   {
     "moveId": "quad_set",
@@ -121,11 +128,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "16d8d0d4e91a90ebf492ca79b532138183366d4e8daf3999bf0a1e82a2d579bf"
+    "sha256": "16d8d0d4e91a90ebf492ca79b532138183366d4e8daf3999bf0a1e82a2d579bf",
+    "reviewer": "lead"
   },
   {
     "moveId": "straight_leg_raise",
@@ -137,11 +145,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "9641581bbd3d17d85cbfdb04d6296536cbb1ed3a883e7a6a9dc3e78cdaa95740"
+    "sha256": "9641581bbd3d17d85cbfdb04d6296536cbb1ed3a883e7a6a9dc3e78cdaa95740",
+    "reviewer": "lead"
   },
   {
     "moveId": "lying_hamstring_stretch",
@@ -153,11 +162,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "d3e21c10c7de73774859c0816b032822ed162cb4b0c15ec74f0003e911bc7056"
+    "sha256": "d3e21c10c7de73774859c0816b032822ed162cb4b0c15ec74f0003e911bc7056",
+    "reviewer": "lead"
   },
   {
     "moveId": "childs_pose",
@@ -169,11 +179,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "c377b3a7acde744797a162d8618ea42a4412a130147439c87433f67f24ffbf36"
+    "sha256": "c377b3a7acde744797a162d8618ea42a4412a130147439c87433f67f24ffbf36",
+    "reviewer": "lead"
   },
   {
     "moveId": "lying_chest_opener",
@@ -185,11 +196,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "e590e326a4606cc007ca8f28652164b1fcb19a6bad464cb2a85ce114d3536fb8"
+    "sha256": "e590e326a4606cc007ca8f28652164b1fcb19a6bad464cb2a85ce114d3536fb8",
+    "reviewer": "lead"
   },
   {
     "moveId": "chin_tuck",
@@ -201,11 +213,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "e40f70d7694ef66d3715f63f35fa778dfacdbb0cc930b75904c73bbce90703c1"
+    "sha256": "e40f70d7694ef66d3715f63f35fa778dfacdbb0cc930b75904c73bbce90703c1",
+    "reviewer": "lead"
   },
   {
     "moveId": "scapular_squeeze",
@@ -217,11 +230,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "07cb5d7be3820f8f0e2f93dac22fde6a8703c93ff3edb285c97641570c8143e3"
+    "sha256": "07cb5d7be3820f8f0e2f93dac22fde6a8703c93ff3edb285c97641570c8143e3",
+    "reviewer": "lead"
   },
   {
     "moveId": "wall_slide",
@@ -233,11 +247,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "51dd8a81d3639c5e04b809b44ac34f01255a1839f710e8869744787bb04b7125"
+    "sha256": "51dd8a81d3639c5e04b809b44ac34f01255a1839f710e8869744787bb04b7125",
+    "reviewer": "lead"
   },
   {
     "moveId": "seated_thoracic_extension",
@@ -249,11 +264,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "5a56ff39095c814e49acd88a8b08a267259102736971ada3552de053c7067e4b"
+    "sha256": "5a56ff39095c814e49acd88a8b08a267259102736971ada3552de053c7067e4b",
+    "reviewer": "lead"
   },
   {
     "moveId": "post_chest_stretch",

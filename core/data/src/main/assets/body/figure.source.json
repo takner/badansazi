@@ -7,9 +7,10 @@
   "license": "Original project artwork",
   "licenseNote": "ساخته‌شده برای همین اپ",
   "attribution": "GPT (OpenAI Codex)",
-  "reviewedAt": null,
-  "reviewNote": null,
-  "releaseReady": false,
+  "reviewedAt": "2026-12-24",
+  "reviewNote": "lead",
+  "releaseReady": true,
   "retrievedAt": null,
-  "sha256": "9f0d746b8f154203a5726c5f71dddcc81e575aa688595025b48ae93262d6def3"
+  "sha256": "9f0d746b8f154203a5726c5f71dddcc81e575aa688595025b48ae93262d6def3",
+  "reviewer": "lead"
 }

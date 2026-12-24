@@ -1835,11 +1835,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "076add8b7c68250579ed500d9b797ec679958dae44a51b8d64f897822ff4a98b"
+    "sha256": "076add8b7c68250579ed500d9b797ec679958dae44a51b8d64f897822ff4a98b",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "supported_dumbbell_calf_raise",
@@ -1853,10 +1854,11 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-24",
+    "reviewNote": "lead",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "e854885fcc902f66c26dab9a498c6800ed72d4861263a1ad6e386903ba6b3dba"
+    "sha256": "e854885fcc902f66c26dab9a498c6800ed72d4861263a1ad6e386903ba6b3dba",
+    "reviewer": "lead"
   }
 ]
