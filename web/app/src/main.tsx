@@ -320,6 +320,23 @@ function App() {
     [error, fail] = useState(''),
     [expired, expire] = useState(false)
   const [login, ask] = useState(false)
+  useEffect(() => {
+    function signedOut() {
+      if (localStorage.getItem('owner') === 'signed-out') location.reload()
+    }
+    function changed(e: StorageEvent) {
+      if (e.key === 'owner' && e.newValue === 'signed-out') signedOut()
+    }
+    function restored(e: PageTransitionEvent) {
+      if (e.persisted && core) signedOut()
+    }
+    window.addEventListener('storage', changed)
+    window.addEventListener('pageshow', restored)
+    return () => {
+      window.removeEventListener('storage', changed)
+      window.removeEventListener('pageshow', restored)
+    }
+  }, [core])
   const prepare = useCallback(async (afterLogin = false) => {
     try {
       localStorage.setItem('owner', '1')
