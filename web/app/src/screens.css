@@ -111,6 +111,7 @@ dialog [role=alert] { padding: 12px; border-radius: var(--inset); background: va
 .gear .adjust { margin-inline-start: -4px; }
 
 .history .grow { text-wrap: pretty; }
+.history .grow > span { display: block; text-wrap: balance; }
 .extras .picture { height: 54px; width: 58px; flex: none; }
 .drill .picture { height: clamp(160px, 34dvh, 320px); }
 .drill .row strong { font-size: 2.25rem; font-variant-numeric: tabular-nums; }

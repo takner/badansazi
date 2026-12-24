@@ -93,7 +93,10 @@ i[data-tone] { width: 14px; height: 14px; }
 .off { background: transparent; color: var(--muted); }
 .parts { padding: 12px 14px; border-radius: var(--inset); background: var(--page); }
 .parts .row { margin-top: 8px; }
-.visits { font-size: var(--caption); margin-bottom: 10px; }
+.row.visits { font-size: var(--caption); margin-bottom: 10px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+.visits > .grow { grid-row: span 2; justify-content: start; }
+.visits > small { text-align: center; align-self: end; }
+.visits .marks { align-self: start; }
 .marks { display: flex; gap: 4px; }
 .marks i { border: 1px solid var(--stroke); width: 10px; height: 10px; border-radius: 50%; }
 .marks .trained { border-color: var(--accent); background: var(--gold); }
