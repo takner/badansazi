@@ -125,7 +125,6 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
             current.loadType == exercise.loadType &&
             current.equipmentType == exercise.equipmentType &&
             current.implementCount == exercise.implementCount &&
-            current.tags == exercise.tags &&
             current.requiredEquipmentTypes == exercise.requiredEquipmentTypes
     }
 
@@ -135,9 +134,11 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
 
     fun canPerform(slot: PlannedSlot, inputs: PlanInputs): Boolean {
         val filters = openFilters(inputs) ?: return false
-        return filters.exclude(slot.exercise) == null &&
+        // The saved prescription survives upgrades. Eligibility always comes from today's catalog.
+        val current = byId[slot.exercise.id] ?: return false
+        return matchesCatalog(slot.exercise) && filters.exclude(current) == null &&
             inputs.equipment.any { it.id == slot.equipmentId && it.available && it.type == slot.exercise.equipmentType } &&
-            (slot.clusterPattern == null || (inputs.clusters && filters.health.allowClustersAndLoadIncrease))
+            (slot.clusterPattern == null || filters.health.allowClustersAndLoadIncrease)
     }
 
     fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
@@ -210,7 +211,7 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     private fun warmup(slot: PlannedSlot, filters: Filters, history: List<SessionSummary>): WarmupPlan? {
         val exercise = byId[slot.exercise.id] ?: return null
         if (!matchesCatalog(slot.exercise) || filters.exclude(exercise) != null) return null
-        if (slot.clusterPattern != null && (!filters.inputs.clusters || !filters.health.allowClustersAndLoadIncrease)) return null
+        if (slot.clusterPattern != null && !filters.health.allowClustersAndLoadIncrease) return null
         val gear = filters.equipment(exercise)?.takeIf { it.id == slot.equipmentId } ?: return null
         val working = workTarget(slot, 0, slot.clusterPattern?.let { 0 }, history, gear, filters.inputs.pain[exercise.id])
         return ramp(slot, filters, working?.loadGrams)

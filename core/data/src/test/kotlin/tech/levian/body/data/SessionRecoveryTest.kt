@@ -70,6 +70,31 @@ class SessionRecoveryTest {
         return current
     }
 
+    @Test fun upgradeResumesInTheMiddleOfAnOldCluster() = runBlocking {
+        warmup()
+        val at = position()
+        val store = GymStore(db, TrainingData.load(context.assets), clock)
+        store.transaction {
+            val row = store.dao.workout(at.sessionId)
+            val plan = row.plan.unpack<SessionPreview>()
+            val old = plan.slots.first().copy(clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20, restSeconds = 150)
+            store.dao.update(row.copy(plan = plan.copy(slots = listOf(old) + plan.slots.drop(1)).pack()))
+            store.dao.update(store.dao.cursor()!!.copy(position = at.copy(clusterPart = 1).pack(),
+                pendingLoad = 40000, pendingReps = listOf(2).pack()))
+        }
+        db.close()
+        open()
+        assertEquals(40000, session().target?.loadGrams)
+        assertEquals(2, session().target?.reps)
+        part()
+        gym.timer.skip()
+        val last = position()
+        assertEquals(LogResult.Saved(last), gym.finishCluster(last, 40000, 1, SetRating.OK))
+        assertEquals(listOf(2, 2, 1), session().records.last().reps)
+        assertEquals(1, session().doneWorkSets)
+        assertEquals(0, position().clusterPart)
+    }
+
     @Test fun homeObservesLastNightsGraceDeadlineWithoutADatabaseWrite() = runBlocking {
         gym.finish()
         gym.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.MONDAY), LocalTime.of(22, 30), true))

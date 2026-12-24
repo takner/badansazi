@@ -26,6 +26,46 @@ class CatalogPlannerTest {
     private fun HealthAnswers.condition(tag: HealthTag, answer: HealthAnswer) =
         copy(conditions = conditions + (tag to answer))
 
+    @Test fun restoredSlotsUseCurrentTagsAndCurrentHealthEvenForAnOldCluster() {
+        val plan = planner.preview(SessionType.UPPER_A, SessionVariant.SHORT, base)!!
+        val slot = plan.slots.first()
+        val old = slot.copy(exercise = slot.exercise.copy(tags = setOf(BioTag.OVERHEAD)))
+        assertTrue(planner.recognizesSlot(plan.type, old))
+        assertTrue(planner.canPerform(old, base.withLimit(BioTag.OVERHEAD)))
+        assertFalse(planner.canPerform(old, base.withLimit(BioTag.HIGH_BRACING)))
+        assertFalse(planner.canPerform(old.copy(exercise = old.exercise.copy(implementCount = 9)), base))
+        val legacy = old.copy(clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20)
+        val restored = plan.copy(slots = listOf(legacy))
+        assertTrue(planner.canPerform(legacy, base))
+        assertNotNull(planner.warmup(restored, base, emptyList()))
+        val reviewed = Planner(data.exercises, data.healthRules.copy(reviewStatus = ReviewStatus.REVIEWED))
+        val pending = base.copy(screening = HealthScreening(answers.condition(HealthTag.KIDNEY, HealthAnswer.UNKNOWN)))
+        assertTrue(reviewed.canPerform(old, pending))
+        assertFalse(reviewed.canPerform(legacy, pending))
+        assertNull(reviewed.warmup(restored, pending, emptyList()))
+    }
+
+    @Test fun newExercisesRespectPeerLimitsInEveryPlanAndSwap() {
+        val id = "dumbbell_romanian_deadlift"
+        val reviewed = Planner(data.exercises, data.healthRules.copy(reviewStatus = ReviewStatus.REVIEWED))
+        for (condition in listOf(HealthTag.HIGH_BP, HealthTag.HERNIA)) {
+            val inputs = base.copy(screening = HealthScreening(answers.condition(condition, HealthAnswer.YES)))
+            for (type in SessionType.entries) for (variant in SessionVariant.entries) {
+                val plan = reviewed.preview(type, variant, inputs)!!
+                for (slot in plan.slots) {
+                    assertNotEquals(id, slot.exercise.id)
+                    assertFalse(reviewed.substitutes(plan, slot.order, inputs).any { it.id == id })
+                    assertNull(reviewed.replacement(plan, slot.order, id, inputs))
+                }
+            }
+        }
+        fun tags(name: String) = data.exercises.single { it.id == name }.tags
+        assertEquals(tags("romanian_deadlift"), tags(id))
+        assertTrue(tags("straight_arm_pulldown").containsAll(tags("lat_pulldown")))
+        assertTrue(BioTag.HIGH_BRACING in tags("leg_press_calf_raise"))
+        assertTrue(BioTag.AXIAL in tags("dumbbell_overhead_triceps_extension"))
+    }
+
     @Test fun exampleHAllocatesAcrossFilteredCycleAndHonorsBothCaps() {
         val focused = base.copy(focus = setOf(Muscle.BACK, Muscle.CHEST))
         fun cycle(inputs: PlanInputs) = SessionType.entries.map { planner.preview(it, SessionVariant.FULL, inputs)!! }
@@ -231,6 +271,10 @@ class CatalogPlannerTest {
         assertEquals(setOf("hanging_leg_raise", "hanging_knee_raise", "captains_chair_knee_raise"),
             data.exercises.filterNot { it.autoLoad }.map { it.id }.toSet())
         for (exercise in data.exercises) {
+            if (exercise.id == "hanging_leg_raise") {
+                assertEquals(YoutubeLink.Search("https://www.youtube.com/results?search_query=Hanging+Leg+Raise+proper+form"), exercise.youtube)
+                continue
+            }
             val verified = exercise.youtube as YoutubeLink.Verified
             assertTrue(exercise.id, Regex("[a-zA-Z0-9_-]{11}").matches(verified.videoId))
         }

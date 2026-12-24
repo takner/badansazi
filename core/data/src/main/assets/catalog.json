@@ -656,10 +656,7 @@
       "cuesFa": [
         "بدن را زیر میله ثابت کن.",
         "پاها را با هم بالا بیاور و آرام برگردان."
-      ],
-      "youtubeVideoId": "XQc0WHO90Lk",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      ]
     },
     {
       "id": "captains_chair_knee_raise",
@@ -1275,7 +1272,8 @@
       "autoLoad": true,
       "implementCount": 2,
       "tags": [
-        "OVERHEAD"
+        "OVERHEAD",
+        "AXIAL"
       ],
       "substitutes": [
         "overhead_cable_triceps_extension",
@@ -1364,7 +1362,9 @@
       "clusterEligible": false,
       "autoLoad": true,
       "implementCount": 1,
-      "tags": [],
+      "tags": [
+        "HIGH_BRACING"
+      ],
       "substitutes": [
         "seated_calf_raise",
         "standing_calf_raise"
@@ -1426,7 +1426,9 @@
       "implementCount": 2,
       "tags": [
         "HIP_HINGE",
-        "GRIP"
+        "AXIAL",
+        "GRIP",
+        "HIGH_BRACING"
       ],
       "substitutes": [
         "romanian_deadlift",
@@ -1456,7 +1458,9 @@
       "clusterEligible": false,
       "autoLoad": true,
       "implementCount": 1,
-      "tags": [],
+      "tags": [
+        "HIP_HINGE"
+      ],
       "substitutes": [
         "cable_pull_through",
         "back_extension_45"
@@ -1514,7 +1518,10 @@
       "clusterEligible": false,
       "autoLoad": true,
       "implementCount": 1,
-      "tags": [],
+      "tags": [
+        "OVERHEAD",
+        "HIP_HINGE"
+      ],
       "substitutes": [
         "lat_pulldown",
         "seated_cable_row"
