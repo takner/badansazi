@@ -39,11 +39,18 @@ export function collisions(entries, incoming, last, latest) {
         if (next[field]) next[field] = positions(next[field])
     }
     if (receipt) nextKey = JSON.stringify([parent,positions(receipt[1])])
-    if (extra) nextKey = JSON.stringify([parent,extra[1]])
+    if (extra) {
+      const slot = extra[1].replace(new RegExp('^(rest-)?' + session + '-'), (_,prefix) => (prefix ?? '') + parent + '-')
+      nextKey = JSON.stringify([parent,slot])
+      if (next) {
+        next.slot = slot
+        next.detail = JSON.stringify({...JSON.parse(next.detail),id:slot})
+      }
+    }
     if (table === 'DeloadResponse') nextKey = String(parent)
     if (nextKey !== key && !latest.has(identity(change)))
       latest.set(identity(change), {table,key,row:null})
     return {table,key:nextKey,row:next}
   }
-  return {workout, remap}
+  return {workout, remap, painId:key=>String(idFor('PainRow',key))}
 }

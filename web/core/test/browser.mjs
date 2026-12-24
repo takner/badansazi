@@ -276,6 +276,7 @@ test('concurrent offline starts preserve the displaced workout as history', asyn
   assert.ok(a.getState().sync.otherDeviceActive)
   assert.equal((await sync(b)).type, 'Ok')
   assert.equal(b.getState().history.find(s => s.id === id).records.length, 1)
+  assert.ok(b.getState().history.find(s => s.id === id).extras.every(e => e.state !== "OPEN"))
   assert.equal(b.getState().active.records.length, 1)
   await a.close()
   await b.close()
@@ -808,12 +809,27 @@ test('open extras survive restart, recheck safety, and stay outside every streng
   await c.dispatch({type:'finish'})
   await c.dispatch(limits([]))
   await c.dispatch(begin(picks))
+  await warm(c)
+  const swappedSpeed = speed().id
+  const swap = exerciseId => c.dispatch({type:'swap',at:active().position,exerciseId})
+  const replacement = (await c.dispatch(substitutes)).exercises[0].id
+  assert.equal((await swap(replacement)).type,'Saved')
+  assert.equal((await c.dispatch(finishBlock(swappedSpeed))).cause,'INVALID_INPUT')
+  assert.equal((await swap(id)).type,'Saved')
+  assert.equal((await c.dispatch(finishBlock(swappedSpeed))).cause,'INVALID_INPUT')
+  await c.dispatch({type:'finish'})
+  await c.dispatch(begin(picks))
+  const staleSpeed = active().id + '-1'
   await c.dispatch({type:"skipSlot",at:active().position})
+  assert.equal((await c.dispatch(finishBlock(staleSpeed))).cause,'INVALID_INPUT')
   assert.equal(speed(),undefined)
   await c.dispatch({type:"finish"})
   await c.dispatch(begin(picks))
+  await c.dispatch(planDay(picks))
+  assert.deepEqual(plan().extras.map(b => b.kind), ['BALANCE','SPEED','STRETCH'])
+  while (active().position.isWarmup) await log()
   const before = active().extras
-  assert.deepEqual(before.map(b => b.kind), ['BALANCE','SPEED','STRETCH'])
+  assert.deepEqual(before.map(b => b.kind), ['BALANCE','SPEED'])
   await reopen()
   assert.deepEqual(active().extras, before)
   const block = speed()
@@ -1063,6 +1079,7 @@ test('joined blocks enforce working-set phases on direct commands',async t=>{
   const balance=active().extras.find(e=>e.kind==='BALANCE')
   await c.dispatch(entry(c))
   assert.equal((await c.dispatch(finishBlock(balance.id))).cause,'INVALID_INPUT')
+  await c.dispatch({type:'skip'})
   await c.dispatch({type:'skipSlot',at:active().position})
   assert.equal((await c.dispatch(finishBlock(id))).type,'Ok')
 })
@@ -1126,4 +1143,55 @@ test('joined expired posture offer accepts only the existing rest completion',as
   await c.dispatch({type:'refresh'})
   assert.equal(active().restMove,null)
   assert.equal((await c.dispatch(finishBlock(restMove.id))).type,'Ok')
+})
+
+test('joined queued offline start and finish replay in one write',async t=>{
+  const api=server(), writes=[]
+  const c=await connect(await indexedDBPort('visit-batch'),async req=>{
+    if(req.transactions.length) writes.push(req.transactions.flatMap(tx=>tx.changes))
+    return api.transport(req)
+  })
+  t.after(()=>c.close())
+  await onboard(c); await sync(c)
+  await c.dispatch(begin(press)); await c.dispatch(entry(c)); await c.dispatch({type:'finish'})
+  await sync(c)
+  assert.ok(writes.some(changes=>changes.some(x=>x.table==='Workout' && x.row.status==='ACTIVE') &&
+    changes.some(x=>x.table==='Workout' && x.row.endedAt)))
+})
+
+test('joined queued restore preserves work it never saw',async t=>{
+  const [a,b]=await devices(t,'queued-restore')
+  await a.dispatch(begin(press)); await takeover(a,b)
+  await inspect(b,file('v6')); await restore(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await sync(a); await sync(b); await sync(a)
+  for (const c of [a,b]) {
+    assert.equal(c.getState().sync.pending,0)
+    assert.equal(c.getState().history.flatMap(h=>h.records).filter(r=>r.rating || r.reps.length).length,1)
+  }
+})
+
+test('joined resumed pain and unknown area restrict home after midnight',async t=>{
+  let day=0
+  const c=await createCore({port:indexedDBPort('later-pain'),transport:server().transport,autoSync:false,zone,
+    now:()=>new Date(Date.parse(now())+86400000*day).toISOString()})
+  t.after(()=>c.close()); await onboard(c)
+  await c.dispatch(begin(press))
+  await c.dispatch(painAt(c)); await c.dispatch({type:'finish'})
+  day++; await c.dispatch({type:'refresh'})
+  assert.ok(c.getState().home.moves.every(m=>['quad_set','straight_leg_raise'].includes(m.moveId)))
+  await c.dispatch(begin([pick('LATS','lat_pulldown')]))
+  await c.dispatch(painAt(c,'OTHER')); await c.dispatch({type:'finish'})
+  day++; await c.dispatch({type:'refresh'})
+  assert.equal(c.getState().home,null)
+})
+
+test('joined skipped work gives no stretch even without pain',async t=>{
+  const [c]=await devices(t,'no-work',1)
+  await c.dispatch(begin(press)); await warm(c)
+  const id=c.getState().active.id+'-1'
+  await c.dispatch({type:'skipSlot',at:c.getState().active.position})
+  assert.equal(c.getState().active.position,null)
+  assert.equal((await c.dispatch(finishBlock(id))).cause,'INVALID_INPUT')
+  assert.ok(!c.getState().active.extras.some(e=>e.kind==='STRETCH'))
 })

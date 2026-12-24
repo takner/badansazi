@@ -102,5 +102,8 @@ export function sync(db: DB, input: Fields, session: string) {
     db.prepare('DELETE FROM upload WHERE session=?').run(session)
   }
   for (const transaction of transactions) apply(transaction)
+  if (transactions.length) {
+    check(!db.prepare("SELECT 1 FROM ActiveCursor c LEFT JOIN Workout w ON w.id=c.sessionId WHERE w.status IS NOT 'ACTIVE' OR w.endedAt IS NOT NULL LIMIT 1").get())
+  }
   return { applied: [...applied], ...page(db, cursor, input.guarded ? device : undefined) }
 }
