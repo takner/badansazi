@@ -2,9 +2,9 @@
 
 Each file in [poses](poses/) defines one rep in metres and degrees. X runs across the athlete, Y points up and +Z faces forward in the standing pose. Paired positions or angles specify the start and turnaround. The `turn` field sets the fraction of the rep spent reaching the turnaround. A station can add arm pivots, cable outlets, support pads or guides.
 
-The 74 loops and posters use an original Three.js mannequin in headless Chrome. The first entry for each exercise in [muscles.json](muscles.json) is the saffron target. The other entries are pale helpers. These lists mirror the muscle tables in the spec and are checked against the catalog when its new fields are present.
+The 93 loops and posters use an original Three.js mannequin in headless Chrome. The first entry for each exercise in [muscles.json](muscles.json) is the saffron target. The other entries are pale helpers. These lists mirror the muscle tables in the spec and are checked against the catalog when its new fields are present.
 
-[views.json](views.json) holds framing and poster choices for existing exercises so the original pose files stay intact. New poses include those choices directly. The poster fraction runs from start (0) to turnaround (1, the default). [approved-motion.json](approved-motion.json) stores hashes of all sampled joint positions and angles from the 40 original poses at revision `2913556`.
+[views.json](views.json) holds framing, poster and equipment choices for existing exercises so the original pose files stay intact. New poses include those choices directly. The poster fraction runs from start (0) to turnaround (1, the default). [approved-motion.json](approved-motion.json) stores hashes of all sampled joint positions and angles from the 40 original poses at revision `2913556`. The pose check compares these before and after applying the overrides. The single motion exception is `barbell_deadlift`. Its render leads with knee extension to clear the shins while keeping both endpoints and the bar’s horizontal position fixed.
 
 ## Rebuild
 
@@ -23,6 +23,8 @@ For a single exercise, supply its catalog ID. The first command below writes a f
 python3 build.py --preview /tmp/exercise-review face_pull
 python3 build.py face_pull
 ```
+
+Delivery uses 320 px wide frames and 54 or 56 samples per loop. The pose checks still use the original sampling grid. They trace limb centre lines and sample shoe interiors against the station geometry. Grips, cuffs and flexible toes have contact allowances. The lead reviews the decoded images for form and any remaining surface intersections.
 
 The encoder stores lossless replacement rectangles with quantized colour and alpha. It compares every decoded frame with the expected RGBA pixels, including areas vacated by a limb. The separate check verifies the rig and motion references, frame cadence, target visibility, framing, budgets, digests and [review sheets](review/README.md).
 

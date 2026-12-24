@@ -19,16 +19,22 @@ def export(items, media, directory):
     directory.mkdir(exist_ok=True, parents=True)
     approved = json.loads(Path(__file__).with_name('approved-motion.json').read_text())
     new = [item for item in items if item[0]['id'] not in approved]
-    for start in range(0, len(new), 8):
-        batch = new[start:start + 8]
-        image = Image.new('RGB', (2 * 810, ((len(batch) + 1) // 2) * 274), '#e4e9ef')
-        draw = ImageDraw.Draw(image)
-        for i, (spec, samples, peak) in enumerate(batch):
-            x, y = (i % 2) * 810, (i // 2) * 274
-            for j, frame in enumerate((samples[0], samples[2], peak)):
-                tile(image, frame, x + j * 270, y, 270, 242, j % 2)
-            draw.text((x + 12, y + 247), spec['id'], fill='#181d23', font=ImageFont.load_default(size=18))
-        image.save(directory / f'new-{1 + start // 8:02}.png')
+    label = ImageFont.load_default(size=18)
+    for start in range(0, len(new), 9):
+        batch = new[start:start + 9]
+        for dark, bg in enumerate(CARDS):
+            image = Image.new('RGB', (960, len(batch) * 312), bg)
+            draw = ImageDraw.Draw(image)
+            for i, (spec, samples, peak) in enumerate(batch):
+                y = i * 312
+                # New movements reach the turnaround halfway through the loop.
+                assert spec['turn'] == 0.5
+                for j, frame in enumerate((samples[0], samples[2], peak)):
+                    tile(image, frame, j * 320, y, 320, 280, dark)
+                draw.rectangle((0, y + 280, 959, y + 311), fill=('#e4e9ef', '#272f39')[dark])
+                draw.text((14, y + 285), spec['id'], fill=CARDS[1 - dark], font=label)
+            prefix = 'new-dark' if dark else 'new'
+            image.save(directory / f'{prefix}-{1 + start // 9:02}.png')
 
     page = Image.new('RGB', (5 * 228, ((len(items) + 4) // 5) * 138), '#e4e9ef')
     draw = ImageDraw.Draw(page)
