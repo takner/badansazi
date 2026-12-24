@@ -1,4 +1,4 @@
-"""Lossless WebP patches. Clearing a moving silhouette writes the studio colour explicitly."""
+"""Lossless WebP replacement patches on a transparent canvas."""
 
 import io
 import itertools
@@ -7,16 +7,11 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-BACKGROUND = (229, 232, 228)
-MUSCLE_RAMP = (
-    (137, 65, 22),
-    (170, 80, 25),
-    (197, 91, 27),
-    (223, 105, 32),
-    (244, 121, 39),
-    (255, 139, 49),
-    (255, 155, 65),
-)
+# Reserve both warm ramps even for the smallest muscle on a wide machine.
+WARM = [(i, round(i * 176 / 255), 0) for i in (120, 154, 184, 210, 233, 255)]
+WARM += [(255, 189, 30), (255, 198, 70)]
+WARM += [(i, round(i * .87), round(i * .63)) for i in (140, 175, 210, 239, 255)]
+WARM += [(255, 237, 174)]
 
 
 def chunk(tag, data):
@@ -29,62 +24,38 @@ def u24(n):
 
 def encode_frames(frames, durations, colors):
     w, h = frames[0].size
-    atlas = Image.new('RGB', (w * 2, h * 4))
-    for i in range(8):
-        atlas.paste(frames[i * len(frames) // 8], ((i % 2) * w, (i // 2) * h))
-    palette = atlas.quantize(colors=colors).getpalette()
-    # The target can cover less than 0.1% of a wide station view. Median cut
-    # alone can merge the orange with skin or upholstery. Reserve lit and
-    # shaded swatches from the rig's orange material if the palette missed it.
-    swatches = zip(palette[::3], palette[1::3], palette[2::3])
-    if not any(r >= 196 and r - g >= 75 and g - b >= 45 for r, g, b in swatches):
-        palette.extend(itertools.chain.from_iterable(MUSCLE_RAMP))
-    # Make the exact studio colour available even when the palette builder averaged it.
-    palette[:3] = BACKGROUND
+    # The same cool grey ramp across frames prevents palette shimmer.
+    palette = [(i, min(255, round(i * 1.07)), min(255, round(i * 1.16)))
+               for i in range(28, 238, 210 // colors)] + WARM
     palette_image = Image.new('P', (1, 1))
-    palette_image.putpalette(palette)
+    palette_image.putpalette(list(itertools.chain.from_iterable(palette)))
     previous = None
     payload = chunk(b'VP8X', bytes([0x12, 0, 0, 0]) + u24(w - 1) + u24(h - 1))
-    payload += chunk(b'ANIM', bytes([228, 232, 229, 255, 0, 0]))
+    payload += chunk(b'ANIM', bytes(6))
     expected = []
     for frame, duration in zip(frames, durations):
-        rgb = frame.quantize(palette=palette_image, dither=Image.Dither.NONE).convert('RGB')
-
-        studio = Image.new('RGB', frame.size, frame.getpixel((0, 0)))
-        channels = ImageChops.difference(frame, studio).split()
-        background_mask = ImageChops.lighter(
-            ImageChops.lighter(channels[0], channels[1]), channels[2]
-        ).point(lambda value: 255 if value <= 1 else 0)
-        rgb.paste(BACKGROUND, (0, 0, w, h), background_mask)
+        rgb = frame.convert('RGB').quantize(palette=palette_image, dither=Image.Dither.NONE).convert('RGB')
+        alpha = frame.getchannel('A')
+        # Budget a few translucent shades for the soft shadow and silhouette.
+        edge = alpha.point(lambda a: 255 if a < 244 else 0)
+        rgb.paste((49, 61, 74), (0, 0, w, h), edge)
+        rgb.paste((0, 0, 0), (0, 0, w, h), alpha.point(lambda a: 255 if a < 12 else 0))
+        rgb.putalpha(alpha.point(lambda a: 0 if a < 12 else min(255, max(32, round(a/32)*32))))
         if previous is None:
             box = (0, 0, w, h)
-            patch = rgb
         else:
             diff = ImageChops.difference(rgb, previous)
-            channels = diff.split()
-            mask = ImageChops.lighter(ImageChops.lighter(channels[0], channels[1]), channels[2])
-            # Retain almost identical shades until their cumulative change is visible.
-            # A vacated pixel must always be restored to its exact studio colour.
-            background = Image.new('RGB', rgb.size, BACKGROUND)
-            delta_bg = ImageChops.difference(rgb, background)
-            to_background = delta_bg.convert('L').point(lambda a: 0 if a else 255)
-            dirty = ImageChops.lighter(
-                mask.point(lambda a: 255 if a > 7 else 0),
-                ImageChops.multiply(to_background, mask.point(lambda a: 255 if a else 0)),
-            )
-            rgb = Image.composite(rgb, previous, dirty)
-            mask = dirty
-            x, y, right, bottom = mask.getbbox() or (0, 0, 1, 1)
+            x, y, right, bottom = diff.getbbox(alpha_only=False) or (0, 0, 1, 1)
             box = (x & ~1, y & ~1, right, bottom)
-            patch = rgb.crop(box)
-            patch.putalpha(mask.crop(box).point(lambda a: 255 if a else 0))
+        # NO_BLEND replaces the entire rectangle including newly transparent pixels.
+        patch = rgb.crop(box)
         data = io.BytesIO()
         patch.save(data, format='WEBP', lossless=True, method=4)
         subchunks = data.getvalue()[12:]
         assert subchunks[:4] == b'VP8L'
         x, y, r, b = box
         header = (
-            u24(x // 2) + u24(y // 2) + u24(r - x - 1) + u24(b - y - 1) + u24(duration) + bytes([0])
+            u24(x // 2) + u24(y // 2) + u24(r - x - 1) + u24(b - y - 1) + u24(duration) + bytes([2])
         )
         payload += chunk(b'ANMF', header + subchunks)
         expected.append(rgb)
@@ -96,14 +67,20 @@ def encode_frames(frames, durations, colors):
 def encode(frames, spec, out):
     boundaries = [round(i * spec['durationMs'] / len(frames)) for i in range(len(frames) + 1)]
     durations = [b - a for a, b in itertools.pairwise(boundaries)]
-    for colors in (160, 96, 64, 48, 32):
+    for colors in (35, 23, 16, 12):
         data, expected = encode_frames(frames, durations, colors)
         if len(data) <= 300_000:
             with Image.open(io.BytesIO(data)) as im:
                 for i, target in enumerate(expected):
                     im.seek(i)
-                    assert ImageChops.difference(im.convert('RGB'), target).getbbox() is None
+                    assert ImageChops.difference(im.convert('RGBA'), target).getbbox(alpha_only=False) is None
             path = Path(out) / (spec['id'] + '.webp')
             path.write_bytes(data)
+            peak = round(len(frames) * spec['turn'] * spec.get('poster', 1))
+            poster = frames[peak].copy()
+            poster.thumbnail((256, 248), Image.Resampling.LANCZOS)
+            poster_path = path.with_suffix('.poster.webp')
+            poster.save(poster_path, quality=93, method=6)
+            assert poster_path.stat().st_size <= 20_000
             return path
     raise ValueError(f'{spec["id"]} exceeds 300 KB at {len(data)} bytes')

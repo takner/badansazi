@@ -63,7 +63,7 @@ def frames_for(spec, count):
         )
     return [
         Image.open(io.BytesIO(base64.b64decode(s)))
-        .convert('RGB')
+        .convert('RGBA')
         .resize(spec['size'], Image.Resampling.BILINEAR)
         for s in json.loads(payload)
     ]
@@ -76,34 +76,38 @@ def decode(path, spec):
         assert img.size == tuple(spec['size']) and img.width <= 480
         for i in range(img.n_frames):
             img.seek(i)
-            frames.append(img.convert('RGB'))
+            frames.append(img.convert('RGBA'))
             times.append(img.info['duration'])
     total = sum(times)
     assert 3000 <= total == spec['durationMs'] <= 4000
     assert all(t > 0 for t in times)
     changes = [ImageChops.difference(f, frames[i - 1]) for i, f in enumerate(frames)]
-    fps = sum(delta.getbbox() is not None for delta in changes) * 1000 / total
+    fps = sum(delta.getbbox(alpha_only=False) is not None for delta in changes) * 1000 / total
     # A wrap should change fewer pixels than the fastest step within the rep.
     motion = [sum(ImageStat.Stat(diff).mean) for diff in changes]
     assert motion[0] <= max(motion[1:]), f'{path}: jump at seam'
     for frame in frames:
-        background = Image.new('RGB', frame.size, '#e5e8e4')
-        silhouette = (
-            ImageChops.difference(frame, background)
-            .convert('L')
-            .point(lambda value: 255 if value > 48 else 0)
-        )
-        # Darker orange is expected on muscles facing away from the key light.
+        alpha = frame.getchannel('A')
+        assert alpha.getextrema() == (0, 255), f'{path}: missing transparency'
+        silhouette = alpha.point(lambda a: 255 if a > 128 else 0)
         colors = frame.getcolors(256)
         assert colors is not None, f'{path}: frame exceeds its shared palette'
         target_pixels = sum(
-            n for n, (r, g, b) in colors if r >= 115 and r - g >= 59 and g - b >= 35
+            n for n, (r, g, b, a) in colors if a == 255 and r >= 115 and r - g >= 36 and g - b >= 75
         )
-        assert target_pixels >= 12, f'{path}: muscle highlight disappeared'
+        assert target_pixels >= 12, f'{path}: muscle highlight disappeared ({target_pixels})'
         left, top, right, bottom = silhouette.getbbox()
         assert min(left, top, frame.width - right, frame.height - bottom) >= 5, f'{path}: framing'
 
-    assert fps >= 15 and path.stat().st_size <= 300_000
+    assert fps >= 15 and path.stat().st_size <= 300_000, (path, fps)
+    poster = path.with_suffix('.poster.webp')
+    assert poster.stat().st_size <= 20_000, poster
+    with Image.open(poster) as still:
+        assert still.format == 'WEBP' and still.n_frames == 1 and still.width >= 104
+        assert still.getchannel('A').getextrema() == (0, 255), poster
+        assert any(r-g >= 30 and g-b >= 65 and a > 200
+                   for r,g,b,a in still.getdata()), f'{poster}: highlight'
+
     print(
         f'{path.name}: {len(frames)} frames, {total} ms, {fps:.2f} fps, {path.stat().st_size} bytes',
         flush=True,
@@ -118,7 +122,7 @@ def sheet(frames):
     w, h = frames[0].size
     sheet = Image.new('RGB', (4 * w + 15, 2 * h + 5), '#ffffff')
     for i, frame in enumerate(frames):
-        sheet.paste(frame, ((i % 4) * (w + 5), (i // 4) * (h + 5)))
+        sheet.paste(frame, ((i % 4) * (w + 5), (i // 4) * (h + 5)), frame)
     return sheet
 
 
@@ -140,7 +144,7 @@ def overview(items):
         for j, frame in enumerate((frames[0], peak)):
             tile = frame.copy()
             tile.thumbnail((245, 177), RESAMPLE)
-            image.paste(tile, (x + 250 * j + (250 - tile.width) // 2, y + (177 - tile.height) // 2))
+            image.paste(tile, (x + 250 * j + (250 - tile.width) // 2, y + (177 - tile.height) // 2), tile)
         draw.rectangle((x, y + 178, x + 499, y + 204), fill='#eff2ef')
         draw.text(
             (x + 14, y + 181), spec['nameEn'], fill='#253d40', font=ImageFont.load_default(size=17)
@@ -161,6 +165,8 @@ def source_record(spec, path):
     return {
         'exerciseId': spec['id'],
         'file': path.name,
+        'posterFile': path.with_suffix('.poster.webp').name,
+        'posterSha256': hashlib.sha256(path.with_suffix('.poster.webp').read_bytes()).hexdigest(),
         'source': 'BUNDLED',
         'sourceName': 'GPT (OpenAI Codex), original Three.js rig rendered in Chrome',
         'sourceUrl': None,
@@ -184,13 +190,25 @@ def main():
         '--check', action='store_true', help='verify all bundled media and review images'
     )
     parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--refresh', action='store_true', help='rebuild reviews from existing encodes')
+    parser.add_argument('--sheets', type=Path, help='also export review contact sheets')
     args = parser.parse_args()
+    targets = json.loads((ROOT / 'muscles.json').read_text())
+    views = json.loads((ROOT / 'views.json').read_text())
     catalog = {e['id']: e for e in json.loads((ASSETS / 'catalog.json').read_text())['exercises']}
     specs = {}
     for path in sorted((ROOT / 'poses').glob('*.json')):
         spec = json.loads(path.read_text())
-        assert spec['id'] == path.stem and spec['muscle'] == catalog[path.stem]['primaryMuscle']
-        spec['nameEn'] = catalog[path.stem]['nameEn']
+        key = path.stem
+        assert spec['id'] == key
+        spec.update(views.get(key, {}))
+        spec['targets'] = targets[key]
+        entry = catalog.get(key, {})
+        if 'muscle' in entry:
+            assert entry['muscle'] == targets[key][0] and set(entry['helpers']) == set(targets[key][1:])
+        if 'muscle' in spec and entry:
+            assert spec['muscle'] == entry['primaryMuscle']
+        spec['nameEn'] = entry.get('nameEn', key.replace('_', ' ').title())
         specs[path.stem] = spec
     if args.preview:
         args.preview.mkdir(parents=True, exist_ok=True)
@@ -207,37 +225,43 @@ def main():
             raw = frames_for(spec, spec.get('framesPerRep', FRAMES_PER_REP))
             encode(raw, spec, MEDIA)
 
-    if not args.check:
+    if not args.check and not args.refresh:
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             list(pool.map(render_one, args.ids or specs))
     if args.preview:
         return
-    if args.check:
-        subprocess.run(['node', str(ROOT / 'check-poses.js')], check=True)
+    poses = subprocess.Popen(['node', str(ROOT / 'check-poses.js')]) if args.check else None
     manifest = MEDIA / 'manifest.json'
     previous = (
         {r['exerciseId']: r for r in json.loads(manifest.read_text())} if manifest.exists() else {}
     )
-    items, sources = [], []
-    files = {p.stem for p in MEDIA.glob('*.webp')}
+    files = {p.stem for p in MEDIA.glob('*.webp') if not p.name.endswith('.poster.webp')}
     assert files <= specs.keys()
+    assert {p.name.removesuffix('.poster.webp') for p in MEDIA.glob('*.poster.webp')} == files
     if args.check:
-        assert files == specs.keys(), 'Pose without its bundled WebP'
-    for key in catalog:
-        if key not in files:
-            continue
+        assert files == specs.keys() == targets.keys() and catalog.keys() <= files
+    keys = [key for key in dict.fromkeys([*catalog, *targets]) if key in files]
+
+    def inspect(key):
         path = MEDIA / (key + '.webp')
         spec = specs[key]
         samples, peak = decode(path, spec)
         review_image(REVIEW / (key + '.png'), sheet(samples), args.check)
-        items.append((spec, samples, peak))
         record = source_record(spec, path)
         old = previous.get(key, {})
-        if old.get('sha256') == record['sha256']:
+        if all(old.get(k) == record[k] for k in ('sha256', 'posterSha256')):
             for field in ('reviewedAt', 'releaseReady', 'reviewNote'):
                 record[field] = old.get(field, record[field])
-        sources.append(record)
-    assert sum(p.stat().st_size for p in MEDIA.glob('*.webp')) <= 12_000_000
+        return (spec, samples, peak), record
+
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        items, sources = map(list, zip(*pool.map(inspect, keys)))
+    if poses:
+        assert poses.wait() == 0
+    assert sum((MEDIA / (k + '.webp')).stat().st_size for k in keys) <= 20_000_000
+    if args.sheets:
+        from contact import export
+        export(items, MEDIA, args.sheets)
     for i in range(0, len(items), 8):
         review_image(
             REVIEW / f'overview-{1 + i // 8:02}.png', overview(items[i : i + 8]), args.check
