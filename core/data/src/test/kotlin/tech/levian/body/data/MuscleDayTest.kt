@@ -62,7 +62,7 @@ class MuscleDayTest {
             assertEquals(id, expected, resumed.loadGrams)
             val recent = first.copy(loggedAt = time(29), loadGrams = expected)
             val next = target(listOf(first, recent), listOf(session(-10, listOf(slot))))
-            assertNotEquals(id, ReasonCode.ABSENCE_RETURN, next.reason.code)
+            assertNotEquals(ReasonCode.ABSENCE_RETURN, next.reason.code)
             assertEquals(id, expected, next.loadGrams)
         }
     }
