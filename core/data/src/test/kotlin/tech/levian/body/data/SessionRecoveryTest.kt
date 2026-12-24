@@ -77,13 +77,19 @@ class SessionRecoveryTest {
         store.transaction {
             val row = store.dao.workout(at.sessionId)
             val plan = row.plan.unpack<SessionPreview>()
-            val old = plan.slots.first().copy(clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20, restSeconds = 150)
+            val first = plan.slots.first()
+            val old = first.copy(exercise = first.exercise.copy(tags = emptySet()),
+                clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20, restSeconds = 150)
             store.dao.update(row.copy(plan = plan.copy(slots = listOf(old) + plan.slots.drop(1)).pack()))
             store.dao.update(store.dao.cursor()!!.copy(position = at.copy(clusterPart = 1).pack(),
                 pendingLoad = 40000, pendingReps = listOf(2).pack()))
         }
         db.close()
         open()
+        gym.setMovementLimits(setOf(BioTag.HIGH_BRACING), false, null)
+        assertNull(session().target)
+        assertEquals(LogResult.Failed(LogFailure.EXERCISE_UNAVAILABLE), gym.logClusterPart(position(), 40000, 2))
+        gym.setMovementLimits(emptySet(), false, null)
         assertEquals(40000, session().target?.loadGrams)
         assertEquals(2, session().target?.reps)
         part()
@@ -93,6 +99,15 @@ class SessionRecoveryTest {
         assertEquals(listOf(2, 2, 1), session().records.last().reps)
         assertEquals(1, session().doneWorkSets)
         assertEquals(0, position().clusterPart)
+
+        assertEquals(SessionStatus.INCOMPLETE, gym.finish()!!.status)
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true) is StartResult.Started)
+        assertTrue(session().preview.slots.all { it.clusterPattern == null && it.plannedSets == 3 })
+        assertEquals(listOf(12500, 20000, 27500), session().preview.warmup!!.ramp.map { it.loadGrams })
+        warmup()
+        assertEquals(35000, session().target?.loadGrams)
+        assertEquals(ReasonCode.FROM_CLUSTER, session().target?.reason?.code)
+        assertEquals(6, session().target?.reps)
     }
 
     @Test fun homeObservesLastNightsGraceDeadlineWithoutADatabaseWrite() = runBlocking {

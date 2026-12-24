@@ -61,7 +61,8 @@ class CatalogPlannerTest {
         }
         fun tags(name: String) = data.exercises.single { it.id == name }.tags
         assertEquals(tags("romanian_deadlift"), tags(id))
-        assertTrue(tags("straight_arm_pulldown").containsAll(tags("lat_pulldown")))
+        assertEquals(tags("lat_pulldown") + BioTag.HIP_HINGE, tags("straight_arm_pulldown"))
+        assertTrue(tags("cable_glute_kickback").containsAll(tags("cable_pull_through")))
         assertTrue(BioTag.HIGH_BRACING in tags("leg_press_calf_raise"))
         assertTrue(BioTag.AXIAL in tags("dumbbell_overhead_triceps_extension"))
     }
