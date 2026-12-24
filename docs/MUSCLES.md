@@ -264,7 +264,7 @@ the direct muscle or to a helper.
 | ROTATOR_CUFF | cable_external_rotation (new), face_pull |
 | TRICEPS_LONG | overhead_cable_triceps_extension, dumbbell_overhead_triceps_extension |
 | TRICEPS_LATERAL | cable_triceps_pushdown, rope_triceps_pushdown |
-| TRICEPS_MEDIAL | bench_dumbbell_skull_crusher, ez_bar_skull_crusher |
+| TRICEPS_MEDIAL | horizontal_cable_triceps_extension (new), both skull crushers |
 | BICEPS_SHORT | concentration, preacher and high cable curls |
 | BRACHIALIS | hammer_curl, ez_bar_reverse_curl, barbell_reverse_curl |
 | LATS_UPPER | lat_pulldown, pull_up, assisted_pull_up, plate_loaded_lat_pulldown |
@@ -276,17 +276,19 @@ the direct muscle or to a helper.
 | VASTUS_MEDIALIS | cable_terminal_knee_extension, dumbbell_step_up, leg_extension |
 | VASTUS_LATERALIS | leg_press, hack_squat, v_squat, barbell_back_squat, goblet_squat, bulgarian_split_squat |
 | RECTUS_FEMORIS | leg_extension |
-| HAM_KNEE / HAM_HIP | seated_leg_curl, lying_leg_curl / both Romanian deadlifts |
-| GASTROCNEMIUS / SOLEUS | standing_calf_raise, smith_standing_calf_raise, leg_press_calf_raise / seated_calf_raise |
+| HAM_KNEE / HAM_HIP | seated_leg_curl, lying_leg_curl / back_extension_45, both Romanian deadlifts |
+| GASTROCNEMIUS / SOLEUS | supported_dumbbell_calf_raise (new), standing_calf_raise, smith_standing_calf_raise, leg_press_calf_raise / seated_calf_raise |
 
 `hammer_curl` becomes a direct INNER_ARM exercise with the helpers BICEPS and FOREARMS, so that BRACHIALIS has direct work.
 
-New exercises, rules as for the others, 96 in total:
+New exercises, rules as for the others, 98 in total:
 
 | id | Persian name | muscle (helpers) | equipment | reps | tags |
 |---|---|---|---|---|---|
 | high_to_low_cable_fly | کراس‌اور تک‌دست از بالا به پایین | CHEST (FRONT_DELT) | cable | 12-15 | |
 | cable_external_rotation | چرخش بیرونی شانه با سیم‌کش | REAR_DELT | cable | 12-15 | |
+| horizontal_cable_triceps_extension | پشت‌بازو سیم‌کش با بازوی روبه‌جلو | TRICEPS | cable | 12-15 | |
+| supported_dumbbell_calf_raise | ساق ایستاده با دمبل و تکیه‌گاه | CALVES | dumbbell | 12-15 | |
 | incline_bench_y_raise | نشر Y با تکیه روی نیمکت | UPPER_BACK (REAR_DELT) | dumbbell, bench | 12-15 | OVERHEAD |
 
 **Honest wording.** No exercise isolates a part. The app says «بیشتر روی سر دراز», never "only". What the table rests on:
@@ -411,6 +413,160 @@ held position, same figure, target muscle lit, at most 25 KB, 19 in total plus t
 Screens: the muscle sheet in عضلات lists the parts with their days and sets. Exercise cards on امروز carry one short line,
 «بیشتر روی سر دراز». The extras are calm cards before and after the exercises, with picture, a timer for the seconds, «انجام شد»
 and «امروز نه». The summary names them.
+
+## Safe moves only
+
+Owner's decision, 2026-12-24: no move where one careless moment could hurt the back, a knee, a shoulder or anything else.
+Train in the safest way there is. This section, "Order of a day" and "At home" win over everything above them.
+
+A new catalog field `careful` names the reason. The web app never offers a careful move: not as a suggestion, pick, helper, swap,
+speed set or start. It is a hard filter in `Filters` with its own typed reason, checked in the same places as the health
+filters, and it can only take moves away. Old records stay readable, an open split session can still be finished. Android stays as it is.
+
+| Reason | Moves |
+|---|---|
+| `LOADED_BACK`, weight on a bent or free back | barbell_deadlift, romanian_deadlift, dumbbell_romanian_deadlift, dumbbell_good_morning, cable_pull_through, barbell_back_squat, v_squat, barbell_shrug, dumbbell_side_bend, standing_cable_woodchop, machine_hip_thrust |
+| `BAR_OVER_BODY`, a bar or dumbbell above chest, face or head | barbell_bench_press, incline_barbell_press, seated_barbell_shoulder_press, bench_dumbbell_skull_crusher, ez_bar_skull_crusher, dumbbell_overhead_triceps_extension |
+| `KNEE_LOAD`, deep knee under load or an unsteady step | hack_squat, goblet_squat, bulgarian_split_squat, dumbbell_step_up |
+| `SHOULDER_STRETCH`, body or free weight pulls on a stretched shoulder | dip, assisted_dip, incline_dumbbell_fly |
+| `SLIP_OR_SWING` | leg_press_calf_raise, hanging_leg_raise, barbell_curl, barbell_reverse_curl, decline_bench_crunch, single_leg_reach |
+
+- In the web app no exercise has a rep range below 8, `assisted_pull_up` becomes 8-12. `back_extension_45` stays without extra weight.
+- `leg_press` stays, because the back is supported: knees bend to about 90 degrees, the lower back stays on the pad, the knees
+  never lock, the safety stops are set. These are its cues.
+- One of the two cues of every offered exercise names the mistake that hurts.
+- Guided and supported versions come before free ones when a part has both.
+- `speed` stays only for seated, guided or cable work below the head: chest press machines, incline press machine,
+  seated_cable_row, cable_triceps_pushdown and lat pulldowns. No leg press and no shoulder press.
+- Every level 1 to 3 muscle and every one of its parts must keep at least one move in the owner's gym. Test it with that gym:
+  the types of the default gear and the machine list, without the six types named above.
+- This is the owner's wish and the lead's caution, not a proof. Studies do not clearly show that machines hurt less
+  ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC10426227/)). The app never calls a move "without risk".
+
+## Order of a day
+
+Owner's decision, 2026-12-24: which muscle is most behind must not decide the order alone. Muscles are trained in a proper order, one
+after the other, each by its own rules. So the day has a **type with fixed places**, and being behind only decides small things.
+
+| `focus` | Places in this order | Spare places |
+|---|---|---|
+| `PUSH` سینه، سرشانه، پشت‌بازو | UPPER_CHEST, CHEST, FRONT_DELT, SIDE_DELT, TRICEPS, TRICEPS second part, UPPER_ABS | UPPER_CHEST, SIDE_DELT, OBLIQUES |
+| `PULL` پشت، سرشانهٔ پشت، جلوبازو | LATS, UPPER_BACK, REAR_DELT, REAR_DELT second part, INNER_ARM, BICEPS, LOWER_ABS | LATS, TRAPS, FOREARMS |
+| `SHOULDERS_ARMS` سرشانه و بازو | UPPER_CHEST, FRONT_DELT, SIDE_DELT, REAR_DELT, TRICEPS, INNER_ARM, UPPER_ABS | SIDE_DELT, INNER_ARM, FOREARMS, OBLIQUES |
+| `KNEE_AND_BACK` زانو و کمر | QUADS (leg press), KNEE_QUADS, HAMSTRINGS, KNEE_QUADS second part or CALVES in turn, LATS, UPPER_BACK, LOWER_BACK | CALVES |
+| `FULL_UPPER` بالاتنهٔ کامل | UPPER_CHEST, LATS, FRONT_DELT, SIDE_DELT, REAR_DELT, TRICEPS, INNER_ARM | UPPER_BACK, CHEST, BICEPS, UPPER_ABS, LOWER_ABS |
+
+Which type is today:
+
+1. Knee day by its rhythm in "Legs: the knee only".
+2. Else `FULL_UPPER`, when there was at most one visit in the last 7 days. Few visits need the whole upper body, many visits a split.
+3. Else the next one in the circle `PUSH`, `PULL`, `SHOULDERS_ARMS`, after the last one really trained. That is read from the work
+   done, not from a label. If one of its first two muscles is not ready, take the next type in the circle, and if none fits, the
+   one with the most ready muscles.
+4. The owner can switch the type on امروز with one tap. Muscles that are not ready show it, they are not banned.
+
+Filling the places: a muscle that is not ready, blocked or at its limit leaves its place, which goes to the spare list. **Only here**
+being behind counts: which spare, which part, which exercise. A smaller day of 5 or 3 places drops spares and then the last places, never the
+first three.
+
+Order of the exercises, for suggested days and for days the owner changed:
+
+1. One muscle is finished before the next one starts. Its exercise with more joints comes first.
+2. Big presses and pulls first, while fresh, the first-priority muscle at the very beginning.
+3. Then single-joint work for the shoulders, then arms. Triceps never before a press, inner arm, biceps and forearms never before a pull.
+4. Then forearms and calves, then abs and sides, lower back last, because the trunk holds everything before it.
+5. On a knee day: leg press, knee extension, leg curl, second knee or calf work, then back.
+
+Large before small and several joints before one is the usual advice, and what comes first gains the most strength, while growth is
+similar in both orders ([Nunes et al.](https://pubmed.ncbi.nlm.nih.gov/32077380/), [ACSM 2009](https://pubmed.ncbi.nlm.nih.gov/19204579/)).
+
+Own rules of each muscle, in `EngineConfig`, `UNREVIEWED`:
+
+| Muscles | Reps | Rest | Ready again |
+|---|---|---|---|
+| presses and pulls for chest, front shoulder, lats, upper back | 8-12 | 120 s | 2 days |
+| side and rear shoulder, front raises, flys, straight-arm pulldown | 12-15 | 75 s | 2 days |
+| triceps, inner arm, biceps | 10-15 | 75 s | 2 days |
+| knee, front and back thigh | 10-15, down in 3 seconds | 120 s press, 90 s others | 2 days |
+| lower back | 10-15, body weight only | 90 s | 3 days |
+| abs, sides, calves, forearms | 12-15 | 60 s | 1 day |
+
+`DayMuscle` gains `why: 'FIRST_WHILE_FRESH' | 'AFTER_PRESSES' | 'AFTER_PULLS' | 'SMALL_AFTER_BIG' | 'TRUNK_LAST'`, shown as one short line. `focus` has
+the five values above plus `CUSTOM`. Command `{ type: 'planDay' }` gains an optional `focus`.
+
+## At home
+
+Owner's decision, 2026-12-24: planks and everything on the floor do not happen in the gym, its floor is not clean. They get a part of their
+own for home, on the owner's mat. The rule against the gym floor stays as strict as before: a home move never appears in a gym session,
+as a swap or as a substitute. Benches in the gym stay allowed.
+
+`ExtraKind` gains `HOME`. One home round is 5 to 6 moves and about 12 minutes, in this order: loosen, core, back, knee, stretch. In each group the
+one unused the longest comes first. It is offered every day, above all on a day without gym or with rest advice, never as a duty and
+without a word about missed days. It needs no gym session, survives a reload, works offline, passes the same hard filters, and does not
+count as working sets.
+
+| id | Persian name | group, for | amount, steps 1 to 3 | tags |
+|---|---|---|---|---|
+| cat_cow | گربه‌وگاو آرام | loosen, LOWER_BACK | 8 slow | SPINAL_FLEXION |
+| plank | پلانک | core, UPPER_ABS | 2 x 20 s on knees, 2 x 20 s, 2 x 40 s | HIGH_BRACING |
+| side_plank | پلانک پهلو | core, OBLIQUES | 2 x 15 s on knees, 2 x 15 s, 2 x 30 s, each side | HIGH_BRACING |
+| dead_bug | ددباگ | core, LOWER_ABS | 2 x 6, 2 x 8, 2 x 10 each side | |
+| curl_up | کرل‌آپ با یک زانوی خم | core, UPPER_ABS | 2 x 6, 2 x 8, 2 x 10 | SPINAL_FLEXION |
+| bird_dog | برد‌داگ | back, LOWER_BACK | 2 x 6, 2 x 8, 2 x 10 each side | |
+| prone_y_lift | بلندکردن دست‌ها به شکل Y، دمر | back, UPPER_BACK | 2 x 8, 2 x 10, 2 x 12 | OVERHEAD |
+| quad_set | سفت‌کردن جلوی زانو با حوله | knee, KNEE_QUADS | 2 x 10, holding 5 s, each side | |
+| straight_leg_raise | بالا آوردن پای صاف | knee, KNEE_QUADS | 2 x 8, 2 x 10, 2 x 12 each side | |
+| lying_hamstring_stretch | کشش پشت‌ران خوابیده با حوله | stretch, HAMSTRINGS | 2 x 30 s each side | |
+| childs_pose | حالت سجده برای کشش کمر | stretch, LOWER_BACK, LATS | 2 x 30 s | DEEP_KNEE, SPINAL_FLEXION |
+| lying_chest_opener | بازکردن سینه خوابیده به پهلو | stretch, CHEST, FRONT_DELT | 2 x 30 s each side | |
+
+No glute move, no jump, no weight. A move gets harder only after «راحت بود» on two different days. Never hold the breath, stop at
+pain: this is a cue on each of them. All `UNREVIEWED`.
+
+Contract: `CoreState.home: { minutes: number; moves: Extra[]; daysSince: number | null } | null`, `null` while the gate is closed or
+the kind is switched off. `CoreState.moves` covers these moves too. `finishExtra` and `skipExtra` work for them.
+
+Screen: one calm card «تمرین خانه، ۱۲ دقیقه» on امروز below the gym plan, on a rest day above it. It opens a simple step by step view with
+the still picture, amount, timer, «انجام شد», «راحت بود» and «امروز نه». History shows it as its own small entry.
+
+Pictures: the two new exercises get an animation and a poster, the 12 home moves a still picture on a mat, at most 25 KB each.
+
+Simulation, additional: no careful and no home move is ever in a gym day, for all gyms, limits and visit counts. The order rules
+hold for every day, also after random manual picks from a fixed seed list. With 4 visits a week the four types appear once each.
+If the 90% goal for level 1 cannot be reached with these places, use the spare places first, then report the numbers.
+
+## Posture moves between sets
+
+Owner's idea, 2026-12-24: moves against a rounded upper back and a head that comes forward at the computer, between sets, if that is sound.
+It is, under the rules below. Exercise improves these angles, with low to moderate certainty and over weeks
+([review 1](https://pubmed.ncbi.nlm.nih.gov/30107937/), [review 2](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10832142/)). Stretching the working muscle between its
+own sets lowered the work done ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC6926438)), so a posture move never touches the muscles of the moment.
+
+`ExtraKind` gains `POSTURE`. No weight, 20 to 30 seconds:
+
+| id | Persian name | amount | not in the rests of, or right before | tags |
+|---|---|---|---|---|
+| chin_tuck | چانه عقب، گردن بلند | 8, holding 3 s | shrugs | AXIAL |
+| scapular_squeeze | جمع‌کردن دو کتف | 8, holding 3 s | any press, pull, shoulder or trap work | |
+| wall_slide | سُر دادن دست‌ها روی دیوار | 8 slow | any press, pull, shoulder or trap work | OVERHEAD |
+| seated_thoracic_extension | بازکردن بالای پشت روی پشتی نیمکت | 6 slow | any press, pull, abs or lower back work | AXIAL |
+| post_chest_stretch | as above | 1 x 20 s each side | any press, fly or front raise | as above |
+
+1. At most three moves in a visit, each in at most two rests, one per rest. Never in the rests of the first two exercises, of a warm-up or a speed set.
+   In practice they sit between arm, abs and knee sets.
+2. Only in a rest of 60 seconds or more, and it ends at least 20 seconds before the next set. The rest never gets longer for it.
+3. Every visit has one for the neck and one for the upper back, if limits allow. The one unused the longest comes first.
+4. The engine chooses at the moment of the rest, from the exercise just done and the next one, so swaps and changed picks stay right.
+5. Same hard filters as all moves. AXIAL is the cautious choice, so that the NECK and LOWER_BACK limits take the neck and back moves away.
+6. The real strength for posture comes from work that is in the plan already: face pulls, rows, Y raises, outward rotation. `PULL` and
+   `SHOULDERS_ARMS` each contain at least one of face_pull, incline_bench_y_raise and cable_external_rotation.
+7. `chin_tuck` and `wall_slide` are also in the group loosen of the home round. Every home round has one of them.
+8. The app never says that the owner has a hump or a bad posture, and never promises a correction. It says «برای گردن و شانه‌ای
+   که پای کامپیوتر جلو می‌آید».
+
+Contract: the active session gains `restMove: Extra | null`. `finishExtra`, `skipExtra` and `setExtras` work for it.
+Screen: a small strip under the rest timer with the still picture, the amount and «انجام شد». The timer stays the largest thing.
+Pictures: four new stills, same rules as the other moves.
 
 ## Contract additions (TypeScript names, Kotlin is the source)
 
