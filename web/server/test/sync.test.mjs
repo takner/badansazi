@@ -7,14 +7,16 @@ test('two devices, active handoff, offline history, idempotent replay, receipt o
   const { http, login, sync, db } = await fixture(t)
   const a = await login(), b = await login()
   const active = { table: 'ActiveCursor', key: '1', row: { id: 1, sessionId: 1, awaitingPain: 0 } }
-  const first = tx(active, set(1))
+  const parent = { table: 'Workout', key: '1', row: { id: 1, startedAt: '2026-01-01T00:00:00Z',
+    type: 'MUSCLE_DAY', variant: 'SHORT', status: 'ACTIVE', plan: '{}', plannedWorkSets: 3 } }
+  const first = tx(parent, active, set(1))
   const reply = await sync(a, batch([first, first]))
   assert.equal(reply.status, 200)
   assert.deepEqual(reply.data.applied, [first.id])
-  assert.equal(reply.data.cursor, 2)
+  assert.equal(reply.data.cursor, 3)
   const initial = (await sync(b, batch([], 0, 'b'))).data
   assert.deepEqual(initial.changes, [
-    { ...active, seq: 1, deviceId: 'a' }, { ...set(1), seq: 2, deviceId: 'a' }
+    { ...parent, seq: 1, deviceId: 'a' }, { ...active, seq: 2, deviceId: 'a' }, { ...set(1), seq: 3, deviceId: 'a' }
   ])
   const take = tx(active, set(2))
   const next = tx(set(1, '[2]'))
@@ -23,28 +25,29 @@ test('two devices, active handoff, offline history, idempotent replay, receipt o
   assert.deepEqual(handoff.applied, [take.id, next.id])
   assert.equal(handoff.changes[0].deviceId, 'b')
   const offline = tx(set(3))
-  const history = (await sync(a, batch([first, offline], 2))).data
+  const history = (await sync(a, batch([first, offline], 3))).data
   assert.deepEqual(history.applied, [first.id, offline.id])
-  assert.deepEqual(history.changes.map(c => c.seq), [3,4,5,6])
+  assert.deepEqual(history.changes.map(c => c.seq), [4,5,6,7])
   assert.equal(db.prepare('SELECT deviceId FROM current_rows WHERE "table"=?').get('ActiveCursor').deviceId, 'b')
   assert.equal(db.prepare('SELECT reps FROM SetLog WHERE id=1').get().reps, '[2]')
   assert.equal(db.prepare('SELECT count(*) n FROM SetLog').get().n, 3)
   const del = { ...set(2), row: null }
-  assert.deepEqual((await sync(b, batch([tx(del)], 6, 'b'))).data.changes, [{ ...del, seq: 7, deviceId: 'b' }])
+  assert.deepEqual((await sync(b, batch([tx(del)], 7, 'b'))).data.changes, [{ ...del, seq: 8, deviceId: 'b' }])
   const res = await http('/api/export', 'GET', undefined, b)
   assert.match(res.headers.get('content-disposition'), /attachment/)
-  assert.deepEqual(res.data, { schema: 7, rows: [active, set(1, '[2]'), set(3)] })
-  assert.equal((await sync(a, batch())).data.changes.length, 7)
+  assert.deepEqual(res.data, { schema: 7, rows: [parent, active, set(1, '[2]'), set(3)] })
+  assert.equal((await sync(a, batch())).data.changes.length, 8)
   await http('/api/logout', 'POST', {}, a)
-  const outbox = batch([tx(set(4))], 7)
+  const outbox = batch([tx(set(4))], 8)
   assert.equal((await sync(a, outbox)).status, 401)
-  assert.equal((await sync(await login(), outbox)).data.cursor, 8)
+  assert.equal((await sync(await login(), outbox)).data.cursor, 9)
 })
 
 test('every allowed Room table and column, including unscreened tables and compound keys', async t => {
   const { login, sync, db } = await fixture(t)
   const rows = [...schema.values()].map(({ table, columns, key }) => {
     const row = Object.fromEntries(columns.map(c => [c.name, c.integer ? 1 : 'v']))
+    if (table === 'Workout') Object.assign(row, {status:'ACTIVE', endedAt:null})
     const parts = key.map(k => row[k])
     return { table, key: parts.length > 1 ? JSON.stringify(parts) : String(parts[0]), row }
   })
@@ -129,10 +132,13 @@ test('an interrupted import stays invisible to sync and export until final commi
   assert.equal((await sync(b,batch())).data.cursor,2)
 })
 
-test('guarded sync rejects a live cursor without an active visit', async t => {
+test('every sync rejects a live cursor without an active visit', async t => {
   const {login,sync,db}=await fixture(t)
   const cursor={table:'ActiveCursor',key:'1',row:{id:1,sessionId:15,awaitingPain:0}}
-  const result=await sync(await login(),{...batch([tx(cursor)]),guarded:true})
-  assert.equal(result.status,400)
+  const client = await login()
+  for (const guarded of [true,false]) {
+    const result = await sync(client,{...batch([tx(cursor)]),guarded})
+    assert.equal(result.status,400)
+  }
   assert.equal(db.prepare('SELECT count(*) AS n FROM ActiveCursor').get().n,0)
 })
