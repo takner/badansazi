@@ -180,7 +180,8 @@ const sketches: Record<string, string> = {
 function GearPicture({ type }: { type: string }) {
   const { state } = useApp()
   const options = Object.values(state.catalog).filter(
-    ({ media }) => media.type === 'Animated' && media.posterPath,
+    ({ media, exercise }) =>
+      media.type === 'Animated' && media.posterPath && !exercise.careful,
   )
   const art =
     !['bench', 'rack'].includes(type) &&

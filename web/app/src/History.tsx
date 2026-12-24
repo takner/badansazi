@@ -109,16 +109,18 @@ export function Catalog() {
     <>
       <Header title={w.catalog} />
       <main className="catalog">
-        {Object.values(state.catalog).map(({ exercise: e }) => (
-          <button key={e.id} onClick={() => go({ exercise: e.id })}>
-            <Picture id={e.id} />
-            <span className="grow">
-              {e.nameFa}
-              <small>{names[e.muscle]}</small>
-            </span>
-            <Icon name="Next" />
-          </button>
-        ))}
+        {Object.values(state.catalog)
+          .filter(({ exercise }) => !exercise.careful)
+          .map(({ exercise: e }) => (
+            <button key={e.id} onClick={() => go({ exercise: e.id })}>
+              <Picture id={e.id} />
+              <span className="grow">
+                {e.nameFa}
+                <small>{names[e.muscle]}</small>
+              </span>
+              <Icon name="Next" />
+            </button>
+          ))}
       </main>
     </>
   )

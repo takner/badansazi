@@ -590,3 +590,20 @@ test('optional blocks resume a running clock, send explicit ease and skip indepe
   await expect(page.locator('.entry')).toBeVisible()
   expect(await page.evaluate(()=>window.commands)).toEqual([{type:'finishExtra',id:'first',easy:true},{type:'skipExtra',id:'second'}])
 })
+
+test('the catalog omits flagged moves even when an old record still references one', async ({ page }) => {
+  await start(page, 'normal')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    const id = state.active!.currentSlot!.exercise.id
+    const item = state.catalog[id]
+    state.catalog = {
+      [id]: { ...item, exercise: Object.assign({}, item.exercise, { careful: 'LOADED_BACK', nameFa: 'حرکت قدیمی' }) },
+      another: { ...item, exercise: { ...item.exercise, id: 'another', nameFa: 'حرکت دیگر' } },
+    }
+    window.stage!(state)
+  })
+  await button(page, w.catalog).click()
+  await expect(page.locator('.catalog')).toContainText('حرکت دیگر')
+  await expect(page.locator('.catalog')).not.toContainText('حرکت قدیمی')
+})
