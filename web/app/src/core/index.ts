@@ -9,12 +9,12 @@ export async function openCore(afterLogin = false): Promise<Core> {
   return instance
 }
 
-export async function eraseLocal() {
+export async function eraseLocal(blocked: () => void) {
   await instance?.close()
   await new Promise<void>((resolve, reject) => {
     const request = indexedDB.deleteDatabase('training')
     request.onsuccess = () => resolve()
     request.onerror = () => reject(request.error)
-    request.onblocked = () => reject(new DOMException('Storage in use', 'InvalidStateError'))
+    request.onblocked = blocked
   })
 }

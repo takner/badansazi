@@ -58,3 +58,46 @@ main > footer { padding: 0; background: transparent; }
 .detail details { font-size: var(--caption); color: var(--muted); }
 .detail summary { min-height: 48px; align-content: center; cursor: pointer; }
 .cues p { margin-top: 8px; padding-inline-start: 12px; border-inline-start: 3px solid var(--gold); }
+
+/* First run, account and recovery */
+.login, .empty { text-align: center; justify-content: safe center; gap: 16px; }
+.login { padding: 32px var(--gutter); }
+.login form, .login section { text-align: start; background: var(--surface); padding: 20px; border-radius: var(--radius); }
+.login input, .backup input, .setup input, .health textarea { margin-top: 6px; }
+.login .welcome { max-width: min(62%, 26dvh); margin: 0 auto; pointer-events: none; }
+.welcome path:is([data-muscle=FRONT_DELT],[data-muscle=SIDE_DELT],[data-muscle=UPPER_CHEST],[data-muscle=UPPER_BACK],[data-muscle=LATS]) { --tone: var(--gold); }
+.empty > svg { width: 64px; height: 64px; align-self: center; color: var(--accent); background: var(--tint); border-radius: 50%; padding: 14px; }
+.shell > .banner, .shell > aside { font-size: var(--caption); color: var(--accent); background: var(--tint); }
+dialog [role=alert] { padding: 12px; border-radius: var(--inset); background: var(--tint); color: var(--accent); }
+.settings .toggle, .links button, .limit { padding: 10px 0; border-radius: 0; background: none; }
+.links, .settings section:has(.toggle) { gap: 0; }
+.links h3, .settings h3.row { margin-bottom: 6px; color: var(--muted); }
+.links button { justify-content: space-between; text-align: start; }
+.links button::after { content: ""; width: 8px; height: 8px; border: solid var(--stroke); border-width: 0 0 2px 2px; rotate: 45deg; margin-inline: 6px; }
+.links button + button, .toggle + .toggle, .limit + .limit { border-top: 1px solid var(--line); }
+.settings .toggle small { margin-top: 4px; }
+.backup input[type=file] { padding: 12px; border: 1px dashed var(--stroke); font-size: var(--caption); }
+.backup input::file-selector-button { display: none; }
+.backup input[type=file]:invalid { color: transparent; }
+.file { position: relative; }
+.file:has(input:invalid)::after { content: "انتخاب از دستگاه"; position: absolute; inset: auto 12px 12px; pointer-events: none; color: var(--accent); font-weight: 700; }
+
+/* Setup and screening */
+.setup > footer, .health > footer { margin-top: auto; }
+.setup > .grid button, .setup > .toggle, .setup > .row button { background: var(--surface); }
+.setup > .grid button[aria-pressed=true], .setup > .row button[aria-pressed=true] { background: var(--tint); }
+.setup .cols4 button { font-size: var(--caption); padding-inline: 2px; }
+.setup .row input { margin-top: 0; text-align: center; }
+.setup > .row:not(.wrap) button { font-size: var(--title); }
+.setup .toggle { padding: 16px; border-radius: var(--radius); }
+.gate { background: var(--tint); }
+.health .tabs .grid { padding: 4px; background: var(--raised); border-radius: 16px; gap: 0; }
+.health .tabs button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: none; }
+.health .stack > .subtle { color: var(--accent); background: var(--tint); }
+.question { font-weight: 600; }
+.question button { font-size: var(--caption); padding-inline: 3px; }
+.limit-list { padding: 4px 16px; background: var(--surface); border-radius: var(--radius); }
+.limit { width: 100%; }
+.limit[aria-pressed=true] { box-shadow: none; background: none; }
+.limit i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; border: 2px solid var(--stroke); flex: none; }
+.limit[aria-pressed=true] i { background: var(--gold); color: var(--gold-ink); border-color: var(--accent); }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { BioTag, HealthAnswers, HealthAnswer, RedFlag, HealthTag, MovementLimits } from './core/contract'
 import { fmt, label, s } from './labels'
 import { date, today } from './input'
-import { Choices, Dock, Header, useApp } from './ui'
+import { Choices, Dock, Header, Icon, useApp } from './ui'
 const flags: Record<RedFlag, string> = {
   EXERTIONAL_CHEST_PAIN: s.redflag_chest_pain,
   EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS: s.redflag_fainting,
@@ -50,7 +50,7 @@ export function Gate() {
   const answer = (v?: HealthAnswer) => (v ? ' (' + answers[v] + ')' : '')
   if (gate.type === 'Open') return null
   return (
-    <section className="danger">
+    <section className="gate">
       {gate.type === 'Blocked' ? (
         <>
           <h2>{s.gate_blocked_title}</h2>
@@ -134,6 +134,11 @@ export function Questionnaire({
   return (
     <>
       <div>
+        <progress
+          aria-label={s.health_tab_questionnaire}
+          max={keys.length}
+          value={keys.length - missing.length}
+        />
         <b className="accent">{fmt(s.onb_health_progress, keys.length - missing.length, keys.length)}</b>
         {!!missing.length && <small>{s.onb_health_incomplete_hint}</small>}
       </div>
@@ -181,20 +186,22 @@ function Limits({ initial }: { initial: MovementLimits }) {
   const { send, back } = useApp()
   return (
     <>
-      {movements.map((k) => (
-        <button
-          key={k}
-          className="limit"
-          aria-pressed={selected.includes(k)}
-          onClick={() => set(selected.includes(k) ? selected.filter((x) => x !== k) : [...selected, k])}
-        >
-          <span>
-            {label('biotag_' + k)}
-            <small>{label('biotag_' + k + '_example')}</small>
-          </span>
-          {selected.includes(k) && '✓'}
-        </button>
-      ))}
+      <div className="limit-list">
+        {movements.map((k) => (
+          <button
+            key={k}
+            className="limit"
+            aria-pressed={selected.includes(k)}
+            onClick={() => set(selected.includes(k) ? selected.filter((x) => x !== k) : [...selected, k])}
+          >
+            <span>
+              {label('biotag_' + k)}
+              <small>{label('biotag_' + k + '_example')}</small>
+            </span>
+            <i aria-hidden="true">{selected.includes(k) && <Icon name="Check" />}</i>
+          </button>
+        ))}
+      </div>
       <label>
         {s.limits_note_label}
         <textarea
@@ -239,7 +246,7 @@ export function Health({ page }: { page: string }) {
         title={s.health_screen_title}
         sub={gate.type === 'Open' ? s.health_status_open : s.health_status_closed}
       />
-      <main>
+      <main className="health">
         <div className="tabs">
           <Choices
             items={{ limits: s.health_tab_limits, q: s.health_tab_questionnaire }}
@@ -253,7 +260,8 @@ export function Health({ page }: { page: string }) {
           <small>{fmt(s.gate_blocked_cleared_note, date(screening.clearanceDate))}</small>
         )}
         {tab === 'q' ? (
-          <Questionnaire key={JSON.stringify(screening.answers)}
+          <Questionnaire
+            key={JSON.stringify(screening.answers)}
             initial={screening.answers}
             save={async (answers) => {
               if (await send({ type: 'updateHealth', answers })) back()

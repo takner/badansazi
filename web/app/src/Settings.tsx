@@ -3,19 +3,18 @@ import { api, HttpError } from './api'
 import { notifications, schedule } from './browser'
 import { date, fa } from './input'
 import { s, fmt } from './labels'
-import { Choices, Header, Sheet, Toggle, useApp } from './ui'
+import { Choices, Icon, Header, Sheet, Toggle, useApp } from './ui'
+import chart from '../../../core/data/src/main/assets/body/figure.svg?raw'
 import { w } from './web'
 
 export function httpMessage(error: unknown) {
-  if (error instanceof DOMException && error.name === 'InvalidStateError') return 'پاک کردن هنوز تمام نشده. صفحه‌های دیگر برنامه را ببند و دوباره تلاش کن.'
   if (error instanceof HttpError) {
     switch (error.status) {
       case 401:
       case 403:
         return w.invalid
-      case 409:
       case 503:
-        return w.setup
+        return error.setupRequired ? w.setup : w.offline
       case 429:
         return w.rate
     }
@@ -35,32 +34,42 @@ export function Login({
     [error, fail] = useState(initial)
   return (
     <main className="login">
-      <img src="/launcher-192.png" width="76" height="76" alt="" />
+      <div className="figure welcome" aria-hidden="true" dangerouslySetInnerHTML={{ __html: chart }} />
       <h1>{s.app_name}</h1>
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault()
-          if (busy) return
-          set(true)
-          try {
-            await api.login(String(new FormData(event.currentTarget).get('password')))
-            done()
-          } catch (e) {
-            fail(httpMessage(e))
-          } finally {
-            set(false)
-          }
-        }}
-      >
-        <label>
-          {w.password}
-          <input dir="ltr" name="password" required type="password" autoComplete="current-password" />
-        </label>
-        {error && <aside role="alert">{error}</aside>}
-        <button className="primary" disabled={busy}>
-          {w.login}
-        </button>
-      </form>
+      {error === w.setup ? (
+        <section role="alert">
+          <h2>اولین رمز عبور</h2>
+          <p>{w.setup} وقتی رمز آماده شد، دوباره وارد شو.</p>
+          <button className="primary" onClick={() => fail('')}>
+            {w.retry}
+          </button>
+        </section>
+      ) : (
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (busy) return
+            set(true)
+            try {
+              await api.login(String(new FormData(event.currentTarget).get('password')))
+              done()
+            } catch (e) {
+              fail(httpMessage(e))
+            } finally {
+              set(false)
+            }
+          }}
+        >
+          <label>
+            {w.password}
+            <input dir="ltr" name="password" required type="password" autoComplete="current-password" />
+          </label>
+          {error && <aside role="alert">{error}</aside>}
+          <button className="primary" disabled={busy}>
+            {w.login}
+          </button>
+        </form>
+      )}
       {cancel && <button onClick={cancel}>{s.cancel}</button>}
       <small>{w.privacy}</small>
       <small>{w.limit}</small>
@@ -96,9 +105,24 @@ export function Settings() {
   return (
     <>
       <Header title={s.settings_screen_title} />
-      <main>
+      <main className="settings">
         <section>
-          <h3>{s.settings_section_timer}</h3>
+          <h3>{s.settings_section_appearance}</h3>
+          <Choices
+            items={{
+              AUTO: s.settings_theme_system,
+              DARK: s.settings_theme_dark,
+              LIGHT: s.settings_theme_light,
+            }}
+            value={prefs.theme}
+            pick={(theme) => change({ theme })}
+          />
+        </section>
+        <section>
+          <h3 className="row">
+            <Icon name="Bell" />
+            {s.settings_section_timer}
+          </h3>
           <Toggle
             title={s.settings_sound_title}
             desc={s.settings_sound_desc}
@@ -115,29 +139,23 @@ export function Settings() {
           {prefs.notifications === 'DENIED' && <aside>{w.denied}</aside>}
           {prefs.notifications === 'UNSUPPORTED' && <aside>{w.unsupported}</aside>}
         </section>
-        <section>
-          <h3>{s.settings_section_training}</h3>
+        <section className="links">
+          <h3 className="row">
+            <Icon name="Today" />
+            {s.settings_section_training}
+          </h3>
           <button onClick={() => go({ edit: 'PROFILE' })}>{s.onb_profile_title}</button>
           <button onClick={() => go({ edit: 'TRAINING_STYLE' })}>{s.onb_style_title}</button>
           <button onClick={() => go({ edit: 'SCHEDULE' })}>{s.settings_schedule_edit}</button>
         </section>
-        <section>
-          <h3>{s.settings_section_manage}</h3>
+        <section className="links">
+          <h3 className="row">
+            <Icon name="Sliders" />
+            {s.settings_section_manage}
+          </h3>
           <button onClick={() => go('equipment')}>{s.settings_item_equipment_title}</button>
           <button onClick={() => go('health')}>{s.settings_item_health_title}</button>
           <button onClick={() => go('backup')}>{s.settings_item_backup_title}</button>
-        </section>
-        <section>
-          <h3>{s.settings_section_appearance}</h3>
-          <Choices
-            items={{
-              AUTO: s.settings_theme_system,
-              DARK: s.settings_theme_dark,
-              LIGHT: s.settings_theme_light,
-            }}
-            value={prefs.theme}
-            pick={(theme) => change({ theme })}
-          />
         </section>
         <section>
           <h3>{w.sync}</h3>
@@ -218,15 +236,16 @@ export function Backup() {
   return (
     <>
       <Header title={s.settings_item_backup_title} />
-      <main>
+      <main className="backup">
         <section>
+          <h2>خروجی تمرین و سلامت</h2>
           <p>{w.exportWarn}</p>
-          <button onClick={download} disabled={working}>
+          <button className="soft" onClick={download} disabled={working}>
             {w.export}
           </button>
         </section>
         <section>
-          <h3>{w.import}</h3>
+          <h2>{w.import}</h2>
           <p>{w.local}</p>
           {info ? (
             <>
@@ -294,7 +313,7 @@ export function Backup() {
                 }
               }}
             >
-              <label>
+              <label className="file">
                 {s.backup_pick_file_button}
                 <input type="file" name="file" required accept=".bsbak" />
               </label>

@@ -63,7 +63,9 @@ function Shell({
     notify('')
     setStack((prev) =>
       next === 'active' || (typeof next === 'object' && 'summary' in next && prev.at(-1) !== 'history')
-        ? ['root', next] : [...prev, next])
+        ? ['root', next]
+        : [...prev, next],
+    )
   }
   const back = () => {
     notify('')
@@ -158,9 +160,11 @@ function Shell({
       const message = failure(result)
       if (message) {
         publish(core.getState())
-        notify(command.type === 'planDay' && result.type === 'Failed' && result.cause === 'INVALID_INPUT'
-          ? 'این انتخاب جا نشد. اول یکی از حرکت‌ها را بردار.'
-          : message)
+        notify(
+          command.type === 'planDay' && result.type === 'Failed' && result.cause === 'INVALID_INPUT'
+            ? 'این انتخاب جا نشد. اول یکی از حرکت‌ها را بردار.'
+            : message,
+        )
         return
       }
       if (['logSet', 'logWarmup', 'logClusterPart', 'finishCluster'].includes(command.type)) {
@@ -196,7 +200,8 @@ function Shell({
     localStorage.setItem('owner', 'signed-out')
     if (erase) {
       localStorage.removeItem('prefs')
-      await eraseLocal()
+      // A blocked deletion is pending. It resumes when the last tab closes.
+      await eraseLocal(() => notify('برای پایان پاک‌سازی، صفحه‌های دیگر برنامه را ببند.'))
     }
     location.reload()
   }
@@ -214,7 +219,8 @@ function Shell({
       )
     if (!sync.ready)
       return (
-        <main>
+        <main className="empty">
+          <Icon name="Info" />
           <aside>{w.first}</aside>
           <p>{w.syncLabels[sync.status]}</p>
           <button onClick={syncNow}>{w.retry}</button>
@@ -297,11 +303,15 @@ function Shell({
           </aside>
         )}
         {sync.ready && ['OFFLINE', 'ERROR', 'SCHEMA_CONFLICT', 'TOO_LARGE'].includes(sync.status) && (
-          <aside>{w.syncLabels[sync.status]}</aside>
+          <aside className="row">
+            <Icon name="Info" />
+            {w.syncLabels[sync.status]}
+          </aside>
         )}
         {waiting &&
           (!active ? (
             <button className="banner" onClick={() => applyUpdate(waiting)}>
+              <Icon name="Bell" />
               {w.update} · {w.apply}
             </button>
           ) : (
@@ -315,17 +325,23 @@ function Shell({
         {sync.ready && state.onboarding.currentStep === 'COMPLETE' && tabs.some(([key]) => key === page) && (
           <nav aria-label="صفحه‌ها">
             {tabs.map(([key, icon, title]) => (
-              <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => {
-                notify('')
-                setStack(key === 'root' ? ['root'] : ['root', key])
-              }}>
-                <span><Icon name={icon} /></span>
+              <button
+                key={key}
+                aria-current={page === key ? 'page' : undefined}
+                onClick={() => {
+                  notify('')
+                  setStack(key === 'root' ? ['root'] : ['root', key])
+                }}
+              >
+                <span>
+                  <Icon name={icon} />
+                </span>
                 {title}
               </button>
             ))}
           </nav>
         )}
-        <span className={status ? "saved" : "sr"} role="status">
+        <span className={status ? 'saved' : 'sr'} role="status">
           {status}
         </span>
       </div>
@@ -402,7 +418,8 @@ function App() {
       />
     )
   return (
-    <main>
+    <main className="empty">
+      <Icon name={error ? 'Info' : 'Dumbbell'} />
       {error ? (
         <>
           <aside role="alert">{error}</aside>
@@ -414,5 +431,10 @@ function App() {
     </main>
   )
 }
+const { theme } = preferences()
+document.documentElement.toggleAttribute(
+  'data-dark',
+  theme === 'DARK' || (theme === 'AUTO' && matchMedia('(prefers-color-scheme: dark)').matches),
+)
 document.title = s.app_name
 createRoot(document.getElementById('root')!).render(<App />)

@@ -431,7 +431,12 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
               <>
                 <p>{w.intro}</p>
                 <section>
-                  {s.medical_disclaimer} {w.privacy}
+                  <b className="row">
+                    <Icon name="Info" />
+                    پیش از شروع
+                  </b>
+                  {s.medical_disclaimer}
+                  <small>{w.privacy}</small>
                   <Notices />
                 </section>
                 <label className="row card">
@@ -468,7 +473,13 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
                 )}
                 {step === 'TRAINING_STYLE' && (
                   <>
-                    <p>{s.home_style_simple_3sets}</p>
+                    <section>
+                      <h2 className="row">
+                        <Icon name="Dumbbell" />
+                        ست‌های تمرین
+                      </h2>
+                      <p>{s.home_style_simple_3sets}</p>
+                    </section>
                     <Toggle
                       title={s.onb_style_bw_title}
                       desc={s.onb_style_bw_desc}
