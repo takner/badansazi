@@ -31,7 +31,11 @@ internal fun GymStore.validateBackup() {
             checkBackup(ExtraKind.entries.any { it.name == row.slot } && row.detail in listOf("true", "false") && !row.easy)
         } else {
             val extra = row.detail.unpack<Extra>()
-            checkBackup(row.sessionId > 0 && dao.workout(row.sessionId).id == row.sessionId && row.slot == extra.id &&
+            if (row.sessionId == HOME_SESSION) {
+                checkBackup(extra.kind == ExtraKind.HOME && extra.state != ExtraState.OPEN &&
+                    row.slot.startsWith("home-") && extra.loadGrams == null)
+            } else checkBackup(row.sessionId > 0 && dao.workout(row.sessionId).id == row.sessionId && extra.kind != ExtraKind.HOME)
+            checkBackup(row.slot == extra.id &&
                 extra.step in 1..3 && extra.sets > 0 && (!row.easy || extra.state == ExtraState.DONE))
         }
     }

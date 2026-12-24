@@ -128,7 +128,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         .map { ExtraKind.valueOf(it.slot) }.toSet()
 
     private fun extras(inputs: PlanInputs, closed: List<SessionSummary>, rows: List<ExtraRow>, exclude: Long? = null) =
-        Extras(training.moves, training.healthRules, inputs, closed, rows.filter { it.sessionId > 0 && it.sessionId != exclude }
+        Extras(training.moves, training.healthRules, inputs, closed, rows.filter { it.sessionId != 0L && it.sessionId != exclude }
             .map { ExtraResult(it.detail.unpack(), it.easy, Instant.parse(it.at)) }, disabled(rows), clock.instant(), clock.zone)
 
     private fun startExtras(id: Long, plan: SessionPreview, inputs: PlanInputs) {
@@ -143,16 +143,37 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         if (active.preview.type != SessionType.MUSCLE_DAY) return emptyList()
         val current = rows.filter { it.sessionId == active.id }.map { it.detail.unpack<Extra>() }
         val policy = extras(store.inputs(), closed, rows, active.id)
-        return current.filter { policy.visible(it, active.preview) }.sortedBy { it.kind.ordinal }
+        return current.filter { it.kind != ExtraKind.POSTURE && policy.visible(it, active.preview) }.sortedBy { it.kind.ordinal }
     }
 
+    private val byId = training.exercises.associateBy { it.id }
+
+    private fun rest(active: ActiveSession, rows: List<ExtraRow>): Extra? {
+        if (active.preview.type != SessionType.MUSCLE_DAY || active.timer !is TimerState.Running) return null
+        val current = rows.filter { it.sessionId == active.id }.map { it.detail.unpack<Extra>() }
+        return extras(store.inputs(), emptyList(), rows, active.id).rest(active, current, byId)
+    }
+
+    private fun home(rows: List<ExtraRow>): HomeRound? =
+        if (store.step() != OnboardingStep.COMPLETE) null else extras(store.inputs(), emptyList(), rows).home()
+
+    private fun homeHistory(rows: List<ExtraRow>) = rows.filter { it.sessionId == HOME_SESSION }
+        .groupBy { it.slot.removePrefix("home-").take(10) }.map { (date, entries) ->
+            json("date" to date, "moves" to entries.sortedBy { it.slot }.map { it.detail.unpack<Extra>() }.wire())
+        }.asReversed().toTypedArray()
+
     private suspend fun finishExtra(id: String, skip: Boolean, easy: Boolean) {
-        val active = requireNotNull(gym.active.first())
+        val active = gym.active.first()
         store.transaction {
             val rows = store.dao.extras()
-            val block = visible(active, rows, store.history()).single { it.id == id && it.state == ExtraState.OPEN }
+            val options = if (id.startsWith("home-")) home(rows)?.moves.orEmpty() else {
+                requireNotNull(active)
+                visible(active, rows, store.history()) + listOfNotNull(rest(active, rows))
+            }
+            val block = options.single { it.id == id && it.state == ExtraState.OPEN }
             val result = block.copy(state = if (skip) ExtraState.SKIPPED else ExtraState.DONE)
-            store.dao.put(ExtraRow(active.id, id, result.pack(), easy, clock.instant().toString()))
+            val sessionId = if (block.kind == ExtraKind.HOME) HOME_SESSION else requireNotNull(active).id
+            store.dao.put(ExtraRow(sessionId, id, result.pack(), easy, clock.instant().toString()))
         }
     }
 
@@ -166,6 +187,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             val past = if (activeOnly && rows.any { it.sessionId == active.id && it.detail.unpack<Extra>().kind == ExtraKind.SPEED })
                 store.history() else closed
             session.extras = visible(active, rows, past).wire()
+            session.restMove = rest(active, rows).wire()
             session.currentSlot = active.currentSlot.wire()
             session.doneWorkSets = active.doneWorkSets
             session.plannedWorkSets = active.plannedWorkSets
@@ -200,7 +222,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "equipment" to (if (user.gym == null && inputs.equipment.isEmpty())
                 defaultGear(Context(), training) + machines else inputs.equipment).wire(),
             "newEquipment" to (if (user.gym != null) missing(inputs.equipment) else emptyList()).wire(),
-            "moves" to training.moves.wire(),
+            "moves" to training.moves.wire(), "home" to home(rows).wire(), "homeHistory" to homeHistory(rows),
             "extrasEnabled" to ExtraKind.entries.associate { it.name to (it !in disabled(rows)) }.wire(),
             "catalog" to catalog, "muscles" to today.statuses.wire(), "day" to plan,
             "active" to session, "timer" to (session?.timer ?: "Idle".tag()),
@@ -275,7 +297,15 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             }
             "logWarmup" -> gym.logWarmup(position(), grams(), reps())
             "logClusterPart" -> gym.logClusterPart(position(), grams(), reps())
-            "logSet" -> gym.logSet(position(), grams(), reps(), rating())
+            "logSet" -> gym.logSet(position(), grams(), reps(), rating()).also { result ->
+                // Reserve the offer in the same browser transaction. Ignoring the strip
+                // still spends this rest, and reopening cannot reset the visit budget.
+                if (result is LogResult.Saved) gym.active.first()?.let { active ->
+                    rest(active, store.dao.extras())?.let { block ->
+                        store.dao.put(ExtraRow(active.id, block.id, block.pack(), false, clock.instant().toString()))
+                    }
+                }
+            }
             "finishCluster" -> gym.finishCluster(position(), grams(), reps(), rating())
             "undo" -> gym.undo(position())
             "editSet" -> gym.editSet(setId(), grams(), decode(c.reps), rating())

@@ -773,7 +773,7 @@ test('open extras survive restart, recheck safety, and stay outside every streng
   await reopen()
   t.after(() => c.close())
   await onboard(c)
-  assert.equal(c.getState().moves.length, 20)
+  assert.equal(c.getState().moves.length, 36)
   const id = 'machine_chest_press'
   const picks = [pick('CHEST', id)]
   const kind = (blocks, type) => blocks.find(e => e.kind === type)
@@ -846,4 +846,99 @@ test('open extras survive restart, recheck safety, and stay outside every streng
   const balance = kind(active().extras, 'BALANCE')
   assert.equal((await c.dispatch({type:'skipExtra',id:balance.id})).type,'Ok')
   assert.equal(kind(active().extras, 'BALANCE').state, 'SKIPPED')
+})
+
+test('daily home round is independent, resumable and synchronized, with fresh gate checks', async t => {
+  const { transport } = server()
+  const open = async () => connect(await indexedDBPort('daily-home'), transport)
+  let c = await open()
+  t.after(() => c.close())
+  assert.equal(c.getState().home, null)
+  await onboard(c)
+  const { home, muscles, day } = c.getState()
+  assert.equal(home.minutes, 12)
+  assert.equal(home.moves.length, 6)
+  assert.ok(home.moves.every(x => x.kind === 'HOME' && !x.loadGrams))
+  const [first, second, third] = home.moves
+  const answer = { type:'finishExtra', id:first.id, easy:true }
+  assert.equal((await c.dispatch(answer)).type, 'Ok')
+  assert.equal((await c.dispatch(answer)).cause, 'INVALID_INPUT')
+  assert.equal((await c.dispatch({ type:'skipExtra', id:second.id })).type, 'Ok')
+  await c.close()
+  c = await open()
+  assert.deepEqual(c.getState().home.moves.slice(0,3).map(x => x.state), ['DONE','SKIPPED','OPEN'])
+  assert.equal(c.getState().home.daysSince, 0)
+  assert.deepEqual(c.getState().day, day)
+  assert.deepEqual(c.getState().muscles, muscles)
+  assert.deepEqual(c.getState().history, [])
+  assert.equal(c.getState().active, null)
+  await c.dispatch({ type:'setExtras', kind:'HOME', on:false })
+  assert.equal(c.getState().home, null)
+  await c.dispatch({ type:'setExtras', kind:'HOME', on:true })
+  await c.dispatch({ type:'updateHealth', answers:{...answers, currentPain:'UNKNOWN'} })
+  assert.equal(c.getState().home, null)
+  assert.equal((await c.dispatch({...answer, id:third.id})).cause,'INVALID_INPUT')
+  await c.dispatch({ type:'updateHealth', answers })
+  await c.dispatch(limits(['HIGH_BRACING']))
+  assert.equal((await c.dispatch({...answer, id:third.id})).cause,'INVALID_INPUT')
+  await sync(c)
+  const peer = await connect(await indexedDBPort('home-peer'), transport, 85)
+  t.after(() => peer.close())
+  await sync(peer)
+  assert.deepEqual(peer.getState().home, c.getState().home)
+  assert.deepEqual(peer.getState().homeHistory, c.getState().homeHistory)
+  assert.equal(peer.getState().homeHistory[0].moves.length, 2)
+})
+
+test('type switches reach start, real rests protect neighbours and never grow', async t => {
+  const { transport } = server()
+  const open = async () => connect(await indexedDBPort('posture'), transport)
+  let c = await open()
+  t.after(() => c.close())
+  await onboard(c)
+  const active = () => c.getState().active
+  const plan = () => c.getState().day
+  for (const focus of ['PUSH','KNEE_AND_BACK','PULL','SHOULDERS_ARMS']) {
+    assert.equal((await c.dispatch({...planDay(null), focus})).type,'Ok')
+    assert.equal(plan().focus, focus)
+    assert.ok(plan().muscles.every(m => m.why))
+  }
+  const preview = plan().preview
+  assert.equal((await c.dispatch(begin(null))).type,'Started')
+  assert.deepEqual(active().preview, preview)
+  let done = 0
+  while (active().position) {
+    const { at } = entry(c)
+    assert.equal((await c.dispatch(entry(c))).type,'Saved')
+    if (at.isWarmup || at.slotOrder < 2) assert.equal(active().restMove, null)
+    const move = active().restMove
+    if (move) {
+      assert.equal(move.kind, 'POSTURE')
+      const timer = active().timer
+      if (!done) {
+        await c.close()
+        c = await open()
+        assert.deepEqual(active().restMove, move)
+        await c.dispatch({type:'setExtras',kind:'POSTURE',on:false})
+        assert.equal(active().restMove, null)
+        await c.dispatch({type:'setExtras',kind:'POSTURE',on:true})
+      }
+      const command = { type:'finishExtra',id:move.id,easy:false }
+      assert.equal((await c.dispatch(command)).type,'Ok')
+      assert.equal((await c.dispatch(command)).cause,'INVALID_INPUT')
+      assert.equal(active().restMove, null)
+      assert.deepEqual(active().timer, timer)
+      done++
+    }
+    await c.dispatch({type:'skip'})
+    assert.equal(active().restMove, null)
+  }
+  assert.ok(done >= 2 && done <= 6)
+  const summary = (await c.dispatch({type:'finish'})).summary
+  assert.equal(summary.extras.filter(x => x.kind === 'POSTURE').length, done)
+  const back = [pick('LOWER_BACK','back_extension_45')]
+  assert.equal((await c.dispatch(begin(back))).type,'Started')
+  assert.equal(active().target.loadGrams, 0)
+  assert.equal((await c.dispatch(entry(c))).cause, 'INVALID_LOAD')
+  assert.equal((await c.dispatch({...entry(c),loadGrams:0})).type, 'Saved')
 })

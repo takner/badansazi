@@ -194,6 +194,15 @@ class ProgressStorageTest {
             }
         }
         assertEquals(41, goals.report.first()!!.overallPercent)
+        val before = goals.report.first()
+        val history = store.transaction { store.history() }
+        store.transaction {
+            val speed = Extra("speed", ExtraKind.SPEED, "machine_chest_press", 3, reps = 5,
+                loadGrams = 15000, state = ExtraState.DONE)
+            store.dao.put(ExtraRow(history.first().id, speed.id, speed.pack(), false, now.toString()))
+        }
+        assertEquals(before, goals.report.first())
+        assertEquals(history, store.transaction { store.history() })
         val bench = gear.single { it.id == "barbell" }
         repositories.update(bench.copy(available = false))
         val replacement = store.transaction {

@@ -5,7 +5,7 @@ import tech.levian.body.model.BodyMuscle.*
 
 enum class DayFocus { PUSH, PULL, SHOULDERS_ARMS, KNEE_AND_BACK, FULL_UPPER, CUSTOM }
 internal val circle = listOf(DayFocus.PUSH, DayFocus.PULL, DayFocus.SHOULDERS_ARMS)
-internal val legsAndBack = listOf(QUADS, KNEE_QUADS, HAMSTRINGS, CALVES, GLUTES, LATS, UPPER_BACK, LOWER_BACK)
+internal val legOrder = listOf(QUADS, KNEE_QUADS, HAMSTRINGS, CALVES, GLUTES)
 internal val postureLifts = setOf("face_pull", "incline_bench_y_raise", "cable_external_rotation")
 internal val placesByFocus = mapOf(
     DayFocus.PUSH to listOf(UPPER_CHEST, CHEST, FRONT_DELT, SIDE_DELT, TRICEPS, TRICEPS, UPPER_ABS),
