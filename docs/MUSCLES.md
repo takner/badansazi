@@ -88,6 +88,75 @@ a tag is missing in your view, add it and say so.
 All stand, sit or lie on a bench. Each needs two short Persian cues, and a YouTube id only if you opened and
 checked it, else the search link. The old split never offers a new exercise, not even as a substitute.
 
+## Machines of a fully equipped gym
+
+Added on 2026-12-24: the owner listed the machines that are really there. The app must know them, so that a
+muscle offers what stands in the gym. Everything above about new exercises holds here too: `UNREVIEWED` tags,
+two short cues, never in the old split, not even as a substitute.
+
+New equipment types. Each has one load type. Start ranges follow `defaultGear`, except where given.
+
+| type | Persian name | load |
+|---|---|---|
+| incline_bench_station | نیمکت بالاسینه هالتر | none, used with `barbell` |
+| shoulder_press_station | نیمکت سرشانه هالتر | none, used with `barbell` |
+| preacher_bench | نیمکت لاری | none, used with `ez_bar` |
+| ez_bar | هالتر خم آماده | fixed bars 10 to 30 kg, step 5 kg, no plates |
+| biceps_machine | دستگاه جلوبازو لاری | plates |
+| plate_shoulder_machine | دستگاه سرشانه وزنه‌ای | plates |
+| plate_chest_machine | دستگاه پرس سینه وزنه‌ای | plates |
+| plate_pulldown_machine | دستگاه زیربغل وزنه‌ای | plates |
+| plate_incline_machine | دستگاه بالاسینه وزنه‌ای | plates |
+| split_smith | اسمیت دسته‌جدا | plates |
+| t_bar_row_machine | دستگاه تی‌بار با تکیه‌گاه سینه | plates |
+| v_squat_machine | دستگاه اسکوات ایستاده | plates |
+| hip_thrust_machine | دستگاه هیپ‌تراست | plates |
+| hip_abduction_machine | دستگاه بازکردن پا | stack |
+| assisted_pullup_machine | دستگاه بارفیکس و پارالل کمکی | assistance, see below |
+| decline_bench | نیمکت شکم شیب‌دار | bodyweight |
+| elliptical | الپتیکال | warm-up only |
+
+New exercises:
+
+| id | Persian name | muscle (helpers) | equipment | reps | tags |
+|---|---|---|---|---|---|
+| incline_barbell_press | پرس بالاسینه هالتر | UPPER_CHEST (FRONT_DELT, TRICEPS) | barbell, incline_bench_station | 6-10 | HIGH_BRACING |
+| plate_incline_chest_press | پرس بالاسینه دستگاه وزنه‌ای | UPPER_CHEST (FRONT_DELT, TRICEPS) | plate_incline_machine | 8-12 | |
+| split_smith_incline_press | پرس بالاسینه اسمیت دسته‌جدا | UPPER_CHEST (FRONT_DELT, TRICEPS) | split_smith, bench | 8-12 | |
+| seated_barbell_shoulder_press | پرس سرشانه هالتر نشسته | FRONT_DELT (SIDE_DELT, TRICEPS) | barbell, shoulder_press_station | 6-10 | OVERHEAD, AXIAL, HIGH_BRACING |
+| plate_loaded_shoulder_press | پرس سرشانه دستگاه وزنه‌ای | FRONT_DELT (SIDE_DELT, TRICEPS) | plate_shoulder_machine | 8-12 | OVERHEAD |
+| plate_loaded_chest_press | پرس سینه دستگاه وزنه‌ای | CHEST (FRONT_DELT, TRICEPS) | plate_chest_machine | 8-12 | |
+| plate_loaded_lat_pulldown | زیربغل دستگاه وزنه‌ای | LATS (UPPER_BACK, BICEPS) | plate_pulldown_machine | 8-12 | OVERHEAD |
+| chest_supported_t_bar_row | تی‌بار با تکیه‌گاه سینه | UPPER_BACK (LATS, REAR_DELT, BICEPS) | t_bar_row_machine | 8-12 | GRIP |
+| assisted_pull_up | بارفیکس با دستگاه کمکی | LATS (UPPER_BACK, BICEPS) | assisted_pullup_machine | 6-12 | OVERHEAD, GRIP |
+| assisted_dip | پارالل با دستگاه کمکی | CHEST (FRONT_DELT, TRICEPS) | assisted_pullup_machine | 6-12 | SHOULDER_EXTENSION |
+| v_squat | اسکوات با دستگاه ایستاده | QUADS (GLUTES, KNEE_QUADS) | v_squat_machine | 8-12 | AXIAL, DEEP_KNEE, HIGH_BRACING |
+| machine_hip_thrust | هیپ‌تراست با دستگاه | GLUTES (HAMSTRINGS) | hip_thrust_machine | 8-12 | HIP_HINGE, HIGH_BRACING |
+| machine_hip_abduction | بازکردن پا با دستگاه | GLUTES | hip_abduction_machine | 12-15 | HIP_HINGE |
+| machine_preacher_curl | جلوبازو لاری با دستگاه | INNER_ARM (BICEPS) | biceps_machine | 8-12 | GRIP |
+| ez_bar_preacher_curl | جلوبازو لاری هالتر خم | INNER_ARM (BICEPS) | ez_bar, preacher_bench | 8-12 | GRIP |
+| ez_bar_curl | جلوبازو هالتر خم ایستاده | BICEPS (INNER_ARM) | ez_bar | 8-12 | GRIP |
+| ez_bar_skull_crusher | پشت‌بازو هالتر خم خوابیده روی نیمکت | TRICEPS | ez_bar, bench | 8-12 | GRIP |
+| ez_bar_reverse_curl | جلوبازو هالتر خم مچ‌برعکس | FOREARMS (BICEPS) | ez_bar | 10-15 | GRIP |
+| decline_bench_crunch | کرانچ روی نیمکت شیب‌دار | UPPER_ABS (LOWER_ABS) | decline_bench | 10-15 | SPINAL_FLEXION, HIGH_BRACING |
+
+- **Assistance works the other way round.** More weight on that stack makes the exercise easier. Store it as
+  the negative bodyweight load the engine already knows, show it as «۲۰ کیلو کمک», and let progress mean less
+  help. Heavy, pain, deload and absence rules must give more help, never less. Test each of them. If this
+  cannot be done safely with the present rules, leave both exercises out and report it.
+- The decline crunch lies head down, therefore the cautious extra tag.
+- `elliptical` joins the warm-up choices next to treadmill and bike. Stair climbers are not used.
+- **Saved gyms.** A saved gym does not know the new types, and the app never writes them silently. While types
+  are missing, امروز shows one card, «دستگاه‌های تازه به فهرست اضافه شد», that opens the equipment screen with
+  the new types on top, preselected and with a picture. One tap on save confirms, any of them can be switched
+  off first, and the card is gone. Until then their exercises count as missing equipment. A new gym starts
+  with all types as today. The equipment screen groups its list: free weights, chest and shoulders, back, arms,
+  legs, abs, warm-up.
+- The simulation test runs with this gym as well, and once more without the types `smith`,
+  `lateral_raise_machine`, `seated_leg_curl_machine`, `standing_calf_machine`, `chest_machine` and
+  `shoulder_machine`.
+- Pictures: the 19 exercises get an animation and a poster like all others, 93 in total, same budgets.
+
 ## Day plan (engine, pure Kotlin, clock passed in)
 
 All numbers below live in `EngineConfig`.
