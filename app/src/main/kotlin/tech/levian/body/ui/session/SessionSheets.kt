@@ -116,7 +116,7 @@ fun BadansaziBottomSheetOverlay(
                 Surface(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .heightIn(min = 38.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("${sheetTag}_close"),
                     shape = RoundedCornerShape(999.dp),
                     color = colors.bgSubtle,
@@ -381,7 +381,7 @@ fun WeightKeypadSheet(
                                     .replace("\u2069", "")
                             },
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .sizeIn(minHeight = 48.dp, minWidth = 48.dp)
                                 .testTag("quick_load_$storedChip"),
                             shape = RoundedCornerShape(8.dp),
                             color = if (selected) colors.accent else colors.bgElev,
@@ -804,7 +804,7 @@ fun LoggedSetsSheet(
                     Surface(
                         onClick = { onEditRecord(rec) },
                         modifier = Modifier
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("edit_record_${rec.id}"),
                         shape = RoundedCornerShape(8.dp),
                         color = colors.bgSubtle,

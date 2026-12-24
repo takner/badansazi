@@ -87,6 +87,7 @@
     <string name="unit_reps">تکرار</string>
     <string name="load_tap_for_keypad">کیلوگرم · لمس برای ویرایش</string>
     <string name="load_empty_dash">—</string>
+    <string name="cluster_load_locked">کیلوگرم · وزنهٔ ثابت خوشه</string>
     <string name="load_empty_hint">وزنه را وارد کن</string>
 
     <!-- Ratings (SES-03, SES-04) -->

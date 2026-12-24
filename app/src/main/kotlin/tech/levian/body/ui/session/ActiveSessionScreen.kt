@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Duration
 import java.time.Instant
@@ -95,6 +94,8 @@ fun ActiveSessionScreen(
     }
 
     val renderedPosition = active.position
+    val scroll = rememberScrollState()
+    LaunchedEffect(renderedPosition) { scroll.scrollTo(0) }
     val slot = active.currentSlot
     val target = active.target
     val gear = slot?.let { s -> equipment.firstOrNull { it.id == s.equipmentId } }
@@ -302,7 +303,7 @@ fun ActiveSessionScreen(
                 Surface(
                     onClick = onGoHome,
                     modifier = Modifier
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("session_home_button"),
                     shape = RoundedCornerShape(999.dp),
                     color = colors.bgSubtle,
@@ -335,8 +336,6 @@ fun ActiveSessionScreen(
                         text = stringResource(active.preview.type.labelRes()),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     if (slot != null && slotIdx >= 0) {
                         Text(
@@ -348,8 +347,6 @@ fun ActiveSessionScreen(
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.inkMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -380,9 +377,9 @@ fun ActiveSessionScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .verticalScroll(scroll)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 RestAvailabilityBanner(
                     availability = restAvailability,
@@ -419,7 +416,7 @@ fun ActiveSessionScreen(
                             Surface(
                                 onClick = { submitLog(pendingRetry) },
                                 modifier = Modifier
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("retry_save_button"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = colors.painSolidBg,
@@ -437,7 +434,7 @@ fun ActiveSessionScreen(
                             Surface(
                                 onClick = { attemptFinish() },
                                 modifier = Modifier
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("retry_finish_button"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = colors.painSolidBg,
@@ -602,7 +599,9 @@ fun ActiveSessionScreen(
                                             if (onOpenExercise != null) mod.clickable { onOpenExercise(slot.exercise.id) }
                                             else mod
                                         }
-                                        .testTag("exercise_title"),
+                                        .testTag("exercise_title")
+                                        .heightIn(min = 48.dp)
+                                        .wrapContentHeight(),
                                 )
                                 val totalWarmupSets = (active.preview.warmup?.ramp?.size ?: 1)
                                     .coerceAtLeast(renderedPosition.setIndex + 1)
@@ -732,7 +731,7 @@ fun ActiveSessionScreen(
                                 }
                                 Surface(
                                     onClick = { cardioDismissed = true },
-                                    modifier = Modifier.heightIn(min = 40.dp).testTag("skip_cardio_button"),
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("skip_cardio_button"),
                                     shape = RoundedCornerShape(8.dp),
                                     color = colors.bgElev,
                                     border = BorderStroke(1.dp, colors.borderStrong),
@@ -748,9 +747,11 @@ fun ActiveSessionScreen(
                             }
                         }
 
-                        // Central Direction A area: Exercise Animation (ExerciseMedia) + cues + YouTube link
+                        val currentExercise = dependencies.catalog.exercise(slot.exercise.id) ?: slot.exercise
                         ExerciseMediaStage(
-                            exercise = slot.exercise,
+                            exercise = currentExercise,
+                            compact = !renderedPosition.isWarmup,
+                            onExpand = onOpenExercise?.let { open -> { open(slot.exercise.id) } },
                             media = dependencies.catalog.media(slot.exercise.id),
                             onOpenYoutube = ::openYoutube,
                             reduceMotion = reduceMotion,
@@ -868,6 +869,10 @@ fun ActiveSessionScreen(
                             onStepDown = { draftReps = (draftReps - 1).coerceAtLeast(minReps) },
                         )
 
+                        if (!renderedPosition.isWarmup) {
+                            ExerciseCues(currentExercise)
+                        }
+
                         // Quiet end-session option below steppers
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -875,7 +880,7 @@ fun ActiveSessionScreen(
                         ) {
                             Surface(
                                 onClick = { requestFinish() },
-                                modifier = Modifier.heightIn(min = 40.dp).testTag("session_finish_early_button"),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("session_finish_early_button"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = colors.bgSubtle,
                                 border = BorderStroke(1.dp, colors.border),
@@ -916,6 +921,13 @@ fun ActiveSessionScreen(
                                 activeSheet = ActiveSheet.EditSet(rec)
                             }
                         },
+                    )
+                } else if (target == null) {
+                    Text(
+                        stringResource(R.string.log_fail_exercise_unavailable),
+                        color = colors.warnInk,
+                        modifier = Modifier.fillMaxWidth().background(colors.warnBg).navigationBarsPadding()
+                            .padding(12.dp).testTag("unavailable_slot"),
                     )
                 } else {
                     BottomLoggingDock(
@@ -1232,8 +1244,6 @@ private fun LastRecordAndReasonStrip(
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.ink,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("last_record_line"),
                 )
             } else if (showFirstLog) {
@@ -1242,7 +1252,6 @@ private fun LastRecordAndReasonStrip(
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.accent,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
                 )
             }
             reason?.let {
@@ -1250,8 +1259,6 @@ private fun LastRecordAndReasonStrip(
                     text = formatReason(it, exerciseName, equipmentName),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkMuted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1341,7 +1348,7 @@ private fun CompactActionChip(
     Surface(
         onClick = onClick,
         modifier = Modifier
-            .heightIn(min = 40.dp)
+            .sizeIn(minHeight = 48.dp, minWidth = 48.dp)
             .testTag(tag),
         shape = RoundedCornerShape(12.dp),
         color = if (emphasized) colors.accentSoft else colors.bgElev,
@@ -1365,7 +1372,6 @@ private fun CompactActionChip(
                 style = MaterialTheme.typography.labelMedium,
                 color = if (emphasized) colors.accent else colors.ink,
                 fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
             )
         }
     }

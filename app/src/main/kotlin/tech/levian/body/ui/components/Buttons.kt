@@ -163,7 +163,7 @@ fun PainActionButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .testTag("pain_button"),
         shape = RoundedCornerShape(999.dp),
@@ -187,7 +187,6 @@ fun PainActionButton(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = colors.painInk,
-                maxLines = 1,
             )
         }
     }
@@ -300,8 +299,6 @@ private fun RatingButtonCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
                 color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(2.dp))
             Text(
@@ -309,8 +306,6 @@ private fun RatingButtonCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = textColor.copy(alpha = 0.82f),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -346,6 +341,7 @@ fun WeightStepperRow(
         }
     }
     val subText = when {
+        locked -> stringResource(R.string.cluster_load_locked)
         loadGrams == null -> stringResource(R.string.load_empty_hint)
         else -> stringResource(R.string.load_tap_for_keypad)
     }
@@ -360,8 +356,8 @@ fun WeightStepperRow(
                 color = if (loadGrams == null) colors.accent else colors.border,
                 shape = RoundedCornerShape(18.dp),
             )
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -411,14 +407,11 @@ fun WeightStepperRow(
                         text = valueText,
                         style = MaterialTheme.typography.displayMedium.copy(fontSize = 34.sp, lineHeight = 38.sp),
                         color = if (loadGrams == null) colors.accent else colors.ink,
-                        maxLines = 1,
                     )
                     Text(
                         text = subText,
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -452,8 +445,8 @@ fun RepsStepperRow(
             .clip(RoundedCornerShape(18.dp))
             .background(colors.bgElev)
             .border(1.dp, colors.border, RoundedCornerShape(18.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -475,8 +468,6 @@ fun RepsStepperRow(
                     text = rangeHint,
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -508,13 +499,11 @@ fun RepsStepperRow(
                         text = formatPersianInt(reps),
                         style = MaterialTheme.typography.displayMedium.copy(fontSize = 34.sp, lineHeight = 38.sp),
                         color = colors.ink,
-                        maxLines = 1,
                     )
                     Text(
                         text = stringResource(R.string.unit_reps),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.inkMuted,
-                        maxLines = 1,
                     )
                 }
             }
@@ -569,7 +558,6 @@ private fun StepperSquareButton(
                 text = stepText,
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.inkMuted,
-                maxLines = 1,
             )
         }
     }

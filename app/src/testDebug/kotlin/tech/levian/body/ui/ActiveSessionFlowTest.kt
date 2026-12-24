@@ -33,6 +33,7 @@ import tech.levian.body.contract.StorageAction
 import tech.levian.body.model.*
 import tech.levian.body.testing.FakeScenario
 import tech.levian.body.testing.fakeApp
+import tech.levian.body.ui.BundledCatalogHelper.withRealBundledMedia
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -69,7 +70,7 @@ class ActiveSessionFlowTest {
 
     private fun startAtNormalSlot(container: AppContainer) = runBlocking {
         container.session.start(SessionVariant.FULL, emptyMap())
-        // Advance through 3 warmups and skip slot 0 (cluster) to reach slot 1 (normal working set: chest_supported_row)
+        // Advance through 3 warmups and skip slot 0 to reach slot 1 (normal working set: chest_supported_row)
         repeat(3) {
             val active = requireNotNull(container.session.active.first())
             val pos = requireNotNull(active.position)
@@ -80,7 +81,7 @@ class ActiveSessionFlowTest {
         container.session.skipSlot(requireNotNull(clusterActive.position))
     }
 
-    private fun startAtClusterSet(container: AppContainer) = runBlocking {
+    private fun startAtFirstWorkSet(container: AppContainer) = runBlocking {
         container.session.start(SessionVariant.FULL, emptyMap())
         repeat(3) {
             val active = requireNotNull(container.session.active.first())
@@ -114,7 +115,7 @@ class ActiveSessionFlowTest {
 
     @Test fun restBarUsesTheLoggedIntervalAcrossDurationsAndAfterAdjustment() {
         val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        startAtClusterSet(base)
+        startAtFirstWorkSet(base)
         val state = MutableStateFlow<TimerState>(TimerState.Idle)
         val activeSession = runBlocking { requireNotNull(base.session.active.first()) }
         val session = object : SessionController by base.session {
@@ -172,9 +173,34 @@ class ActiveSessionFlowTest {
         assertEquals(renderedBefore, loggedPositions.first())
     }
 
-    @Test fun clusterCompletedInThreeTaps() {
+    @Test fun restoredPartKeepsItsLoadAndRepsUntilHealthBlocksIt() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtFirstWorkSet(base)
+        val active = runBlocking { base.session.active.first()!! }
+        val pattern = listOf(2, 2, 2)
+        val saved = active.currentSlot!!.copy(clusterPattern = pattern, intraClusterSeconds = 20)
+        val state = MutableStateFlow(active.copy(
+            preview = active.preview.copy(slots = listOf(saved) + active.preview.slots.drop(1)),
+            position = active.position!!.copy(clusterPart = 1),
+            pendingClusterReps = listOf(2),
+            target = SetTarget(40000, 2, pattern, Reason(ReasonCode.CLUSTER_IN_PROGRESS)),
+        ))
+        val app = base.copy(session = object : SessionController by base.session { override val active = state })
+        compose.setContent { AppRoot(app, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.onNodeWithTag("weight_display").assertTextContains("۴۰", substring = true).assertIsNotEnabled()
+        compose.onNodeWithTag("reps_display", useUnmergedTree = true).assertExists()
+        compose.onNode(hasAnyAncestor(hasTestTag("reps_display")) and hasText("۲"), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled()
+        compose.runOnIdle { state.value = state.value.copy(target = null) }
+        compose.onNodeWithTag("cluster_part_done_button").assertDoesNotExist()
+        compose.onNodeWithTag("unavailable_slot").assertIsDisplayed()
+        compose.onNodeWithTag("session_skip_button").assertIsEnabled()
+    }
+
+    @Test fun newFirstSlotLogsAnOrdinarySetInOneTap() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        startAtClusterSet(container)
+        startAtFirstWorkSet(container)
 
         compose.setContent {
             AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
@@ -198,7 +224,7 @@ class ActiveSessionFlowTest {
 
     @Test fun painFlowStopsExerciseAndSwapsWithNewRevision() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        startAtClusterSet(container)
+        startAtFirstWorkSet(container)
 
         compose.setContent {
             AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L)
@@ -335,7 +361,7 @@ class ActiveSessionFlowTest {
 
     @Test fun fullyLoggedWorkoutFinishesDirectly() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
-        startAtClusterSet(container)
+        startAtFirstWorkSet(container)
         runBlocking {
             while (true) {
                 val active = requireNotNull(container.session.active.first())
@@ -370,8 +396,44 @@ class ActiveSessionFlowTest {
         assertTrue(context.getString(requireNotNull(LogResult.StalePosition(pos).errorMessageRes())).isNotBlank())
     }
 
+    @Test fun visibleWorkControlsLight() = checkControls(false)
+    @Test fun visibleWorkControlsDark() = checkControls(true)
+
+    private fun checkControls(dark: Boolean) {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
+        startAtNormalSlot(base)
+        val slot = runBlocking { base.session.active.first()!!.currentSlot!! }
+        val prior = SetRecord(1, SetPosition(999, slot.order, false, 0, null), slot.exercise.id, slot.equipmentId,
+            slot.exercise.loadType, 42500, List(10) { 12 }, SetRating.HARD, 1, SetStatus.DONE, fixedInstant)
+        val container = base.copy(history = object : HistoryRepository by base.history {
+            override fun exercise(id: String) = flowOf(listOf(prior))
+        })
+        compose.setContent { AppRoot(container, darkTheme = dark, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.onNodeWithTag("last_record_line").assertHeightIsAtLeast(30.dp)
+        for (tag in listOf("weight_plus", "weight_minus", "reps_plus", "reps_minus", "youtube_button",
+                "exercise_title", "weight_display", "reps_display", "rate_easy", "rate_ok", "rate_hard",
+                "session_swap_button", "session_skip_button", "session_logged_sets_button", "pain_button")) {
+            val node = compose.onNodeWithTag(tag)
+            node.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            assertEquals(tag, node.getUnclippedBoundsInRoot(), node.getBoundsInRoot())
+        }
+    }
+
+    @Test fun noPlayerBeforeTap() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
+        startAtNormalSlot(base)
+        compose.setContent { AppRoot(base, nowProvider = { fixedInstant }) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.onNodeWithTag("exercise_media_stage").assertExists()
+        compose.onNodeWithTag("youtube_iframe_container").assertDoesNotExist()
+        compose.onNodeWithTag("exercise_expand").performClick()
+        compose.onNodeWithTag("exercise_detail_screen").assertIsDisplayed()
+        compose.onNodeWithTag("youtube_iframe_container").assertDoesNotExist()
+    }
+
     @Test fun animatedWebpNormalSetFitsWithoutScrollingAt360x800() {
-        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         startAtNormalSlot(base)
 
         compose.setContent {
@@ -379,13 +441,13 @@ class ActiveSessionFlowTest {
         }
         compose.onNodeWithTag("home_resume_button").performClick()
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("youtube_iframe_container").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("exercise_media_animated", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
 
-        // YouTube iframe video + Weight + Reps + all 3 Rating buttons must be present cleanly
-        compose.onNodeWithTag("youtube_iframe_container").assertIsDisplayed()
-        compose.onNodeWithTag("weight_display").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("reps_display").performScrollTo().assertIsDisplayed()
+        // Local animation + Weight + Reps + all 3 Rating buttons must be present cleanly
+        compose.onNodeWithTag("exercise_media_animated", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("weight_display").assertIsDisplayed()
+        compose.onNodeWithTag("reps_display").assertIsDisplayed()
         compose.onNodeWithTag("rate_easy").assertIsDisplayed()
         compose.onNodeWithTag("rate_ok").assertIsDisplayed()
         compose.onNodeWithTag("rate_hard").assertIsDisplayed()
@@ -397,16 +459,17 @@ class ActiveSessionFlowTest {
         val stillDrawable = loadMediaDrawableSafely(context, webpFile.absolutePath, stillOnly = true)
         assertTrue("Expected still BitmapDrawable when remove animations is on", stillDrawable is BitmapDrawable)
 
-        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         startAtNormalSlot(base)
         compose.setContent {
             AppRoot(base, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = true)
         }
         compose.onNodeWithTag("home_resume_button").performClick()
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("youtube_iframe_container").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("exercise_media_animated", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("youtube_iframe_container").assertIsDisplayed()
+        compose.onNodeWithTag("exercise_media_animated", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("exercise_media_still", useUnmergedTree = true).assertExists()
     }
 
     @Test fun api26FallbackDecodesRealBundledWebpStillFramesAndCorruptFallsBackToPlaceholder() {

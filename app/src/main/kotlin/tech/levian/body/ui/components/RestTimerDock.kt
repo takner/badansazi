@@ -130,7 +130,7 @@ fun RestTimerDock(
                 text = stringResource(R.string.timer_skip),
                 containerColor = colors.timerBar,
                 borderColor = colors.timerBar,
-                textColor = Color.White,
+                textColor = Color(0xFF151B27),
                 bold = true,
                 tag = "timer_skip",
                 onClick = onSkip,
@@ -297,7 +297,7 @@ fun RestAvailabilityBanner(
             Surface(
                 onClick = onEnableNotifications,
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("enable_notifications_button"),
                 shape = RoundedCornerShape(8.dp),
                 color = colors.bgElev,
