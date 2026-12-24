@@ -1,0 +1,234 @@
+import { expect, test, type Page } from '@playwright/test'
+import s from '../src/generated/strings'
+import { w } from '../src/web'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+async function open(page: Page, scene = 'home') {
+  await page.goto('/?scene=' + scene)
+  await expect(page.locator('.shell')).toBeVisible()
+}
+
+test('only the core can waive export before restore, even without gym history', async ({ page }) => {
+  await open(page)
+  await button(page, s.home_nav_settings).tap()
+  await button(page, s.settings_item_backup_title).tap()
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.history = []
+    state.summary = null
+    state.homeHistory = [
+      {
+        date: '2026-12-01',
+        moves: [
+          {
+            id: 'home',
+            kind: 'HOME',
+            moveId: 'plank',
+            sets: 1,
+            step: 1,
+            seconds: 20,
+            perSide: false,
+            reps: null,
+            loadGrams: null,
+            restSeconds: null,
+            state: 'DONE',
+          },
+        ],
+      },
+    ]
+    state.importPreview = {
+      createdAt: new Date().toISOString(),
+      sessionCount: 0,
+      setCount: 0,
+      photoCount: 0,
+      schemaVersion: 6,
+      appVersionCode: 1,
+      photosIncluded: false,
+    }
+    Reflect.deleteProperty(state, 'restoreNeedsExport')
+    window.stage!(state)
+  })
+  const restore = button(page, s.backup_confirm_restore_button)
+  await expect(restore).toBeDisabled()
+  await expect(page.getByText(w.replace)).toBeVisible()
+  for (const flag of [true, false, true]) {
+    await page.evaluate(
+      (value) => window.stage!({ ...window.snapshot!(), ...{ restoreNeedsExport: value } }),
+      flag,
+    )
+    if (flag) await expect(restore).toBeDisabled()
+    else await expect(restore).toBeEnabled()
+    await expect(page.getByRole('checkbox')).toHaveCount(flag ? 1 : 0)
+  }
+})
+
+test('version conflict protects queued sets and offers a reload only when clear', async ({ page }) => {
+  await open(page)
+  for (const ready of [false, true]) {
+    for (const pending of [1, 0]) {
+      await page.evaluate(
+        ({ ready, pending }) => {
+          const state = window.snapshot!()
+          state.sync = { ...state.sync, ready, pending, status: 'SCHEMA_CONFLICT' }
+          window.stage!(state)
+        },
+        { ready, pending },
+      )
+      await expect(page.getByText(w.syncLabels.SCHEMA_CONFLICT)).toBeVisible()
+      await expect(page.getByText(w.kept)).toHaveCount(pending)
+      await expect(button(page, w.reopen)).toHaveCount(pending ? 0 : 1)
+    }
+  }
+  await Promise.all([page.waitForEvent('framenavigated'), button(page, w.reopen).tap()])
+  await expect(page.locator('.start')).toBeVisible()
+})
+
+test('rest and the open guide follow only the live next slot, even if the preview stays unchanged', async ({
+  page,
+}) => {
+  await open(page, 'resting')
+  await page.evaluate(() => {
+    const state = window.snapshot!(),
+      a = state.active!
+    a.preview.slots.push({
+      ...a.currentSlot!,
+      order: 1,
+      exercise: { ...a.currentSlot!.exercise, nameFa: 'حرکت قدیمی' },
+    })
+    const item = state.catalog.sample_0_1
+    item.media = {
+      type: 'Animated',
+      path: 'media/machine_shoulder_press.webp',
+      posterPath: 'media/machine_shoulder_press.poster.webp',
+      releaseReady: true,
+      sourceNote: '',
+    }
+    const exercise = { ...item.exercise, nameFa: 'حرکت بعدی مجاز', cuesFa: ['راهنمای تازه'] }
+    Object.assign(a, { next: { slotOrder: 1, exercise, muscle: exercise.muscle }, nextBlocked: false })
+    window.stage!(state)
+  })
+  await button(page, s.resume).tap()
+  await expect(page.locator('.upcoming')).toContainText('حرکت بعدی مجاز')
+  await expect(page.locator('.upcoming img')).toBeVisible()
+  await page.locator('.upcoming').tap()
+  await expect(page.locator('.cues')).toContainText('راهنمای تازه')
+  await expect(page.locator('.media img')).toBeVisible()
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    Object.assign(state.active!, { next: null, nextBlocked: true })
+    window.stage!(state)
+  })
+  await expect(page.getByText(w.nextBlocked)).toBeVisible()
+  await expect(page.locator('img,iframe,.cues,.media')).toHaveCount(0)
+  await button(page, s.preview_back).tap()
+  await expect(page.getByRole('timer')).toBeVisible()
+  await expect(page.getByText(w.nextBlocked)).toBeVisible()
+  await expect(page.locator('.upcoming')).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText('حرکت قدیمی')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    Object.assign(state.active!, { next: null, nextBlocked: false })
+    window.stage!(state)
+  })
+  await expect(page.getByText(w.nextBlocked)).toHaveCount(0)
+  await expect(page.locator('.upcoming')).toHaveCount(0)
+})
+
+test('pending picks, guide and muscle sheet lose access when the direct muscle turns off', async ({
+  page,
+}) => {
+  await open(page)
+  const disable = () =>
+    page.evaluate(() => {
+      const st = window.snapshot!()
+      st.muscles[0].level = 0
+      window.stage!(st)
+    })
+  await page.locator('.info').first().tap()
+  await expect(page.locator('.media')).toBeVisible()
+  await disable()
+  await expect(page.locator('.media')).toHaveCount(0)
+  await button(page, s.preview_back).tap()
+  await expect(page.locator('.option,.start')).toHaveCount(0)
+  await open(page)
+  await page.locator('.group h2').first().tap()
+  await expect(page.locator('.exercise-link').first()).toBeVisible()
+  await disable()
+  await expect(page.locator('.exercise-link,.option')).toHaveCount(0)
+})
+
+test('short focus stays selected or the picker stays open with the core explanation', async ({ page }) => {
+  await open(page)
+  await page.locator('.shorter').tap()
+  await page.locator('.visits .focus').tap()
+  await button(page, 'زانو و کمر').tap()
+  await expect(page.locator('.visits')).toContainText('امروز زانو و کمر')
+  await expect(page.locator('.shorter')).toHaveAttribute('aria-checked', 'true')
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    Object.assign(st.day!, {
+      focusOptions: [
+        {
+          focus: 'PUSH',
+          available: false,
+          reason: { code: 'NO_ALLOWED_SUBSTITUTE', args: [], careful: null },
+        },
+      ],
+    })
+    window.stage!(st)
+    window.scripted = [st]
+  })
+  await page.locator('.visits .focus').tap()
+  await expect(button(page, 'سینه، سرشانه و پشت‌بازو')).toBeDisabled()
+  await expect(page.locator('dialog')).toContainText(s.reason_no_allowed_substitute)
+  await page.locator('dialog button[aria-pressed=false]:enabled').first().tap()
+  await expect(page.locator('dialog')).toBeVisible()
+  await expect(page.locator('.visits .focus')).toContainText('زانو و کمر')
+})
+
+test('pain closes the optional blocks without leaving an empty heading', async ({ page }) => {
+  await open(page, 'pain')
+  await button(page, s.resume).tap()
+  await page.evaluate(() => {
+    const st = window.snapshot!(),
+      a = st.active!
+    a.position = null
+    a.currentSlot = null
+    a.awaitingPainDecision = false
+    a.extras = [
+      {
+        id: 'extra',
+        kind: 'STRETCH',
+        moveId: 'test',
+        state: 'OPEN',
+        sets: 1,
+        seconds: 20,
+        reps: null,
+        restSeconds: null,
+        step: 1,
+        perSide: false,
+        loadGrams: null,
+      },
+    ]
+    window.stage!(st)
+  })
+  await expect(page.getByText(w.painPause)).toHaveCount(1)
+  await expect(page.getByText(s.session_all_done_title)).toBeVisible()
+  await expect(page.locator('.drill,.extras,.posture')).toHaveCount(0)
+})
+
+test('reopening an old tab installs the new shell before navigating', async ({ page, request }) => {
+  await open(page)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+    const st = window.snapshot!()
+    st.sync.status = 'SCHEMA_CONFLICT'
+    window.stage!(st)
+  })
+  await request.get('/version')
+  await Promise.all([page.waitForEvent('load'), button(page, w.reopen).tap()])
+  await expect(page.locator('.start')).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
+    .toBe(false)
+})

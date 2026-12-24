@@ -156,6 +156,10 @@ input, textarea, select {
 }
 input[type=checkbox] { width: 24px; height: 24px; flex: none; }
 label { display: block; }
+summary, [role=switch], label:has(input[type=checkbox]) { min-height: 48px; align-content: center; }
+summary { cursor: pointer; }
+.version { font-size: var(--caption); }
+.version button { margin-top: 4px; background: var(--surface); color: var(--accent); }
 .sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 dialog {
   margin: auto auto 0;

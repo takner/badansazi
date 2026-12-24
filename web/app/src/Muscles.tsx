@@ -1,3 +1,4 @@
+import { available } from './availability'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { BodyMuscle, MusclePart, MuscleStatus } from './core/contract'
 import { fa } from './input'
@@ -138,7 +139,8 @@ export function MuscleSheet({
   remove?: () => void
 }) {
   const { state, send, go, busy } = useApp()
-  const { muscle, daysSince, weekHalfSets, targetHalfSets, exerciseIds, blocked } = item
+  const { muscle, daysSince, weekHalfSets, targetHalfSets, blocked } = item
+  const exerciseIds = item.exerciseIds.filter((id) => available(state, id))
   return (
     <Sheet title={names[muscle]} close={close}>
       {item.level === 0 ? (
@@ -216,34 +218,32 @@ export function MuscleSheet({
           از تمرین امروز بردار
         </button>
       )}
-      {item.level !== 0 && (
+      {item.level !== 0 && (blocked || exerciseIds.length > 0) && (
         <>
           <h3>حرکت‌ها</h3>
           {blocked ? (
             <aside>{reason(blocked, state)}</aside>
           ) : (
-            exerciseIds
-              .filter((id) => !state.catalog[id]?.exercise.careful)
-              .map((id) => (
-                <div key={id} className="row">
-                  <button className="exercise-link bare grow" onClick={() => go({ exercise: id })}>
-                    <Picture id={id} />
-                    <span className="grow">{state.catalog[id].exercise.nameFa}</span>
-                    <Icon name="Next" />
+            exerciseIds.map((id) => (
+              <div key={id} className="row">
+                <button className="exercise-link bare grow" onClick={() => go({ exercise: id })}>
+                  <Picture id={id} />
+                  <span className="grow">{state.catalog[id].exercise.nameFa}</span>
+                  <Icon name="Next" />
+                </button>
+                {pick && !state.day?.muscles.some((m) => m.picked.includes(id)) && (
+                  <button
+                    className="soft"
+                    disabled={busy}
+                    data-add={id}
+                    onClick={() => pick(id)}
+                    aria-label={'اضافه کردن ' + state.catalog[id].exercise.nameFa}
+                  >
+                    <Icon name="Plus" />
                   </button>
-                  {pick && !state.day?.muscles.some((m) => m.picked.includes(id)) && (
-                    <button
-                      className="soft"
-                      disabled={busy}
-                      data-add={id}
-                      onClick={() => pick(id)}
-                      aria-label={'اضافه کردن ' + state.catalog[id].exercise.nameFa}
-                    >
-                      <Icon name="Plus" />
-                    </button>
-                  )}
-                </div>
-              ))
+                )}
+              </div>
+            ))
           )}
         </>
       )}

@@ -32,7 +32,7 @@ export type Page =
   | 'active'
   | 'homeRound'
   | 'catalog'
-  | { exercise: string }
+  | { exercise: string; visit?: { id: number; slot: number; source: 'current' | 'next' } }
   | { summary: SessionSummary }
   | { edit: OnboardingStep }
 export type UI = {
@@ -45,6 +45,7 @@ export type UI = {
   notify: (msg: string) => void
   prefs: Prefs
   change: (p: Partial<Prefs>) => void
+  status: string
   left: number
   error: string
   signOut: (action: 'erase' | 'local' | 'logout', password: string) => Promise<void>

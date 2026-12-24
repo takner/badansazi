@@ -7,6 +7,7 @@ import { openCore, eraseLocal } from './core'
 import { api, HttpError } from './api'
 import {
   applyUpdate,
+  reopenApp,
   preferences,
   unlock,
   useTimer,
@@ -51,7 +52,7 @@ function Shell({
     [status, announce] = useState('')
   const [stack, setStack] = useState<Page[]>(['root'])
   // Lists returned by Kotlin are valid only for the inputs that produced them.
-  const sessionBasis = JSON.stringify([state.screening, state.equipment])
+  const sessionBasis = JSON.stringify([state.screening, state.equipment, state.muscles.map((m) => m.level)])
   const [expiredLogin, setExpired] = useState(expired)
   useEffect(() => setExpired(expired), [expired])
   const locked = useRef(false)
@@ -60,6 +61,7 @@ function Shell({
   }, [workerError])
   const page = stack.at(-1)!
   const { sync, active, gate } = state
+  const mismatch = sync.status === 'SCHEMA_CONFLICT'
   const go = (next: Page) => {
     notify('')
     setStack((prev) =>
@@ -175,7 +177,9 @@ function Shell({
         }
         announce(w.saved)
       }
-      publish(core.getState())
+      const updated = core.getState()
+      publish(updated)
+      if (command.type === 'planDay' && command.focus && updated.day?.focus !== command.focus) return
       return result
     } catch (e) {
       notify(
@@ -207,6 +211,31 @@ function Shell({
     }
     location.reload()
   }
+  const [reopening, setReopening] = useState(false)
+  const version = (
+    <aside className="version">
+      {w.syncLabels.SCHEMA_CONFLICT}
+      {sync.pending ? (
+        <small>{w.kept}</small>
+      ) : (
+        <button
+          disabled={busy || reopening}
+          onClick={async () => {
+            setReopening(true)
+            try {
+              await reopenApp(() => !locked.current && !core.getState().sync.pending)
+            } catch {
+              notify(w.cache)
+            } finally {
+              setReopening(false)
+            }
+          }}
+        >
+          {w.reopen}
+        </button>
+      )}
+    </aside>
+  )
   function render() {
     if (page === 'login')
       return (
@@ -218,6 +247,13 @@ function Shell({
           }}
           cancel={back}
         />
+      )
+    if (!sync.ready && mismatch)
+      return (
+        <main className="empty">
+          <Icon name="Info" />
+          {version}
+        </main>
       )
     if (!sync.ready)
       return (
@@ -231,7 +267,7 @@ function Shell({
     if (typeof page === 'object') {
       if ('edit' in page) return <Setup edit={page.edit} />
       if ('summary' in page) return <Summary item={page.summary} history={stack.at(-2) === 'history'} />
-      return <Detail id={page.exercise} />
+      return <Detail id={page.exercise} visit={page.visit} />
     }
     switch (page) {
       case 'settings':
@@ -272,6 +308,7 @@ function Shell({
         notify,
         error,
         left,
+        status,
         busy,
         signOut,
         change: (p) => {
@@ -307,13 +344,15 @@ function Shell({
             <button onClick={() => send({ type: 'takeOver' })}>{w.transfer}</button>
           </aside>
         )}
-        {sync.ready && ['OFFLINE', 'ERROR', 'SCHEMA_CONFLICT', 'TOO_LARGE'].includes(sync.status) && (
+        {sync.ready && mismatch && version}
+        {sync.ready && ['OFFLINE', 'ERROR', 'TOO_LARGE'].includes(sync.status) && (
           <aside className="row">
             <Icon name="Info" />
             {w.syncLabels[sync.status]}
           </aside>
         )}
-        {waiting &&
+        {!mismatch &&
+          waiting &&
           (!active ? (
             <button className="banner" onClick={() => applyUpdate(waiting)}>
               <Icon name="Bell" />
@@ -346,7 +385,7 @@ function Shell({
             ))}
           </nav>
         )}
-        <span className={status ? 'saved' : 'sr'} role="status">
+        <span className="sr" role="status">
           {status}
         </span>
       </div>

@@ -475,6 +475,12 @@ async function importAndroid(p,name) {
   await tap(p,s.backup_inspect_button)
   await p.getByText('۱ ' + w.skipped).waitFor({timeout:30000})
   await shot(p,'import-' + name)
+  const confirm = p.getByRole('checkbox')
+  if (await confirm.count()) {
+    await expect(button(p,s.backup_confirm_restore_button)).toBeDisabled()
+    await Promise.all([p.waitForEvent('download'),tap(p,w.export)])
+    await confirm.check()
+  }
   await tap(p,s.backup_confirm_restore_button)
   await button(p,s.resume).waitFor({timeout:60000})
 }
@@ -496,6 +502,30 @@ test('Android-import omits photos and preserves completed sets when replacing a 
     assert.ok(!/web-private-marker|"(?:Photo|PhotoPart|PhotoThumb)"|BSBAK001|synthetic-fixture|\/9j\/|\xff\xd8\xff/.test(value))
   }
   await privacy(p,host)
+  // Current Android parity advances past retired lifts to a leg-press cluster.
+  // Recreate the older squat cluster in the synthetic saved plan. Preserve
+  // the actual cursor, pending repetitions and every imported set row.
+  await harness(host,p)
+  await p.evaluate(async () => {
+    const {indexedDBPort} = await import('/core.mjs')
+    const port = await indexedDBPort('training')
+    const {rows,meta} = await port.load()
+    const at = JSON.parse(rows.find(c => c.table === 'ActiveCursor').row.position)
+    const workout = rows.find(c => c.table === 'Workout' && c.row.id === at.sessionId)
+    const plan = JSON.parse(workout.row.plan)
+    const slot = plan.slots.find(s => s.order === at.slotOrder)
+    const squat = plan.slots.find(s => s.exercise.id === 'barbell_back_squat')
+    if (slot.exercise.id === 'leg_press') {
+      slot.exercise = squat.exercise
+      slot.equipmentId = squat.equipmentId
+      const changes = [{...workout,row:{...workout.row,plan:JSON.stringify(plan)}}]
+      const index = meta.revision + 1
+      await port.commit({changes,meta:{...meta,revision:index},
+        append:{changes,index,id:crypto.randomUUID(),at:new Date().toISOString(),priorWorkout:workout}})
+    }
+    port.close()
+  })
+  await p.goto(host.origin)
   await tap(p,s.resume)
   await shot(p,'cluster')
   await replaceRetired(p,host,'barbell_back_squat','این حرکت به کمر فشار می‌آورد.')
@@ -1181,4 +1211,18 @@ test('home round resumes offline with the next move and no gym sets', async t =>
   await synced(p,host)
   assert.equal(allSets(host).length,0)
   assert.equal(host.rows().filter(r=>r.table==='Workout').length,0)
+})
+
+test('short knee day keeps the explicit focus and the five core picks', async t => {
+  const host = await site(t), p = await host.device()
+  await host.login(p)
+  await onboard(p)
+  await p.locator('.shorter').tap()
+  await p.locator('.visits .focus').tap()
+  await tap(p,'زانو و کمر')
+  await expect(p.locator('dialog')).toHaveCount(0)
+  await expect(p.locator('.visits .focus')).toContainText('امروز زانو و کمر')
+  await expect(p.locator('.shorter')).toHaveAttribute('aria-checked','true')
+  await expect(p.locator('.pick[aria-pressed=true]')).toHaveCount(5)
+  await expect(p.locator('.start')).toBeEnabled()
 })

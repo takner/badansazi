@@ -55,6 +55,7 @@ test('short day, dismissed tip and honest empty or blocked states', async ({ pag
     window.stage!(state)
   })
   await expect(page.locator('.group')).toContainText(s.reason_no_allowed_substitute)
+  await expect(page.getByText(s.warmup_preview_title)).toHaveCount(0)
   await expect(page.locator('.pick')).toHaveCount(0)
   await expect(page.locator('.start')).toBeDisabled()
 })

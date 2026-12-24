@@ -1,3 +1,4 @@
+import { available, upcoming } from './availability'
 import { ExtraScreen, Posture } from './Extras'
 import { useState, useEffect, useMemo } from 'react'
 import type {
@@ -248,6 +249,7 @@ function sign(raw: string) {
 function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
   const {
     left,
+    status,
     state: { timer },
     send,
   } = useApp()
@@ -257,14 +259,24 @@ function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
     <footer className="timer">
       <div className="row">
         <b className="grow">
-          {timer.kind === 'REST' ? 'استراحت بین ست‌ها' : label('timer_' + timer.kind + '_label')}
+          {status ? (
+            <span aria-hidden="true" className="saved">
+              {status}
+            </span>
+          ) : timer.kind === 'REST' ? (
+            'استراحت بین ست‌ها'
+          ) : (
+            label('timer_' + timer.kind + '_label')
+          )}
         </b>
         <strong role="timer" dir="ltr">
           {clock(left)}
         </strong>
       </div>
       <progress max={timer.totalSeconds} value={left} aria-label={s.timer_rest_label} />
-      {a.restMove?.kind === 'POSTURE' && a.restMove.state === 'OPEN' && <Posture item={a.restMove} />}
+      {!a.painEvents.length && a.restMove?.kind === 'POSTURE' && a.restMove.state === 'OPEN' && (
+        <Posture item={a.restMove} />
+      )}
       <div className="row adjust-time">
         <button onClick={() => send({ type: 'adjust', seconds: -30 })}>{s.timer_minus_30}</button>
         <button onClick={() => send({ type: 'adjust', seconds: 30 })}>{s.timer_plus_30}</button>
@@ -404,9 +416,7 @@ function Entry({
     warm = a.preview.warmup,
     question = target.dropQuestion
   const { step, suggestion, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
-  const slots = a.preview.slots
-  const index = slots.findIndex((x) => x.order === slot.order)
-  const next = index < 0 ? undefined : slots[index + 1]?.exercise
+  const next = upcoming(a)
   const meaning = loadLabel(state, e.loadType, loadGrams, e, gear?.barWeightGrams)
   return (
     <>
@@ -414,7 +424,7 @@ function Entry({
         <button
           className="bare stage"
           aria-label={'راهنمای ' + e.nameFa}
-          onClick={() => go({ exercise: e.id })}
+          onClick={() => go({ exercise: e.id, visit: { id: a.id, slot: slot.order, source: 'current' } })}
         >
           <span className="name">{e.nameFa}</span>
           <span className="stage-info">
@@ -543,15 +553,24 @@ function Entry({
           <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
         )}
         {!load && !locked && <small className="center">{s.load_empty_hint}</small>}
-        {next && (
-          <button className="bare upcoming" onClick={() => go({ exercise: next.id })}>
-            <Picture id={next.id} />
-            <span className="grow">
-              <small>بعدی · {names[next.muscle]}</small>
-              {next.nameFa}
-            </span>
-            <Icon name="Next" />
-          </button>
+        {next === 'blocked' ? (
+          <small className="next-hint">{w.nextBlocked}</small>
+        ) : (
+          next && (
+            <button
+              className="bare upcoming"
+              onClick={() =>
+                go({ exercise: next.exercise.id, visit: { id: a.id, slot: next.slotOrder, source: 'next' } })
+              }
+            >
+              <Picture id={next.exercise.id} />
+              <span className="grow">
+                <small>بعدی · {names[next.muscle]}</small>
+                {next.exercise.nameFa}
+              </span>
+              <Icon name="Next" />
+            </button>
+          )
         )}
         {actions}
         <div className="reason">
@@ -576,7 +595,7 @@ function Entry({
 // Let the engine choose the first permitted replacement for a retired lift.
 // The swap itself is revalidated against the saved position when tapped.
 function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
-  const { send, busy } = useApp()
+  const { state, send, busy } = useApp()
   const [choice, setChoice] = useState<Exercise | null>()
   useEffect(() => {
     let mounted = true
@@ -590,7 +609,8 @@ function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
       mounted = false
     }
   }, [a.id, a.preview.type, at.slotOrder])
-  if (!choice) return choice === null ? <p>{s.sub_sheet_empty}</p> : null
+  if (choice === undefined) return null
+  if (!choice || !available(state, choice.id)) return <p>{s.sub_sheet_empty}</p>
   return (
     <section className="replacement">
       <div className="row">
@@ -628,11 +648,15 @@ export function Session({ a }: { a: ActiveSession }) {
   const work = a.records.filter((r) => !r.position.isWarmup && r.status === 'DONE')
   // Kotlin supplies the ordered, filtered blocks. Never interrupt a warm-up,
   // rest or pain decision. Only stretching follows the last work set.
-  const extra = a.extras?.find(
-    (item) =>
-      item.state === 'OPEN' &&
-      (at ? item.kind === 'BALANCE' || item.kind === 'SPEED' : item.kind === 'STRETCH'),
-  )
+  const paused = a.painEvents.length > 0
+  const extra =
+    !paused &&
+    a.extras?.find(
+      (item) =>
+        item.state === 'OPEN' &&
+        (!state.catalog[item.moveId] || available(state, item.moveId)) &&
+        (at ? item.kind === 'BALANCE' || item.kind === 'SPEED' : item.kind === 'STRETCH'),
+    )
   if (extra && !at?.isWarmup && !left && !a.awaitingPainDecision && (!at || !work.length))
     return <ExtraScreen key={extra.id} item={extra} />
   const sets = <button onClick={() => set('sets')}>{s.session_history_btn}</button>
@@ -674,6 +698,7 @@ export function Session({ a }: { a: ActiveSession }) {
         )}
       </header>
       <progress aria-label={w.progress} max={a.plannedWorkSets || 1} value={a.doneWorkSets} />
+      {paused && <small className="pause-note">{w.painPause}</small>}
       {!at || !slot ? (
         <>
           <main className="empty">
@@ -705,6 +730,7 @@ export function Session({ a }: { a: ActiveSession }) {
               ? 'دیگر پیشنهادش نمی‌کنیم چون ' + caution[slot.exercise.careful]
               : s.log_fail_exercise_unavailable}
           </aside>
+          {upcoming(a) === 'blocked' && <small className="next-hint">{w.nextBlocked}</small>}
           {slot.exercise.careful && <Replacement a={a} at={at} key={slot.order} />}
           {actions}
           <FinishButton title={s.session_finish_btn} />
@@ -720,6 +746,7 @@ export function Session({ a }: { a: ActiveSession }) {
           edit={set}
         />
       )}
+      {left > 0 && at && slot && !target && <Rest a={a} edit={set} />}
       {panel === 'pain' && at && e && (
         <Pain
           exercise={e}
