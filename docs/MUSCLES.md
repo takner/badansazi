@@ -670,3 +670,19 @@ Screens:
 
 Accessibility and phone rules of `docs/WEB.md` stay: RTL, Persian digits, 130% text, dark, light, automatic,
 touch targets at least 48 px, browser back, offline.
+
+## Decisions from the independent review
+
+These hold for the web app and win over earlier sections.
+
+1. **Pain closes the extras.** After a pain report every open optional block of the visit goes away: balance, speed, stretch, posture. The home round is hidden for
+   the rest of that day. While the pain is unresolved it only holds moves that clearly do not touch the area, or nothing.
+2. **Stretches follow real work.** Only muscles with a completed working set in this visit are stretched, after the last exercise.
+3. **Time away counts from the last set,** not from the moment the visit was closed. This also holds on Android.
+4. **The web filter has no exception for old visits.** A saved visit with a lift that is not offered any more goes on with a swap or without that lift. Sets already done stay and can be edited.
+5. **A switched-off muscle stays off** in saved choices, added muscles and swaps.
+6. **The chosen day type is kept or refused with a reason,** never silently replaced.
+7. **Posture moves** are only offered while their own time and 20 more seconds fit into the rest.
+8. **Restoring a backup asks for an export first** whenever training, home rounds, pain, body or food records exist.
+9. **Several devices.** What a person entered is never lost or doubled. Done beats open and skipped. The running visit is one that is still active. Clearing a pain
+   holds only for the exact report that was answered. In doubt the more careful state wins. `web/core/test/model.mjs` checks this with random devices.
