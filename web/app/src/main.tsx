@@ -160,6 +160,11 @@ function Shell({
     announce('')
     try {
       const result = await core.dispatch(command)
+      // Backup must also revoke the local confirmation when a write races the tap.
+      if (command.type === 'restore' && result.type === 'Failed' && result.cause === 'EXPORT_OUTDATED') {
+        publish(core.getState())
+        return result
+      }
       const message = failure(result)
       if (message) {
         publish(core.getState())

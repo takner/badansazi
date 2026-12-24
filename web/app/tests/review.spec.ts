@@ -232,3 +232,81 @@ test('reopening an old tab installs the new shell before navigating', async ({ p
     .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
     .toBe(false)
 })
+
+async function preview(page: Page) {
+  await open(page)
+  await button(page, s.home_nav_settings).tap()
+  await button(page, s.settings_item_backup_title).tap()
+  await page.getByLabel(s.backup_pick_file_button).setInputFiles({
+    name: 'demo.bsbak',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('fixture'),
+  })
+  await page.getByLabel(s.backup_restore_password_label).fill('fixture')
+  await button(page, s.backup_inspect_button).tap()
+  await expect(page.getByRole('checkbox')).toBeDisabled()
+}
+async function download(page: Page) {
+  const [file] = await Promise.all([page.waitForEvent('download'), button(page, w.export).tap()])
+  expect(await file.failure()).toBeNull()
+}
+
+test('only a current export with no unsent changes can authorize restore', async ({ page }) => {
+  await preview(page)
+  await page.route('**/api/export', (route) => route.fulfill({ json: { rows: [] } }))
+  const restore = button(page, s.backup_confirm_restore_button)
+  const confirm = page.getByRole('checkbox')
+  await download(page)
+  await confirm.check()
+  await expect(restore).toBeEnabled()
+  await page.evaluate(() => window.stage!({ ...window.snapshot!(), restoreRevision: 'incoming' }))
+  await expect(page.getByText(w.outdated)).toBeInViewport()
+  await expect(restore).toBeDisabled()
+  await expect(confirm).not.toBeChecked()
+  await expect(confirm).toBeDisabled()
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.sync.pending = 2
+    window.stage!(state)
+  })
+  await expect(button(page, w.export)).toBeDisabled()
+  await expect(page.getByText(w.exportScope)).toBeVisible()
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.sync.pending = 0
+    window.stage!(state)
+  })
+  await expect(restore).toBeDisabled()
+  await download(page)
+  await expect(page.getByText(w.outdated)).toHaveCount(0)
+  await expect(confirm).not.toBeChecked()
+  await confirm.check()
+  await restore.tap()
+  expect(await page.evaluate(() => window.commands.at(-1))).toEqual({
+    type: 'restore',
+    confirmed: true,
+    exportedRevision: 'incoming',
+  })
+})
+
+test('a new revision while exporting or on the final tap sends the owner back to export', async ({
+  page,
+}) => {
+  await preview(page)
+  await page.route('**/api/export', async (route) => {
+    await page.evaluate(() => window.stage!({ ...window.snapshot!(), restoreRevision: 'during-download' }))
+    await route.fulfill({ json: { rows: [] } })
+  })
+  await download(page)
+  await expect(page.getByText(w.outdated)).toBeInViewport()
+  await expect(page.getByRole('checkbox')).toBeDisabled()
+  await download(page)
+  await page.getByRole('checkbox').check()
+  await page.evaluate(() => (window.scripted = [{ ...window.snapshot!(), restoreRevision: 'during-tap' }]))
+  const restore = button(page, s.backup_confirm_restore_button)
+  await restore.tap()
+  await expect(page.getByText(w.outdated)).toBeInViewport()
+  await expect(page.getByRole('checkbox')).not.toBeChecked()
+  await expect(restore).toBeDisabled()
+  await expect(page.getByText(s.backup_restore_success_title)).toHaveCount(0)
+})

@@ -45,6 +45,12 @@ export async function fixture(): Promise<Core> {
       const scripted = window.scripted?.shift()
       if (scripted) {
         publish(scripted)
+        if (
+          c.type === 'restore' &&
+          scripted.restoreNeedsExport &&
+          scripted.restoreRevision !== c.exportedRevision
+        )
+          return { type: 'Failed', cause: 'EXPORT_OUTDATED' }
         if (c.type === 'finish') return { type: 'Finished', summary: scripted.summary }
         if ('at' in c) return { type: 'Saved', position: c.at }
         return { type: 'Ok' }
