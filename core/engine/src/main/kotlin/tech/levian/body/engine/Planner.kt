@@ -73,6 +73,12 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         return focusedCycle(cycle, inputs.focus, inputs.pain).single { it.type == type }
     }
 
+    /** Goal records survive changes in equipment and limits. Use the primary lift and its catalog alternatives. */
+    fun supportsKeyLift(exercise: Exercise): Boolean = templates.values.any { rows ->
+        val primary = byId.getValue(rows.first())
+        exercise.id in primary.substitutes || exercise.primaryMuscle == primary.primaryMuscle
+    }
+
     /** Slot 0 of each full session supplies comparable primary-lift strength series. */
     fun keyLifts(inputs: PlanInputs): List<LiftSeries> {
         val filters = openFilters(inputs) ?: return emptyList()
@@ -217,10 +223,17 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         return ramp(slot, filters, working?.loadGrams)
     }
 
+    fun filterWarmup(warmup: WarmupPlan, inputs: PlanInputs): WarmupPlan {
+        val allowed = openFilters(inputs)?.let(::activities).orEmpty()
+        return warmup.copy(activities = warmup.activities.filter { it in allowed })
+    }
+
+    private fun activities(filters: Filters) =
+        warmupMovements.filter { filters.exclude(it.id, it.tags, it.equipment) == null }.map { it.activity }
+
     private fun ramp(slot: PlannedSlot, filters: Filters, grams: Int?): WarmupPlan? {
         val gear = filters.inputs.equipment.singleOrNull { it.id == slot.equipmentId } ?: return null
-        val activities = warmupMovements.filter { filters.exclude(it.id, it.tags, it.equipment) == null }.map { it.activity }
-        return WarmupPlan(slot, activities, EngineConfig.cardioMinutes, rampTargets(slot.exercise, grams, gear))
+        return WarmupPlan(slot, activities(filters), EngineConfig.cardioMinutes, rampTargets(slot.exercise, grams, gear))
     }
 }
 

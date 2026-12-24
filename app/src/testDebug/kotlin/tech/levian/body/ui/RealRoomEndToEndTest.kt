@@ -1,6 +1,7 @@
 package tech.levian.body.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.Notification
 import android.content.Intent
@@ -39,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tech.levian.body.contract.AppContainer
+import tech.levian.body.data.ReminderDelivery
 import tech.levian.body.data.openGym
 import tech.levian.body.model.*
 import tech.levian.body.platform.MainActivity
@@ -341,7 +343,15 @@ class RealRoomEndToEndTest {
             openGym(appContext, fixedClock).also { seedOnboarding(it, allNoHealthAnswers()) }
         })
         compose.setContent { key(gym) { AppRoot(gym, nowProvider = fixedClock::instant, zoneId = fixedClock.zone) } }
-        click("home_open_food_button")
+        // The preview and week cards load above Food and move its tap target.
+        fun openFood(label: Int) {
+            waitForTag("home_preview_button")
+            waitForTag("home_open_streak_button")
+            val button = hasTestTag("home_open_food_button") and hasText(appContext.getString(label))
+            compose.waitUntil(5000) { compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+            click("home_open_food_button")
+        }
+        openFood(tech.levian.body.R.string.home_food_setup_btn)
         click("food_window_start_plus")
         click("food_setup_next_button")
         click("food_allergen_DAIRY")
@@ -391,7 +401,7 @@ class RealRoomEndToEndTest {
         compose.waitUntil(5000) { readDay().choices.isEmpty() }
         val reopened = runBlocking { openGym(appContext, fixedClock) }
         compose.runOnIdle { gym = reopened }
-        click("home_open_food_button")
+        openFood(tech.levian.body.R.string.home_food_open_btn)
         waitForTag("food_meal_dish_name_0")
         checkMeals(readDay())
         assertEquals(LocalTime.of(9, 0), readDay().trainingTime)
@@ -744,6 +754,11 @@ class RealReminderEntryEndToEndTest {
         compose.onNodeWithTag("reminder_kind_MISSED").performScrollTo().performClick()
         compose.onNodeWithTag("reminders_save_button").performClick()
         compose.waitUntil(5000) { runBlocking { ReminderKind.MISSED in gym.reminders.settings.first().enabled } }
+
+        // Let the settings observer register the alarm before jumping the clock three days.
+        val alarms = Shadows.shadowOf(app.getSystemService(AlarmManager::class.java))
+        val nextCheck = runBlocking { requireNotNull((gym.reminders as ReminderDelivery).schedule().nextCheck) }
+        compose.waitUntil(5000) { alarms.scheduledAlarms.any { it.triggerAtMs == nextCheck.toEpochMilli() } }
 
         fun missAt(iso: String): Notification {
             app.now = Instant.parse(iso)

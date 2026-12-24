@@ -198,6 +198,55 @@ class ActiveSessionFlowTest {
         compose.onNodeWithTag("session_skip_button").assertIsEnabled()
     }
 
+    @Test fun returningFromBackgroundReadsAFreshTargetWithoutADatabaseWrite() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtFirstWorkSet(base)
+        val saved = runBlocking { base.session.active.first()!! }
+        var grams = 70000
+        val app = base.copy(session = object : SessionController by base.session {
+            override val active = kotlinx.coroutines.flow.flow {
+                emit(saved.copy(target = saved.target!!.copy(loadGrams = grams)))
+            }
+        })
+        lateinit var lifecycle: androidx.lifecycle.LifecycleRegistry
+        compose.setContent {
+            lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle as androidx.lifecycle.LifecycleRegistry
+            AppRoot(app, nowProvider = { fixedInstant })
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.onNodeWithTag("weight_display").assertTextContains("۷۰", substring = true)
+        compose.runOnIdle { lifecycle.currentState = androidx.lifecycle.Lifecycle.State.STARTED }
+        compose.runOnIdle {
+            grams = 55000
+            lifecycle.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+        }
+        compose.onNodeWithTag("weight_display").assertTextContains("۵۵", substring = true)
+    }
+
+    @Test fun unavailableSlotOffersOnlySwapAndSkipEvenDuringRest() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtFirstWorkSet(base)
+        val active = runBlocking { base.session.active.first()!! }
+        val state = MutableStateFlow(active.copy(target = null,
+            timer = TimerState.Running(TimerKind.REST, fixedInstant.plusSeconds(90), fixedInstant)))
+        val app = base.copy(session = object : SessionController by base.session { override val active = state })
+        compose.setContent { AppRoot(app, nowProvider = { fixedInstant }) }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        fun checkUnavailable() {
+            compose.onNodeWithTag("unavailable_slot").assertIsDisplayed()
+            compose.onNodeWithTag("session_swap_button").assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithTag("session_skip_button").assertIsDisplayed().assertIsEnabled()
+            for (tag in listOf("exercise_media_stage", "youtube_button", "weight_display", "reps_display",
+                "pain_button", "session_logged_sets_button", "rate_ok", "rest_timer_dock", "set_subtitle")) {
+                compose.onNodeWithTag(tag, useUnmergedTree = true).assertDoesNotExist()
+            }
+            active.currentSlot!!.exercise.cuesFa.forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
+        }
+        checkUnavailable()
+        compose.runOnIdle { state.value = state.value.copy(timer = TimerState.Idle) }
+        checkUnavailable()
+    }
+
     @Test fun newFirstSlotLogsAnOrdinarySetInOneTap() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
         startAtFirstWorkSet(container)

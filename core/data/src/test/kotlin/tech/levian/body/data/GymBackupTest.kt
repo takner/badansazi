@@ -135,6 +135,39 @@ class GymBackupTest {
         assertEquals(LogResult.Saved(logged), gym.undo(logged))
     }
 
+    @Test fun positiveClusterPartRequiresPendingDataExceptWhileDecidingAfterPain() = runBlocking {
+        start()
+        // 0.3 and 0.4 share the same schema six archive writer.
+        suspend fun roundTrip(versionCode: Int) {
+            backup = gym.backup(context, versionCode)
+            val expected = active()
+            val info = export()
+            assertEquals(InspectResult.Valid(info), backup.inspect(uri.toString(), password))
+            assertEquals(RestoreResult.Restored(info), backup.restore(uri.toString(), password))
+            assertEquals(expected, active())
+        }
+        roundTrip(4)
+        val store = GymStore(db, TrainingData.load(context.assets), clock)
+        store.transaction {
+            val cursor = store.dao.cursor()!!
+            val row = store.dao.workout(cursor.sessionId)
+            val plan = row.plan.unpack<SessionPreview>()
+            val first = plan.slots.first().copy(clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20)
+            store.dao.update(row.copy(plan = plan.copy(slots = listOf(first) + plan.slots.drop(1)).pack()))
+            val at = SetPosition(row.id, first.order, false, 0, 2)
+            store.dao.update(cursor.copy(position = at.pack(), pendingLoad = 40000, pendingReps = listOf(2, 1).pack()))
+        }
+        roundTrip(3)
+        assertEquals(listOf(2, 1), active().pendingClusterReps)
+        gym.reportPain(active().position!!, BodyArea.WRIST, null)
+        roundTrip(3)
+        assertTrue(active().awaitingPainDecision)
+        store.transaction { store.dao.update(store.dao.cursor()!!.copy(awaitingPain = false)) }
+        export()
+        assertEquals(InspectResult.Failed(BackupFailure.CORRUPT), backup.inspect(uri.toString(), password))
+        assertEquals(RestoreResult.Failed(BackupFailure.CORRUPT), backup.restore(uri.toString(), password))
+    }
+
     @Test fun schemaSixRestoresFoodOverridesLogsPausesMovesAndOptInSettings() = runBlocking {
         start()
         gym.finish()

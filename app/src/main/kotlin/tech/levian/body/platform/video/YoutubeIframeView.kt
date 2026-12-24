@@ -26,18 +26,22 @@ import tech.levian.body.R
 private const val ORIGIN = "https://body.levian.tech"
 private val validId = Regex("[a-zA-Z0-9_-]{11}")
 
-// Only the video ID is interpolated. The local document has no JS interface to Android.
+// The local document has no JS interface to Android.
 internal fun playerHtml(id: String): String {
     require(validId.matches(id))
+    val nonce = java.util.UUID.randomUUID().toString()
     return """
         <!doctype html><html><head>
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none';
+          frame-src https://www.youtube-nocookie.com; script-src 'nonce-$nonce' https://www.youtube.com;
+          style-src 'nonce-$nonce'">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="referrer" content="strict-origin-when-cross-origin">
-        <style>html,body,iframe{border:0;margin:0;width:100%;height:100%;overflow:hidden}</style>
+        <style nonce="$nonce">html,body,iframe{border:0;margin:0;width:100%;height:100%;overflow:hidden}</style>
         </head><body>
-        <iframe id="video" allow="encrypted-media"
+        <iframe id="video" sandbox="allow-scripts allow-same-origin" allow="encrypted-media"
           src="https://www.youtube-nocookie.com/embed/$id?enablejsapi=1&amp;origin=$ORIGIN&amp;playsinline=1&amp;fs=0&amp;rel=0"></iframe>
-        <script>
+        <script nonce="$nonce">
           var player;
           function onYouTubeIframeAPIReady() {
             player = new YT.Player('video', {events:{
@@ -45,8 +49,11 @@ internal fun playerHtml(id: String): String {
               onError:function(){ document.title='video-error'; }
             }});
           }
+          var api = document.createElement('script');
+          api.src = 'https://www.youtube.com/iframe_api';
+          api.onerror = function(){ document.title='video-offline'; };
+          document.head.appendChild(api);
         </script>
-        <script src="https://www.youtube.com/iframe_api" onerror="document.title='video-offline'"></script>
         </body></html>
     """.trimIndent()
 }

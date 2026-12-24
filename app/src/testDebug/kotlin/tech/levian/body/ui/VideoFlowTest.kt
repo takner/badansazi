@@ -28,6 +28,22 @@ class VideoFlowTest {
     @get:Rule val rule = harness.rule
     private val compose get() = harness.compose
 
+    @Test fun playerRestrictsFramesScriptsAndFormsAndNeverGrantsPopupOrNavigationPermissions() {
+        val exercise = BundledCatalogHelper.realCatalog(Clock.systemUTC()).exercise("straight_arm_pulldown")!!
+        val html = playerHtml((exercise.youtube as YoutubeLink.Verified).videoId)
+        val iframe = html.substringAfter("<iframe").substringBefore(">")
+        assertTrue(iframe.contains("sandbox=\"allow-scripts allow-same-origin\""))
+        val head = html.substringBefore("</head>")
+        assertTrue(head.contains("Content-Security-Policy"))
+        assertTrue(head.contains("default-src 'none'"))
+        assertTrue(head.contains("form-action 'none'"))
+        assertTrue(head.contains("base-uri 'none'"))
+        assertTrue(head.contains("frame-src https://www.youtube-nocookie.com;"))
+        val nonce = html.substringAfter("<script nonce=\"").substringBefore('"')
+        assertTrue(head.contains("script-src 'nonce-$nonce' https://www.youtube.com;"))
+        assertFalse(head.contains("unsafe-inline"))
+    }
+
     @Test fun unanimatedExerciseKeepsFullCuesAndOnlyCreatesPlayerOnTap() {
         val catalog = BundledCatalogHelper.realCatalog(Clock.systemUTC())
         val exercise = requireNotNull(catalog.exercise("straight_arm_pulldown"))

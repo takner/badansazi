@@ -57,6 +57,21 @@ class ProgressionTest {
             machine, now, true, PainState(PainStatus.RETURNING), DeloadCause.TRAINING_WEEKS))
     }
 
+    @Test fun laterOrdinarySetsUseTheLowerOfTheirOwnClusterReductionAndTodaysLoad() {
+        val lift = slot("press")
+        val old = session(slot("press", cluster = true), 100000, 60)
+        val logs = listOf(old.copy(records = listOf(old.records[0], old.records[1].copy(loadGrams = 50000))))
+        assertTarget(70000, 8, target(lift, logs))
+        fun second(grams: Int) = progressionTarget(lift, 1, null, logs, machine, now, true,
+            activeRecords = session(lift, grams, 0).records.take(1))
+        assertTarget(35000, 8, second(70000))
+        assertTarget(45000, 8, workTarget(lift, 1, null, logs, machine,
+            activeRecords = session(lift, 70000, 0).records.take(1)))
+        assertEquals(ReasonCode.FROM_CLUSTER, second(70000)!!.reason.code)
+        assertTarget(30000, 8, second(30000))
+        assertEquals(ReasonCode.PREVIOUS_SET_THIS_SESSION, second(30000)!!.reason.code)
+    }
+
     @Test fun clusterBridgeStaysWithinRequestedBodyweightHistory() {
         val lift = slot("pull", type = LoadType.BODYWEIGHT)
         val old = slot("pull", type = LoadType.BODYWEIGHT, cluster = true)
