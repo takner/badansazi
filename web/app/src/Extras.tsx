@@ -259,9 +259,8 @@ export function ExtraScreen({
             {amount(item)}
             {item.loadGrams != null && ' · ' + kg(item.loadGrams) + ' کیلو'}
           </b>
-          {atHome && item.step === 1 && ['plank', 'side_plank'].includes(item.moveId) && (
-            <p>زانوها را روی زیرانداز بگذار.</p>
-          )}
+          {atHome && item.step === 1 && item.moveId === 'plank' && <p>زانوها را روی زیرانداز بگذار.</p>}
+          {atHome && item.step === 1 && item.moveId === 'side_plank' && <p>زانوی پایینی روی زیرانداز باشد.</p>}
           {atHome && !move?.cuesFa?.length && <p>نفس را حبس نکن. اگر درد داشتی، ادامه نده.</p>}
           {move?.cuesFa?.map((c) => (
             <small key={c}>{c}</small>
