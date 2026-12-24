@@ -106,6 +106,10 @@ class MuscleDayTest {
             val average = trainable.associateWith { m -> totals.drop(skip * 7).sumOf { it.getValue(m) } / (2.0 * (8 - skip)) }
             val levels = (1..4).map { level -> average.filterKeys { it.defaultLevel == level }.values.average() }
             assertEquals("$label skip=$skip", levels.sortedDescending(), levels)
+            val includingBlocked = (1..4).map { level ->
+                BodyMuscle.entries.filter { it.defaultLevel == level }.map { average[it] ?: 0.0 }.average()
+            }
+            assertEquals("$label skip=$skip including blocked", includingBlocked.sortedDescending(), includingBlocked)
             if (tag == null) println("$label skip=$skip $levels $average")
         }
     }

@@ -585,7 +585,7 @@ test('priorities are sparse, durable, synced and reset. Manual picks drive both 
   const picks = [pick('TRAPS','dumbbell_shrug'), pick('CHEST','pec_deck_fly','machine_chest_press')]
   await c.dispatch(planDay(picks))
   const { slots } = c.getState().day.preview
-  assert.deepEqual(slots.map(s => s.exercise.id), ['pec_deck_fly','machine_chest_press','dumbbell_shrug'])
+  assert.deepEqual(slots.map(s => s.exercise.id), ['machine_chest_press','pec_deck_fly','dumbbell_shrug'])
   assert.equal((await c.dispatch(begin(picks))).type, 'Started')
   assert.deepEqual(c.getState().active.preview.slots, slots)
   await c.dispatch({ type: 'finish' })

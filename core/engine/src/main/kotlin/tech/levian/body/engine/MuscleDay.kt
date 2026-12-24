@@ -16,6 +16,15 @@ internal fun daySlot(order: Int, target: BodyMuscle, exercise: Exercise, filters
 
 data class DaySelection(val muscles: List<DayMuscle>, val slots: List<PlannedSlot>, val followUps: List<PainFollowUp>)
 
+// Rest length alone cannot distinguish e.g. a fly from a press.
+private val compoundLifts = setOf(
+    "barbell_bench_press", "dumbbell_bench_press", "machine_chest_press", "dip",
+    "incline_dumbbell_press", "smith_incline_press", "seated_dumbbell_shoulder_press", "machine_shoulder_press",
+    "chest_supported_row", "seated_cable_row", "one_arm_dumbbell_row", "lat_pulldown", "pull_up",
+    "barbell_back_squat", "hack_squat", "leg_press", "goblet_squat", "bulgarian_split_squat", "dumbbell_step_up",
+    "romanian_deadlift", "dumbbell_romanian_deadlift", "barbell_deadlift", "dumbbell_good_morning",
+)
+
 private val quick = setOf(BodyMuscle.UPPER_ABS, BodyMuscle.LOWER_ABS, BodyMuscle.OBLIQUES,
     BodyMuscle.CALVES, BodyMuscle.FOREARMS)
 
@@ -97,8 +106,11 @@ class MuscleDay(
         fun need(s: MuscleStatus): Double {
             val missing = (s.targetHalfSets - (projected[s.muscle] ?: 0)).coerceAtLeast(0)
             val overdue = s.muscle !in credited && (lastCredit[s.muscle] ?: span) >= Config.coverageDays
-            return missing.toDouble() * Config.needWeights[s.level - 1] / s.targetHalfSets +
-                if (overdue) Config.coverageBonus else 0
+            // When only indirect work is possible it closes only half as much of the gap.
+            val credit = if (byId.getValue(s.exerciseIds.first()).muscle == s.muscle) Config.directHalfSets
+                else Config.helperHalfSets
+            return missing.toDouble() * Config.needWeights[s.level - 1] * credit /
+                (s.targetHalfSets * Config.directHalfSets) + if (overdue) Config.coverageBonus else 0
         }
         val order = compareBy<MuscleStatus>({ need(it) }, { it.daysSince ?: Int.MAX_VALUE })
         return buildList {
@@ -141,11 +153,11 @@ class MuscleDay(
                 Suggestion(it, byId.getValue(it).muscle != muscle, comparable[it]?.loadGrams)
             }
             DayMuscle(muscle, status.level, status.daysSince, suggestions, group)
-        }.sortedWith(compareBy<DayMuscle> { it.level }.thenByDescending {
-            it.picked.maxOfOrNull(::normalRest) ?: 0
-        })
+        }
         val reason = Reason(if (short) ReasonCode.SHORT_SESSION else ReasonCode.PLANNED)
         val slots = groups.flatMap { group -> group.picked.map { group.muscle to byId.getValue(it) } }
+            .sortedWith(compareBy<Pair<BodyMuscle, Exercise>> { statuses[it.first.ordinal].level }
+                .thenByDescending { it.second.id in compoundLifts })
             .mapIndexed { index, (target, ex) -> daySlot(index, target, ex, filters, reason) }
         val followUps = catalog.mapIndexedNotNull { order, ex ->
             val kind = when (filters.inputs.pain[ex.id]?.status) {
@@ -155,6 +167,10 @@ class MuscleDay(
             }
             PainFollowUp(order, ex.id, kind)
         }
-        return DaySelection(groups, slots, followUps)
+        val ordered = groups.sortedWith(compareBy<DayMuscle> { it.level }.thenBy {
+            val first = slots.indexOfFirst { slot -> slot.targetMuscle == it.muscle }
+            if (first == -1) Int.MAX_VALUE else first
+        })
+        return DaySelection(ordered, slots, followUps)
     }
 }
