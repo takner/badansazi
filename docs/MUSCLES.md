@@ -327,7 +327,7 @@ no glute work. In a week of four visits one half day is legs, its other half is 
 3. Leg muscles (`KNEE_QUADS`, `QUADS`, `HAMSTRINGS`, `CALVES`, `GLUTES`) are suggested only on a **knee day**. A visit is a knee
    day when there were 3 upper-body visits since the last one, or 2 visits and at least 7 days.
 4. A knee day has 7 places: 4 for the legs, namely `KNEE_QUADS` twice with different parts, `HAMSTRINGS`, and `QUADS` or
-   `CALVES` by need, and 3 for `LATS`, `UPPER_BACK` and `LOWER_BACK`. With 5 places it is 3 and 2. A day with 3 places is never a knee day.
+   `CALVES` by need, and 3 for `LATS`, `UPPER_BACK` and `LOWER_BACK`. With 5 places it is 3 and 2.
    Leg curls come before hip hinges.
 5. All other days are upper body only. If the owner adds a leg muscle by hand, it counts as done, and a visit with at
    least two leg exercises counts as a knee day.
@@ -448,13 +448,21 @@ filters, and it can only take moves away. Old records stay readable, an open spl
 Owner's decision, 2026-12-24: which muscle is most behind must not decide the order alone. Muscles are trained in a proper order, one
 after the other, each by its own rules. So the day has a **type with fixed places**, and being behind only decides small things.
 
-| `focus` | Places in this order | Spare places |
-|---|---|---|
-| `PUSH` سینه، سرشانه، پشت‌بازو | UPPER_CHEST, CHEST, FRONT_DELT, SIDE_DELT, TRICEPS, TRICEPS second part, UPPER_ABS | UPPER_CHEST, SIDE_DELT, OBLIQUES |
-| `PULL` پشت، سرشانهٔ پشت، جلوبازو | LATS, UPPER_BACK, REAR_DELT, REAR_DELT second part, INNER_ARM, BICEPS, LOWER_ABS | LATS, TRAPS, FOREARMS |
-| `SHOULDERS_ARMS` سرشانه و بازو | UPPER_CHEST, FRONT_DELT, SIDE_DELT, REAR_DELT, TRICEPS, INNER_ARM, UPPER_ABS | SIDE_DELT, INNER_ARM, FOREARMS, OBLIQUES |
-| `KNEE_AND_BACK` زانو و کمر | QUADS (leg press), KNEE_QUADS, HAMSTRINGS, KNEE_QUADS second part or CALVES in turn, LATS, UPPER_BACK, LOWER_BACK | CALVES |
-| `FULL_UPPER` بالاتنهٔ کامل | UPPER_CHEST, LATS, FRONT_DELT, SIDE_DELT, REAR_DELT, TRICEPS, INNER_ARM | UPPER_BACK, CHEST, BICEPS, UPPER_ABS, LOWER_ABS |
+| `focus` | Eight places in this order |
+|---|---|
+| `PUSH` سینه، سرشانه، پشت‌بازو | UPPER_CHEST press, UPPER_CHEST second exercise, CHEST, FRONT_DELT, SIDE_DELT, TRICEPS, TRICEPS second part, UPPER_ABS and OBLIQUES in turn |
+| `PULL` پشت، سرشانهٔ پشت، جلوبازو | LATS, UPPER_BACK, REAR_DELT, REAR_DELT second part, INNER_ARM, BICEPS, small turn, LOWER_ABS |
+| `SHOULDERS_ARMS` سرشانه و بازو | UPPER_CHEST press, CHEST with the part that `PUSH` did not train, FRONT_DELT, SIDE_DELT, REAR_DELT, TRICEPS, INNER_ARM, UPPER_ABS |
+| `KNEE_AND_BACK` زانو و کمر | QUADS (leg press), KNEE_QUADS, HAMSTRINGS, KNEE_QUADS second part, CALVES, LATS, UPPER_BACK, LOWER_BACK |
+| `FULL_UPPER` بالاتنهٔ کامل | UPPER_CHEST press, LATS, UPPER_BACK, FRONT_DELT, SIDE_DELT, REAR_DELT, TRICEPS, INNER_ARM |
+
+- **Big muscles start with a big exercise.** The first exercise of UPPER_CHEST, LATS, UPPER_BACK and FRONT_DELT is a press, pulldown or row, if one is
+  allowed. UPPER_BACK means a real row, a face pull does not fill its place. A fly is only the second exercise, or the lower-chest turn of CHEST
+  after an upper-chest press. If the triceps would pass its weekly limit, the front shoulder press becomes a front raise. The first press of the day never gives way.
+- **Small turn:** TRAPS, FOREARM_FLEXORS or FOREARM_EXTENSORS, the one unused the longest. Calves change between their two parts.
+- A place that is not ready, blocked or at its limit goes to another muscle or part of the same day type that is ready and most behind.
+- The owner may add up to 10 exercises and 30 sets by hand on the web. Android keeps its limits. The day shows an honest time estimate
+  with rests and extras.
 
 Which type is today:
 
@@ -465,9 +473,9 @@ Which type is today:
    one with the most ready muscles.
 4. The owner can switch the type on امروز with one tap. Muscles that are not ready show it, they are not banned.
 
-Filling the places: a muscle that is not ready, blocked or at its limit leaves its place, which goes to the spare list. **Only here**
-being behind counts: which spare, which part, which exercise. A smaller day of 5 or 3 places drops spares and then the last places, never the
-first three.
+A smaller day has 5 or 3 places in the same order. The first place stays. Then second parts go, then muscles that reached their target, then
+those trained most recently. **Only here**, and for parts, turns and freed places, being behind counts. So everything gets its turn also in long rows
+of visits. A due knee day has at least 5 places, even after many days in a row. A type unused for 8 days comes first, if half of its places are ready.
 
 Order of the exercises, for suggested days and for days the owner changed:
 
@@ -533,7 +541,13 @@ Pictures: the two new exercises get an animation and a poster, the 12 home moves
 
 Simulation, additional: no careful and no home move is ever in a gym day, for all gyms, limits and visit counts. The order rules
 hold for every day, also after random manual picks from a fixed seed list. With 4 visits a week the four types appear once each.
-If the 90% goal for level 1 cannot be reached with these places, use the spare places first, then report the numbers.
+These goals replace the older ones for weekly targets and gaps, from the third week on, for the owner's gym without limits:
+
+| | 3 visits | 4 to 6 spread visits | any layout in a row |
+|---|---|---|---|
+| each level-1 muscle, average sets a week over any 14 days | 7.5 | 9 | reported |
+| longest gap for a part of level 1 to 3, knee included | 14 days | 10 days | 21 days |
+| longest gap for a part of level 4 | 35 days | 28 days | reported |
 
 ## Posture moves between sets
 
