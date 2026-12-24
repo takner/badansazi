@@ -212,7 +212,7 @@ test('verified video is inert before tap, isolated after tap, offline fallback',
     item.media = { type: 'Animated', posterPath: '', path: '/media/' + e.id + '.webp', releaseReady: true, sourceNote: '' }
     window.stage!(state)
   })
-  await page.locator('.compact .bare').click()
+  await page.locator('.stage').click()
   await expect(button(page, s.session_youtube_btn)).toBeVisible()
   await page.locator('main img').evaluate(async (image) => {
     await (image as HTMLImageElement).decode()

@@ -13,7 +13,10 @@ import type {
 import { s, label, fmt, loadLabel, shown, entry, recordText, reason, exerciseName, repsText } from './labels'
 import { clock, fa, grams, count, kg } from './input'
 import { Choices, Dock, Icon, Numeric, Sheet, useApp } from './ui'
-import { Cues, Media } from './History'
+import { Cues } from './History'
+import { Picture } from './Picture'
+import { names } from './Muscles'
+import './set.css'
 import { cardio, FinishButton, Substitutes } from './Plan'
 import { w } from './web'
 
@@ -278,7 +281,7 @@ function Log({
                 : s.session_cluster_last_hint
               : finished
                 ? s.timer_finished_banner
-                : s.session_normal_hint}
+                : 'برای ثبت ست، سختی‌اش را بگو'}
       </small>
       {at.isWarmup || more ? (
         <button className="primary" disabled={disabled} onClick={() => log()}>
@@ -289,7 +292,7 @@ function Log({
           {(Object.keys(ratings) as SetRating[]).map((k) => (
             <button key={k} aria-label={ratings[k]} className={k} disabled={disabled} onClick={() => log(k)}>
               {ratings[k]}
-              <small>{label('rating_' + k + '_sub')}</small>
+              <span className="effort" aria-hidden="true"><i /><i /><i /></span>
             </button>
           ))}
         </div>
@@ -345,12 +348,15 @@ function Entry({
     warm = a.preview.warmup,
     question = target.dropQuestion
   const { step, suggestion, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
+  const slots = a.preview.slots
+  const next = slots[slots.findIndex(x => x.order === slot.order) + 1]?.exercise
   const meaning = loadLabel(state, e.loadType, loadGrams, e, gear?.barWeightGrams)
   return (
     <>
       <main className="entry">
-        <button className="bare name" onClick={() => go({ exercise: e.id })}>
-          {e.nameFa}
+        <button className="bare stage" aria-label={'راهنمای ' + e.nameFa} onClick={() => go({ exercise: e.id })}>
+          <span className="name">{e.nameFa} <Icon name="Info" /></span>
+          <Picture id={e.id} motion />
         </button>
         {part != null && pattern ? (
           <div className="cluster row">
@@ -368,16 +374,13 @@ function Entry({
             {fmt(s.session_set_warmup, at.setIndex + 1, warm?.ramp.length ?? slot.plannedSets)}
           </b>
         ) : (
-          <div className="row">
-            <b className="grow">
-              {fmt(s.session_set_normal, at.setIndex + 1, slot.plannedSets, e.repMin, e.repMax)}
-            </b>
+          <div className="row set-count">
+            <b className="grow">ست {fa(at.setIndex + 1)} از {fa(slot.plannedSets)}</b>
             {Array.from({ length: slot.plannedSets }, (_, i) => (
               <i key={i} className={i === at.setIndex ? 'now' : i < at.setIndex ? 'done' : ''} />
             ))}
           </div>
         )}
-        {actions}
         {at.isWarmup && warm && at.setIndex === 0 && !dismissed && (
           <section className="row resume">
             <div className="grow">
@@ -387,15 +390,6 @@ function Entry({
             <button onClick={() => dismiss(true)}>{s.session_warmup_cardio_skip}</button>
           </section>
         )}
-        <Media exercise={e} compact={!at.isWarmup} />
-        <div className="reason">
-          {last ? (
-            <b>{recordText(last, state, true)}</b>
-          ) : !last && at.setIndex === 0 ? (
-            <b>{s.session_first_log_title}</b>
-          ) : null}
-          <small>{reason(target.reason, state)}</small>
-        </div>
         {question && (
           <section>
             <h3>{s.drop_card_title}</h3>
@@ -420,6 +414,7 @@ function Entry({
           </section>
         )}
         {left > 0 && <small className="inset center">{s.timer_next_preview_hint}</small>}
+        <div className="grid cols2 fields">
         {(['weight', 'reps'] as const).map((field) => {
           const weight = field === 'weight',
             title = weight
@@ -442,53 +437,49 @@ function Entry({
               onClick={() => (weight ? step(up) : setRaw(fa(Math.max(0, (reps ?? 0) + (up ? 1 : -1)))))}
             >
               {up ? '+' : '−'}
-              <small>{weight ? shown(state, e, gear?.stepGrams ?? null) : fa(1)}</small>
             </button>
           )
           return (
             <section key={field} className="stepper">
-              <div className="row">
-                <b className="grow">{title}</b>
-                {weight ? (
-                  <b className="accent">{meaning}</b>
-                ) : (
-                  <small className="badge">
-                    {pattern && !at.isWarmup
-                      ? repsText(pattern)
-                      : fmt(s.session_reps_range, e.repMin, e.repMax)}
-                  </small>
-                )}
-              </div>
-              <div className="row">
-                {controls(true)}
-                <label className="value grow">
-                  <Numeric
-                    title={title}
-                    decimal={weight}
-                    locked={weight && locked}
-                    value={weight ? load : raw}
-                    set={weight ? setLoad : setRaw}
-                    hint={s.load_empty_dash}
-                  />
-                  <small>
-                    {weight
-                      ? locked
-                        ? s.cluster_load_locked
-                        : !load
-                          ? s.load_empty_hint
-                          : s.load_tap_for_keypad
-                      : s.unit_reps}
-                  </small>
-                </label>
-                {controls(false)}
-              </div>
-              {weight && !locked && suggestion}
-              {weight && e.loadType === 'BODYWEIGHT' && !locked && (
-                <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
-              )}
+              <b>{title}{weight && ' (کیلوگرم)'}</b>
+              <Numeric
+                title={title}
+                decimal={weight}
+                locked={weight && locked}
+                value={weight ? load : raw}
+                set={weight ? setLoad : setRaw}
+                hint={s.load_empty_dash}
+              />
+              <small>
+                {weight ? locked ? s.cluster_load_locked : meaning
+                  : pattern && !at.isWarmup ? repsText(pattern) : fmt(s.session_reps_range, e.repMin, e.repMax)}
+              </small>
+              <div className="grid cols2">{controls(true)}{controls(false)}</div>
             </section>
           )
         })}
+        </div>
+        {!locked && suggestion}
+        {e.loadType === 'BODYWEIGHT' && !locked && (
+          <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
+        )}
+        {!load && !locked && <small className="center">{s.load_empty_hint}</small>}
+        {next && (
+          <button className="bare upcoming" onClick={() => go({ exercise: next.id })}>
+            <Picture id={next.id} />
+            <span className="grow"><small>بعدی · {names[next.muscle]}</small>{next.nameFa}</span>
+            <Icon name="Next" />
+          </button>
+        )}
+        {actions}
+        <div className="reason">
+          {last ? (
+            <b>{recordText(last, state, true)}</b>
+          ) : !last && at.setIndex === 0 ? (
+            <b>{s.session_first_log_title}</b>
+          ) : null}
+          <small>{reason(target.reason, state)}</small>
+        </div>
         {!at.isWarmup && (
           <section>
             <Cues exercise={e} />
@@ -525,8 +516,8 @@ export function Session({ a }: { a: ActiveSession }) {
       <button onClick={() => set('skip')}>{s.session_skip_btn}</button>
       {target && sets}
       {target && !at?.isWarmup && prefs.notifications !== 'ON' && (
-        <button className="alerts" onClick={() => go('settings')}>
-          {s.timer_alerts_compact}
+        <button aria-label={s.timer_alerts_compact} onClick={() => go('settings')}>
+          <Icon name="Bell" />هشدار
         </button>
       )}
     </div>
@@ -534,21 +525,19 @@ export function Session({ a }: { a: ActiveSession }) {
   return (
     <>
       <header className="sessionBar">
-        <button className="chip" onClick={home}>
+        <button className="bare" aria-label={s.session_home_btn} onClick={home}>
           <Icon name="ArrowForwardRtl" />
-          {s.session_home_btn}
         </button>
         <div className="grow">
-          <h2>{label('session_type_' + preview.type)}</h2>
           {slot && (
-            <small>
+            <b>
               {fmt(
                 s.session_slot_progress,
                 preview.slots.findIndex((x) => x.order === slot.order) + 1,
                 preview.slots.length,
-                label('muscle_' + slot.exercise.primaryMuscle),
+                names[slot.exercise.muscle],
               )}
-            </small>
+            </b>
           )}
         </div>
         {at && target && !a.awaitingPainDecision && (
@@ -561,7 +550,7 @@ export function Session({ a }: { a: ActiveSession }) {
       <progress
         aria-label={w.progress}
         max={a.plannedWorkSets || 1}
-        value={Math.max(a.doneWorkSets, a.plannedWorkSets * 0.05)}
+        value={a.doneWorkSets}
       />
       {!at || !slot ? (
         <>

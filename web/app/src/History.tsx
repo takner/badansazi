@@ -4,6 +4,7 @@ import { s, fmt, label, exerciseName, recordText, equipmentName, repsText, loadL
 import { date, fa } from './input'
 import { Dock, Header, Icon, useApp } from './ui'
 import { w } from './web'
+import { Picture } from './Picture'
 
 export function Cues({ exercise }: { exercise: Exercise }) {
   return (
@@ -15,11 +16,7 @@ export function Cues({ exercise }: { exercise: Exercise }) {
     </div>
   )
 }
-export function Media({ exercise: e, compact = false }: { exercise: Exercise; compact?: boolean }) {
-  const { state, go } = useApp()
-  const media = state.catalog[e.id]?.media
-  const path = media?.type === 'Animated' ? media.path.split('/').pop() : null
-  const [broken, setBroken] = useState(false)
+function Media({ exercise: e }: { exercise: Exercise }) {
   const [playing, setPlaying] = useState(false),
     [loaded, setLoaded] = useState(false),
     [slow, setSlow] = useState(false)
@@ -54,23 +51,10 @@ export function Media({ exercise: e, compact = false }: { exercise: Exercise; co
     }
     setPlaying(true)
   }
-  const image =
-    path && !broken && /^[\w-]+\.webp$/.test(path) ? (
-      <img src={'/media/' + path} alt={e.nameFa} onError={() => setBroken(true)} />
-    ) : null
   return (
-    <section className={compact && !playing ? 'compact row' : 'media'}>
-      {compact ? (
-        <button className="bare grow" onClick={() => go({ exercise: e.id })}>
-          {image}
-          {s.exercise_detail_cues_title}
-        </button>
-      ) : (
-        <>
-          {image}
-          <Cues exercise={e} />
-        </>
-      )}
+    <section className="media">
+      <Picture id={e.id} motion />
+      <Cues exercise={e} />
       {!playing ? (
         <button className="soft chip" onClick={open}>
           <Icon name="Play" />

@@ -15,7 +15,7 @@ const icons = {
   Close: 'M6 6l12 12M6 18 18 6',
   Next: 'M15 6l-6 6 6 6',
   Plus: 'M5 12h14M12 5v14',
-  More: 'M5 12h.1m6.9 0h.1m6.9 0h.1',
+  Bell: 'M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20q2 3 4 0',
 }
 export type Page =
   | 'root'
@@ -57,7 +57,7 @@ export function Icon({ name }: { name: keyof typeof icons }) {
       viewBox="0 0 24 24"
       fill={name === 'Play' ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth={name === 'More' ? 4 : 1.8}
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -195,6 +195,7 @@ export function Numeric({
       inputMode={decimal ? 'decimal' : 'numeric'}
       aria-label={title}
       value={value}
+      data-long={value.length > 4 || undefined}
       readOnly={locked}
       placeholder={hint}
       autoComplete="off"

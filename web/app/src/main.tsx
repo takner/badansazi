@@ -324,7 +324,7 @@ function Shell({
             ))}
           </nav>
         )}
-        <span className="sr" role="status">
+        <span className={status ? "saved" : "sr"} role="status">
           {status}
         </span>
       </div>
