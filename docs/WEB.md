@@ -88,6 +88,8 @@ rows, log and server backups), `GET /healthz` (no data).
 
 ## Screens in phase 1
 
+The look, the screens and the day plan are replaced by `docs/MUSCLES.md`.
+
 Login, onboarding and health questions, equipment, home, preview, active session (warm-up, sets, undo,
 edit, swap, skip, pain, finishing an imported cluster), rest timer, summary, history, exercise details,
 settings (theme, sound, vibration, notifications, sync state, import, export, erase, logout).
