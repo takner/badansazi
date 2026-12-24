@@ -3,7 +3,7 @@
     "exerciseId": "barbell_bench_press",
     "file": "barbell_bench_press.webp",
     "posterFile": "barbell_bench_press.poster.webp",
-    "posterSha256": "2504f9252d76a8436bc4f7f1b7c5890056a27ea4a41db378374190df13094766",
+    "posterSha256": "89fe4a4ab97d6e9643851bdb3e407eae5adcb65aed68d49991a9b92b8da5d726",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -15,13 +15,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "fd5956b61249297fcf9a061214a2b6d0c4e62133c3e4326f08963edec011e13f"
+    "sha256": "2ff0463e4cef42db06b2d4ae49f98190a8dbf4db4e78faeaadc002ed5b0571ba"
   },
   {
     "exerciseId": "dumbbell_bench_press",
     "file": "dumbbell_bench_press.webp",
     "posterFile": "dumbbell_bench_press.poster.webp",
-    "posterSha256": "2de62a5cb8cdc756b85b40afce85b4966df7cc048bdd5c03ee6e07d3582e32f2",
+    "posterSha256": "c9266c3cb3f359f68151f077b68fad69f8b0173ca136f6a69fe5a165d2f2ef48",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -33,13 +33,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "eb8cc531f62a081b8b58631d41802c2cd431867a306f0b77ca1aea6db0e7918a"
+    "sha256": "8afbef8696a02500e764d6bc50f4f9a55a1bd7d605903e25874f5c9f5ec8f818"
   },
   {
     "exerciseId": "machine_chest_press",
     "file": "machine_chest_press.webp",
     "posterFile": "machine_chest_press.poster.webp",
-    "posterSha256": "87228dde5dca25d901282688c9d4c8644bebb2f775ed2c2a95f87ff134372816",
+    "posterSha256": "6e3a83c097c52a1d92b0b7d144c87083735ea45f7910b9b71cd092a6863560ed",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -51,13 +51,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "e66d636e1cbb7d674c078d3e97760826a75d85b4a2cd86e34e5f6439772810ca"
+    "sha256": "f2cbfeef79bf6360e9e7a2ad61464eb9827ad8ac7b296ca2a222c0cbafdb2e19"
   },
   {
     "exerciseId": "incline_dumbbell_press",
     "file": "incline_dumbbell_press.webp",
     "posterFile": "incline_dumbbell_press.poster.webp",
-    "posterSha256": "f6a230650758fce3b397a7d99ce182da6ca4ead273b70d7321c75f0726724cde",
+    "posterSha256": "7b957eb7c791d8912bfd9782958b7801b629a715ed43df2e1e0fdce3d66b7269",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -69,13 +69,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "0b575ffd57e522c35316f0137c634c8de5f2f6acb5ad6edb6bbb1b33f960de5f"
+    "sha256": "880f24353cef15c53fb6918d6ed3d14f142a87f3f3573805cdf132233a9f7864"
   },
   {
     "exerciseId": "smith_incline_press",
     "file": "smith_incline_press.webp",
     "posterFile": "smith_incline_press.poster.webp",
-    "posterSha256": "8ea0838078e5ed3ee0153ec30875506d83a25a60ba32050d687fc8ddebca0f1a",
+    "posterSha256": "13b59b6e0d2cfd5e05d8111ebdf9f858412e2b84f9a3c6cfdb9d8639771a55dd",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -87,13 +87,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "c25aa247ef84febc6e4c522ae873c4b860a7a68fb935969d17c3714d2b3738c0"
+    "sha256": "fa964f46021f31b0bb49c4f0e2c2b4f72c2b8c942ad1d8fe72631fb1ba89dcac"
   },
   {
     "exerciseId": "dip",
     "file": "dip.webp",
     "posterFile": "dip.poster.webp",
-    "posterSha256": "806862af92b262015b1cbad80a9432214f7c79ef73796cb1a6c6e752733c7997",
+    "posterSha256": "9354c5b6e752c733d39bdf66e42f36852503c9fcbdcd42a1c2a75dbee4df32a7",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -105,13 +105,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "a179e8d461693312d3b5f7780f3e8fbfb0e57030591e6104176405649dc276bd"
+    "sha256": "5bad2ddbe279fa51a0bb6237ba6cd09017c150969703c48eea0cbfdabef0089c"
   },
   {
     "exerciseId": "seated_dumbbell_shoulder_press",
     "file": "seated_dumbbell_shoulder_press.webp",
     "posterFile": "seated_dumbbell_shoulder_press.poster.webp",
-    "posterSha256": "35cbc187bb80230c8d791dfc9125a9e07b9ab2e14f35f6eddd84c43b6b4e1f04",
+    "posterSha256": "2f999b5943d2f8256acc65dfd4c963462d49208ec82fe790ddff0dc6112f2769",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -123,13 +123,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "d76eafdbe8e9cfc5ff00e78b9a0435e17147188f1b0d556671211e63a45b49d5"
+    "sha256": "efdd8d6b813e517a9a20e1582a8b751ecd7eb4de4fd05b793339ff5b8e2f95d0"
   },
   {
     "exerciseId": "machine_shoulder_press",
     "file": "machine_shoulder_press.webp",
     "posterFile": "machine_shoulder_press.poster.webp",
-    "posterSha256": "3ed5a308f91f0f082222927e950b091cf9533bedb314c538fe8394120bdfbf9b",
+    "posterSha256": "330fa8a1f645391d2563e347f483ef01b592fd2eca67464fc33fa60f193efdf8",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -141,13 +141,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "dbeabee1096ec92ff0dd4cc8f043d8af02148ce334ff30cae150df3ec2ddf630"
+    "sha256": "f124d4d6f48363875b1366db791efc19ea0a7eeff5f47f84fc1a0452b3beb582"
   },
   {
     "exerciseId": "dumbbell_lateral_raise",
     "file": "dumbbell_lateral_raise.webp",
     "posterFile": "dumbbell_lateral_raise.poster.webp",
-    "posterSha256": "30df6a8e9fc986eef81c70949baba14322a9cbf0023ee3f57fe668087f29fdb1",
+    "posterSha256": "67bfc5bf0eb449d204bd570bb221def0e981d9d11f5dde76fe85fdb6f7ea5556",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -159,13 +159,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "189b430c111a022558018e32bf5e2045359ea2c1da0894f790dc4a611aef893e"
+    "sha256": "ae05e242a304fafb37002835df342c5d1159fd759aecf5700862ad390a95194c"
   },
   {
     "exerciseId": "machine_lateral_raise",
     "file": "machine_lateral_raise.webp",
     "posterFile": "machine_lateral_raise.poster.webp",
-    "posterSha256": "843c43b901d815ac12f378a1af97ff0cf8ace07d747a8b3c0a0f440bec14b8bd",
+    "posterSha256": "4465e110b51695944f35b1a82c7a4f07fbe48df6c37f729ceb8fef937f8862e0",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -177,13 +177,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "03fa12abada270670876127100991c497c3c0eb8f35d8cdd626c516cb19cf4f6"
+    "sha256": "282cc2ffb92216aea819e1c3b1f902ed982dde3c624a3fa04c89b997b9f59c07"
   },
   {
     "exerciseId": "face_pull",
     "file": "face_pull.webp",
     "posterFile": "face_pull.poster.webp",
-    "posterSha256": "196e935330da9d280e9a4825147e49d6603b51f21bd5b5fcb2be317241845e98",
+    "posterSha256": "dfc99dff3dbefce47fcaef7e4dff16ac43f26a3ab679019900e915332a9b3797",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -195,13 +195,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "1a2468c2f16f8061e208a7c955c10d4f3622432b0ee612d5cff9ab33dc3bbfd0"
+    "sha256": "f0390f0a45ef397f3cd4257cdef926b88d3b7be6b264582e9f65f16aee5ac4d2"
   },
   {
     "exerciseId": "reverse_pec_deck",
     "file": "reverse_pec_deck.webp",
     "posterFile": "reverse_pec_deck.poster.webp",
-    "posterSha256": "d31a706043a978fbe9bbf4b03a39858903d86e25e5b91adb66a825d650d7ffdf",
+    "posterSha256": "552cfff78e7d059d278869c0670e61a8f897152c3a9494f0db865a212785c83e",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -213,13 +213,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "64af0f4494f584c8f03a3f8bd32a4b7f7a601697a9b2e43ed0529c6df3aa148b"
+    "sha256": "afa78512ec6af9b86e47f6d570de179e89671bb11779b5c2354c6d6dc2ecb049"
   },
   {
     "exerciseId": "chest_supported_row",
     "file": "chest_supported_row.webp",
     "posterFile": "chest_supported_row.poster.webp",
-    "posterSha256": "d4b4a51b5e0cc7436436ade5f7a31ff6188e077e47cfb68f6c7f83497153d7ae",
+    "posterSha256": "2c09ee1c768d7657df8bc99d1b80fa49fb91c892e651db838a7c78f7215b6071",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -231,13 +231,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "8ee798ed27e51208e46dd249373787dfa9fc429ed3472fbb8be668bafcba179c"
+    "sha256": "49c8b4809321fc2b018e13bb44410e6432f96c36c8651501a015c11e2d7c853d"
   },
   {
     "exerciseId": "seated_cable_row",
     "file": "seated_cable_row.webp",
     "posterFile": "seated_cable_row.poster.webp",
-    "posterSha256": "9e65813824820c136056654cf2fc78667ae39cf5451009d74976d691d1d1641d",
+    "posterSha256": "555782ec79b8865d99fa859cab814d5c2dba58e35d49a085454617adccd22546",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -249,13 +249,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "9d266d355cf7a4eb6001ae2e3296d21ebffaeb0db7b0007fe48fecb0cc9985f3"
+    "sha256": "f89aecc080e46f4ddd777e7b137550e959bc718badf093d1384ce070c8f8ed11"
   },
   {
     "exerciseId": "one_arm_dumbbell_row",
     "file": "one_arm_dumbbell_row.webp",
     "posterFile": "one_arm_dumbbell_row.poster.webp",
-    "posterSha256": "244e01bb3277811dfa356fe22a7b8061411e99a189dbd329d4db8b4ab63f84cb",
+    "posterSha256": "63a4d8fa46fbe5738e8b20fcc63296ae8a72bf2672dbcbd6ec686a84623e55f8",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -267,13 +267,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "5c2fec51d74288e032490d23e07ff405b8835f6a17a36f2f29c561ffe97a5d2e"
+    "sha256": "70e1c425634c919844d8e9fdcfdc2756a6ca2f0389155af88d113cb40326928a"
   },
   {
     "exerciseId": "lat_pulldown",
     "file": "lat_pulldown.webp",
     "posterFile": "lat_pulldown.poster.webp",
-    "posterSha256": "0368bca7bb1fad8d73ffce918e2486fe45bb8b0508844f5098f087fb0d74164a",
+    "posterSha256": "6804c37879996dcceb9a209947807da7d2aedf6fb107cb0b5d1b3e00f3dbe9f0",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -285,13 +285,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "efa4dbd7fbe186d1dd476b8d2299539cecb4607ec92cbe827dd580e12197c3b6"
+    "sha256": "f4058e82eebd1ba2e1ae7df77fe97eb2b2a1a5f6067febb97b2889621f777b45"
   },
   {
     "exerciseId": "pull_up",
     "file": "pull_up.webp",
     "posterFile": "pull_up.poster.webp",
-    "posterSha256": "d9173dfdf68a5b163ff9547c367c62a03b87331cbb0a3f6da8646d92068212e3",
+    "posterSha256": "650b90803a89b84ca762c140a73604160f27dd928e043eb8171ac8dcb3b39b1b",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -303,13 +303,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "aca7f5c62ac99f89a5171e92d07bbb9a9e434f56a80bb20bb275d917b409a439"
+    "sha256": "ba93fcba2ee5ca6116f4fcb4b1917a9e7d2c2e1dcac5c7a39986e193dd42e498"
   },
   {
     "exerciseId": "cable_triceps_pushdown",
     "file": "cable_triceps_pushdown.webp",
     "posterFile": "cable_triceps_pushdown.poster.webp",
-    "posterSha256": "0e6baaf94551f2112f7e8ac9ba95f6076af13b4d558c5961a145ea43c1a899fd",
+    "posterSha256": "a07a7d7bb2730f171d78870aa2e866bbee348173d19cf6b68d8a3718e9e08dcf",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -321,13 +321,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "6200aa436b967534da03521bf3be0dfc3999272a4745cef9d13026c14cdc3ac1"
+    "sha256": "a3838685836a4143d9585709552e6b5d97577db230f9f97ed4c967d99874960e"
   },
   {
     "exerciseId": "overhead_cable_triceps_extension",
     "file": "overhead_cable_triceps_extension.webp",
     "posterFile": "overhead_cable_triceps_extension.poster.webp",
-    "posterSha256": "9c4c7d829c6b84bbd240f506d80b191a6382aa0fd07bfa4e8db71682653e58c1",
+    "posterSha256": "b67fd8f54230a1f0927f77c0420318881d0ac9751df4253f0eb9391bb91d281a",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -339,13 +339,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "bad39bda725d9b3d8e1db412264e0a772140e5f03ace646c3ff25aa5a828bf7d"
+    "sha256": "ad56ec7d6be5ac8f7ee0239daae411d33f24ad64586820408f8a4ba176747d97"
   },
   {
     "exerciseId": "dumbbell_curl",
     "file": "dumbbell_curl.webp",
     "posterFile": "dumbbell_curl.poster.webp",
-    "posterSha256": "51064118cbbe20c098a19085cf28e441ead039c87502d3f7cb8325e0cfd5e847",
+    "posterSha256": "089cd839c4b58f5726ef86e7a234337d9ea8afe88362d80ce1561bfca9a8fe8c",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -357,13 +357,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "1c3611bf843410b323766d2438ef81ac45cd098752a48eb87dfa1a74efe9f018"
+    "sha256": "0f00928d3814cf38ad8dcf5ba85f9769a9f1df51ee9d1e8091f5938af678fc94"
   },
   {
     "exerciseId": "cable_curl",
     "file": "cable_curl.webp",
     "posterFile": "cable_curl.poster.webp",
-    "posterSha256": "9f5b0d87dfaaa9d6b4d76342cfb8f8ae0fd2cc8ee1d378d67f0562912dbd90c8",
+    "posterSha256": "c0f3bcb427d8a49ea9989b3c232e4370bd621a9e0289ae3f4f6078b7b054ea9b",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -375,13 +375,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "02ea8558110c860c997d4f88ee887babdb174c3976aa8c441ec0189529b33b48"
+    "sha256": "d914c2a0fda1d20f1d85a13a49e0e4c536133ea97ce505e8b76b6eb1b142cc8e"
   },
   {
     "exerciseId": "hanging_knee_raise",
     "file": "hanging_knee_raise.webp",
     "posterFile": "hanging_knee_raise.poster.webp",
-    "posterSha256": "aab025b49686327742abefdb68c8cbaba3618ce80f56d7112ed81b222032a26d",
+    "posterSha256": "a25eaf757e5b41e384ad34aa50feb10e545adf3f1244b0e8a4113feff8a599b5",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -393,13 +393,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "84e83cdb0d8f7c210ef287c78ae1f51449acd8f19da59b74d15e46635568c08b"
+    "sha256": "d346ff95ef43cd81cf06cc1f124f8f36e429a47f033eed2e9f06b7c0bb3e89a3"
   },
   {
     "exerciseId": "hanging_leg_raise",
     "file": "hanging_leg_raise.webp",
     "posterFile": "hanging_leg_raise.poster.webp",
-    "posterSha256": "1853aed6b9f26439b5d25840a02f03ea6ff1c22b088ebcf8edbc3497f27885d3",
+    "posterSha256": "3835b33184eaabaa157124951173a19e3df3e59b57c68e11cd14347219c3d770",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -411,13 +411,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "0f5464980258abc25247a6f890dfc5b28173c6983eb6491560f9a6f988557648"
+    "sha256": "be4c118d5117ba6b59503a25e2440fda511a7b9cc05cf66d03c91d3998598bd0"
   },
   {
     "exerciseId": "captains_chair_knee_raise",
     "file": "captains_chair_knee_raise.webp",
     "posterFile": "captains_chair_knee_raise.poster.webp",
-    "posterSha256": "8371b63a65fc44a8977319cbaac293ba66d827f233a4a1f5dd001dd24302c630",
+    "posterSha256": "bec7d422c8033227d954b1ffda5ed83e5fd0a338e38f3c48775828efc49e7a0c",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -429,13 +429,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "1494fd3302f8d9425d44b29f9fa782e5615388c29f7a60728d48d8068fb5a61d"
+    "sha256": "720564a1a7a8992d29110322063ced00a8742cdee93f2e466ff7342ee1beb408"
   },
   {
     "exerciseId": "pallof_press",
     "file": "pallof_press.webp",
     "posterFile": "pallof_press.poster.webp",
-    "posterSha256": "5f0c54bb4b93260dd1bc10491fc0a57a136703829ab83dbef3a384894c637ad8",
+    "posterSha256": "9d4f9fa6f566f86dbd51727ac0cff3493484c6d03618e1a71bc8ce8d6ae472dd",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -447,13 +447,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "3f1ccd2bd2d8c9e01e2bd92943f60c7a0ff074f609ee228e29491098a3268f9d"
+    "sha256": "16f1635a12d5c67bbc47d3b09d2b4c9bea4d24e2020a7c0edfb588cebfaaef73"
   },
   {
     "exerciseId": "barbell_back_squat",
     "file": "barbell_back_squat.webp",
     "posterFile": "barbell_back_squat.poster.webp",
-    "posterSha256": "1c7aa9f6aaccd29a7fa34d8e92c8787aaf4cd67e7591e2a69ad44e3ee3a77a47",
+    "posterSha256": "fa34c9c79805e23e79711c30f7fd287e36a936130559bf417448531a786bdc52",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -465,13 +465,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "47f40a440ad9052b2a3d2e54409ef8250fe89b24750f2493aa72e253714b698a"
+    "sha256": "ab85f7f65426cd88ed0ccf13cfb5b923af08474ae7e71df19f8d9eefeb3182c9"
   },
   {
     "exerciseId": "hack_squat",
     "file": "hack_squat.webp",
     "posterFile": "hack_squat.poster.webp",
-    "posterSha256": "a651816012387cf40b5bed2851ff0b1bcac2aa9b35204198bd2d875993fedef8",
+    "posterSha256": "c55062737ad328532c9cc8bc6d3173aa1841dd2a23b802d71d927d6525c5025e",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -483,13 +483,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "32bdcd9c0cc1646ac69bba14c93e4a2c8b39799f80568dad378439b18a615ec6"
+    "sha256": "27ebb059b012b874a48d680c48c9b3dbfcb7e6ba60a70269b69d5d985242bbe7"
   },
   {
     "exerciseId": "leg_press",
     "file": "leg_press.webp",
     "posterFile": "leg_press.poster.webp",
-    "posterSha256": "390d4cdeef29f6d2c188a418971be6ac10e4ecf61e1a0bb9930ffa751268c490",
+    "posterSha256": "606c8784e60e3521032159da6cdcb0fa0e10a3be762990bde3d08c72315f485a",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -501,13 +501,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "905c5c39d1200b38db3effb506b8b8ded79e94279a93c0992c2f4e138ecf00df"
+    "sha256": "1b56f6288ed1f45a0046252f291bc5a842949d3120b894e73dd4fabc0f084f41"
   },
   {
     "exerciseId": "goblet_squat",
     "file": "goblet_squat.webp",
     "posterFile": "goblet_squat.poster.webp",
-    "posterSha256": "fc7a5356c7a179d9f5af26bbe274f65235cb412b163882eb5c603ef8aba1e884",
+    "posterSha256": "30b358a6913bbacb351c4bf26112421e2abf254aafbd22e05456d5415f327a40",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -519,13 +519,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "a2e7e20b291d5ecdeb0589dc7f39efb57de19f40a9925ef9fe51a04dc939ffbc"
+    "sha256": "314b336649a062946925e9794ccf999fc70ea186ff5ba508346c5dd5275927c5"
   },
   {
     "exerciseId": "bulgarian_split_squat",
     "file": "bulgarian_split_squat.webp",
     "posterFile": "bulgarian_split_squat.poster.webp",
-    "posterSha256": "463ff67b3d366bbdd61fb352f5807898e8d510137c95b3d85b85a7b1b7be92c3",
+    "posterSha256": "6d97daf13caca2fa5de1a55a41a6cb1bdd198e3a6ff86753fc7464223768e7cc",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -537,13 +537,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "af40bb2dad1fa8e62ee8e5c9413fe448400f58078e4d2c60fe5b299f69a97135"
+    "sha256": "c230b413a9712ab1dcf573c16df99b6225b8f00219e9acfcd1f4c460f6347c1d"
   },
   {
     "exerciseId": "dumbbell_step_up",
     "file": "dumbbell_step_up.webp",
     "posterFile": "dumbbell_step_up.poster.webp",
-    "posterSha256": "e8d9859a88e8f09814c22277e473a768c38907eba1c716635d9eab3d790311ce",
+    "posterSha256": "f1503e48e30e95c79e4465da36f762bad5d008f4eb0934a47e9802b2b5906869",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -555,13 +555,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "1e4c54ab06c00fe277e8843990a3f600c272ca88099594678784c89ffe268875"
+    "sha256": "70b28ea4b05b0f002d5c60ae2711262bbe0ee3264511216aa858a6097e7a9883"
   },
   {
     "exerciseId": "leg_extension",
     "file": "leg_extension.webp",
     "posterFile": "leg_extension.poster.webp",
-    "posterSha256": "edeb92d425937f9489f8999bf52192974a6b795c47ba7ef64157917aa69690ca",
+    "posterSha256": "b5928f6eb90faa920f64e9326acc907512fd5435945d003c393b61348daa7c34",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -573,13 +573,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "789b3b2fd1374492a94d8fca8e828712dbcc9e3eb5ac0d04c90e60b0433f9e4d"
+    "sha256": "4b83afe19c841ed88de8091295d4d76c70c16d25148cfb1c936ecc3579c120e6"
   },
   {
     "exerciseId": "seated_leg_curl",
     "file": "seated_leg_curl.webp",
     "posterFile": "seated_leg_curl.poster.webp",
-    "posterSha256": "f78ff1223d934be0a3013130cb9ccbf4b65d5da798673e6d3c32921524cafabc",
+    "posterSha256": "279cd350a344ea34dbf42e468dc16bd3553f6fa0af8d3f85c4ab2c19cfcab2dc",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -591,13 +591,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "5ee3997349d52263d87efeec9a244078a8995f79a87e2a37f91e6fad5bfe23a1"
+    "sha256": "37976756c6121e2b1f6bd5532ef23400cc5a4b6b07989455082eaa1fc8b9ea87"
   },
   {
     "exerciseId": "lying_leg_curl",
     "file": "lying_leg_curl.webp",
     "posterFile": "lying_leg_curl.poster.webp",
-    "posterSha256": "ba935677db326f29830b1af283608485d7d90b2359f5b1bbf017f0d8301266f1",
+    "posterSha256": "bf6e976cdc074d19bf46efe638c856cb9665b3a83ddcd0a6a9b363d62a424242",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -609,13 +609,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "5aa290608ae6697edfbf13e3a9860a31dcb9ae9488000b3b637b24cec58357b3"
+    "sha256": "b2fb2c7d4af0cf90322bcc316857912fd4576f3c8130812fa7932a73eb4d9962"
   },
   {
     "exerciseId": "romanian_deadlift",
     "file": "romanian_deadlift.webp",
     "posterFile": "romanian_deadlift.poster.webp",
-    "posterSha256": "8f2c00c5b292cf8a058d1cf3c8da10f39a88b0f8956956b1993df0939b8d67ae",
+    "posterSha256": "76a19e5c3aa7b74744ba84041627b42b4c6c0fbc370ebc01ed0c54faa7ac56bb",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -627,13 +627,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "2fba866ee6a5dc85acab19ab01719cde687c8b7e2162a5fd8b2e51cbf43d84f3"
+    "sha256": "0187a3184d25dda095072a471adaf37fc773f2a826136ad0cba2efada98071a9"
   },
   {
     "exerciseId": "barbell_deadlift",
     "file": "barbell_deadlift.webp",
     "posterFile": "barbell_deadlift.poster.webp",
-    "posterSha256": "64e111eb175d2fe7906d24de03ddf8067656a6ec0c758fba99877094f0cc6f31",
+    "posterSha256": "653a453ed112a0b0f63ee6badbb30b861b64c1a7e18d05be584140b39ae71738",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -645,13 +645,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "e0a6d1e6b26b8c9d004c73a4a56565c8c22f95524352c04a148bf4717d33393e"
+    "sha256": "88ff4f1b81f0c1466b5d787366fb8f70186576b3915cb70d0a1d8e567f5a5e12"
   },
   {
     "exerciseId": "back_extension_45",
     "file": "back_extension_45.webp",
     "posterFile": "back_extension_45.poster.webp",
-    "posterSha256": "8e1f0d4f75a22bc2aac4d1db931a46a2dfd81f640fc7cd31da64286ddbf88c61",
+    "posterSha256": "56b24c28271286af944026ca6a123151203fcb3ad02bfae3794ead6294699f5c",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -663,13 +663,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "c293cfc0c9113d39bbb363248b3a62ac53bf9fab97f4f6338c3e6970eb79d139"
+    "sha256": "6084a7bdee477a902442dabf539733ce338d6f1ba1eaca1b791e9abe63ea76b5"
   },
   {
     "exerciseId": "cable_pull_through",
     "file": "cable_pull_through.webp",
     "posterFile": "cable_pull_through.poster.webp",
-    "posterSha256": "4e99204ee166f2928f7c0cc95167f19267ed3de25b8ca1a4cb348894fc8aeaef",
+    "posterSha256": "9e1168369c1d143015c413ced0201755b87c62281a46d942febf1b1a2471b112",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -681,13 +681,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "f8f5a31def4395c9322af5c61773b165dde236ece10d44e6f13e954b529a1c23"
+    "sha256": "190824ae89cbdd3c1a5fdd2d3089aa4013cc15d19aa6f1eac87e2a1012426d4b"
   },
   {
     "exerciseId": "standing_calf_raise",
     "file": "standing_calf_raise.webp",
     "posterFile": "standing_calf_raise.poster.webp",
-    "posterSha256": "54c0e794a657f48f646d6ee54293cfea1d2f47026f3a21538786d552c1f183a3",
+    "posterSha256": "79fea2c566cbc8224ab9257cad6a921a4f80a90a22acd9abd089172131f89709",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -699,13 +699,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "bc3109a97abbbf24dfef70c378017744923c24270e80285cd10862e6e838c3c2"
+    "sha256": "1d41bca2a41deaccbafb424e22e36f52d1750a583cf9a600a227579aca5b67d2"
   },
   {
     "exerciseId": "seated_calf_raise",
     "file": "seated_calf_raise.webp",
     "posterFile": "seated_calf_raise.poster.webp",
-    "posterSha256": "b59b2d681c7457794b2a3a572c4d8f4917631942d52e73a0399aba4e6c7d92b2",
+    "posterSha256": "5db1a8a919dedeab392eb84773506b8ad52ed0f863830292b0a6a38e7643ee7c",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -717,13 +717,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "480688552863fc5994cac883e45d5eb9d1a9db7c2c133f0c5368c473c03e80c2"
+    "sha256": "c7ad393447e8ed2b363655d68c991b3f26c2b060b64265b9101076fe0e2bd22d"
   },
   {
     "exerciseId": "pec_deck_fly",
     "file": "pec_deck_fly.webp",
     "posterFile": "pec_deck_fly.poster.webp",
-    "posterSha256": "b44e11b39aeacaebfdab29ea4e81e615e4f85a21b383c6103fe58bff0aaceafd",
+    "posterSha256": "b1afe142216294d24de8ccf6c8ddb87073c86da107d31a1f85730995e9d6454b",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -735,13 +735,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "543e0da3dd8011a70e0b8384a6d4ef788a41fd15b55f37fafcbf64a629d73bf3"
+    "sha256": "12735a24eba579628aa34dd374009e2ba955250f3fa3cba6266df721a0449910"
   },
   {
     "exerciseId": "straight_arm_pulldown",
     "file": "straight_arm_pulldown.webp",
     "posterFile": "straight_arm_pulldown.poster.webp",
-    "posterSha256": "6f88b0f0abf17ad3bb9cae6e7f2d3e6ec9c3a412fa34179151970b77a6a75ea5",
+    "posterSha256": "76df885a0672b90e923992db2e60412525d197803d2d2df38f85473b6a4bce65",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -753,13 +753,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "51008b8277c06c60c712c30bcb08ed50f29f4def61828e96fb3958a8f46f9933"
+    "sha256": "78d21d666a3c0ff7e431ce8b56cf7ad4de22aae10bf438e453a59606dff5b8d6"
   },
   {
     "exerciseId": "dumbbell_overhead_triceps_extension",
     "file": "dumbbell_overhead_triceps_extension.webp",
     "posterFile": "dumbbell_overhead_triceps_extension.poster.webp",
-    "posterSha256": "c27ef83fc027535dc9b747d4272916d146a31c0dc43f81bae19732c15eac9d0f",
+    "posterSha256": "3e1f3e042fdec846e90726c596a4a8d409fd16d9feba6aeb3a77ca37badc10a4",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -771,13 +771,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "9410aa66f383e2dc213663394530382def2d80313e7578b0ef009e7232d59cd4"
+    "sha256": "69f6039b3ba7aacf8d572a51279a8de5b46fd5788d1e51ba0d1fe875bb8b8c89"
   },
   {
     "exerciseId": "bench_dumbbell_skull_crusher",
     "file": "bench_dumbbell_skull_crusher.webp",
     "posterFile": "bench_dumbbell_skull_crusher.poster.webp",
-    "posterSha256": "982a347fc994d65a291e2deea8f3d899f9507cf9ce776aaf686470c0c5de95b1",
+    "posterSha256": "d442b2ee6b7f65e8fed8247ca0d32204caf7133f336f2f45573bed6f82edd3ad",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -789,13 +789,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "5c65dbb61414c9fa989abdcb4106c9fd65eb7182c3d0f3d2d3e9f735b2fa66bb"
+    "sha256": "aa9795bd400d3c0b8f92e64011fdfa04fadc8e1342bbfa4b3142841708a27d79"
   },
   {
     "exerciseId": "rope_triceps_pushdown",
     "file": "rope_triceps_pushdown.webp",
     "posterFile": "rope_triceps_pushdown.poster.webp",
-    "posterSha256": "ce9a4b324168701c91724c65899d3e6f87a3c660c3f2ed7482d841376fe3bc4e",
+    "posterSha256": "d673b084ab878728ac735dc2e656466433a3fc5e02aae4115730862cddd303d8",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -807,13 +807,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "6f7b93411ec8d1e2e90e313e7fdbe7f5d32898909c14e13a2ee327a77280f64e"
+    "sha256": "6c931a16a1261480444ecd2571ff4a4b8e05ab5d0ca4c45019ed80145abb20c6"
   },
   {
     "exerciseId": "barbell_curl",
     "file": "barbell_curl.webp",
     "posterFile": "barbell_curl.poster.webp",
-    "posterSha256": "39abdf42511ce8f7ea2f7b722da58ae2d6beb230d667c41001a73f024e712c94",
+    "posterSha256": "255076df2e3ebac4c9a48c2ded995563b1d3f5da225d4b5ea8ba364da78cf0e3",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -825,13 +825,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "335db12b474b9be713b9a35f989f9a4f76e5f585a2ed751fc4ab341062334a57"
+    "sha256": "92e463ed46c858e056b1ece8de656eaf13329bbc89f2b34e1be4d86ab3071049"
   },
   {
     "exerciseId": "incline_dumbbell_curl",
     "file": "incline_dumbbell_curl.webp",
     "posterFile": "incline_dumbbell_curl.poster.webp",
-    "posterSha256": "5da725a87e28ed98033ac93ecc167910c90c96bc7430f04ddd1d4d6de93528b0",
+    "posterSha256": "361295e7805a2ce45b919e45a5af1708f090f98230d322b6c7a2cad429305807",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -843,13 +843,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "86f210d93dc3a260dd4b32c2c7c2a2d6e459e3d76ef1f376e03d898711abe049"
+    "sha256": "607be368e1057d59323f6c131979df97d91a0cee56484735d9dc7297689d6aa1"
   },
   {
     "exerciseId": "hammer_curl",
     "file": "hammer_curl.webp",
     "posterFile": "hammer_curl.poster.webp",
-    "posterSha256": "528d401877b7a3043175a767eafe7af4488bb496767bdcf63e82ac60c895c76b",
+    "posterSha256": "581d21271b9f4400ec0f9ec6f8d82cb7261badfce9fc666ffefc1da7babbdc5f",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -861,13 +861,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "954cce61def625a55d3d58c7fc6a2902040cb3c883c11e5ca999ea494af1936a"
+    "sha256": "d0d2153eae63810711ff7956ca2c8d4694befed7c02c1a6429087082744a37d9"
   },
   {
     "exerciseId": "dumbbell_romanian_deadlift",
     "file": "dumbbell_romanian_deadlift.webp",
     "posterFile": "dumbbell_romanian_deadlift.poster.webp",
-    "posterSha256": "f4da17761a7bca3bc264e2fd270c1c85ab2a35ed8a00fdc4925d051655b30114",
+    "posterSha256": "1cb16d9133dcfac20e75f04df610c8b16a29c96d3ae45e48f447e961104c05d9",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -879,13 +879,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "4dc9e8ebd4cb212d2f515a26bc9c07ebdab89030d0d40146f48fc6d8063cad30"
+    "sha256": "4fb40621121e42a10acce72db88ae11b6031f54753d1b1d314d5d86238ca98b1"
   },
   {
     "exerciseId": "cable_glute_kickback",
     "file": "cable_glute_kickback.webp",
     "posterFile": "cable_glute_kickback.poster.webp",
-    "posterSha256": "c75c3216be0b50651754dfe2ee4492e45fd3f9751ece9b03a26cf0dd33a8b55d",
+    "posterSha256": "2e45149c9ddb61b01e7684edb974b9df1a7ab033bdd45c54300ec1945e8fd561",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -897,13 +897,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "60bd25d83b27f8436b13e7ffa733f35d67143700cd935352275a6782e1f22d99"
+    "sha256": "610d387900da11aa66ee2e07cdf86b721f460c23bf05ca802c6248dbe906421f"
   },
   {
     "exerciseId": "leg_press_calf_raise",
     "file": "leg_press_calf_raise.webp",
     "posterFile": "leg_press_calf_raise.poster.webp",
-    "posterSha256": "62a7c78d188d302329f4f6f141d3341b99143ecf080315bab37e6ecad8126db0",
+    "posterSha256": "baa07b8f0e2ded0786ed4d25ee303b47105a72ca2246708ad871d7ae1ca716d4",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -915,13 +915,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "8496cf652891fb1aa651fad974fe53963ec0f88b89bf8154968499ce3629fa8f"
+    "sha256": "79eb774df76d7e47e880d5a67e2cc30ca19b70091f9601f40fb003169e6bb6e1"
   },
   {
     "exerciseId": "smith_standing_calf_raise",
     "file": "smith_standing_calf_raise.webp",
     "posterFile": "smith_standing_calf_raise.poster.webp",
-    "posterSha256": "364d481c95ca466329c38e2732fa34ebb7e7ca9e9a4b5469932d743b4efbd2bd",
+    "posterSha256": "beeee6ca72ee0c787689d0b8a64cd9f49fbce18d8aeb2d0fe40d073dc80137ae",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -933,13 +933,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "8b9d416dd53caa58960e81ab4c776e2dd205d1d596f35715d63e3b8a056945ff"
+    "sha256": "337135023a3141e3b302a686e4c0a21a23b7f26ff437a113dfbf2b7bf4ec0a6d"
   },
   {
     "exerciseId": "incline_dumbbell_fly",
     "file": "incline_dumbbell_fly.webp",
     "posterFile": "incline_dumbbell_fly.poster.webp",
-    "posterSha256": "75e04fdbd60825e6fb5e29f6f2f741feb00360ea359e617a55f3c087adb14b65",
+    "posterSha256": "f4b16d6cc591a825e7e9c8590e58e0841c5a4b59a05f3e83cc51dd2e7184f9a8",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -951,13 +951,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "72f2668ed530427b753affb879e1609cbd11f51b06ab1d9d79f428782d6667ae"
+    "sha256": "058e20739d2d85f31e2a4f06a9f479166c4de3b7f649b52cabf8b6bb0bf6ee52"
   },
   {
     "exerciseId": "low_to_high_cable_fly",
     "file": "low_to_high_cable_fly.webp",
     "posterFile": "low_to_high_cable_fly.poster.webp",
-    "posterSha256": "458fb70005e4289f7778a33f657ca9577720eba439fe6b3439cdbeb1d860364d",
+    "posterSha256": "0550b27679d4e28de838a6865b0141e0b4b806ae79fdaccbc0a98a29871e66e3",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -969,13 +969,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "839755fd474331229e270990ddefb29fafe345a938e2ab01b168266afe0bdacc"
+    "sha256": "5221b13d7408bccb819b7ea42bc86aceaa2a6c7d36a200aee9b5dde0cc599899"
   },
   {
     "exerciseId": "dumbbell_front_raise",
     "file": "dumbbell_front_raise.webp",
     "posterFile": "dumbbell_front_raise.poster.webp",
-    "posterSha256": "65a641a9f0217f975beea7bf839239acb6c819a644b6f872b3b6074e6a30ce7a",
+    "posterSha256": "bfd8c806555e2be32afb729a76e0662576f005791bbdd1b6e2d4b4a1dc0712c1",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -987,13 +987,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "21f076c0f5f34f3dcf9d96dd9de8cdd13c54e2d04ee6e6183dc9c0d7b38ada4d"
+    "sha256": "9ea402f1eab8a1d0b106ad1149fba30fe7fa46fa0e84d2e8a966109281d01b48"
   },
   {
     "exerciseId": "cable_front_raise",
     "file": "cable_front_raise.webp",
     "posterFile": "cable_front_raise.poster.webp",
-    "posterSha256": "6366e6aacd82bcfb0b85b8f1842f2e97ffd5a0e26478b1ecb1b5ef2a506638a4",
+    "posterSha256": "f992cb7c3bb8bd42f3e563028b758c77e80ad6ed91881b2e4717427034c73dd6",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1005,13 +1005,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "0b59be72cdf14b0dcd6ce59f1d980d30e7b768afeb52a1c0e984331f93e2d842"
+    "sha256": "18a0974b23fda2881350d418ab1304ef3e7044856b0d1b1591bea817cfa88bee"
   },
   {
     "exerciseId": "cable_lateral_raise",
     "file": "cable_lateral_raise.webp",
     "posterFile": "cable_lateral_raise.poster.webp",
-    "posterSha256": "f9a9dc6c40488e2b9969270a84450df38977f4c5ead1ef514d3e5a9a6c9784ab",
+    "posterSha256": "6b145c0dbb58fa657ad641826d87eeb2535e3c6c14a67a3246db7e7a8357324d",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1023,13 +1023,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "5e82bfdfe56ad8fb218d30268eb70b140c512e7ce349f79254f18c3c9a5ac8b2"
+    "sha256": "170b0b55603df7d78db08931f8f4455841a584ebe2c73c909a3670da4ce46222"
   },
   {
     "exerciseId": "chest_supported_rear_delt_raise",
     "file": "chest_supported_rear_delt_raise.webp",
     "posterFile": "chest_supported_rear_delt_raise.poster.webp",
-    "posterSha256": "75d93498e1a9945ae329eb4bfc4316135e90882b79a7af4e7a1680894beff969",
+    "posterSha256": "9ed36c1a1a26d63be552779dff908d52bd82bf90a98821cc54545b130e599c51",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1041,13 +1041,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "b3284ed667d2f91620816428bc79a2f37e67e312bcd47ad1f468680bf69a7374"
+    "sha256": "7042ee12e0597cbcb485a5146991779e51dee60a93d0f036ea98048f370d1e9f"
   },
   {
     "exerciseId": "seated_concentration_curl",
     "file": "seated_concentration_curl.webp",
     "posterFile": "seated_concentration_curl.poster.webp",
-    "posterSha256": "b91520be9fe8149b68ce614c8a9d48f289cdadb3851188b3c565dfebd00bdf4d",
+    "posterSha256": "6886738d16e238a20aeec361c5fcb682f38ac56670222c7f27d515fe6759180f",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1059,13 +1059,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "91e83ddd4f421f27204f85f9578c917f376e6873d50274182108abfc17004044"
+    "sha256": "05d0c8573724fe3d4e1a3c0689f4df8f4daa5b1ca3758a622cb01852642cac93"
   },
   {
     "exerciseId": "incline_bench_preacher_curl",
     "file": "incline_bench_preacher_curl.webp",
     "posterFile": "incline_bench_preacher_curl.poster.webp",
-    "posterSha256": "63d7c74158aa7fa5aefac29b2e63270342f56f37d8797d6bd487ad3faeedf616",
+    "posterSha256": "ecb184ef3ac0a2e869a308abe73401dafac26ccda4314a38e83794b0d56a138a",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1077,13 +1077,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "fa561f7dfe7294244ac9cb80b1d663d1c308c306e6c08866412d3604d9ec9a9b"
+    "sha256": "66309bc10270f89c4789fbd99a0d4310ea58866e619ed77a9228d02ad81c51f9"
   },
   {
     "exerciseId": "high_cable_curl",
     "file": "high_cable_curl.webp",
     "posterFile": "high_cable_curl.poster.webp",
-    "posterSha256": "9fefded13733ec5712f55c942c873999f02733790a61ca1eef0d72df2bf0592c",
+    "posterSha256": "ed8c6715a2171396f81c938a93211e3ffe81381de0125e40aef5df3b2faa0533",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1095,13 +1095,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "13e1bddb4d02648ec4a6f8a16e07d39fd64010e05c1dbd3b85ce8cda44e62011"
+    "sha256": "98f9644bae18a29a02a582b32f8d849512b7d8d82ab8977b48712421568c46b4"
   },
   {
     "exerciseId": "standing_cable_crunch",
     "file": "standing_cable_crunch.webp",
     "posterFile": "standing_cable_crunch.poster.webp",
-    "posterSha256": "370079e9e9cf4e4062f9bdc0f9afa0c4e6021861249dc4a09a615b126ebcb5da",
+    "posterSha256": "c4c44285b78d295fc5a58d2cf4b80bd0032cf4a2b3ab7dd668f9abf7a0fcbf47",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1113,13 +1113,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "94592504ad6d5b8b81373ad9fd1a5fdbaf5643b9d01be91456ccf2ea0b690eca"
+    "sha256": "d60192dc5601e84f4139fdfeedfd5aa54b4901a5d0602c2cefdadb2369c6b3d8"
   },
   {
     "exerciseId": "seated_cable_crunch",
     "file": "seated_cable_crunch.webp",
     "posterFile": "seated_cable_crunch.poster.webp",
-    "posterSha256": "33a3beca114723ff735cf4f667d021c7fb6c0ec9a3f904c6c5624f9196077abb",
+    "posterSha256": "7b4ea5c5b787fd4dcc56adddddcb4ba9fdd0211b8623de047ee8926197c60c7c",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1131,13 +1131,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "24931608ba7ac5725b558256f225cb97c9aeec9d88a5376033a33f9a43423008"
+    "sha256": "80105221d506942b1e3428bcfe0a14f52f133ced01b735d1636ed069c642d9bc"
   },
   {
     "exerciseId": "cable_terminal_knee_extension",
     "file": "cable_terminal_knee_extension.webp",
     "posterFile": "cable_terminal_knee_extension.poster.webp",
-    "posterSha256": "5ea678ae9e5835dfb6bc87b3eb154f5a68a23251635bed275b5c7ecad9a2d965",
+    "posterSha256": "ca744a8754675856df748aa8cb9ab93e26c9278343b4ed50a9a0bc086a0e7ac0",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1149,13 +1149,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "07fff4cbc8aa5ed14e6c0403aba5136fb410b2bcd88f4b5331fcb6ff99358638"
+    "sha256": "43148e4e7141a696814e45dd90d1ba50871127d4dcd5af9cc6776b8ea3511148"
   },
   {
     "exerciseId": "dumbbell_good_morning",
     "file": "dumbbell_good_morning.webp",
     "posterFile": "dumbbell_good_morning.poster.webp",
-    "posterSha256": "78769bb65439474b5f99b390f7438f0b9b453b8d6e85c85498350d71157d6a87",
+    "posterSha256": "96a68f01523ca0900f51f72b9b90cac145da73c9e0a24675cc52fd8c7f78a048",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1167,13 +1167,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "79be599a9a9e8c5e3a234d0a09149610f2825b309f5e9780130c52f9d1e79b4d"
+    "sha256": "bcb12af10ff658a6dc01860282a257646417db9f2d60a3647df84cf5b0a081d3"
   },
   {
     "exerciseId": "standing_cable_woodchop",
     "file": "standing_cable_woodchop.webp",
     "posterFile": "standing_cable_woodchop.poster.webp",
-    "posterSha256": "25dcc28ccce70080da8119e879759361fa7811f8b87b6a1ae12dc55a57f751b4",
+    "posterSha256": "363417cedad727e336e871a15d82dba00f12de04026822107bd4649827afa4ca",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1185,13 +1185,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "45383c5aece3a06ed0e1f39394a033a2e2f89b97ec6a273335f4d6f9fa1230cc"
+    "sha256": "6a0e1433181a2f49d739f21139c6e8ee15807d4612c293f466eb3d271b91be82"
   },
   {
     "exerciseId": "dumbbell_side_bend",
     "file": "dumbbell_side_bend.webp",
     "posterFile": "dumbbell_side_bend.poster.webp",
-    "posterSha256": "1c50bff97c4855992ef4cd4639dc7c035d8dfaa77499e144b031e0f6e252f680",
+    "posterSha256": "8f7e23e0bb0b836f8baed11cea3b68d0ac822abffee4e3fd2a85eaa452055f5a",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1203,13 +1203,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "3a96c9d599415ce23a69377951a1f03b6113571c95258b006ebd58410975440f"
+    "sha256": "f7b609384718d19473eab242e6c0b7942557bcb6a944be294ea997c35304a983"
   },
   {
     "exerciseId": "standing_cable_hip_abduction",
     "file": "standing_cable_hip_abduction.webp",
     "posterFile": "standing_cable_hip_abduction.poster.webp",
-    "posterSha256": "a500b2219692b31706bd20a8f8db1c65d6e6039c79c41acaa82cf24617a85d60",
+    "posterSha256": "ba8e76c54993040e45016ee182c0e921197d9b3184abf373b2ec4160a4f1025e",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1221,13 +1221,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "e32b8f6a0edbeb382ac04302fd6b7db920f5b5b7700b18791a77fce9ac892a0c"
+    "sha256": "b08dffac1f67287f7e5430b4b5447318477b143e6116a749ae0e2b11c769ee46"
   },
   {
     "exerciseId": "dumbbell_shrug",
     "file": "dumbbell_shrug.webp",
     "posterFile": "dumbbell_shrug.poster.webp",
-    "posterSha256": "f8457e5f42fa6aac307d0cbf8cb7dfdd8a302a138bd9f989487d482af3ac4034",
+    "posterSha256": "0a6c8ff5848b95eb378074a5eb2a3cf22d480fa5b98bbc8197e814159cdfdf99",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1239,13 +1239,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "a37d6f966b7443fcd12584c0897e58250af7b22a51c2dbe7b3e20bd5ed4cd5a1"
+    "sha256": "ff4a6cc1a539e227672384bf03a5578c7e1e0faa1305ccac3504b67e14183f05"
   },
   {
     "exerciseId": "barbell_shrug",
     "file": "barbell_shrug.webp",
     "posterFile": "barbell_shrug.poster.webp",
-    "posterSha256": "f510287a972fd3526934357c6fbafccdc6055a03dec7b04793cf0244216b6d56",
+    "posterSha256": "159ee9ec22be12ae3928428ddb9141fa84e6f985ea9e5c7882c77d8ed27b9fd2",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1257,13 +1257,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "da5f1246337c2ae7be659e15eebb66dc7576ddecb57f26456495fee7771b3f0f"
+    "sha256": "c2aa3c8f5a29c643fb2ac4b73a6780a7e59cee579253509298358c749c394d3d"
   },
   {
     "exerciseId": "cable_shrug",
     "file": "cable_shrug.webp",
     "posterFile": "cable_shrug.poster.webp",
-    "posterSha256": "e471f40c4c706c41cb0b1dd9bd4003b0da4051bb4abb975f2b98bf2c034a1a87",
+    "posterSha256": "6ae58904db17ff4d2cff358440cb494bd5dffcc0789410c901371010852b3ee9",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1275,13 +1275,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "09bd159bc40dbff5829643d9de7368c4979285b6020b3a46c347ba5b4ef9c5c4"
+    "sha256": "812400d96810ada2abe2a8ffd58acc9708e5305c8a4d5578bd189cfb85f15bcb"
   },
   {
     "exerciseId": "seated_dumbbell_wrist_curl",
     "file": "seated_dumbbell_wrist_curl.webp",
     "posterFile": "seated_dumbbell_wrist_curl.poster.webp",
-    "posterSha256": "19539e23a0836f2274bfebfbc328a05245f1228edff3278f7e0fba90b87f2fbc",
+    "posterSha256": "3300a862bcffeb113395cdf1cfd7b2d00504ee47726c0f2044742d65ea258c39",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1293,13 +1293,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "68294b32d42a97e6dfa536a46da55858c98c51f63414b0d5e73bfde6427c3d66"
+    "sha256": "03ce84d064c9108e7c04732a48af179198ab81554077aaecf7cd34ea8e5afd14"
   },
   {
     "exerciseId": "seated_dumbbell_reverse_wrist_curl",
     "file": "seated_dumbbell_reverse_wrist_curl.webp",
     "posterFile": "seated_dumbbell_reverse_wrist_curl.poster.webp",
-    "posterSha256": "dda65e569782af4fa56cbaa81e4083fb6afe26d5e59c3d09306783016708f5b4",
+    "posterSha256": "cc48097b9f67de2fb20af196c45e01dab8cb7845a0ed4c7e873083192b2577d6",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1311,13 +1311,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "f66949418c6407f144ed9083a877e1c8ac939bf95f7064790e83841d4857fd3a"
+    "sha256": "1bc978cc101cc59e935474b842cbc69a58423765ca3f32f187717865fd6412d1"
   },
   {
     "exerciseId": "barbell_reverse_curl",
     "file": "barbell_reverse_curl.webp",
     "posterFile": "barbell_reverse_curl.poster.webp",
-    "posterSha256": "7f15adce3ea411ca01105fd66be4a1c9b33873595448f0741ec0982397016483",
+    "posterSha256": "e4ac5c4e550483b300d9768b723891b9327ac1cfdfd67e4912e5b9e2d98b3dd1",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -1329,6 +1329,348 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "bcb4edeab94781778be67daa588fa2e10fd4ef0c9368bd663ae0fb59ae8254fa"
+    "sha256": "19799e111eb1682866b4d88da5749ed759bd29e34c42f4fec77a8f00999333a2"
+  },
+  {
+    "exerciseId": "incline_barbell_press",
+    "file": "incline_barbell_press.webp",
+    "posterFile": "incline_barbell_press.poster.webp",
+    "posterSha256": "f24c35e0176b3f1039adb50dfdc07e852d5a22fe4ad084cdffa25359ee567729",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "eeacc4ebac00b98916f55142f7355ab6882583c89b7b3d47f8bb9ec305c55d4b"
+  },
+  {
+    "exerciseId": "plate_incline_chest_press",
+    "file": "plate_incline_chest_press.webp",
+    "posterFile": "plate_incline_chest_press.poster.webp",
+    "posterSha256": "fd3d4e257d45db27a772734cbe7e9c6032a52fa6b751264ea5e7f9a3c8e2a346",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "c43e59ad14890e73a2828741077b7e0c4669480f197a4a6f00ebab8d6be89a30"
+  },
+  {
+    "exerciseId": "split_smith_incline_press",
+    "file": "split_smith_incline_press.webp",
+    "posterFile": "split_smith_incline_press.poster.webp",
+    "posterSha256": "57f1bb91ce77fba34e960e5f3679d5334f8da65785cd21e2b136f879ac5d2dc5",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "510e20e3247c814595027957cd8c3b6297e1c83baf4d58de78da48bc8fe8b721"
+  },
+  {
+    "exerciseId": "seated_barbell_shoulder_press",
+    "file": "seated_barbell_shoulder_press.webp",
+    "posterFile": "seated_barbell_shoulder_press.poster.webp",
+    "posterSha256": "358652510e18a8236c85b36012377a64a60243f2115994b6cc65045da27b7997",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "cca4bbc6add5ca918480418e93db71549f80d63d76b8e9f31b926a17e98c68a8"
+  },
+  {
+    "exerciseId": "plate_loaded_shoulder_press",
+    "file": "plate_loaded_shoulder_press.webp",
+    "posterFile": "plate_loaded_shoulder_press.poster.webp",
+    "posterSha256": "f13964d710673e4a1c29e691f3c4db0d04ec1a3c0a4fb7867e205739b2adbda0",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "99cb36f797a70873ca81d3885e840063ddf18fc8b4b93e4ac13acdd396623846"
+  },
+  {
+    "exerciseId": "plate_loaded_chest_press",
+    "file": "plate_loaded_chest_press.webp",
+    "posterFile": "plate_loaded_chest_press.poster.webp",
+    "posterSha256": "cda52a5620d498626223dbe65e4a36ac6a1b522dda97b795b184ad5791ee3da5",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "4d3341082f254cc7bebc8c883dd31c8aa7d61eff3132af206537b777c43623c9"
+  },
+  {
+    "exerciseId": "plate_loaded_lat_pulldown",
+    "file": "plate_loaded_lat_pulldown.webp",
+    "posterFile": "plate_loaded_lat_pulldown.poster.webp",
+    "posterSha256": "63d4079c685dee134c1ed875ed590a0635426f71e836f7714fb8fcd5d6a35c0f",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "5b4476f153de1d4ac3712bff32b22a32c822d0e548f5e4079431f2851849856f"
+  },
+  {
+    "exerciseId": "chest_supported_t_bar_row",
+    "file": "chest_supported_t_bar_row.webp",
+    "posterFile": "chest_supported_t_bar_row.poster.webp",
+    "posterSha256": "fde19780813a4c911a4f60a01caea1aac9058a4eccb98e0f956772e615ebd452",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "5c2cd82cb5403401aad200f2095942f1f78f617e043f8cd42d4ce729e1de6d17"
+  },
+  {
+    "exerciseId": "assisted_pull_up",
+    "file": "assisted_pull_up.webp",
+    "posterFile": "assisted_pull_up.poster.webp",
+    "posterSha256": "09a8e7c042a4525de566bc44328655ba35a5ca3dc2750d6bffa51983749b2f44",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "90f104a973d34204aec3162b173cf34fa5510aa92122612bb894cca8ffbc51cd"
+  },
+  {
+    "exerciseId": "assisted_dip",
+    "file": "assisted_dip.webp",
+    "posterFile": "assisted_dip.poster.webp",
+    "posterSha256": "d0754de8d7a97d35a876a3994cd5339b3ea132cf104a435c99d7d7ef4c8751ee",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "06d3a544d729b7117be1ba75d2161b82a4b50f594662ce90617c38c41d451c34"
+  },
+  {
+    "exerciseId": "v_squat",
+    "file": "v_squat.webp",
+    "posterFile": "v_squat.poster.webp",
+    "posterSha256": "0277f779b319e5e4497b9294f4ba5546ede4efbfe7853b8e0d38df4d26b04ed2",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "eff25e80b500e159be6aa4774b006782fdfa1f477e4dd4efcf2deb80d35dccda"
+  },
+  {
+    "exerciseId": "machine_hip_thrust",
+    "file": "machine_hip_thrust.webp",
+    "posterFile": "machine_hip_thrust.poster.webp",
+    "posterSha256": "45988c0d77ed7282221e72534444f7750c3b2b2e48727891c901b2c36c0b8db2",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "6dc4237b5617e29cf17a7dd19a4b67b7650bfd55c0707df8c32486aaa6f8e805"
+  },
+  {
+    "exerciseId": "machine_hip_abduction",
+    "file": "machine_hip_abduction.webp",
+    "posterFile": "machine_hip_abduction.poster.webp",
+    "posterSha256": "d07ade2020bdfd5ed58797ece52dd18354cd2870bf041a041a22b286759b4806",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "a848df819fd642b787d9e4726f7281ef2049198af88fb2ce97180d9496624e01"
+  },
+  {
+    "exerciseId": "machine_preacher_curl",
+    "file": "machine_preacher_curl.webp",
+    "posterFile": "machine_preacher_curl.poster.webp",
+    "posterSha256": "f18d749ca5a62535442c12507a24aef67337c1d607a1ac46abbf077a9390c470",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "3cc47d777108059fb6c1220c73f78e9dd37e3d186b5aa2948b396f7014d26753"
+  },
+  {
+    "exerciseId": "ez_bar_preacher_curl",
+    "file": "ez_bar_preacher_curl.webp",
+    "posterFile": "ez_bar_preacher_curl.poster.webp",
+    "posterSha256": "ba271e3d7e921eb26dc652de9e5a8beda2a02162adb534906238b406bc74cfcd",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "dfd6327285192e3834c14c524c6244bee389039bd55188827a315756decb7f77"
+  },
+  {
+    "exerciseId": "ez_bar_curl",
+    "file": "ez_bar_curl.webp",
+    "posterFile": "ez_bar_curl.poster.webp",
+    "posterSha256": "8dfc8277506543faab933418f90bece229705b8c02f78a5c15daa2333eea0219",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "04b76dce222771d7e74873a4cb265259358b6c2585ef346e555899c3ab8ebdbf"
+  },
+  {
+    "exerciseId": "ez_bar_skull_crusher",
+    "file": "ez_bar_skull_crusher.webp",
+    "posterFile": "ez_bar_skull_crusher.poster.webp",
+    "posterSha256": "7d887c1aeb5ef085fecfc7d451e3b4783b33339af598330e3e51d0592fa9c668",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "a2fda53604d861c6e8107edfca3155ce0f6a7513cd5ae1cac34735ce595037e1"
+  },
+  {
+    "exerciseId": "ez_bar_reverse_curl",
+    "file": "ez_bar_reverse_curl.webp",
+    "posterFile": "ez_bar_reverse_curl.poster.webp",
+    "posterSha256": "69549f77cf67393e0c765897f0c93f25b62346f7cc13f34d1753752b5e2eca85",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "5ae6dad820be88acc3858076fec34154cb6c69dc5d232973290f078a7dd95d78"
+  },
+  {
+    "exerciseId": "decline_bench_crunch",
+    "file": "decline_bench_crunch.webp",
+    "posterFile": "decline_bench_crunch.poster.webp",
+    "posterSha256": "2335340154b8a8b9e93c9380bd2f50b355410cc3b760f236e49917a6d4f29e94",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "10b21793d5d3199d2114a8d7431c261f10518dbe11b8eb796dff9c5010701b90"
   }
 ]
