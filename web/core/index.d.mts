@@ -31,11 +31,13 @@ export interface PersistencePort {
 export interface SyncRequest {
   deviceId: string
   schema: 6
+  guarded?: boolean
   cursor: number
   transactions: Transaction[]
 }
 export interface SyncResponse {
   applied: string[]
+  rebase?: boolean
   cursor: number
   more: boolean
   changes: (Change & { seq: number; deviceId: string })[]

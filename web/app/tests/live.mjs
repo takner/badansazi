@@ -684,3 +684,31 @@ if (process.env.BENCH) for (const variant of ['wasm','asm']) test('benchmark ' +
     if (variant === 'wasm' && rate === 4) assert.ok(Math.max(...samples) < 200)
   }
 })
+
+test('finish between a stale pull and push cannot reopen the session', async t => {
+  const host = await site(t), a = await setup(host), b = await host.device()
+  await host.login(b)
+  await button(b,w.transfer).waitFor()
+  let release, paused
+  const held = new Promise(resolve => { release = resolve })
+  const ready = new Promise(resolve => { paused = resolve })
+  await a.route('**/api/sync', async route => {
+    if (route.request().postDataJSON().transactions.length) {
+      paused()
+      await held
+    }
+    await route.continue()
+  })
+  await step(a)
+  await ready
+  try {
+    await tap(b,w.transfer)
+    await tap(b,s.resume)
+    await finish(b)
+    await synced(b,host)
+  } finally { release() }
+  await synced(a,host)
+  assert.equal(host.rows().filter(c=>c.table==='ActiveCursor').length,0)
+  assert.ok(host.rows().find(c=>c.table==='Workout').row.endedAt)
+  assert.equal(allSets(host).filter(c=>c.row.rating==='OK').length,1)
+})

@@ -280,16 +280,17 @@ export async function createCore({
       do {
         const sending = pull ? [] : outbox.slice(0, 1).map(({ id, at, changes }) => ({ id, at, changes }))
         const reset = !!meta.reset
-        let cursor = reset ? 0 : meta.cursor, more
+        let cursor = reset ? 0 : meta.cursor, more, rebase = false
         const changes = [], applied = new Set()
         do {
-          const response = await transport({ deviceId: meta.deviceId, schema: 6, cursor, transactions: more ? [] : sending })
+          const response = await transport({ deviceId: meta.deviceId, schema: 6, cursor, guarded: true, transactions: more ? [] : sending })
           if (response.status !== 200) {
             if (response.status === 401 && !meta.reset) await markReset()
             status = ({ 401: 'LOGIN_EXPIRED', 409: 'SCHEMA_CONFLICT', 413: 'TOO_LARGE' })[response.status] ?? 'ERROR'
             return failed('SYNC_FAILED')
           }
           const page = response.data
+          if (page.rebase && page.cursor > cursor) rebase = true
           if (!Number.isSafeInteger(page.cursor) || page.cursor < cursor || (page.more && page.cursor === cursor))
             throw new Error('Invalid cursor')
           for (const id of page.applied) if (sending.some(t => t.id === id)) applied.add(id)
@@ -302,7 +303,7 @@ export async function createCore({
           cursor = page.cursor
           more = page.more
         } while (more)
-        if (sending.length && !applied.size) { status = 'ERROR'; return failed('SYNC_FAILED') }
+        if (sending.length && !rebase && !applied.size) { status = 'ERROR'; return failed('SYNC_FAILED') }
         const result = await serialize(() => reconcile(changes, applied, cursor, reset))
         if (result.type !== 'Ok') {
           status = result.cause === 'TOO_LARGE' ? 'TOO_LARGE' : 'ERROR'

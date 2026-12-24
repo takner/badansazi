@@ -45,8 +45,12 @@ export function sync(db: DB, input: Fields) {
   check(typeof cursor === 'number' && Number.isSafeInteger(cursor) && cursor >= 0)
   check(Array.isArray(transactions))
 
-  check(cursor <= Number(db.prepare('SELECT coalesce(max(seq),0) AS last FROM changes').get()!.last),
-    409, 'reset_cursor')
+  const last = Number(db.prepare('SELECT coalesce(max(seq),0) AS last FROM changes').get()!.last)
+  check(cursor <= last, 409, 'reset_cursor')
+  // Compared under the same write lock as the inserts. The device must
+  // reconcile any intervening takeover/finish before submitting its outbox.
+  if (input.guarded && transactions.length && cursor !== last)
+    return { applied: [], rebase: true, ...page(db, cursor) }
   const begin = db.prepare('INSERT INTO transactions VALUES(?,?,?) ON CONFLICT(id) DO NOTHING')
   const log = db.prepare('INSERT INTO changes(tx,"table",key,row) VALUES(?,?,?,?)')
   const upsert = db.prepare('INSERT OR REPLACE INTO heads VALUES(?,?,?)')
