@@ -5,13 +5,26 @@ export async function indexedDBPort(name = 'training') {
     open.onupgradeneeded = () => {
       for (const store of ['rows', 'outbox', 'meta']) open.result.createObjectStore(store)
     }
+    let blocked = false
+    open.onblocked = () => { blocked = true; reject(new Error('Storage in use')) }
     open.onerror = () => reject(open.error)
-    open.onsuccess = () => resolve(open.result)
+    open.onsuccess = () => blocked ? open.result.close() : resolve(open.result)
   })
-  db.onversionchange = () => db.close()
+  const channel = typeof window !== 'undefined' && window.BroadcastChannel
+    ? new BroadcastChannel(name + '-committed') : null
+  const close = () => { channel?.close(); db.close() }
+  db.onversionchange = close
   const stores = ['rows', 'outbox', 'meta']
   return {
-    close: () => db.close(),
+    close,
+    watch(fn) { if (channel) channel.onmessage = fn },
+    revision() {
+      return new Promise((resolve, reject) => {
+        const request = db.transaction('meta').objectStore('meta').get(1)
+        request.onsuccess = () => resolve(request.result?.revision ?? 0)
+        request.onerror = () => reject(request.error)
+      })
+    },
     load() {
       return new Promise((resolve, reject) => {
         const tx = db.transaction(stores)
@@ -26,7 +39,10 @@ export async function indexedDBPort(name = 'training') {
       return new Promise((resolve, reject) => {
         const tx = db.transaction(stores, 'readwrite', { durability: 'strict' })
         tx.onabort = () => reject(tx.error ?? new Error('Stale revision'))
-        tx.oncomplete = () => resolve()
+        tx.oncomplete = () => {
+          resolve()
+          try { channel?.postMessage(null) } catch { /* Already closed. */ }
+        }
         const metadata = tx.objectStore('meta')
         const revision = metadata.get(1)
         revision.onsuccess = () => {

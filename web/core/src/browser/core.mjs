@@ -104,6 +104,34 @@ export async function createCore({
     return next
   }
 
+  // Read one consistent snapshot after a sibling commit. Do not replay the
+  // losing gesture against a different cursor or a changed questionnaire.
+  async function catchUp() {
+    if (!port.revision || await port.revision() === meta.revision) return false
+    const fresh = await port.load()
+    if (!fresh.meta) throw new Error('Storage unavailable')
+    const next = new Map(fresh.rows.map(c => [identity(c), c]))
+    raw.run('BEGIN')
+    try {
+      rows.apply(diff(committed, next))
+      raw.run('DELETE FROM dirty')
+      raw.run('COMMIT')
+    } catch (error) {
+      raw.run('ROLLBACK')
+      throw error
+    }
+    committed.clear()
+    for (const [key, value] of next) committed.set(key, value)
+    meta = fresh.meta
+    outbox = fresh.outbox
+    preview = null
+    core.resetId(rows.lastId(committed, meta.lastId))
+    if (!syncing) status = outbox.length ? 'OFFLINE' : 'SYNCED'
+    publish(publicValue(await core.state(false)))
+    return true
+  }
+  port.watch?.(() => { void serialize(catchUp).catch(() => { status = 'ERROR'; publish() }) })
+
   function answerBasis(overlay) {
     const answers = new Map()
     for (const source of [committed, overlay]) for (const { table, key, row } of source.values()) {
@@ -172,6 +200,7 @@ export async function createCore({
       raw.run('ROLLBACK')
       core.invalidate()
       core.resetId(last)
+      if (saving) await catchUp().catch(() => {})
       if (error instanceof TooLarge) return failed('TOO_LARGE')
       return failed(saving ? 'SAVE_FAILED' : 'INVALID_INPUT')
     }
@@ -180,6 +209,7 @@ export async function createCore({
   async function local(c) {
     if (c.type === 'cancelImport') { preview = null; publish(); return ok }
     if (c.type === 'refresh') {
+      if (await catchUp()) return ok
       publish(publicValue(await core.state(false)))
       return ok
     }
@@ -211,6 +241,7 @@ export async function createCore({
   // Never hold the local action queue during fetch. Rebase the response on
   // the *current* pending queue, including edits made while it was in flight.
   async function reconcile(changes, applied, cursor, reset) {
+    if (meta.ready && !reset && !changes.length && !applied.size && meta.cursor === cursor) return ok
     const pending = [], remove = [], replace = []
     const latest = new Map()
     if (reset) {
@@ -335,7 +366,9 @@ export async function createCore({
     publish()
     let pull = true
     try {
+      await serialize(catchUp)
       do {
+        const startingCursor = meta.cursor
         const sending = pull ? [] : outbox.slice(0, 1).map(({ id, at, changes }) => ({ id, at, changes }))
         const reset = !!meta.reset
         let cursor = reset ? 0 : meta.cursor, more, rebase = false
@@ -362,13 +395,17 @@ export async function createCore({
           more = page.more
         } while (more)
         if (sending.length && !rebase && !applied.size) { status = 'ERROR'; return failed('SYNC_FAILED') }
-        const result = await serialize(() => reconcile(changes, applied, cursor, reset))
+        const result = await serialize(() => {
+          if (meta.cursor !== startingCursor || reset !== !!meta.reset) return {type:'Retry'}
+          return reconcile(changes, applied, cursor, reset)
+        })
+        if (result.type === 'Retry') { pull = true; continue }
         if (result.type !== 'Ok') {
           status = result.cause === 'TOO_LARGE' ? 'TOO_LARGE' : 'ERROR'
           return result
         }
         pull = false
-      } while (outbox.length && !closed)
+      } while ((pull || outbox.length) && !closed)
       status = 'SYNCED'
       return ok
     } catch (error) {

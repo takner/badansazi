@@ -470,3 +470,22 @@ for (const first of ['clearance','answers']) test('concurrent '+first+' cannot c
     await c.close()
   }
 })
+
+test('idle sync in a second tab does not break the first tab and refresh reads durable edits',async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('tabs'),transport)
+  await setup(a)
+  await sync(a)
+  const b = await connect(await indexedDBPort('tabs'),transport)
+  await sync(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await b.dispatch({type:'refresh'})
+  assert.deepEqual(b.getState().active.records,a.getState().active.records)
+  assert.equal((await sync(b)).type,'Ok')
+  await a.dispatch({type:'refresh'})
+  assert.equal(a.getState().sync.pending,0)
+  assert.equal((await a.dispatch({type:'skip'})).type,'Ok')
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await a.close()
+  await b.close()
+})
