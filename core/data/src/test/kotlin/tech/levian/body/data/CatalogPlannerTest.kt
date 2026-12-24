@@ -14,6 +14,36 @@ import tech.levian.body.model.*
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CatalogPlannerTest {
+    // Captured with the released catalog and planner at 2ae90e3. Keep the projection
+    // independent of new metadata embedded in the serialized exercise.
+    @Test fun releasedSplitGolden() {
+        val day = java.time.LocalDate.parse("2026-03-25")
+        val schedule = OnboardingAnswer.Schedule(java.time.DayOfWeek.entries.take(4).toSet(), java.time.LocalTime.of(12, 0), true)
+        val projection = buildString {
+            for (inputs in listOf(base, base.copy(bodyweight = false), base.copy(focus = setOf(Muscle.CHEST, Muscle.BACK))) +
+                BioTag.entries.map { base.withLimit(it) } + gear.map { base.copy(equipment = gear - it) }) {
+                for (type in SessionType.entries) {
+                    for (variant in SessionVariant.entries) {
+                        val plan = planner.preview(type, variant, inputs)!!
+                        for (slot in plan.slots) {
+                            appendLine(listOf(type, variant, slot.order, slot.exercise.id, slot.equipmentId, slot.plannedSets,
+                                slot.restSeconds, slot.clusterPattern, slot.intraClusterSeconds, slot.reason))
+                            appendLine(planner.substitutes(plan, slot.order, inputs).map { it.id })
+                        }
+                        appendLine(plan.removed)
+                        appendLine(plan.warmup?.activities)
+                        appendLine(plan.warmup?.ramp)
+                        appendLine(plan.durationMinutes)
+                    }
+                    appendLine(missedWeekProgress(day, day.minusDays(12), schedule, listOf(day.minusDays(2)),
+                        listOf(SessionType.UPPER_A), type, { _, session ->
+                            planner.preview(session, SessionVariant.FULL, inputs)!!.slots.setsByMuscle()
+                        }, mapOf(Muscle.CHEST to 2), 4))
+                }
+            }
+        }
+        assertEquals("0e176e07c0575a8721446e58e1bf103d17d9d9e4edb407ba625556671ba628f3", sha256().digest(projection.toByteArray()).hex())
+    }
     private val data = TrainingData.load(RuntimeEnvironment.getApplication().assets)
     private val planner = Planner(data.exercises, data.healthRules)
     private val answers = HealthAnswers(HealthTag.entries.associateWith { HealthAnswer.NO },
@@ -267,11 +297,17 @@ class CatalogPlannerTest {
 
     @Test fun catalogAndFullAndShortTemplates() {
         assertEquals(1, data.catalogVersion)
-        assertEquals(52, data.exercises.map { it.id }.distinct().size)
+        assertEquals(52, data.exercises.count { !it.dayOnly })
+        assertEquals(BodyMuscle.entries.toSet(), data.exercises.map { it.muscle }.toSet())
+        assertEquals(74, data.exercises.map { it.id }.distinct().size)
         assertTrue(data.exercises.all { BioTag.FLOOR_CONTACT !in it.tags })
         assertEquals(setOf("hanging_leg_raise", "hanging_knee_raise", "captains_chair_knee_raise"),
             data.exercises.filterNot { it.autoLoad }.map { it.id }.toSet())
         for (exercise in data.exercises) {
+            if (exercise.dayOnly) {
+                assertTrue(exercise.youtube is YoutubeLink.Search)
+                continue
+            }
             if (exercise.id == "hanging_leg_raise") {
                 assertEquals(YoutubeLink.Search("https://www.youtube.com/results?search_query=Hanging+Leg+Raise+proper+form"), exercise.youtube)
                 continue

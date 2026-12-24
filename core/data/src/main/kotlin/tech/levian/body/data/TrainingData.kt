@@ -42,7 +42,9 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
                 LoadType.valueOf(row.getString("loadType")), row.getString("equipmentType"), row.getInt("repMin"),
                 row.getInt("repMax"), row.getBoolean("clusterEligible"), row.getBoolean("autoLoad"),
                 row.getInt("implementCount"), row.strings("tags").map(BioTag::valueOf).toSet(), row.strings("substitutes"),
-                row.strings("cuesFa"), youtube, row.strings("requiredEquipmentTypes").toSet())
+                row.strings("cuesFa"), youtube, row.strings("requiredEquipmentTypes").toSet(),
+                BodyMuscle.valueOf(row.getString("muscle")), row.strings("helpers").map(BodyMuscle::valueOf).toSet(),
+                !row.isNull("dayOnly") && row.getBoolean("dayOnly"))
         }
     }
 }

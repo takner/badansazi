@@ -59,8 +59,8 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     }
 
     private fun alternatives(exercise: Exercise, occupied: Set<String>, filters: Filters): List<Exercise> =
-        (exercise.substitutes.map(byId::getValue) + catalog.filter { it.primaryMuscle == exercise.primaryMuscle })
-            .distinctBy { it.id }.filter { it.id != exercise.id && it.id !in occupied && filters.exclude(it) == null }
+        (exercise.substitutes.map(byId::getValue) + catalog.filter { !it.dayOnly && it.primaryMuscle == exercise.primaryMuscle })
+            .distinctBy { it.id }.filter { !it.dayOnly && it.id != exercise.id && it.id !in occupied && filters.exclude(it) == null }
 
     fun preview(type: SessionType, variant: SessionVariant, inputs: PlanInputs,
         history: List<SessionSummary> = emptyList()): SessionPreview? {
@@ -74,7 +74,7 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     }
 
     /** Goal records survive changes in equipment and limits. Use the primary lift and its catalog alternatives. */
-    fun supportsKeyLift(exercise: Exercise): Boolean = templates.values.any { rows ->
+    fun supportsKeyLift(exercise: Exercise): Boolean = !exercise.dayOnly && templates.values.any { rows ->
         val primary = byId.getValue(rows.first())
         exercise.id in primary.substitutes || exercise.primaryMuscle == primary.primaryMuscle
     }

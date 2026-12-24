@@ -35,6 +35,9 @@ data class Exercise(
     val tags: Set<BioTag>, val substitutes: List<String>, val cuesFa: List<String>,
     val youtube: YoutubeLink,                       // Verified(videoId) or Search(url)
     val requiredEquipmentTypes: Set<String> = setOf(equipmentType),
+    val muscle: BodyMuscle? = null, // Pre-v7 embedded prescriptions are resolved by ID.
+    val helpers: Set<BodyMuscle> = emptySet(),
+    val dayOnly: Boolean = false,
 )
 
 @Serializable
