@@ -34,9 +34,9 @@ import tech.levian.body.ui.theme.BadansaziThemeTokens
 /**
  * Modern Session Preview screen:
  * - FULL / SHORT pill switcher
- * - Mandatory Pre-Workout Start Photo gate card
+ * - Suggested start photo
  * - Simple 3-set exercise list with same-muscle "Change Exercise" button
- * - Sticky bottom dock enforcing photo before starting
+ * - Sticky bottom dock with both start options
  */
 @Composable
 fun SessionPreviewScreen(
@@ -89,7 +89,7 @@ fun SessionPreviewScreen(
         ) {
             Surface(
                 onClick = onBack,
-                modifier = Modifier.heightIn(min = 42.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
                 shape = RoundedCornerShape(999.dp),
                 color = colors.bgSubtle,
                 border = BorderStroke(1.dp, colors.border),
@@ -169,8 +169,8 @@ fun SessionPreviewScreen(
                 )
             }
 
-            // Mandatory Start Photo Gate Card
-            MandatoryStartPhotoCard(
+            StartPhotoCard(
+                enabled = effectiveSlots.isNotEmpty() && preview.deloadOffer == null,
                 photoTaken = startPhotoTaken,
                 onTakePhoto = onTakeStartPhoto ?: onStart,
             )
@@ -503,8 +503,9 @@ fun SessionPreviewScreen(
             }
         }
 
-        // Sticky start dock
-        Box(
+        val canStart = effectiveSlots.isNotEmpty() && preview.deloadOffer == null
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.bgDock)
@@ -517,16 +518,25 @@ fun SessionPreviewScreen(
                     if (startPhotoTaken) R.string.preview_start_session else R.string.preview_start_with_photo,
                 ),
                 icon = if (startPhotoTaken) BadansaziIcons.Play else BadansaziIcons.Camera,
-                enabled = effectiveSlots.isNotEmpty() && preview.deloadOffer == null,
-                onClick = onStart,
+                enabled = canStart,
+                onClick = if (startPhotoTaken) onStart else onTakeStartPhoto ?: onStart,
                 modifier = Modifier.testTag("preview_start_button"),
             )
+            if (!startPhotoTaken && onTakeStartPhoto != null) {
+                BadansaziSecondaryButton(
+                    text = stringResource(R.string.skip_start_photo),
+                    enabled = canStart,
+                    onClick = onStart,
+                    modifier = Modifier.testTag("preview_skip_photo"),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun MandatoryStartPhotoCard(
+private fun StartPhotoCard(
+    enabled: Boolean,
     photoTaken: Boolean,
     onTakePhoto: () -> Unit,
 ) {
@@ -542,7 +552,7 @@ private fun MandatoryStartPhotoCard(
             .background(bg)
             .border(1.2.dp, borderColor, RoundedCornerShape(18.dp))
             .padding(14.dp)
-            .testTag("preview_mandatory_photo_card"),
+            .testTag("preview_photo_card"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -563,7 +573,7 @@ private fun MandatoryStartPhotoCard(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = stringResource(
-                    if (photoTaken) R.string.preview_photo_done_title else R.string.preview_photo_required_title,
+                    if (photoTaken) R.string.preview_photo_done_title else R.string.preview_photo_suggested_title,
                 ),
                 style = MaterialTheme.typography.titleSmall,
                 color = if (photoTaken) colors.easyInk else colors.ink,
@@ -571,16 +581,17 @@ private fun MandatoryStartPhotoCard(
             )
             Text(
                 text = stringResource(
-                    if (photoTaken) R.string.preview_photo_done_body else R.string.preview_photo_required_body,
+                    if (photoTaken) R.string.preview_photo_done_body else R.string.preview_photo_suggested_body,
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (photoTaken) colors.easyInk.copy(alpha = 0.85f) else colors.inkMuted,
             )
         }
         Surface(
+            enabled = enabled,
             onClick = onTakePhoto,
             modifier = Modifier
-                .heightIn(min = 42.dp)
+                .heightIn(min = 48.dp)
                 .testTag("preview_take_photo_button"),
             shape = RoundedCornerShape(999.dp),
             color = if (photoTaken) colors.bgElev else colors.accent,

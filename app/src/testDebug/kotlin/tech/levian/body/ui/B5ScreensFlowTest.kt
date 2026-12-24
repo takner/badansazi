@@ -55,6 +55,46 @@ class B5ScreensFlowTest {
     private val fixedInstant = Instant.parse("2026-12-10T18:00:00Z")
     private val fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
 
+    @Test fun skipPhotoFromPreview() = skipPhoto(null)
+    @Test fun skipPhotoWithCamera() = skipPhoto(true)
+    @Test fun skipPhotoWhenDenied() = skipPhoto(false)
+
+    private fun skipPhoto(permission: Boolean?) {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        compose.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, initialCameraPermissionGranted = permission,
+                cameraPreviewOverride = { _, _ -> })
+        }
+        compose.onNodeWithTag("home_preview_button").performClick()
+        if (permission != null) compose.onNodeWithTag("preview_start_button").performClick()
+        compose.onNodeWithText("این بار بدون عکس").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("active_session_screen").assertIsDisplayed()
+        assertTrue(runBlocking { container.photos.photos.first().isEmpty() })
+    }
+
+    @Test fun savedPhotoSurvivesRestorationAtSameDayConfirmation() {
+        val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        runBlocking {
+            container.session.start(SessionVariant.SHORT, emptyMap())
+            container.session.finish()
+        }
+        val state = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        state.setContent {
+            AppRoot(container, nowProvider = { fixedInstant }, initialCameraPermissionGranted = true,
+                cameraPreviewOverride = { _, capture -> capture { it(byteArrayOf(-1, -40, -1, -39)) } })
+        }
+        compose.onNodeWithTag("home_preview_button").performClick()
+        compose.onNodeWithTag("preview_start_button").performClick()
+        compose.onNodeWithTag("camera_timer_0").performScrollTo().performClick()
+        compose.onNodeWithTag("camera_capture_button").performClick()
+        compose.onNodeWithTag("photo_review_save_button").performClick()
+        compose.onNodeWithTag("confirm_second_session").assertIsDisplayed()
+        state.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("confirm_second_session").performClick()
+        compose.onNodeWithTag("active_session_screen").assertIsDisplayed()
+        assertEquals(1, runBlocking { container.photos.photos.first().size })
+    }
+
     @Test fun exerciseDetailShowsAnimationCuesMediaSourceAndHistory() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
 
@@ -135,13 +175,13 @@ class B5ScreensFlowTest {
             )
         }
 
-        // Start session via Preview -> mandatory pre-workout photo gate blocks start until photo is saved
+        // Start session via Preview -> the primary action offers a photo
         compose.onNodeWithTag("home_preview_button").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("preview_start_button").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("photo_camera_screen").assertIsDisplayed()
-        compose.onNodeWithTag("photo_start_mandatory_badge").assertIsDisplayed()
+        compose.onNodeWithTag("photo_start_badge").assertIsDisplayed()
         assertNull(runBlocking { container.session.active.first() })
 
         // Back without photo returns to Preview and STILL does not start the workout
@@ -150,7 +190,7 @@ class B5ScreensFlowTest {
         compose.onNodeWithTag("preview_screen").assertIsDisplayed()
         assertNull(runBlocking { container.session.active.first() })
 
-        // Take mandatory start photo (instant timer -> capture -> save) -> starts workout!
+        // Take a start photo (instant timer -> capture -> save) -> starts workout!
         compose.onNodeWithTag("preview_start_button").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("camera_timer_0").performScrollTo().performClick()

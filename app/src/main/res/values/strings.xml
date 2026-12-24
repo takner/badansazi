@@ -162,7 +162,7 @@
 
     <!-- Start results -->
     <string name="start_fail_gate_closed">شروع جلسه فعلاً مسدود است؛ ابتدا غربالگری سلامت را تکمیل یا بررسی کن.</string>
-    <string name="start_fail_onboarding">پیش از شروع جلسه، راه‌اندازی اولیه باید کامل شود.</string>
+    <string name="start_fail_onboarding">پیش از شروع جلسه، راه‌اندازی اولیه را کامل کن.</string>
     <string name="start_fail_no_exercises">با محدودیت‌ها و تجهیزات فعلی حرکتی برای این جلسه باقی نمانده است.</string>
     <string name="start_fail_invalid_swap">یکی از جایگزین‌های انتخاب‌شده دیگر معتبر نیست.</string>
     <string name="start_fail_save">شروع جلسه ذخیره نشد؛ دوباره تلاش کن.</string>
@@ -597,7 +597,7 @@
     <string name="backup_fail_no_space">فضای خالی گوشی کافی نیست. کمی فضا آزاد کن و دوباره امتحان کن.</string>
     <string name="backup_fail_file_unavailable">دسترسی به فایل ممکن نبود یا فایل دیگر وجود ندارد. دوباره فایل را انتخاب کن.</string>
     <string name="backup_fail_empty_password">لطفاً یک رمز عبور غیرخالی وارد کن.</string>
-    <string name="backup_fail_preview_required">پیش از بازیابی باید ابتدا دکمهٔ «بررسی و پیش‌نمایش فایل» را بزنی تا محتوای پشتیبان تأیید شود.</string>
+    <string name="backup_fail_preview_required">پیش از بازیابی ابتدا دکمهٔ «بررسی و پیش‌نمایش فایل» را بزن تا محتوای پشتیبان تأیید شود.</string>
     <string name="backup_fail_unavailable">سرویس پشتیبان‌گیری در حال حاضر در دسترس نیست.</string>
 
     <!-- B5: Update screen (UPD-01..UPD-03) -->
@@ -625,7 +625,7 @@
     <string name="update_open_install_settings">باز کردن تنظیمات اجازهٔ نصب</string>
     <string name="update_open_settings_failed">باز کردن صفحهٔ تنظیمات روی این گوشی ممکن نبود. از تنظیمات گوشی اجازهٔ نصب را فعال کن.</string>
     <string name="update_installer_opened">نصب‌کنندهٔ گوشی باز شد؛ برای تکمیل، تأیید نهایی را بزن.</string>
-    <string name="update_installer_permission_required">ابتدا باید در تنظیمات گوشی اجازهٔ نصب از این اپ را فعال کنی.</string>
+    <string name="update_installer_permission_required">ابتدا در تنظیمات گوشی اجازهٔ نصب از این اپ را فعال کن.</string>
     <string name="update_installer_invalid_apk">فایل نصب معتبر نبود و حذف شد. لطفاً دوباره دانلود کن.</string>
     <string name="update_installer_unavailable">باز کردن نصب‌کننده در این گوشی ممکن نبود.</string>
     <string name="update_hash_mismatch_title">سلامت فایل تأیید نشد</string>
@@ -860,7 +860,7 @@
     <string name="photo_camera_capture_failed">گرفتن عکس انجام نشد؛ دوباره امتحان کن.</string>
     <string name="photo_camera_unavailable">دوربین روی این گوشی در دسترس نیست.</string>
     <string name="photo_camera_permission_title">اجازهٔ دوربین لازم است</string>
-    <string name="photo_camera_permission_body">برای گرفتن عکس پیشرفت باید اجازهٔ دوربین را بدهی. بدون دوربین هم تمرین، ثبت ست و بقیهٔ بخش‌های اپ کامل کار می‌کنند.</string>
+    <string name="photo_camera_permission_body">برای گرفتن عکس پیشرفت اجازهٔ دوربین را بده. بدون دوربین هم تمرین، ثبت ست و بقیهٔ بخش‌های اپ کامل کار می‌کنند.</string>
     <string name="photo_camera_permission_request">دادن اجازهٔ دوربین</string>
     <string name="photo_camera_permission_settings">باز کردن تنظیمات گوشی</string>
     <string name="photo_review_title">بررسی عکس پیش از ذخیره</string>
@@ -982,7 +982,7 @@
     <string name="food_setup_training_toggle">امروز / معمولاً تمرین دارم</string>
     <string name="food_setup_training_time">ساعت معمول تمرین</string>
     <string name="food_setup_training_rest_note">در حالت بدون ساعت تمرین، پیشنهاد روز استراحت نمایش داده می‌شود.</string>
-    <string name="food_setup_invalid_times">وعده‌ها باید به ترتیب و داخل پنجرهٔ غذا باشند.</string>
+    <string name="food_setup_invalid_times">وعده‌ها را به ترتیب و داخل پنجرهٔ غذا انتخاب کن.</string>
 
     <string name="food_setup_step2_title">حساسیت‌ها، علایق و مواد در دسترس</string>
     <string name="food_setup_step2_desc">حساسیت‌ها و «دوست ندارم»ها فیلتر سخت هستند و روی همهٔ جایگزین‌ها هم اعمال می‌شوند.</string>
@@ -999,7 +999,7 @@
     <string name="food_setup_shake_meal_label">همراه کدام وعده باشد؟</string>
     <string name="food_setup_shake_meal_none">بدون انتخاب</string>
     <string name="food_setup_target_toggle">هدف پروتئین روزانه دارم</string>
-    <string name="food_setup_target_origin_note">اپ هرگز از روی وزن بدن هدف پروتئین یا کالری نمی‌سازد؛ این عدد فقط باید از طرف خودت یا متخصص تغذیه باشد.</string>
+    <string name="food_setup_target_origin_note">اپ هرگز از روی وزن بدن هدف پروتئین یا کالری نمی‌سازد؛ برای این عدد از انتخاب خودت یا نظر متخصص تغذیه استفاده کن.</string>
     <string name="food_setup_target_grams_label">هدف پروتئین روزانه (گرم)</string>
     <string name="food_setup_target_grams_hint">مثلاً ۱۴۰</string>
     <string name="food_setup_save_btn">ذخیرهٔ تنظیمات تغذیه</string>
@@ -1205,19 +1205,20 @@
     <string name="youtube_iframe_search_fallback">ویدیوی این حرکت در یوتیوب قابل مشاهده است.</string>
     <string name="youtube_open_external">باز کردن در یوتیوب</string>
 
-    <!-- Mandatory start photo gate -->
-    <string name="preview_photo_required_title">عکس شروع تمرین (اجباری)</string>
-    <string name="preview_photo_required_body">پیش از شروع تمرین باید یک عکس ثبت کنی. تا عکس گرفته نشود، جلسه شروع نمی‌شود.</string>
+    <!-- Optional start photo -->
+    <string name="skip_start_photo">این بار بدون عکس</string>
+    <string name="preview_photo_suggested_title">عکس شروع تمرین</string>
+    <string name="preview_photo_suggested_body">اگر دوست داری، برای مقایسهٔ پیشرفتت عکس بگیر.</string>
     <string name="preview_photo_done_title">عکس شروع تمرین ثبت شد</string>
     <string name="preview_photo_done_body">عکست در حافظهٔ خصوصی گوشی ذخیره شد. الان می‌توانی تمرین را شروع کنی.</string>
     <string name="preview_photo_take_btn">گرفتن عکس</string>
     <string name="preview_photo_retake_btn">عکس دوباره</string>
     <string name="preview_start_with_photo">ثبت عکس و شروع تمرین</string>
     <string name="photo_start_camera_title">عکس شروع تمرین</string>
-    <string name="photo_start_camera_badge">اجباری</string>
-    <string name="photo_start_camera_banner">برای شروع جلسه یک عکس بگیر و ذخیره کن. بلافاصله پس از ذخیره، تمرین شروع می‌شود.</string>
+    <string name="photo_start_camera_badge">اختیاری</string>
+    <string name="photo_start_camera_banner">بعد از ذخیرهٔ عکس، تمرین شروع می‌شود.</string>
     <string name="photo_start_save_and_begin">ذخیرهٔ عکس و شروع تمرین</string>
-    <string name="photo_start_permission_body">برای شروع تمرین، ثبت عکس اجباری است. دسترسی دوربین را فعال کن تا بتوانی عکس بگیری و تمرین را شروع کنی. عکس‌ها فقط در فضای خصوصی اپ ذخیره می‌شوند.</string>
+    <string name="photo_start_permission_body">برای عکس گرفتن، دسترسی دوربین را فعال کن. می‌توانی بدون عکس هم تمرین کنی.</string>
 
     <!-- Same-muscle exercise swap -->
     <string name="sub_sheet_title_muscle">حرکت‌های جایگزین عضلهٔ %1$s</string>

@@ -122,7 +122,7 @@ private sealed interface AppScreen {
     data class PhotoCamera(
         val sessionId: Long? = null,
         val initialPose: PhotoPose = PhotoPose.FRONT,
-        val mandatoryForStart: Boolean = false,
+        val forStart: Boolean = false,
     ) : AppScreen
     data class PhotoComparison(val earlierId: Long, val laterId: Long) : AppScreen
     data object FoodToday : AppScreen
@@ -146,13 +146,15 @@ private val entryScreens = mapOf(
 private val stackSaver = Saver<List<AppScreen>, String>(
     save = { stack ->
         when (val screen = stack.last()) {
+            is AppScreen.Preview -> "preview/${screen.variant.name}"
             is AppScreen.Active -> "active/${screen.sessionId}"
             else -> entryScreens.entries.find { it.value == screen }?.key ?: AppRoutes.HOME
         }
     },
     restore = { key ->
         val active = key.substringAfter("active/", "").toLongOrNull()?.let(AppScreen::Active)
-        listOfNotNull(AppScreen.Home, active ?: entryScreens[key])
+        val preview = SessionVariant.entries.find { key == "preview/${it.name}" }?.let(AppScreen::Preview)
+        listOfNotNull(AppScreen.Home, active ?: preview ?: entryScreens[key])
     },
 )
 
@@ -329,14 +331,43 @@ private fun AppRootContent(
     }
 
     var previewModel by remember { mutableStateOf<SessionPreview?>(null) }
-    var previewSwaps by remember { mutableStateOf<Map<Int, Exercise>>(emptyMap()) }
+    val swapsSaver = Saver<Map<Int, Exercise>, HashMap<Int, String>>(
+        save = { swaps -> HashMap(swaps.mapValues { it.value.id }) },
+        restore = { ids -> ids.mapNotNull { (order, id) ->
+            dependencies.catalog.exercise(id)?.let { order to it }
+        }.toMap() },
+    )
+    var previewSwaps by rememberSaveable(stateSaver = swapsSaver) { mutableStateOf(emptyMap()) }
     var previewSwapTarget by remember { mutableStateOf<Pair<PlannedSlot, List<Exercise>>?>(null) }
     var previewErrorRes by remember { mutableStateOf<Int?>(null) }
-    var startPhotoTaken by remember { mutableStateOf(false) }
-    var pendingStartConfirmSameDay by remember { mutableStateOf(false) }
-    var confirmSecondOnPreview by remember { mutableStateOf(false) }
+    var startPhotoTaken by rememberSaveable { mutableStateOf(false) }
+    var confirmSecondOnPreview by rememberSaveable { mutableStateOf(false) }
     var homeFinishErrorRes by remember { mutableStateOf<Int?>(null) }
     var storageFailure by remember { mutableStateOf<StorageAction?>(null) }
+
+    fun launchSessionStart(confirmed: Boolean = false) {
+        val preview = backStack.lastOrNull() as? AppScreen.Preview ?: return
+        val swaps = previewSwaps.mapValues { it.value.id }
+        scope.launch {
+            val result = dependencies.session.start(preview.variant, swaps, confirmed)
+            if (backStack.lastOrNull() != preview) return@launch
+            val id = when (result) {
+                is StartResult.Started -> result.sessionId
+                is StartResult.AlreadyActive -> result.sessionId
+                StartResult.ConfirmSameDay -> {
+                    confirmSecondOnPreview = true
+                    return@launch
+                }
+                else -> {
+                    previewErrorRes = result.errorMessageRes()
+                    return@launch
+                }
+            }
+            startPhotoTaken = false
+            confirmSecondOnPreview = false
+            replaceTop(AppScreen.Active(id))
+        }
+    }
 
     LaunchedEffect(dependencies.storageFailures) {
         dependencies.storageFailures.collect { action ->
@@ -563,31 +594,6 @@ private fun AppRootContent(
                     is AppScreen.Preview -> {
                         val preview = previewModel ?: nextPreview
                         if (preview != null) {
-                            fun launchSessionStart(confirmed: Boolean) {
-                                // Hard gate: never allow starting a workout until the start photo is taken.
-                                if (!startPhotoTaken) {
-                                    pendingStartConfirmSameDay = confirmed
-                                    push(AppScreen.PhotoCamera(mandatoryForStart = true))
-                                    return
-                                }
-                                scope.launch {
-                                    val swaps = previewSwaps.mapValues { it.value.id }
-                                    when (val result = dependencies.session.start(currentScreen.variant, swaps, confirmed)) {
-                                        is StartResult.Started -> {
-                                            startPhotoTaken = false
-                                            confirmSecondOnPreview = false
-                                            replaceTop(AppScreen.Active(result.sessionId))
-                                        }
-                                        is StartResult.AlreadyActive -> {
-                                            startPhotoTaken = false
-                                            confirmSecondOnPreview = false
-                                            replaceTop(AppScreen.Active(result.sessionId))
-                                        }
-                                        StartResult.ConfirmSameDay -> confirmSecondOnPreview = true
-                                        else -> previewErrorRes = result.errorMessageRes()
-                                    }
-                                }
-                            }
                             if (confirmSecondOnPreview) {
                                 AlertDialog(
                                     onDismissRequest = { confirmSecondOnPreview = false },
@@ -632,8 +638,7 @@ private fun AppRootContent(
                                     }
                                 },
                                 onTakeStartPhoto = {
-                                    pendingStartConfirmSameDay = false
-                                    push(AppScreen.PhotoCamera(mandatoryForStart = true))
+                                    push(AppScreen.PhotoCamera(forStart = true))
                                 },
                                 onAnswerDeload = { offer, accept ->
                                     scope.launch {
@@ -899,37 +904,17 @@ private fun AppRootContent(
                             initialPose = currentScreen.initialPose,
                             today = today,
                             zoneId = zoneId,
-                            mandatoryForStart = currentScreen.mandatoryForStart,
+                            onSkipStartPhoto = if (currentScreen.forStart) ({
+                                pop()
+                                launchSessionStart()
+                            }) else null,
                             initialPermissionGranted = initialCameraPermissionGranted,
                             cameraPreviewOverride = cameraPreviewOverride,
                             onSaved = {
-                                if (currentScreen.mandatoryForStart) {
+                                if (currentScreen.forStart) {
                                     startPhotoTaken = true
-                                    val previewScreen = backStack.filterIsInstance<AppScreen.Preview>().lastOrNull()
                                     pop()
-                                    if (previewScreen != null) {
-                                        scope.launch {
-                                            val swaps = previewSwaps.mapValues { it.value.id }
-                                            when (val result = dependencies.session.start(
-                                                previewScreen.variant,
-                                                swaps,
-                                                pendingStartConfirmSameDay,
-                                            )) {
-                                                is StartResult.Started -> {
-                                                    startPhotoTaken = false
-                                                    confirmSecondOnPreview = false
-                                                    replaceTop(AppScreen.Active(result.sessionId))
-                                                }
-                                                is StartResult.AlreadyActive -> {
-                                                    startPhotoTaken = false
-                                                    confirmSecondOnPreview = false
-                                                    replaceTop(AppScreen.Active(result.sessionId))
-                                                }
-                                                StartResult.ConfirmSameDay -> confirmSecondOnPreview = true
-                                                else -> previewErrorRes = result.errorMessageRes()
-                                            }
-                                        }
-                                    }
+                                    launchSessionStart()
                                 } else if (backStack.any { it is AppScreen.PhotoGallery }) {
                                     pop()
                                 } else {

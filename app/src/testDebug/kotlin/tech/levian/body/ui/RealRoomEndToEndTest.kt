@@ -118,9 +118,9 @@ class RealRoomEndToEndTest {
         return out.toByteArray()
     }
 
-    private fun captureMandatoryStartPhoto() {
+    private fun captureStartPhoto() {
         waitForTag("photo_camera_screen")
-        compose.onNodeWithTag("photo_start_mandatory_badge").assertIsDisplayed()
+        compose.onNodeWithTag("photo_start_badge").assertIsDisplayed()
         compose.onNodeWithTag("camera_timer_0").performScrollTo().performClick()
         compose.onNodeWithTag("camera_capture_button").performClick()
         waitForTag("photo_review_save_button")
@@ -202,7 +202,7 @@ class RealRoomEndToEndTest {
             compose.onAllNodesWithTag("preview_start_button").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("preview_start_button").performClick()
-        captureMandatoryStartPhoto()
+        captureStartPhoto()
         compose.waitUntil(5_000L) {
             compose.onAllNodesWithTag("active_session_screen").fetchSemanticsNodes().isNotEmpty()
         }
@@ -587,9 +587,9 @@ class RealRoomEndToEndTest {
                 }
             }
 
-            // Mandatory pre-workout photo must be taken before starting; same-day confirmation applies on index > 0.
+            // Choose a photo before starting, same-day confirmation applies on index > 0.
             compose.onNodeWithTag("preview_start_button").performClick()
-            captureMandatoryStartPhoto()
+            captureStartPhoto()
             if (index > 0) {
                 waitForTag("confirm_second_session")
                 assertNull(runBlocking { container.session.active.first() })

@@ -91,7 +91,7 @@ fun PhotoCameraScreen(
     onSaved: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    mandatoryForStart: Boolean = false,
+    onSkipStartPhoto: (() -> Unit)? = null,
     initialPermissionGranted: Boolean? = null,
     countdownTickMs: Long = 1000L,
     cameraPreviewOverride: (@Composable (
@@ -100,6 +100,7 @@ fun PhotoCameraScreen(
     ) -> Unit)? = null,
 ) {
     SecurePhotoScreen()
+    val forStart = onSkipStartPhoto != null
 
     val colors = BadansaziThemeTokens.colors
     val context = LocalContext.current
@@ -233,7 +234,7 @@ fun PhotoCameraScreen(
                         if (savedHere.isEmpty()) onBack() else onSaved()
                     },
                     modifier = Modifier
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("photo_camera_back"),
                     shape = RoundedCornerShape(8.dp),
                     color = colors.bgSubtle,
@@ -256,21 +257,21 @@ fun PhotoCameraScreen(
                         text = stringResource(
                             when {
                                 capturedBytes != null -> R.string.photo_review_title
-                                mandatoryForStart -> R.string.photo_start_camera_title
+                                forStart -> R.string.photo_start_camera_title
                                 else -> R.string.photo_camera_title
                             },
                         ),
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.ink,
                     )
-                    if (mandatoryForStart) {
+                    if (forStart) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(colors.accentSoft)
                                 .border(1.dp, colors.accent.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
-                                .testTag("photo_start_mandatory_badge"),
+                                .testTag("photo_start_badge"),
                         ) {
                             Text(
                                 text = stringResource(R.string.photo_start_camera_badge),
@@ -285,7 +286,7 @@ fun PhotoCameraScreen(
                     Surface(
                         onClick = { isFrontCamera = !isFrontCamera },
                         modifier = Modifier
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("photo_camera_switch_lens"),
                         shape = RoundedCornerShape(8.dp),
                         color = colors.bgSubtle,
@@ -307,6 +308,14 @@ fun PhotoCameraScreen(
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
 
+            if (onSkipStartPhoto != null) {
+                BadansaziSecondaryButton(
+                    text = stringResource(R.string.skip_start_photo),
+                    onClick = onSkipStartPhoto,
+                    enabled = !isSaving,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp).testTag("camera_skip_photo"),
+                )
+            }
             if (hasPermission) {
                 Text(stringResource(R.string.photo_pose_progress, formatPersianInt((taken + selectedPose).size),
                     formatPersianInt(PhotoPose.entries.size)), modifier = Modifier.padding(horizontal = 14.dp),
@@ -339,7 +348,7 @@ fun PhotoCameraScreen(
                             )
                             Text(
                                 text = stringResource(
-                                    if (mandatoryForStart) R.string.photo_start_permission_body
+                                    if (forStart) R.string.photo_start_permission_body
                                     else R.string.photo_camera_permission_body,
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -444,7 +453,7 @@ fun PhotoCameraScreen(
                                 onClick = { showGhostOnReview = !showGhostOnReview },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("photo_review_ghost_toggle"),
                                 shape = RoundedCornerShape(8.dp),
                                 color = if (showGhostOnReview) colors.accentSoft else colors.bgElev,
@@ -476,7 +485,7 @@ fun PhotoCameraScreen(
                             text = stringResource(
                                 when {
                                     isSaving -> R.string.photo_review_saving
-                                    mandatoryForStart -> R.string.photo_start_save_and_begin
+                                    forStart -> R.string.photo_start_save_and_begin
                                     else -> R.string.photo_review_save_btn
                                 },
                             ),
@@ -491,7 +500,7 @@ fun PhotoCameraScreen(
                                             SaveResult.SAVED -> {
                                                 capturedBytes = null
                                                 savedHere = savedHere + selectedPose
-                                                if (mandatoryForStart) {
+                                                if (forStart) {
                                                     onSaved()
                                                 } else {
                                                     val next = PhotoPose.entries.firstOrNull { it !in taken && it != selectedPose }
@@ -550,7 +559,7 @@ fun PhotoCameraScreen(
                                     },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 44.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("camera_pose_${pose.name}"),
                                     shape = RoundedCornerShape(8.dp),
                                     color = if (active) colors.bgElev else colors.bgSubtle,
@@ -568,7 +577,7 @@ fun PhotoCameraScreen(
                             }
                         }
 
-                        if (mandatoryForStart) {
+                        if (forStart) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -736,7 +745,7 @@ fun PhotoCameraScreen(
                                     onClick = { if (countdownRemaining == 0) timerSeconds = sec },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 42.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("camera_timer_$sec"),
                                     shape = RoundedCornerShape(8.dp),
                                     color = if (active) colors.accent else colors.bgElev,
