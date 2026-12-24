@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "ceeaeeee0a45bbdce55707d8929ac028",
+    "identityHash": "4dc027de27342dcf5ab6177439b3b671",
     "entities": [
       {
         "tableName": "ProfileRow",
@@ -1184,11 +1184,54 @@
             "muscle"
           ]
         }
+      },
+      {
+        "tableName": "ExtraRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` INTEGER NOT NULL, `slot` TEXT NOT NULL, `detail` TEXT NOT NULL, `easy` INTEGER NOT NULL, `at` TEXT NOT NULL, PRIMARY KEY(`sessionId`, `slot`))",
+        "fields": [
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot",
+            "columnName": "slot",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detail",
+            "columnName": "detail",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "easy",
+            "columnName": "easy",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sessionId",
+            "slot"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ceeaeeee0a45bbdce55707d8929ac028')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4dc027de27342dcf5ab6177439b3b671')"
     ]
   }
 }

@@ -94,5 +94,6 @@ internal val fromVersionFour = object : Migration(4, 5) {
 internal val fromVersionSix = object : Migration(6, 7) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE MusclePriority (muscle TEXT NOT NULL PRIMARY KEY, level INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE ExtraRow (sessionId INTEGER NOT NULL, slot TEXT NOT NULL, detail TEXT NOT NULL, easy INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY(sessionId, slot))")
     }
 }

@@ -24,7 +24,17 @@ internal fun GymStore.validateBackup() {
         while (rows.moveToNext()) DeloadCause.valueOf(rows.getString(0))
     }
     validateDays()
-    dao.priorities().forEach { checkBackup(it.level in 1..4 && it.level != it.muscle.defaultLevel) }
+    dao.priorities().forEach { checkBackup(it.level in 0..4 && it.level != it.muscle.defaultLevel) }
+    for (row in dao.extras()) {
+        Instant.parse(row.at)
+        if (row.sessionId == 0L) {
+            checkBackup(ExtraKind.entries.any { it.name == row.slot } && row.detail in listOf("true", "false") && !row.easy)
+        } else {
+            val extra = row.detail.unpack<Extra>()
+            checkBackup(row.sessionId > 0 && dao.workout(row.sessionId).id == row.sessionId && row.slot == extra.id &&
+                extra.step in 1..3 && extra.sets > 0 && (!row.easy || extra.state == ExtraState.DONE))
+        }
+    }
     onboarding()
     screening()
     painStates()
