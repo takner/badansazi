@@ -253,7 +253,7 @@ export function Health({ page }: { page: string }) {
           <small>{fmt(s.gate_blocked_cleared_note, date(screening.clearanceDate))}</small>
         )}
         {tab === 'q' ? (
-          <Questionnaire
+          <Questionnaire key={JSON.stringify(screening.answers)}
             initial={screening.answers}
             save={async (answers) => {
               if (await send({ type: 'updateHealth', answers })) back()
@@ -272,7 +272,7 @@ export function Health({ page }: { page: string }) {
               pick={setSource}
             />
             <Limits
-              key={source}
+              key={source + JSON.stringify(screening)}
               initial={
                 screening.limits.find((l) => l.fromSpecialist === spec) ?? {
                   tags: [],
