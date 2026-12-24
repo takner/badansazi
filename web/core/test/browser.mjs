@@ -503,3 +503,22 @@ test('a reset_cursor response triggers a fresh pull without flushing pending wor
   assert.equal(c.getState().sync.pending,0)
   await c.close()
 })
+
+test('a timezone change during a live tab affects the next local calendar decision', async () => {
+  const {transport} = server()
+  const prior = process.env.TZ
+  try {
+    process.env.TZ = 'Asia/Tehran'
+    const c = await createCore({port:indexedDBPort('new-zone'),autoSync:false,now,transport})
+    await setup(c)
+    await c.dispatch({type:'finish'})
+    process.env.TZ = 'America/Los_Angeles'
+    await c.dispatch({type:'refresh'})
+    await c.dispatch({type:'save',step:{type:'Schedule',days:['MONDAY'],time:'12:00',canReschedule:true}})
+    assert.equal(c.getState().onboarding.schedule.effectiveFrom,'2026-03-20')
+    await c.close()
+  } finally {
+    if (prior === undefined) delete process.env.TZ
+    else process.env.TZ = prior
+  }
+})

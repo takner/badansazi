@@ -46,7 +46,7 @@ async function post(body) {
 
 export async function createCore({
   port = indexedDBPort(), transport = post, autoSync = true, afterLogin = false,
-  zone = Intl.DateTimeFormat().resolvedOptions().timeZone, now = () => new Date().toISOString(),
+  zone = null, now = () => new Date().toISOString(),
   deviceNumber, deviceId,
 } = {}) {
   port = await port
