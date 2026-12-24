@@ -76,6 +76,8 @@ internal data class VisitRow(val endedAt: String, val status: SessionStatus)
 
 @Dao
 internal interface GymDao {
+    @Query("SELECT * FROM ExtraRow ORDER BY at, sessionId, slot") fun extras(): List<ExtraRow>
+    @Upsert fun put(row: ExtraRow)
     @Query("SELECT * FROM MusclePriority") fun priorities(): List<MusclePriority>
     @Upsert fun put(row: MusclePriority)
     @Query("DELETE FROM MusclePriority WHERE muscle=:muscle") fun resetPriority(muscle: BodyMuscle)
@@ -142,3 +144,7 @@ internal interface GymDao {
 
 @Entity
 internal data class MusclePriority(@PrimaryKey val muscle: BodyMuscle, val level: Int)
+
+// Session zero holds switches by kind. Positive sessions hold the ordered prescription and its result.
+@Entity(primaryKeys = ["sessionId", "slot"])
+internal data class ExtraRow(val sessionId: Long, val slot: String, val detail: String, val easy: Boolean, val at: String)

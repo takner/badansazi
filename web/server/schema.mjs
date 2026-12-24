@@ -9,5 +9,5 @@ const tables = database.entities.filter(e => !excluded.has(e.tableName)).map(e =
     name: f.columnName, integer: f.affinity === 'INTEGER', required: !!f.notNull
   }))
 }))
-if (database.version !== 7 || tables.length !== 24) throw Error('Unexpected Room schema')
+if (database.version !== 7 || tables.length !== 25) throw Error('Unexpected Room schema')
 writeFileSync('dist/schema.json', JSON.stringify(tables))

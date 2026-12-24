@@ -9,7 +9,7 @@ internal val versionTwoTables = versionOneTables + listOf("BackupLog", "Photo", 
 internal val versionFourTables = versionTwoTables + "DeloadResponse"
 internal val versionFiveTables = versionFourTables + listOf("GoalRow", "ProgressSettings", "MeasureRow", "PhotoThumb")
 internal val versionSixTables = versionFiveTables + listOf("PastSchedule", "FoodSettings", "FoodEdit", "MealEntry", "PauseRow", "ReminderRow", "MoveRow", "ReminderSent")
-internal val backupTables = versionSixTables + "MusclePriority"
+internal val backupTables = versionSixTables + listOf("MusclePriority", "ExtraRow")
 internal const val photoPartSize = 64 * 1024
 
 internal class InvalidBackup(val failure: BackupFailure = BackupFailure.CORRUPT) : Exception()

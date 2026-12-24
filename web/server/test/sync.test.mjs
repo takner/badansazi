@@ -48,7 +48,7 @@ test('every allowed Room table and column, including unscreened tables and compo
     const parts = key.map(k => row[k])
     return { table, key: parts.length > 1 ? JSON.stringify(parts) : String(parts[0]), row }
   })
-  assert.equal(rows.length, 24)
+  assert.equal(rows.length, 25)
   const res = await sync(await login(), batch([tx(...rows)]))
   assert.equal(res.status, 200)
   for (const { table, row } of rows) assert.deepEqual({ ...db.prepare('SELECT * FROM "' + table + '"').get() }, row)
