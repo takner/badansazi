@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { migrate, openDatabase } from '../dist/database.js'
+import { restore } from '../dist/backup.js'
 import { batch, client, day, fixture, password, set, temp, tx } from './helpers.mjs'
 
 test('migrations from empty and 001 keep rows, reject newer DB and enforce foreign keys', t => {
@@ -113,4 +114,29 @@ test('erase reauthenticates, removes all devices, history and backups, preserves
     assert.equal(db.prepare('SELECT count(*) n FROM ' + table).get().n, 0)
   }
   assert.equal((await sync(await login(), batch())).data.cursor, 0)
+})
+
+test('schema 7 priority changes and tombstones survive snapshots and older logs still restore', async t => {
+  const { db, backup, clock, dir, login, sync } = await fixture(t)
+  const a = await login()
+  const priority = { table: 'MusclePriority', key: 'LATS', row: { muscle: 'LATS', level: 1 } }
+  await sync(a, batch([tx(priority)]))
+  clock.at += day
+  backup()
+  await sync(a, batch([tx({ ...priority, row: null })]))
+  assert.equal(db.prepare('SELECT count(*) n FROM MusclePriority').get().n, 0)
+  restore(db, dir, '2026-01-02.sqlite')
+  assert.equal(db.prepare('SELECT level FROM MusclePriority').get().level, 1)
+  for (const version of [2, 3]) {
+    const file = '2025-01-0' + version + '.sqlite'
+    const snapshot = new DatabaseSync(join(dir, 'backups', file))
+    migrate(snapshot, version)
+    snapshot.exec(`INSERT INTO transactions VALUES('a','b','c');
+      INSERT INTO changes VALUES(1,'a','ProfileRow','1','{"id":1}');
+      INSERT INTO heads VALUES('ProfileRow','1',1)`)
+    snapshot.close()
+    restore(db, dir, file)
+    assert.equal(db.prepare('SELECT id FROM ProfileRow').get().id, 1)
+    assert.equal(db.prepare('SELECT count(*) n FROM MusclePriority').get().n, 0)
+  }
 })

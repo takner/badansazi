@@ -84,6 +84,9 @@ test('invalid requests never partially commit, reject newer schema, photos, unkn
     tx({ ...set(1), row: {} }), tx({ ...set(1), row: { ...set(1).row, photo: 'x' } }),
     tx({ ...set(1), row: { ...set(1).row, sessionId: 2 ** 53 } })
   ]) assert.equal((await sync(a, batch([good, bad]))).status, 400)
+  const old = await sync(a, { ...batch([good]), schema: 6 })
+  assert.equal(old.status, 409)
+  assert.equal(old.data.error, 'schema')
   assert.equal((await sync(a, { ...batch([good]), schema: 8 })).status, 409)
   assert.equal((await sync(a, batch([], 10))).status, 409)
   assert.equal((await sync(a, batch([], -1))).status, 400)

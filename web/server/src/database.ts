@@ -13,7 +13,7 @@ const tables: Table[] = JSON.parse(readFileSync(new URL('./schema.json', import.
 export const schema = new Map(tables.map(t => [t.table, t]))
 
 // Only identifiers from the pinned Room schema are interpolated.
-const views = (priorities: boolean) => tables.filter(t => (t.table === "MusclePriority") === priorities).map(({ table, columns }) => {
+const views = (priorities: boolean) => tables.filter(t => (t.table === 'MusclePriority') === priorities).map(({ table, columns }) => {
   const fields = columns.map(({ name }) => `json_extract(row, '$.${name}') AS "${name}"`)
   return `CREATE VIEW "${table}" AS SELECT ${fields.join(', ')}
     FROM current_rows WHERE "table"='${table}';`
