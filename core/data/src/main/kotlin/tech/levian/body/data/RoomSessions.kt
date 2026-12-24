@@ -16,14 +16,16 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
     private fun render(): ActiveSession? {
         val cursor = dao.cursor() ?: return null
         val workout = dao.workout(cursor.sessionId)
-        val plan = workout.plan.unpack<SessionPreview>()
+        val saved = workout.plan.unpack<SessionPreview>()
+        val inputs = store.inputs()
+        val plan = saved.copy(warmup = saved.warmup?.let { store.planner.filterWarmup(it, inputs) })
         val started = Instant.parse(workout.startedAt)
         val records = dao.sets(workout.id).map(SetLog::record)
         val events = dao.pain(workout.id).map(PainRow::event)
         val lastActivity = maxOf(started, records.maxOfOrNull { it.loggedAt } ?: started,
             events.maxOfOrNull { it.createdAt } ?: started)
         return ActiveSession(workout.id, started, plan, cursor.position?.unpack(),
-            store.target(cursor, plan, records), records, events,
+            store.target(cursor, plan, records, inputs), records, events,
             cursor.pendingReps?.unpack() ?: emptyList(), cursor.undoToken?.unpack(), cursor.awaitingPain,
             clock.instant() >= lastActivity.plus(EngineConfig.resumeConfirmationAfter), timer = cursor.timer())
     }

@@ -237,11 +237,10 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         return planner.warmupForLoad(plan, inputs, working?.loadGrams)
     }
     fun target(cursor: ActiveCursor, plan: SessionPreview,
-        activeRecords: List<SetRecord> = dao.sets(cursor.sessionId).map(SetLog::record)): SetTarget? {
+        activeRecords: List<SetRecord> = dao.sets(cursor.sessionId).map(SetLog::record), inputs: PlanInputs = inputs()): SetTarget? {
         val at = cursor.position?.unpack<SetPosition>() ?: return null
         if (cursor.awaitingPain) return null
         val slot = plan.slots.single { it.order == at.slotOrder }
-        val inputs = inputs()
         if (!planner.canPerform(slot, inputs)) return null
         val gear = inputs.equipment.single { it.id == slot.equipmentId }
         if (at.isWarmup) {

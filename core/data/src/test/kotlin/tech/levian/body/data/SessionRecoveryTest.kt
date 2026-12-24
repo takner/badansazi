@@ -166,6 +166,24 @@ class SessionRecoveryTest {
         assertEquals(55000, session().target?.loadGrams)
     }
 
+    @Test fun recoveredCardioRechecksBothMovementLimitsAndEquipmentWithoutChangingRamp() = runBlocking {
+        gym.finish()
+        val bike = Equipment("bike", "bike", "bike", true, 0, 0, 0)
+        gym.update(bike)
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true) is StartResult.Started)
+        val saved = session().preview.warmup!!
+        assertTrue(WarmupActivity.STATIONARY_BIKE in saved.activities)
+        val filtered = saved.copy(activities = saved.activities - WarmupActivity.STATIONARY_BIKE)
+        gym.setMovementLimits(setOf(BioTag.DEEP_KNEE), false, null)
+        db.close()
+        open()
+        assertEquals(filtered, session().preview.warmup)
+        gym.setMovementLimits(emptySet(), false, null)
+        assertEquals(saved, session().preview.warmup)
+        gym.update(bike.copy(available = false))
+        assertEquals(filtered, session().preview.warmup)
+    }
+
     @Test fun homeObservesLastNightsGraceDeadlineWithoutADatabaseWrite() = runBlocking {
         gym.finish()
         gym.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.MONDAY), LocalTime.of(22, 30), true))
