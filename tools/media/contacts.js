@@ -15,7 +15,12 @@ export function contacts(spec, p, kit) {
   for (const [i, j] of p.sides.entries()) {
     const { shoulder, elbow, grip, hip, knee, ankle, footPitch } = j;
     const leg = i === 0 && spec.legs.left ? spec.legs.left : spec.legs;
-    if (leg.mode === 'feet' && !leg.toePivot && !cfg.calfPlate && Math.abs(ankle.y - 0.092) > 1e-5)
+    if (
+      leg.mode === 'feet' &&
+      !leg.toePivot &&
+      !cfg.calfPlate &&
+      Math.abs(ankle.y - (leg.supportHeight ?? 0) - 0.092) > 1e-5
+    )
       throw Error('Sole off ground');
     if (leg.mode === 'fk') {
       for (const z of [-0.075, 0.195]) {
@@ -62,6 +67,50 @@ export function contacts(spec, p, kit) {
         )
           throw Error('Dumbbell hits leg');
       }
+    }
+  }
+}
+
+// Test equipment independently of the athlete mesh. Leave room for the hand
+// enclosing a handle or rope and the loaded leg inside a cuff.
+export function checkClearance(spec, pose, equipment, figure) {
+  const cable = spec.apparatus.cable;
+  for (const [i, j] of pose.sides.entries()) {
+    // With +Z forward, the lower leg folds back about +X.
+    const thigh = j.knee.clone().sub(j.hip);
+    const shin = j.ankle.clone().sub(j.knee);
+    if (thigh.cross(shin).x < -1e-6) throw Error('Reversed knee bend');
+    // Sample inside the sole, below ankle cuffs and foot restraints.
+    // Calf raises flex the toe box, so only sample their rigid heel.
+    const foot = figure.limbs[i].foot;
+    const down = v(0, -1, 0).applyQuaternion(foot.quaternion);
+    const depths =
+      spec.legs.toePivot || spec.apparatus.calfPlate ? [-0.03] : [-0.03, 0.02, 0.09, 0.16];
+    for (const x of [-0.033, 0, 0.033])
+      for (const z of depths) {
+        const from = foot.localToWorld(v(x, -0.033, z));
+        const ray = new T.Raycaster(from, down, 0, 0.053);
+        if (ray.intersectObjects(equipment, true).length) throw Error('Equipment inside sole');
+      }
+    if (spec.kneeClearance) {
+      const bar = j.grip.clone().setX(0);
+      const knee = j.knee.clone().setX(0);
+      for (const point of [j.hip, j.ankle])
+        if (separation(point.clone().setX(0), knee, bar) < 0.064)
+          throw Error('Deadlift bar touches leg');
+    }
+    const cuff = j.side > 0 && cable?.cuff;
+    const knee = cuff === 'knee' ? 0.08 : 0.014;
+    const segments = [
+      ['arm', j.shoulder, j.elbow, 0.012, 0.018],
+      ['forearm', j.elbow, j.grip, 0.018, cable ? 0.08 : 0.045],
+      ['thigh', j.hip, j.knee, 0.01, knee],
+      ['shin', j.knee, j.ankle, knee, cuff === 'ankle' ? 0.1 : 0.02]
+    ];
+    for (const [name, a, b, from, to] of segments) {
+      const ray = new T.Raycaster(a, b.clone().sub(a).normalize(), from, a.distanceTo(b) - to);
+      if (ray.intersectObjects(equipment, true).length)
+        throw Error(name + ' through equipment at ' + pose.t);
     }
   }
 }

@@ -114,10 +114,10 @@ export function attachments(g, spec, tools) {
         tube(g, [pivotX, 0.09, knee.z], [pivotX, knee.y, knee.z], 0.034);
         base(g, pivotX, knee.z, 0.28, 0.15);
         // Independent side bearings leave the space between the knees clear.
-        tube(g, [-.285, knee.y, knee.z], [-.207, knee.y, knee.z], .019, c.steel);
-        tube(g, [-.235,.09,knee.z],[-.235,knee.y,knee.z],.03);
-        base(g,-.235,knee.z,.26,.15);
-        tube(rotating, [-.235, 0, 0], [-.235,-leverLength,behind], .023, c.darkSteel);
+        tube(g, [-0.285, knee.y, knee.z], [-0.207, knee.y, knee.z], 0.019, c.steel);
+        tube(g, [-0.235, 0.09, knee.z], [-0.235, knee.y, knee.z], 0.03);
+        base(g, -0.235, knee.z, 0.26, 0.15);
+        tube(rotating, [-0.235, 0, 0], [-0.235, -leverLength, behind], 0.023, c.darkSteel);
         hub(g, [-0.285, knee.y, knee.z], 0.072);
         if (cfg.kneeLever === 'extend') {
           // Two return pulleys keep the cam cable below the seat on its way to the stack.
@@ -175,13 +175,14 @@ export function attachments(g, spec, tools) {
       const pivot = v(0, 0.54, -0.17),
         lever = group(g);
       lever.position.copy(pivot);
-      tube(lever, [0.24, 0, 0], [0.24, 0, 0.57], 0.032);
-      tube(lever, [0, 0, 0.57], [0.29, 0, 0.57], 0.023);
+      tube(lever, [0.363, 0, 0], [0.363, 0, 0.57], 0.032);
+      tube(lever, [0, 0, 0.57], [0.363, 0, 0.57], 0.023);
       pad(lever, [0, 0.02, 0.57], [0.44, 0.077, 0.19]);
-      tube(lever, [0.24, 0, 0.57], [0.38, 0, 0.57], 0.023);
-      tube(lever, [0.29, 0, 0.57], [0.35, 0, 0.57], 0.103, c.rubber);
-      hub(g, [0.24, pivot.y, pivot.z]);
-      tube(g, [0.24, 0.06, pivot.z], [0.24, pivot.y, pivot.z], 0.03);
+      tube(lever, [0.363, 0, 0.57], [0.48, 0, 0.57], 0.023);
+      tube(lever, [0.39, 0, 0.57], [0.455, 0, 0.57], 0.103, c.rubber);
+      base(g, 0.363, pivot.z, 0.165, 0.29);
+      hub(g, [0.363, pivot.y, pivot.z]);
+      tube(g, [0.363, 0.06, pivot.z], [0.363, pivot.y, pivot.z], 0.03);
       updates.push((p) => {
         const k = p.sides[1].knee;
         lever.rotation.x = -Math.asin((k.y + 0.08 - pivot.y) / 0.57);
