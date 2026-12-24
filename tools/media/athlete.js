@@ -67,7 +67,7 @@ function muscle(parent, outline, side, front, relief, color) {
   }
   surface(parent, points, indices, color);
 }
-function torso(root, tint, cuff, lateral) {
+function torso(root, tint, cuff, lateral, unilateral) {
   loft(root, ribcage, c.skin);
   const pelvis = [
     [-0.108, 0.037, 0.047],
@@ -79,7 +79,7 @@ function torso(root, tint, cuff, lateral) {
   ];
   loft(root, pelvis, c.skin);
   if (tint.GLUTES)
-    for (const side of cuff ? [1] : [-1, 1]) {
+    for (const side of cuff || unilateral ? [1] : [-1, 1]) {
       const points = [],
         triangles = [];
       for (let i = 0; i <= 16; i++)
@@ -104,7 +104,7 @@ function torso(root, tint, cuff, lateral) {
         }
       surface(root, points, triangles, tint.GLUTES);
     }
-  for (const side of [-1, 1]) {
+  for (const side of unilateral ? [1] : [-1, 1]) {
     const draw = (name, outline, front = -1, relief = 0.01) => {
       if (tint[name]) muscle(root, [...outline, outline[0]], side, front, relief, tint[name]);
     };
@@ -423,7 +423,7 @@ const legProfile = [
   [1.96, 0.03, 0.031],
   [2.02, 0.03, 0.029]
 ];
-function sneaker(root) {
+function sneaker(root, planted) {
   const g = group(root);
   loft(
     g,
@@ -432,7 +432,7 @@ function sneaker(root) {
       [-0.086, 0.056, 0.139, 0.058],
       [-0.07, 0.057, 0.14, 0.058]
     ],
-    c.sole
+    planted ? c.muscle : c.sole
   );
   loft(
     g,
@@ -532,8 +532,23 @@ export function athlete(scene, spec) {
     root,
     tint,
     spec.apparatus.cable?.cuff,
-    spec.apparatus.machine === 'abduct'
+    spec.apparatus.machine === 'abduct',
+    spec.unilateral
   );
+  if (spec.trunk.neckTilt) {
+    // Bend above the shoulder girdle, blending into the neck at its base.
+    for (const mesh of root.children.slice(-2)) {
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const pt = v().fromBufferAttribute(pos, i);
+        const amount = T.MathUtils.smoothstep(pt.y, 0.515, 0.6);
+        pt.y -= 0.535;
+        pt.applyAxisAngle(Z, rad(spec.trunk.neckTilt) * amount);
+        pos.setXYZ(i, pt.x, pt.y + 0.535, pt.z);
+      }
+      mesh.geometry.computeVertexNormals();
+    }
+  }
   root.position.set(...spec.trunk.pelvis);
   root.rotation.x = rad(spec.trunk.pitch[0]);
   const curl = spec.trunk.pitch[0] === spec.trunk.pitch[1] ? null : spinalFlexion(surfaces);
@@ -582,12 +597,15 @@ export function athlete(scene, spec) {
       legSkin = limbSkin(
         scene,
         legProfile,
-        spec.apparatus.cable?.cuff && side < 0 ? {} : tint,
+        (spec.apparatus.cable?.cuff || spec.unilateral) && side < 0 ? {} : tint,
         false,
         side
       );
-    const foot = sneaker(scene),
-      palm = spec.arms.left?.support && side < 0 ? supportedHand(scene, side) : hand(scene, side);
+    // Balance drills have no target muscle. Mark the planted soles.
+    const leg = side < 0 && spec.legs.left ? spec.legs.left : spec.legs;
+    const foot = sneaker(scene, spec.kind === 'BALANCE' && leg.feet?.[0][1] === 0.092),
+      arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms,
+      palm = arm.open || (arm.support && side < 0) ? supportedHand(scene, side) : hand(scene, side);
     const toeFlex = spec.legs.toePivot || spec.apparatus.calfPlate ? flexForefoot(foot) : null;
     return { upper, fore, thigh, shin, foot, palm, armSkin, legSkin, toeFlex };
   });
@@ -620,13 +638,31 @@ export function athlete(scene, spec) {
         foot.rotation.set(footPitch, yaw, 0, 'YXZ');
         limbs[i].toeFlex?.(footPitch + (spec.apparatus.calfPlate ? rad(135) : 0));
         palm.position.copy(grip);
+        const arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms;
+        if (arm.open) {
+          // Local Z runs along the fingers. The supplied normal faces out
+          // from the back of the hand, including for a bent wrist.
+          const fingers = arm.fingers
+            ? v(...arm.fingers).normalize()
+            : grip
+                .clone()
+                .sub(joint ?? elbow)
+                .normalize();
+          const across = v(...arm.open)
+            .cross(fingers)
+            .normalize();
+          palm.quaternion.setFromRotationMatrix(
+            new T.Matrix4().makeBasis(across, fingers.clone().cross(across), fingers)
+          );
+          return;
+        }
         if (side < 0 && spec.arms.left?.support) return;
         let axis =
           spec.apparatus.kind === 'dumbbells' || spec.apparatus.gripAxis === 'z'
             ? Z.clone().multiplyScalar(-side)
             : X;
         if (spec.apparatus.cable?.vertical) axis = Y;
-        if (side < 0 && spec.arms.left?.vertical) axis = v(0, 1, 0);
+        if (arm.vertical) axis = Y;
         if (
           spec.apparatus.rotateBell ||
           spec.apparatus.machine === 'ez' ||

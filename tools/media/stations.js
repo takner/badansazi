@@ -217,6 +217,18 @@ export function station(scene, spec) {
     update = [];
   const axis = cfg.gripAxis === 'z' ? Z : cfg.gripAxis === 'y' ? Y : X,
     handles = [null, null];
+  if (cfg.post) {
+    const [x, z, height] = cfg.post;
+    base(fixed, x, z, 0.235, 0.245);
+    tube(fixed, [x, 0.065, z], [x, height, z], 0.032, c.steel);
+    tube(fixed, [x, height - 0.023, z], [x, height, z], 0.034, c.rubber);
+    tube(fixed, [x, 0.06, z], [x, 0.14, z], 0.046, c.darkSteel);
+  }
+  if (cfg.wall) {
+    const [x, z, width, depth] = cfg.wall;
+    block(fixed, [x, 0.87, z], [width, 1.74, depth], c.frame);
+    block(fixed, [x, 0.045, z], [width + 0.02, 0.09, depth + 0.02], c.darkSteel);
+  }
   if (cfg.bench) bench(fixed, cfg.bench);
   if (cfg.machine)
     update.push(machine(fixed, spec, handles, { base, hub, pad, tube, roller, link }));
