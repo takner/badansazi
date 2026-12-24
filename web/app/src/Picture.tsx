@@ -16,9 +16,11 @@ export function Picture({ id, motion = false }: { id: string; motion?: boolean }
   const src = path?.replace(/^\/?media\//, '')
   return (
     <span className="picture">
-      {src && failed !== src && /^[\w/-]+\.webp$/.test(src) ?
+      {src && failed !== src && /^[\w-]+(?:\.poster)?\.webp$/.test(src) ? (
         <img src={'/media/' + src} alt={motion ? item.exercise.nameFa : ''} onError={() => setFailed(src)} />
-        : <Icon name="Dumbbell" />}
+      ) : (
+        <Icon name="Dumbbell" />
+      )}
     </span>
   )
 }

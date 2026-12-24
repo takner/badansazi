@@ -1,5 +1,6 @@
 // Compiled only with --mode test. Drive the immutable fake through a real browser
 // transaction so tests can interrupt a save and reopen the same committed snapshot.
+import { pictures } from './pictures'
 import { demo } from '../src/core/demo'
 import type { Scenario } from '../src/core/fake'
 import type { Core, CoreState, Command, OnboardingStep } from '../src/core/contract'
@@ -17,7 +18,8 @@ declare global {
 export async function fixture(): Promise<Core> {
   const params = new URLSearchParams(location.search)
   const fake = await demo((params.get('scene') as Scenario) ?? 'home')
-  let state = fake.getState()
+  const present = params.has('pictures') ? await pictures() : (s: CoreState) => s
+  let state = present(fake.getState())
   const listeners = new Set<(s: CoreState) => void>()
   function publish(next: CoreState) {
     state = next
@@ -58,7 +60,7 @@ export async function fixture(): Promise<Core> {
         }
         next = { ...state, onboarding: { ...state.onboarding, currentStep: steps[c.step.type] } }
       } else if (next === before) return r
-      publish(next)
+      publish(present(next))
       if (c.type === 'logSet' && window.delaySave)
         await new Promise((resolve) => setTimeout(resolve, window.delaySave))
       return r
