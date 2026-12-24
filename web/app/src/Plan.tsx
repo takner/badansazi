@@ -77,7 +77,7 @@ function Empty() {
 }
 export function Substitutes({
   current,
-  items,
+  items: options,
   choose,
   skip,
   close,
@@ -89,6 +89,7 @@ export function Substitutes({
   close: () => void
 }) {
   const { state } = useApp()
+  const items = options.filter((e) => !e.careful)
   return (
     <Sheet title={fmt(s.sub_sheet_title_muscle, names[current.muscle])} close={close}>
       <b className="accent">{fmt(s.sub_sheet_current_label, current.nameFa)}</b>
@@ -276,10 +277,15 @@ function Start({ day }: { day: DayPlan }) {
   return (
     <Dock>
       <button className="primary start" onClick={() => start(false)} disabled={!sets || busy}>
-        <Icon name="Play" />
-        <span>شروع تمرین</span>
+        <span className="row">
+          <Icon name="Play" />
+          شروع تمرین
+        </span>
         <span>
-          · {fa(chosen.length)} عضله · {fa(sets)} ست
+          {fa(chosen.length)} عضله · {fa(sets)} ست
+          {!!sets &&
+            day.preview.durationMinutes &&
+            ' · ' + fa(day.preview.durationMinutes.replace('..', ' تا ')) + ' دقیقه'}
         </span>
       </button>
       {confirm && (
@@ -318,9 +324,8 @@ const orderNotes = {
   TRUNK_LAST: 'در پایان تمرین، تا میان‌تنه خسته نشود',
 }
 function RecentVisits({ day }: { day: DayPlan }) {
-  const { send, busy } = useApp()
+  const { send, busy, go, state } = useApp()
   const [choose, setChoose] = useState(false)
-  if (!day.trainedDays) return null
   const format = new Intl.DateTimeFormat('sv-SE')
   const now = new Date()
   const dates = Array.from({ length: 7 }, (_, i) =>
@@ -329,13 +334,9 @@ function RecentVisits({ day }: { day: DayPlan }) {
   return (
     <>
       <div className="row visits">
-        {day.focus in focusNames ? (
-          <button className="bare grow focus" onClick={() => setChoose(true)}>
-            امروز {focusNames[day.focus]} <Icon name="Next" />
-          </button>
-        ) : (
-          <b className="grow">{day.focus === 'KNEE_AND_BACK' ? 'امروز زانو و کمر' : 'امروز بالاتنه'}</b>
-        )}
+        <button className="bare grow focus" onClick={() => setChoose(true)}>
+          امروز {focusNames[day.focus]} <Icon name="Next" />
+        </button>
         {choose && (
           <Sheet title="تمرین امروز" close={() => setChoose(false)}>
             {(Object.keys(focusNames) as DayFocus[])
@@ -353,6 +354,17 @@ function RecentVisits({ day }: { day: DayPlan }) {
                   {focusNames[focus]}
                 </button>
               ))}
+            {state.home?.moves.some((m) => m.state === 'OPEN') && (
+              <button
+                className="soft"
+                onClick={() => {
+                  setChoose(false)
+                  go('homeRound')
+                }}
+              >
+                امروز خانه‌ام: تمرین خانه <Icon name="Next" />
+              </button>
+            )}
           </Sheet>
         )}
         <small>۷ روز اخیر</small>
@@ -366,6 +378,13 @@ function RecentVisits({ day }: { day: DayPlan }) {
           ))}
         </span>
       </div>
+      {day.advice === 'NONE' && !!day.preview.slots.length && (
+        <small>
+          {day.focus === 'CUSTOM'
+            ? 'حرکت‌ها را به ترتیب تمرین چیدیم.'
+            : 'اولویت و آمادگی عضله‌ها را در نظر گرفتیم.'}
+        </small>
+      )}
       {day.advice === 'SMALLER_DAY' && (
         <small>{fa(day.daysInRow)} روز پشت سر هم تمرین کردی، امروز کوتاه‌تر است.</small>
       )}
@@ -476,11 +495,11 @@ function Today({ day }: { day: DayPlan }) {
             <div className="group">
               <div className="row">
                 <button className="bare grow" onClick={() => choose(m.muscle)}>
-                  <Level level={status?.level ?? m.level} />
+                  <span className="ordinal">{fa(index + 1)}</span>
                   <h2>{names[m.muscle]}</h2>
                 </button>
                 <small>
-                  {ago(m.daysSince)}
+                  اولویت {fa(status?.level ?? m.level)} · {ago(m.daysSince)}
                   {status && !status.ready && ' · در حال استراحت'}
                 </small>
               </div>
@@ -516,9 +535,6 @@ function Today({ day }: { day: DayPlan }) {
           <Icon name="Plus" />
           عضلهٔ دیگر
         </button>
-      )}
-      {!!day.preview.slots.length && day.preview.durationMinutes && (
-        <small>زمان تقریبی تمرین · {fa(day.preview.durationMinutes.replace('..', ' تا '))} دقیقه</small>
       )}
       {warm && (
         <section>
@@ -589,6 +605,8 @@ function Option({
   const open = () => go({ exercise: id })
   const cancel = () => clearTimeout(timer.current)
   useEffect(() => cancel, [])
+  if (e.careful) return null
+  const part = item.parts?.[0] ?? e.parts?.[0]
   return (
     <div className="option">
       <button
@@ -608,7 +626,7 @@ function Option({
         <span className="tick">{picked && <Icon name="Check" />}</span>
         <Picture id={id} />
         <span>{e.nameFa}</span>
-        {!!item.parts?.length && <small>بیشتر روی {partNames[item.parts[0]]}</small>}
+        {part && <small>بیشتر روی {partNames[part]}</small>}
         {helper && <small>عضلهٔ کمکی</small>}
         {lastLoadGrams !== null && (
           <small>

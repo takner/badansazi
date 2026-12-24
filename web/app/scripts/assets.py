@@ -27,7 +27,7 @@ def emit(name, value):
 strings = {s.attrib['name']: s.text.replace(r'\n', '\n').replace(r"\'", "'")
            for s in xml.parse(main / 'res/values/strings.xml').findall('string')
            if not s.attrib['name'].startswith((
-               'home_missed_', 'missed_day', 'onb_schedule_', 'settings_schedule_', 'day_',
+               'summary_reminder_', 'home_missed_', 'missed_day', 'onb_schedule_', 'settings_schedule_', 'day_',
                'food_', 'photo_', 'goal_', 'reminder', 'update_', 'streak_', 'settings_item_updates',
                'allergen_', 'week_', 'meal_', 'pause_', 'move_session_', 'indicator_', 'home_week_',
                'home_food_', 'home_goal_', 'home_photo_', 'summary_photo_', 'measure_', 'quick_weight_'))}

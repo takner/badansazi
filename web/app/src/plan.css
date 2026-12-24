@@ -46,8 +46,17 @@
 }
 [aria-pressed=true] .tick { background: var(--gold); border-color: var(--gold-ink); color: var(--gold-ink); }
 .tick svg { stroke-width: 3; width: 15px; }
-.start { border-radius: 16px; }
-.start span:last-child { font-size: var(--body); }
+.ordinal {
+  display: grid;
+  place-items: center;
+  width: 1.8em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--raised);
+  font-size: var(--caption);
+}
+.start { border-radius: 16px; flex-direction: column; gap: 0; padding: 6px; }
+.start span:last-child { font-size: var(--caption); font-weight: 500; }
 .home-tools { display: grid; gap: 4px; }
 .add { background: var(--surface); }
 .home > aside { font-size: var(--caption); padding: 9px 12px; }

@@ -191,3 +191,18 @@ test('home moves stay out of gym picks and have their own journal entry',async({
   await page.locator('.journal details summary').tap()
   await expect(page.locator('.journal details')).toContainText('حرکت خانه')
 })
+
+test('today numbers muscles in order and keeps the full estimate on one line at 130%', async ({page}) => {
+  await page.setViewportSize({width:360,height:800})
+  await home(page)
+  await page.evaluate(() => { document.documentElement.style.fontSize = '130%' })
+  await expect(page.locator('.ordinal')).toHaveText(['۱','۲','۳','۴','۵','۶','۷'])
+  await expect(page.locator('.group').first()).toContainText('اولویت ۱')
+  const line = page.locator('.start span:last-child')
+  await expect(line).toContainText('۷ عضله · ۲۱ ست · ۳۰ تا ۴۰ دقیقه')
+  expect(await line.evaluate(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return new Set([...range.getClientRects()].map(r=>r.top)).size
+  })).toBe(1)
+})
