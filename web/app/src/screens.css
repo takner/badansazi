@@ -36,3 +36,25 @@ main > footer { padding: 0; background: transparent; }
 .gear .adjust[aria-expanded=true] { background: var(--tint); color: var(--accent); }
 .gear:has([aria-checked=false]) .picture { opacity: .5; }
 .gear .grid button { padding: 4px; font-size: var(--caption); }
+
+/* Training journal and movement library */
+.training-map { display: block; width: 42%; flex: none; }
+.training-map .figure::before, .training-map .figure::after { display: none; }
+.training-map .figure { pointer-events: none; }
+.journal .history { flex-direction: row; align-items: center; gap: 12px; border-radius: var(--radius); font-size: var(--caption); line-height: 1.85; padding: 14px 12px; }
+.history .training-map { width: 28%; }
+.history strong { font-size: 1rem; }
+.metrics { gap: 14px; border-top: 1px solid var(--line); padding-top: 16px; }
+.metrics strong { font-size: var(--headline); line-height: 1.2; }
+.pain { color: var(--pain); }
+.record { font-size: var(--caption); border-radius: var(--inset); background: var(--page); padding: 8px 12px; }
+.records .stack { gap: 4px; }
+.records .picture { width: 58px; height: 54px; flex: none; }
+.catalog { gap: 2px; }
+.catalog button { text-align: start; background: var(--surface); gap: 12px; border-radius: 4px; }
+.catalog button:first-child { border-radius: var(--radius) var(--radius) 4px 4px; }
+.catalog button:last-child { border-radius: 4px 4px var(--radius) var(--radius); }
+.catalog .picture { width: 78px; height: 76px; flex: none; }
+.detail details { font-size: var(--caption); color: var(--muted); }
+.detail summary { min-height: 48px; align-content: center; cursor: pointer; }
+.cues p { margin-top: 8px; padding-inline-start: 12px; border-inline-start: 3px solid var(--gold); }

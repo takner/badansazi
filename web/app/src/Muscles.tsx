@@ -39,16 +39,28 @@ function recency(days: number | null) {
   return days === null ? 4 : days <= 1 ? 1 : days <= 3 ? 2 : 3
 }
 
-type View = 'today' | 'priority' | 'recent'
+type View = 'trained' | 'today' | 'priority' | 'recent'
 // The bundled chart is trusted artwork. Its paths are also available as
 // full-size named buttons in the list immediately below the chart.
-export function Figure({ view, choose }: { view: View; choose: (m: BodyMuscle) => void }) {
+export function Figure({
+  view,
+  choose,
+  trained,
+}: {
+  view: View
+  choose?: (m: BodyMuscle) => void
+  trained?: Set<BodyMuscle>
+}) {
   const {
     state: { muscles, day },
   } = useApp()
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     for (const path of ref.current!.querySelectorAll<SVGPathElement>('[data-muscle]')) {
+      if (trained) {
+        path.dataset.tone = trained.has(path.dataset.muscle as BodyMuscle) ? '1' : '0'
+        continue
+      }
       const item = muscles.find((m) => m.muscle === path.dataset.muscle)
       if (!item) continue
       const selected = day?.muscles.some((m) => m.muscle === item.muscle && m.picked.length)
@@ -56,7 +68,7 @@ export function Figure({ view, choose }: { view: View; choose: (m: BodyMuscle) =
         view === 'today' ? (selected ? 1 : 0) : view === 'recent' ? recency(item.daysSince) : item.level,
       )
     }
-  }, [view, muscles, day])
+  }, [view, muscles, day, trained])
   return (
     <div
       className={'figure ' + view}
@@ -65,7 +77,7 @@ export function Figure({ view, choose }: { view: View; choose: (m: BodyMuscle) =
       dangerouslySetInnerHTML={{ __html: chart }}
       onClick={(e) => {
         const id = (e.target as SVGElement).dataset.muscle as BodyMuscle
-        if (id) choose(id)
+        if (id) choose?.(id)
       }}
     />
   )

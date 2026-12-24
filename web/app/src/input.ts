@@ -32,3 +32,6 @@ export const date = (iso: string) =>
     timeZone: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? 'UTC' : undefined,
   }).format(new Date(iso))
 export const today = () => new Intl.DateTimeFormat('sv-SE').format(new Date())
+
+export const minutes = (start: string, end: string) =>
+  Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 60000))

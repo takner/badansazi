@@ -1,17 +1,18 @@
 import { useState, useEffect } from 'react'
-import type { Exercise, SessionSummary } from './core/contract'
+import { Figure, names } from './Muscles'
+import type { BodyMuscle, Exercise, SessionSummary } from './core/contract'
 import { s, fmt, label, exerciseName, recordText, equipmentName, repsText, loadLabel, shown } from './labels'
-import { date, fa } from './input'
+import { date, fa, minutes } from './input'
 import { Dock, Header, Icon, useApp } from './ui'
 import { w } from './web'
 import { Picture } from './Picture'
 
 export function Cues({ exercise }: { exercise: Exercise }) {
   return (
-    <div>
+    <div className="cues">
       <b>{s.exercise_detail_cues_title}</b>
       {exercise.cuesFa.map((c) => (
-        <p key={c}>• {c}</p>
+        <p key={c}>{c}</p>
       ))}
     </div>
   )
@@ -106,10 +107,15 @@ export function Catalog() {
   return (
     <>
       <Header title={w.catalog} />
-      <main>
+      <main className="catalog">
         {Object.values(state.catalog).map(({ exercise: e }) => (
           <button key={e.id} onClick={() => go({ exercise: e.id })}>
-            {e.nameFa}
+            <Picture id={e.id} />
+            <span className="grow">
+              {e.nameFa}
+              <small>{names[e.muscle]}</small>
+            </span>
+            <Icon name="Next" />
           </button>
         ))}
       </main>
@@ -126,12 +132,15 @@ export function Detail({ id }: { id: string }) {
     .filter((r) => r.exerciseId === id && !r.position.isWarmup && r.status !== 'SKIPPED')
   return (
     <>
-      <Header
-        title={e.nameFa}
-        sub={fmt(s.exercise_detail_muscle_rep, label('muscle_' + e.primaryMuscle), e.repMin, e.repMax)}
-      />
-      <main>
+      <Header title={e.nameFa} sub={fmt(s.exercise_detail_muscle_rep, names[e.muscle], e.repMin, e.repMax)} />
+      <main className="detail">
         <Media exercise={e} />
+        {!!e.helpers?.length && (
+          <section>
+            <h3>عضله‌های همراه</h3>
+            {e.helpers.map((m) => names[m]).join('، ')}
+          </section>
+        )}
         {media.type === 'Animated' && (
           <details>
             <summary>
@@ -154,7 +163,7 @@ export function Detail({ id }: { id: string }) {
           <h3>{s.exercise_detail_history_title}</h3>
           {!records.length && <p>{s.exercise_detail_history_empty}</p>}
           {records.map((r) => (
-            <div className="inset" key={r.id}>
+            <div className="record" key={r.id}>
               {recordText(r, state)}
               <small>
                 {date(r.loggedAt)} · {equipmentName(state, r.equipmentId)}
@@ -166,33 +175,57 @@ export function Detail({ id }: { id: string }) {
     </>
   )
 }
+
+function TrainingMap({ item }: { item: SessionSummary }) {
+  const { state } = useApp()
+  const trained = new Set<BodyMuscle>()
+  for (const r of item.records) {
+    const e = state.catalog[r.exerciseId]?.exercise
+    if (!e || r.position.isWarmup || r.status !== 'DONE') continue
+    trained.add(e.muscle)
+    for (const m of e.helpers ?? []) trained.add(m)
+  }
+  return (
+    <span className="training-map">
+      <Figure view="trained" trained={trained} />
+      <span className="sr">{[...trained].map((m) => names[m]).join('، ')}</span>
+    </span>
+  )
+}
+const duration = (x: SessionSummary) => fmt(s.history_card_duration, minutes(x.startedAt, x.endedAt))
 export function History() {
   const { state, go } = useApp()
   return (
     <>
       <Header title={s.history_screen_title} />
-      <main>
+      <main className="journal">
         {!state.history.length && (
-          <section>
+          <section className="empty">
+            <Icon name="History" />
             <h2>{s.history_empty_title}</h2>
-            {s.history_empty_body}
+            <p>{s.history_empty_body}</p>
+            <button className="soft" onClick={() => go('root')}>
+              تمرین امروز
+            </button>
           </section>
         )}
         {state.history.map((x) => (
           <button className="history" key={x.id} onClick={() => go({ summary: x })}>
-            <span className="row">
-              <strong className="grow">{label('session_type_' + x.type)}</strong>
-              <span className="badge">{label('history_status_' + x.status)}</span>
-            </span>
-            <small>
-              {date(x.startedAt)} · {label('session_variant_' + x.variant)} ·{' '}
-              {fmt(
-                s.history_card_duration,
-                Math.round((Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 60000),
+            <TrainingMap item={x} />
+            <span className="grow">
+              <strong>{date(x.startedAt)}</strong>
+              <small>
+                {label('session_type_' + x.type)} · {label('session_variant_' + x.variant)}
+              </small>
+              <span>{fmt(s.history_card_stats, x.doneWorkSets, x.plannedWorkSets, x.workReps)}</span>
+              <small>
+                {duration(x)} · {label('history_status_' + x.status)}
+              </small>
+              {!!x.painEvents.length && (
+                <small className="pain">{fmt(s.history_card_pain_badge, x.painEvents.length)}</small>
               )}
-            </small>
-            {fmt(s.history_card_stats, x.doneWorkSets, x.plannedWorkSets, x.workReps)}
-            {!!x.painEvents.length && <small>{fmt(s.history_card_pain_badge, x.painEvents.length)}</small>}
+            </span>
+            <Icon name="Next" />
           </button>
         ))}
       </main>
@@ -214,32 +247,28 @@ export function Summary({ item: x, history }: { item: SessionSummary; history: b
   ]
   return (
     <>
-      <header>
-        <div className="grow">
-          <h1>{s.summary_title}</h1>
-          <small>
-            {label('session_type_' + x.type)} · {label('session_variant_' + x.variant)}
-          </small>
-          <small>
-            {date(x.startedAt)} · {fmt(s.history_card_duration,
-              Math.round((Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 60000))}
-          </small>
-        </div>
-        <b className="inset">{label('summary_status_' + x.status)}</b>
-      </header>
-      <main>
+      <Header title={s.summary_title} sub={date(x.startedAt) + ' · ' + duration(x)} />
+      <main className="summary">
         <section>
-          <h3>{complete ? s.summary_completed_headline : s.summary_incomplete_headline}</h3>
-          <p>{complete ? s.summary_completed_body : s.summary_incomplete_body}</p>
+          <div className="row">
+            <div className="grow">
+              <small>
+                {label('session_type_' + x.type)} · {label('session_variant_' + x.variant)}
+              </small>
+              <h2>{label('summary_status_' + x.status)}</h2>
+              <p>{complete ? 'خسته نباشی!' : 'ست‌هایی که انجام دادی ذخیره شدند.'}</p>
+            </div>
+            <TrainingMap item={x} />
+          </div>
+          <div className="grid cols2 metrics">
+            {metrics.map(([value, title], i) => (
+              <div key={title} className={i === 3 && x.skippedPainSets ? 'pain' : ''}>
+                <strong>{value}</strong>
+                <small>{title}</small>
+              </div>
+            ))}
+          </div>
         </section>
-        <div className="grid cols2">
-          {metrics.map(([value, title], i) => (
-            <section key={title} className={i === 3 && x.skippedPainSets ? 'danger' : ''}>
-              <h1>{value}</h1>
-              <small>{title}</small>
-            </section>
-          ))}
-        </div>
         {!!x.painEvents.length && (
           <section className="danger">
             <h3>{s.summary_pain_section_title}</h3>
@@ -268,20 +297,27 @@ export function Summary({ item: x, history }: { item: SessionSummary; history: b
               )}
             </p>
             {state.catalog[partial.exerciseId] &&
-              loadLabel(state, state.catalog[partial.exerciseId].exercise.loadType, partial.loadGrams, state.catalog[partial.exerciseId].exercise)}
+              loadLabel(
+                state,
+                state.catalog[partial.exerciseId].exercise.loadType,
+                partial.loadGrams,
+                state.catalog[partial.exerciseId].exercise,
+              )}
           </aside>
         )}
-        <section>
-          <b>{s.summary_details_title}</b>
+        <section className="records">
+          <h2>{s.summary_details_title}</h2>
           {[...new Set(x.records.map((r) => r.exerciseId))].map((id) => (
             <div className="stack" key={id}>
               <button className="bare" onClick={() => go({ exercise: id })}>
-                {exerciseName(state, id)}
+                <Picture id={id} />
+                <span className="grow">{exerciseName(state, id)}</span>
+                <Icon name="Next" />
               </button>
               {x.records
                 .filter((r) => r.exerciseId === id)
                 .map((r) => (
-                  <div key={r.id} className="inset">
+                  <div key={r.id} className="record">
                     {recordText(r, state)}
                   </div>
                 ))}
