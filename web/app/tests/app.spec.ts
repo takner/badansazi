@@ -339,15 +339,28 @@ test('exercise animation is cached and decodes offline', async ({ page, context 
 test('timer derives remaining seconds from wall clock on resume, then arms ratings', async ({ page }) => {
   await session(page, 'resting')
   await expect(page.getByRole('timer')).toBeVisible()
-  await page.evaluate(() => {
+  // The last seconds and the 400 ms lock are short. Record what was shown
+  // instead of polling for the right moment, which a slow machine can miss.
+  const shown = await page.evaluateHandle((name) => {
+    const seen: { timer: string[]; disabled?: boolean } = { timer: [] }
+    new MutationObserver((_, observer) => {
+      const timer = document.querySelector('[role="timer"]')
+      if (timer) seen.timer.push(timer.textContent!)
+      const rating = document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+      if (!rating) return
+      seen.disabled = rating.disabled
+      observer.disconnect()
+    }).observe(document.body, { childList: true, characterData: true, subtree: true })
     const state = window.snapshot!()
     if (state.timer.type === 'Running') state.timer.endsAt = new Date(Date.now() + 1250).toISOString()
     window.stage!(state)
     document.dispatchEvent(new Event('visibilitychange'))
-  })
-  await expect(page.getByRole('timer')).toHaveText(/۰۰:[۰][۱۲]/)
-  await expect(button(page, s.rating_ok)).toBeDisabled()
+    return seen
+  }, s.rating_ok)
   await expect(button(page, s.rating_ok)).toBeEnabled()
+  const { timer, disabled } = await shown.jsonValue()
+  expect(timer.some((text) => /۰۰:۰[۱۲]/.test(text))).toBe(true)
+  expect(disabled).toBe(true)
 })
 test('skip, swap, adjustment and undo send typed commands', async ({ page }) => {
   await session(page, 'resting')
