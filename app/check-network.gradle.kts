@@ -21,7 +21,7 @@ val checkNetworkIsolation = tasks.register("checkNetworkIsolation") {
         val allowed = setOf("contract.UpdateService", "model.UpdateCheck", "model.UpdateInfo", "model.InstallPermission",
             "model.InstallerResult", "model.DownloadResult", "model.UpdateFailure").map { "tech.levian.body.$it" }.toSet()
         val videoPackage = "tech.levian.body.platform.video"
-        val videoAllowed = setOf("model.YoutubeLink", "R").map { "tech.levian.body.$it" }.toSet()
+        val videoAllowed = setOf("model.YoutubeLink", "R", "BuildConfig").map { "tech.levian.body.$it" }.toSet()
         val projectReference = Regex("""\btech\s*\.\s*levian\s*\.\s*body(?:\s*\.\s*(?:\w+|\*))*""")
         updater.forEach { file ->
             val source = file.readText().replace(Regex("""/\*[\s\S]*?\*/"""), "").replace("`", "")

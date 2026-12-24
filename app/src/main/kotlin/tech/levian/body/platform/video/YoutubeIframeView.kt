@@ -1,7 +1,9 @@
 package tech.levian.body.platform.video
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.net.http.SslError
+import android.view.ViewGroup.LayoutParams
 import android.webkit.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -21,9 +23,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import tech.levian.body.BuildConfig
 import tech.levian.body.R
 
-private const val ORIGIN = "https://body.levian.tech"
+// YouTube identifies a WebView client by its installed app ID. Keep the base URL
+// (which supplies Referer) and the iframe's origin parameter identical.
+private const val ORIGIN = "https://${BuildConfig.APPLICATION_ID}"
 private val validId = Regex("[a-zA-Z0-9_-]{11}")
 
 // The local document has no JS interface to Android.
@@ -37,7 +42,7 @@ internal fun playerHtml(id: String): String {
           style-src 'nonce-$nonce'">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="referrer" content="strict-origin-when-cross-origin">
-        <style nonce="$nonce">html,body,iframe{border:0;margin:0;width:100%;height:100%;overflow:hidden}</style>
+        <style nonce="$nonce">html,body,iframe{border:0;margin:0;width:100%;height:100%;display:block;overflow:hidden}</style>
         </head><body>
         <iframe id="video" sandbox="allow-scripts allow-same-origin" allow="encrypted-media"
           src="https://www.youtube-nocookie.com/embed/$id?enablejsapi=1&amp;origin=$ORIGIN&amp;playsinline=1&amp;fs=0&amp;rel=0"></iframe>
@@ -60,22 +65,39 @@ internal fun playerHtml(id: String): String {
 
 internal enum class PlayerState { LOADING, READY, ERROR, OFFLINE }
 
+// Only the local wrapper, the embed document and the iframe API are essential.
+// In particular a favicon shares the wrapper's origin, and telemetry shares the embed host.
+private fun Uri.isPlayerResource(): Boolean {
+    val path = encodedPath ?: return false
+    return when (host) {
+        "www.youtube-nocookie.com" -> path.startsWith("/embed/") && validId.matches(path.removePrefix("/embed/"))
+        "www.youtube.com" -> path == "/iframe_api" ||
+            (path.startsWith("/s/player/") && path.endsWith("/www-widgetapi.js"))
+        else -> toString() == "$ORIGIN/"
+    }
+}
+
 internal class PlayerClient(private val report: (PlayerState) -> Unit) : WebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
         request.isForMainFrame || request.url.scheme != "https" ||
             request.url.host !in setOf("www.youtube-nocookie.com", "www.youtube.com")
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-        if (request.isForMainFrame) report(PlayerState.ERROR)
+        if (request.isForMainFrame || request.url.isPlayerResource()) {
+            report(when (error.errorCode) {
+                ERROR_HOST_LOOKUP, ERROR_CONNECT -> PlayerState.OFFLINE
+                else -> PlayerState.ERROR
+            })
+        }
     }
 
     override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-        if (request.isForMainFrame) report(PlayerState.ERROR)
+        if (request.isForMainFrame || request.url.isPlayerResource()) report(PlayerState.ERROR)
     }
 
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
         handler.cancel()
-        report(PlayerState.ERROR)
+        if (Uri.parse(error.url).isPlayerResource()) report(PlayerState.ERROR)
     }
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -113,6 +135,9 @@ private fun EmbeddedPlayer(id: String, report: (PlayerState) -> Unit) {
         modifier = Modifier.fillMaxSize().testTag("youtube_iframe_webview"),
         factory = { context ->
             WebView(context).apply {
+                // WRAP_CONTENT can give Chromium a zero-height CSS viewport even
+                // when Compose measures the AndroidView at the full dialog size.
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
                 settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
