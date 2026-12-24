@@ -188,7 +188,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             }
             "confirmNewEquipment" -> confirmMachines(decode(c.items),
                 if (c.existing == null) emptyList() else decode(c.existing),
-                if (c.dumbbellMode == null) null else decode(c.dumbbellMode))
+                if (c.dumbbellMode == null) null else DumbbellEntryMode.valueOf(c.dumbbellMode))
             "loadStep" -> return json("type" to "LoadStep", "grams" to gym.loadStep(c.equipmentId, decode(c.fromGrams), c.up))
             "setMuscleLevel" -> {
                 val muscle = decode<BodyMuscle>(c.muscle)
