@@ -143,6 +143,7 @@ export function failure(result: Result) {
           {
             OTHER_DEVICE_ACTIVE: w.other,
             INITIAL_SYNC_REQUIRED: w.first,
+            CONFIRM_EXPORT_REQUIRED: w.replace,
             EXPORT_OUTDATED: w.outdated,
             INVALID_INPUT: s.save_result_invalid,
             STALE_OFFER: s.choice_failed,
