@@ -463,6 +463,26 @@ function Today({ day }: { day: DayPlan }) {
   const hasExercises = state.muscles.some((m) => m.exerciseIds.length)
   const warmup = day.preview.warmup
   const warm = warmup && available(state, warmup.slot.exercise.id) ? warmup : null
+  // The core drops a group as soon as its last pick is cleared. Leave its
+  // other permitted choices in place for the next tap, outside the plan.
+  const [editing, keep] = useState<{ group: DayMuscle; index: number }>()
+  useEffect(() => {
+    if (day.focus !== 'CUSTOM') keep(undefined)
+  }, [day.focus])
+  const order = day.muscles.filter((g) => g.picked.length)
+  const groups = [...day.muscles]
+  if (editing && day.focus === 'CUSTOM' && !groups.some((m) => m.muscle === editing.group.muscle)) {
+    const { group, index } = editing
+    const status = state.muscles.find((m) => m.muscle === group.muscle)
+    const suggestions = group.suggestions.filter(
+      ({ exerciseId: id }) =>
+        status?.exerciseIds.includes(id) &&
+        available(state, id) &&
+        !groups.some((m) => m.picked.includes(id)),
+    )
+    if (status?.level && !status.blocked && suggestions.length)
+      groups.splice(index, 0, { ...group, suggestions })
+  }
   const short = day.variant === 'SHORT'
   async function update(muscle: BodyMuscle, exerciseIds: string[] | null) {
     const next = picks(day).filter((m) => exerciseIds !== null || m.muscle !== muscle)
@@ -472,6 +492,12 @@ function Today({ day }: { day: DayPlan }) {
       else next.push({ muscle, exerciseIds })
     }
     if (await send({ type: 'planDay', variant: day.variant, picks: next })) {
+      const index = day.muscles.findIndex((m) => m.muscle === muscle)
+      keep(
+        exerciseIds?.length === 0 && index >= 0
+          ? { group: { ...day.muscles[index], picked: [] }, index }
+          : undefined,
+      )
       choose(undefined)
       setAdding(false)
     }
@@ -545,7 +571,7 @@ function Today({ day }: { day: DayPlan }) {
         <Empty />
       ) : (
         !day.preview.slots.length &&
-        (day.muscles.some((m) => m.suggestions.length) ? (
+        (groups.some((m) => m.suggestions.length) ? (
           <aside>برای شروع، یک حرکت انتخاب کن.</aside>
         ) : (
           <button onClick={() => send({ type: 'planDay', variant: day.variant, picks: null })}>
@@ -553,14 +579,14 @@ function Today({ day }: { day: DayPlan }) {
           </button>
         ))
       )}
-      {day.muscles.map((m, index) => {
+      {groups.map((m, index) => {
         const status = state.muscles.find((x) => x.muscle === m.muscle)
         return (
           <Fragment key={m.muscle}>
             <div className="group">
               <div className="row group-title">
                 <button className="bare grow" onClick={() => choose(m.muscle)}>
-                  <span className="ordinal">{fa(index + 1)}</span>
+                  {m.picked.length > 0 && <span className="ordinal">{fa(order.indexOf(m) + 1)}</span>}
                   <h2>{names[m.muscle]}</h2>
                 </button>
                 <small>
@@ -568,7 +594,9 @@ function Today({ day }: { day: DayPlan }) {
                   {status && !status.ready && <small>در حال استراحت</small>}
                 </small>
               </div>
-              {m.why && <small className="order-note">{orderNotes[m.why]}</small>}
+              {m.picked.length
+                ? m.why && <small className="order-note">{orderNotes[m.why]}</small>
+                : !status?.blocked && <small>می‌توانی حرکت دیگری انتخاب کنی.</small>}
               {status?.blocked ? (
                 <aside>{reason(status.blocked, state)}</aside>
               ) : (
