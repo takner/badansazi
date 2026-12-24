@@ -138,6 +138,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
                 expected != action -> LogFailure.WRONG_ACTION
                 cursor.running(now) -> LogFailure.REST_RUNNING
                 reps < 0 || (reps == 0 && at.clusterPart == null) -> LogFailure.INVALID_REPS
+                grams > 0 && slot.exercise.equipmentType == ASSISTED_STATION -> LogFailure.INVALID_LOAD
                 grams < 0 && slot.exercise.loadType != LoadType.BODYWEIGHT -> LogFailure.INVALID_LOAD
                 cursor.pendingLoad != null && grams != cursor.pendingLoad -> LogFailure.INVALID_LOAD
                 !store.planner.canPerform(slot, store.inputs()) -> LogFailure.EXERCISE_UNAVAILABLE
@@ -196,6 +197,8 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
     override suspend fun editSet(setId: Long, loadGrams: Int, reps: List<Int>, rating: SetRating) = changeSet(setId) { old ->
         when {
             old.status != SetStatus.DONE || old.token.unpack<SetPosition>().isWarmup -> LogFailure.WRONG_ACTION
+            loadGrams > 0 && store.data.exercises.any { it.id == old.exerciseId && it.equipmentType == ASSISTED_STATION } ->
+                LogFailure.INVALID_LOAD
             loadGrams < 0 && old.loadType != LoadType.BODYWEIGHT -> LogFailure.INVALID_LOAD
             reps.size != old.reps.unpack<List<Int>>().size || reps.any { it < 0 } || reps.singleOrNull() == 0 -> LogFailure.INVALID_REPS
             else -> {

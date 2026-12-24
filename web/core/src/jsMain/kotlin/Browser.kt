@@ -18,9 +18,11 @@ fun loadEntry(loadType: String, count: Int, mode: String, grams: Int, fromDispla
     fun show(value: Int) = displayGramsForMode(value, type, count, pref)
     val stored = if (fromDisplay) storageGramsFromDisplay(grams, type, count, pref) else grams
     val gear = if (equipment != null) decode<Equipment>(equipment) else null
-    val high = gear != null && gear.maxGrams > 0 && stored > gear.maxGrams
+    val assistance = gear?.type == ASSISTED_STATION
+    val high = if (assistance) stored !in requireNotNull(gear).minGrams..0
+        else gear != null && gear.maxGrams > 0 && stored > gear.maxGrams
     val nearest = if (gear == null || gear.stepGrams <= 0 || high) null else
-        listOfNotNull(roundDown(gear, stored.toLong()), nextUp(gear, stored))
+        listOfNotNull(roundDown(gear, stored.toLong()), if (assistance) null else nextUp(gear, stored))
             .minByOrNull { kotlin.math.abs(it.toLong() - stored) }?.takeUnless { it == stored }
     return json("display" to show(stored), "stored" to stored, "high" to high, "nearest" to nearest?.let(::show))
 }

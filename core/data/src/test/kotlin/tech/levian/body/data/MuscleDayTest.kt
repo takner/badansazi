@@ -71,6 +71,55 @@ class MuscleDayTest {
         assertNull(engine(history = listOf(original.copy(records = emptyList()))).daysSinceSession)
     }
 
+    @Test fun assistanceOnlyDecreasesAfterTwoDistinctSuccessfulDays() {
+        val gear = fullGym.single { it.type == ASSISTED_STATION }
+        for (ex in catalog.values.filter { it.equipmentType == ASSISTED_STATION }.also { assertEquals(2, it.size) }) {
+            val slot = engine().select(full, listOf(DayPick(ex.muscle!!, listOf(ex.id))))!!.slots.single()
+            fun attempt(day: Int, load: Int = -20000, rating: SetRating = SetRating.OK): SessionSummary {
+                val done = session(day, listOf(slot))
+                return done.copy(plannedSlots = listOf(slot), records = done.records.map { it.copy(loadGrams = load, rating = rating) })
+            }
+            val history = listOf(attempt(0), attempt(2))
+            val cycle = DeloadCause.TRAINING_WEEKS
+            fun target(past: List<SessionSummary> = history, day: Int = 4, pain: PainState? = null,
+                deload: DeloadCause? = null, active: List<SetRecord> = emptyList()) =
+                progressionTarget(slot, active.size, null, past, gear, time(day), true, pain, deload,
+                    activeRecords = active, zone = zone)?.loadGrams
+            assertEquals(-15000, target())
+            assertEquals(0, target(listOf(attempt(0, -5000), attempt(2, -5000))))
+            assertEquals(0, target(listOf(attempt(0, 0), attempt(2, 0))))
+            assertEquals(-20000, target(day = 2))
+            assertEquals(-20000, target(listOf(attempt(2), attempt(2).copy(id = 99))))
+            assertEquals(-20000, target(active = attempt(4).records.take(1)))
+            assertEquals(-25000, target(listOf(attempt(2, rating = SetRating.HARD))))
+            assertEquals(-35000, target(active = attempt(4, -30000, SetRating.HARD).records.take(1)))
+            assertEquals(-30000, target(pain = PainState(PainStatus.RETURNING)))
+            assertNull(target(pain = PainState(PainStatus.NEEDS_CHECK)))
+            assertNull(target(pain = PainState(PainStatus.SUSPENDED)))
+            assertEquals(-30000, target(deload = cycle))
+            assertEquals(-30000, target(day = 16))
+            assertEquals(-40000, target(day = 30))
+            assertEquals(-50000, target(day = 58))
+            val afterCycle = history + attempt(3, -40000).copy(deload = cycle)
+            assertEquals(-40000, target(afterCycle))
+            assertEquals(-50000, target(afterCycle, day = 17))
+            assertEquals(-25000, target(listOf(attempt(2, -20001))))
+            assertEquals(gear.minGrams, target(listOf(attempt(2, gear.minGrams)), deload = cycle))
+            for (g in gear.minGrams..0 step 137) assertTrue(roundDown(gear, g.toLong())!! <= g)
+            val series = LiftSeries(ex.id, gear.id, ex.loadType)
+            fun best(load: Int, attempts: List<SessionSummary>): Int? {
+                val goal = Goal(GoalDirection.GAIN, null, null, null, null, mapOf(ex.id to Span(-40000, load)), origin)
+                return goalReport(goal, emptyList(), attempts, listOf(series), time(5), zone, true).lifts.single().current
+            }
+            val mixed = listOf(attempt(0, 0), attempt(1, -15000), attempt(2, -30000))
+            assertEquals(0, best(0, mixed))
+            assertNull(best(0, history))
+            assertEquals(-15000, best(-10000, mixed))
+            assertEquals(-20000, engine(history = history, at = time(4)).select(full,
+                listOf(DayPick(ex.muscle!!, listOf(ex.id))))!!.muscles.single().suggestions.single { it.exerciseId == ex.id }.lastLoadGrams)
+        }
+    }
+
     @Test fun defaultPrioritiesForEightWeeks() {
         assertEquals(93, catalog.size)
         assertEquals(74, data.exercises.count { ex -> oldGym.map { it.type }.containsAll(ex.requiredEquipmentTypes) })
@@ -137,6 +186,9 @@ class MuscleDayTest {
             add(base.copy(bodyweight = false))
             add(base.copy(screening = HealthScreening(HealthAnswers())))
             add(base.copy(screening = HealthScreening(base.screening.answers.copy(currentPain = HealthAnswer.UNKNOWN))))
+            // Force each target to draw on helpers, even where two direct lifts usually exist.
+            for (target in BodyMuscle.entries) add(base.copy(pain = catalog.filterValues { it.muscle == target }
+                .mapValues { PainState(PainStatus.SUSPENDED) }))
             for (status in PainStatus.entries) {
                 add(base.copy(pain = catalog.keys.associateWith { PainState(status) }))
                 add(base.copy(pain = catalog.keys.filterIndexed { i, _ -> i % 2 == 0 }.associateWith { PainState(status) }))
