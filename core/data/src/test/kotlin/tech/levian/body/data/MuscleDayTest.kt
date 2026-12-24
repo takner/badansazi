@@ -49,6 +49,24 @@ class MuscleDayTest {
             records, emptyList(), plannedSlots = slots)
     }
 
+    @Test fun openVisitAbsenceUsesLastComparableWork() {
+        for ((id, expected) in listOf("assisted_pull_up" to -40000, "machine_chest_press" to 15000)) {
+            val slot = engine().select(full, listOf(DayPick(requireNotNull(catalog.getValue(id).muscle), listOf(id))))!!.slots.single()
+            val gear = fullGym.single { it.id == slot.equipmentId }
+            val first = session(0, listOf(slot)).records.first()
+            val warm = first.copy(position = first.position.copy(isWarmup = true), loggedAt = time(30))
+            fun target(records: List<SetRecord>, history: List<SessionSummary> = emptyList()) =
+                progressionTarget(slot, 1, null, history, gear, time(30), true, activeRecords = records)!!
+            val resumed = target(listOf(first, warm))
+            assertEquals(id, ReasonCode.ABSENCE_RETURN, resumed.reason.code)
+            assertEquals(id, expected, resumed.loadGrams)
+            val recent = first.copy(loggedAt = time(29), loadGrams = expected)
+            val next = target(listOf(first, recent), listOf(session(-10, listOf(slot))))
+            assertNotEquals(id, ReasonCode.ABSENCE_RETURN, next.reason.code)
+            assertEquals(id, expected, next.loadGrams)
+        }
+    }
+
     @Test fun lateFinishDoesNotResetAbsence() {
         for (id in listOf("assisted_pull_up", "machine_chest_press")) {
             val pick = DayPick(requireNotNull(catalog.getValue(id).muscle), listOf(id))
@@ -268,12 +286,15 @@ class MuscleDayTest {
         }
     }
 
+    private fun rampFor(slot: PlannedSlot) = WarmupPlan(slot, emptyList(), 5,
+        listOf(SetTarget(null, 8, null, Reason(ReasonCode.WARMUP))))
+
     @Test fun speedUsesEarlierCleanDaysAndOnlyAnAvailableHalfLoad() {
         val eligible = catalog.values.filter { it.speed }
         assertEquals(7, eligible.size)
         for (ex in eligible + catalog.values.filter { it.equipmentType == ASSISTED_STATION }) {
             val slot = PlannedSlot(0, ex, ex.equipmentType, 3, null, 60, null, Reason(ReasonCode.PLANNED), ex.muscle)
-            val plan = SessionPreview(SessionType.UPPER_A, full, listOf(slot), emptyList(), emptyList(), 55..70)
+            val plan = SessionPreview(SessionType.UPPER_A, full, listOf(slot), emptyList(), emptyList(), 55..70, warmup = rampFor(slot))
             val past = listOf(0, 2).map { day ->
                 val old = session(day, listOf(slot))
                 old.copy(records = old.records.map { it.copy(loadGrams = if (ex.speed) 35000 else -20000) })
@@ -283,6 +304,8 @@ class MuscleDayTest {
                 Extras(data.moves, data.healthRules, input, history, previous, emptySet(), time(at), zone)
                     .plan(preview).singleOrNull { it.kind == ExtraKind.SPEED }
             if (!ex.speed) { assertNull(speed()); continue }
+            assertNull(speed(preview = plan.copy(warmup = null)))
+            assertNull(speed(preview = plan.copy(warmup = rampFor(slot).copy(ramp = emptyList()))))
             val block = requireNotNull(speed())
             assertEquals(15000, block.loadGrams)
             assertEquals(3, block.sets)
@@ -438,7 +461,8 @@ class MuscleDayTest {
                     }
                     return@repeat
                 }
-                val preview = SessionPreview(SessionType.UPPER_A, full, plan.slots, emptyList(), emptyList(), 55..70)
+                val preview = SessionPreview(SessionType.UPPER_A, full, plan.slots, emptyList(), emptyList(), 55..70,
+                    warmup = rampFor(plan.slots.first()))
                 val policy = Extras(data.moves, data.healthRules, inputs, history, extras, emptySet(), time(d), zone)
                 val blocks = policy.plan(preview)
                 assertTrue(blocks.none { it.kind == ExtraKind.HOME || it.moveId == "single_leg_reach" })
