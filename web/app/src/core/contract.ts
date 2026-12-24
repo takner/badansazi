@@ -1,6 +1,5 @@
 // Browser boundary. Dates and UTC instants are ISO strings. IDs are safe integers.
 // A snapshot is published only after local persistence succeeds. Subscribe fires immediately.
-export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
 export type SessionType = 'UPPER_A' | 'LOWER_A' | 'UPPER_B' | 'LOWER_B' | 'MUSCLE_DAY'
 export type SessionVariant = 'FULL' | 'SHORT'
 export type SessionStatus = 'ACTIVE' | 'COMPLETED' | 'INCOMPLETE'
@@ -24,7 +23,7 @@ export type DeloadCause = 'HARD_SETS_AND_REGRESSIONS' | 'TRAINING_WEEKS'
 export type DumbbellEntryMode = 'PER_HAND' | 'BOTH_HANDS'
 export type GoalType = 'MAINTAIN_WEIGHT' | 'CHANGE_WEIGHT' | 'PERFORMANCE' | 'MUSCLE_FOCUS'
 export type Experience = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
-export type OnboardingStep = 'DISCLAIMER' | 'PROFILE' | 'HEALTH' | 'EQUIPMENT' | 'TRAINING_STYLE' | 'SCHEDULE' | 'COMPLETE'
+export type OnboardingStep = 'DISCLAIMER' | 'PROFILE' | 'HEALTH' | 'EQUIPMENT' | 'TRAINING_STYLE' | 'COMPLETE'
 export type LogFailure = 'SAVE_FAILED' | 'WRONG_ACTION' | 'INVALID_LOAD' | 'INVALID_REPS' | 'REST_RUNNING' | 'UNDO_EXPIRED' | 'UNKNOWN_SET' | 'SUBSTITUTE_UNAVAILABLE' | 'PAIN_DECISION_REQUIRED' | 'EXERCISE_UNAVAILABLE'
 export type BackupFailure = 'WRONG_PASSWORD' | 'CORRUPT' | 'NEWER_SCHEMA' | 'NO_SPACE' | 'FILE_UNAVAILABLE' | 'EMPTY_PASSWORD' | 'PREVIEW_REQUIRED' | 'UNAVAILABLE'
 
@@ -53,7 +52,6 @@ export type OnboardingAnswer
   | { type: 'Health'; answers: HealthAnswers }
   | { type: 'Gym'; items: Equipment[]; dumbbellMode: DumbbellEntryMode }
   | { type: 'TrainingStyle'; bodyweight: boolean; clusters: boolean }
-  | { type: 'Schedule'; days: DayOfWeek[]; time: string; canReschedule: boolean; effectiveFrom: string | null }
 
 export type TrainingGate
   = { type: 'Open' }
@@ -92,8 +90,42 @@ export type BodyMuscle =
   | 'TRICEPS' | 'INNER_ARM' | 'UPPER_ABS' | 'KNEE_QUADS'
   | 'LATS' | 'UPPER_BACK' | 'LOWER_BACK' | 'LOWER_ABS' | 'BICEPS' | 'CHEST'
   | 'TRAPS' | 'OBLIQUES' | 'FOREARMS' | 'QUADS' | 'HAMSTRINGS' | 'GLUTES' | 'CALVES'
-export type MuscleLevel = 1 | 2 | 3 | 4
+export type MusclePart =
+  | 'CHEST_MID' | 'CHEST_LOWER'
+  | 'REAR_DELT_HEAD' | 'ROTATOR_CUFF'
+  | 'TRICEPS_LONG' | 'TRICEPS_LATERAL' | 'TRICEPS_MEDIAL'
+  | 'BICEPS_SHORT' | 'BRACHIALIS'
+  | 'LATS_UPPER' | 'LATS_LOWER'
+  | 'MID_BACK' | 'LOWER_TRAPS'
+  | 'FOREARM_FLEXORS' | 'FOREARM_EXTENSORS' | 'BRACHIORADIALIS'
+  | 'VASTUS_MEDIALIS' | 'VASTUS_LATERALIS' | 'RECTUS_FEMORIS'
+  | 'HAM_KNEE' | 'HAM_HIP'
+  | 'GASTROCNEMIUS' | 'SOLEUS'
+  | 'FRONT_DELT'
+  | 'SIDE_DELT'
+  | 'UPPER_CHEST'
+  | 'UPPER_ABS'
+  | 'LOWER_BACK'
+  | 'LOWER_ABS'
+  | 'BICEPS'
+  | 'TRAPS'
+  | 'OBLIQUES'
+  | 'QUADS'
+  | 'GLUTES'
+export interface PartStatus { part: MusclePart; halfSets14: number; daysSince: number | null; blocked: Reason | null }
+export type DayAdvice = 'NONE' | 'SMALLER_DAY' | 'REST_ADVISED' | 'WEEK_FULL'
+export type DayFocus = 'UPPER' | 'KNEE_AND_BACK'
+export type ExtraKind = 'BALANCE' | 'SPEED' | 'STRETCH'
+export interface Move {
+  id: string; nameFa: string; kind: ExtraKind; muscles: BodyMuscle[]; tags: BioTag[]
+}
+export interface Extra {
+  id: string; kind: ExtraKind; moveId: string; sets: number; seconds: number | null; reps: number | null
+  perSide: boolean; loadGrams: number | null; step: 1 | 2 | 3; state: 'OPEN' | 'DONE' | 'SKIPPED'
+}
+export type MuscleLevel = 0 | 1 | 2 | 3 | 4
 export interface MuscleStatus {
+  parts: PartStatus[]
   muscle: BodyMuscle
   level: MuscleLevel
   daysSince: number | null
@@ -105,15 +137,21 @@ export interface MuscleStatus {
   blocked: Reason | null
 }
 
+export interface Suggestion { exerciseId: string; helper: boolean; lastLoadGrams: number | null; parts: MusclePart[] }
 export interface DayMuscle {
   muscle: BodyMuscle
   level: MuscleLevel
   daysSince: number | null
-  suggestions: { exerciseId: string; helper: boolean; lastLoadGrams: number | null }[]
+  suggestions: Suggestion[]
   picked: string[]
 }
 
 export interface DayPlan {
+  trainedDays: string[]
+  daysInRow: number
+  advice: DayAdvice
+  focus: DayFocus
+  extras: Extra[]
   variant: SessionVariant
   daysSinceSession: number | null
   lastSessionAt: string | null
@@ -124,6 +162,9 @@ export interface DayPlan {
 export type DayPick = { muscle: BodyMuscle; exerciseIds: string[] }
 
 export interface Exercise {
+  parts: MusclePart[]
+  speed: boolean
+  compound: boolean
   muscle: BodyMuscle
   helpers: BodyMuscle[]
   id: string
@@ -160,21 +201,12 @@ export interface SessionPreview {
   removed: RemovedSlot[]
   healthNotices: HealthNotice[]
   durationMinutes: string
-  missedTrainingDate: string | null
   warmup: WarmupPlan | null
   painFollowUps: PainFollowUp[]
   dropAnswers: DropAnswer[]
   deloadOffer: DeloadOffer | null
   deload: DeloadCause | null
-  missedWeek: MissedWeek | null
   fullSetsByMuscle: Partial<Record<Muscle, number>> | null
-}
-
-export interface MissedWeek {
-  remainingSets: Partial<Record<Muscle, number>>
-  daysUntilFriday: number
-  sessionsLeft: number
-  daysSinceSession: number | null
 }
 
 export interface PainFollowUp {
@@ -250,7 +282,6 @@ export interface OnboardingState {
   health: Extract<OnboardingAnswer, { type: 'Health' }> | null
   gym: Extract<OnboardingAnswer, { type: 'Gym' }> | null
   style: Extract<OnboardingAnswer, { type: 'TrainingStyle' }> | null
-  schedule: Extract<OnboardingAnswer, { type: 'Schedule' }> | null
   currentStep: OnboardingStep
 }
 
@@ -307,6 +338,7 @@ export interface SetRecord {
 }
 
 export interface ActiveSession {
+  extras: Extra[]
   id: number
   startedAt: string
   preview: SessionPreview
@@ -333,6 +365,7 @@ export interface PartialCluster {
 }
 
 export interface SessionSummary {
+  extras: Extra[]
   id: number
   type: SessionType
   variant: SessionVariant
@@ -368,6 +401,8 @@ export interface SyncStatus {
   otherDeviceActive: boolean
 }
 export interface CoreState {
+  moves: Move[]
+  extrasEnabled: Record<ExtraKind, boolean>
   onboarding: OnboardingState
   screening: HealthScreening
   gate: TrainingGate
@@ -410,6 +445,9 @@ export type Command =
   | { type: 'loadStep'; equipmentId: string; fromGrams: number; up: boolean }
   | { type: 'setMuscleLevel'; muscle: BodyMuscle; level: MuscleLevel }
   | { type: 'resetMuscleLevels' }
+  | { type: 'finishExtra'; id: string; easy: boolean }
+  | { type: 'skipExtra'; id: string }
+  | { type: 'setExtras'; kind: ExtraKind; on: boolean }
   | { type: 'planDay'; variant: SessionVariant; picks: DayPick[] | null }
   | { type: 'answerDeload'; offer: DeloadOffer; accept: boolean }
   | { type: 'answerStillInPain'; exerciseId: string; yes: boolean }

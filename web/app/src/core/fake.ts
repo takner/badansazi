@@ -8,7 +8,7 @@ export function snapshot(scene: Scenario): CoreState {
   const now = new Date().toISOString()
   const equipment: Equipment[] = [{ id: 'test', type: 'test', nameFa: 'دستگاه نمونه', available: true,
     minGrams: 0, stepGrams: 500, maxGrams: 30000, extraLoadsGrams: [], barWeightGrams: null }]
-  const exercise: Exercise = { id: 'demo', muscle: 'UPPER_BACK', helpers: ['BICEPS'], nameFa: 'حرکت نمونه', nameEn: 'Demo', primaryMuscle: 'BACK',
+  const exercise: Exercise = { id: 'demo', parts: [], speed: false, compound: false, muscle: 'UPPER_BACK', helpers: ['BICEPS'], nameFa: 'حرکت نمونه', nameEn: 'Demo', primaryMuscle: 'BACK',
     bodyPosition: 'SEATED', loadType: 'TOTAL', equipmentType: 'test', requiredEquipmentTypes: ['test'],
     repMin: 5, repMax: 9, clusterEligible: false, autoLoad: true, implementCount: 1, tags: [],
     substitutes: [], cuesFa: ['نمونه'], youtube: { type: 'Search', url: 'https://www.youtube.com/results?search_query=demo' } }
@@ -17,15 +17,15 @@ export function snapshot(scene: Scenario): CoreState {
     restSeconds: 60, intraClusterSeconds: null, reason: { code: 'PLANNED' as const, args: [] } }
   const target = { loadGrams: 5500, reps: 7, clusterPattern: pattern, reason: slot.reason, dropQuestion: null }
   const preview: SessionPreview = { type: 'UPPER_A', variant: 'FULL', slots: [slot], removed: [],
-    healthNotices: [], durationMinutes: '30..40', missedTrainingDate: null, warmup: { slot, activities: ['STANDING_MARCH'],
+    healthNotices: [], durationMinutes: '30..40', warmup: { slot, activities: ['STANDING_MARCH'],
       cardioMinutes: 4, ramp: [target] }, painFollowUps: [], dropAnswers: [], deloadOffer: null, deload: null,
-    missedWeek: null, fullSetsByMuscle: null }
+    fullSetsByMuscle: null }
   const position: SetPosition = { sessionId: 2, slotOrder: 0, isWarmup: scene === 'warmup', setIndex: 0,
     clusterPart: pattern ? 1 : null, revision: 0 }
   const record: SetRecord = { id: 1, position, exerciseId: 'demo', equipmentId: 'test', loadType: 'TOTAL',
     loadGrams: 5500, reps: [7], rating: 'OK', estimatedRir: null, status: 'DONE', loggedAt: now }
   const rest = scene === 'resting'
-  const active: ActiveSession = { id: 2, startedAt: now, preview, position: rest ? { ...position, setIndex: 1 } : position,
+  const active: ActiveSession = { extras: [], id: 2, startedAt: now, preview, position: rest ? { ...position, setIndex: 1 } : position,
     target: scene === 'unavailable' || scene === 'pain' ? null : target, records: rest ? [record] : [],
     painEvents: scene === 'pain' ? [{ position, exerciseId: 'demo', area: 'WRIST', noteFa: null, createdAt: now }] : [],
     pendingClusterReps: pattern ? [3] : [], undoPosition: rest ? position : null, awaitingPainDecision: scene === 'pain',
@@ -58,8 +58,8 @@ export function snapshot(scene: Scenario): CoreState {
     ['OBLIQUES', 4, 8, 3, 6, 'پالوف پرس ایستاده'],
     ['FOREARMS', 4, 8, 5, 3, 'ساعد دمبل نشسته'],
     ['QUADS', 4, 8, 6, 6, 'اسکوات هالتر'],
-    ['HAMSTRINGS', 4, 8, 1, 6, 'پشت‌پا نشسته'],
-    ['GLUTES', 4, 8, 3, 3, 'پول‌ترو سیم‌کش'],
+    ['HAMSTRINGS', 3, 12, 1, 6, 'پشت‌پا نشسته'],
+    ['GLUTES', 0, 0, null, 3, 'پول‌ترو سیم‌کش'],
     ['CALVES', 4, 8, 4, 6, 'ساق ایستاده دستگاه'],
   ]
   const muscles: MuscleStatus[] = samples.map(([muscle, level, targetHalfSets, daysSince, weekHalfSets, nameFa], index) => {
@@ -69,34 +69,33 @@ export function snapshot(scene: Scenario): CoreState {
         media: { type: 'Placeholder' } }
       return id
     })
-    return { muscle, level, daysSince, weekHalfSets, targetHalfSets, ready: index !== 7, readyInDays: index === 7 ? 1 : 0,
+    return { muscle, parts: [], level, daysSince, weekHalfSets, targetHalfSets, ready: index !== 7, readyInDays: index === 7 ? 1 : 0,
       exerciseIds: open ? exerciseIds : [], blocked: open ? null : { code: 'NO_ALLOWED_SUBSTITUTE', args: [] } }
   })
   const selected = muscles.slice(0, open ? 7 : 0).map(({ muscle, level, daysSince, exerciseIds }) => ({
     muscle, level, daysSince, picked: exerciseIds.slice(0, 1),
-    suggestions: exerciseIds.map((exerciseId, i) => ({ exerciseId, helper: false, lastLoadGrams: i || !daysSince ? null : 7500 })),
+    suggestions: exerciseIds.map((exerciseId, i) => ({ exerciseId, parts: [], helper: false, lastLoadGrams: i || !daysSince ? null : 7500 })),
   }))
   const slots = selected.map(({ picked }, order) => ({ ...slot, order, exercise: catalog[picked[0]].exercise }))
-  const day: CoreState['day'] = open ? { variant: 'FULL', daysSinceSession: 1,
+  const day: CoreState['day'] = open ? { trainedDays: [], daysInRow: 0, advice: 'NONE', focus: 'UPPER', extras: [], variant: 'FULL', daysSinceSession: 1,
     lastSessionAt: new Date(Date.now() - 86400000).toISOString(), muscles: selected,
     preview: { ...preview, type: 'MUSCLE_DAY', slots, warmup: { ...preview.warmup!, slot: slots[0] } } } : null
-  const summary: CoreState['summary'] = { id: 1, type: 'UPPER_A', variant: 'SHORT', status: 'INCOMPLETE',
+  const summary: CoreState['summary'] = { extras: [], id: 1, type: 'UPPER_A', variant: 'SHORT', status: 'INCOMPLETE',
     startedAt: now, endedAt: now, plannedWorkSets: 3, records: [{ ...record, position: { ...position, sessionId: 1 } }],
     painEvents: [], unfinishedCluster: null, plannedSlots: [slot], deload: null, dropAnswers: [],
     doneWorkSets: 1, workReps: 7, skippedPainSets: 0 }
   const fresh = gate.type === 'NeedsScreening'
   return {
-    onboarding: fresh ? { currentStep: 'DISCLAIMER', disclaimer: null, profile: null, health: null, gym: null, style: null, schedule: null }
+    onboarding: fresh ? { currentStep: 'DISCLAIMER', disclaimer: null, profile: null, health: null, gym: null, style: null }
       : { currentStep: 'COMPLETE', disclaimer: { type: 'Disclaimer', acceptedAt: now },
         profile: { type: 'Profile', goal: 'PERFORMANCE', ageYears: 30, experience: 'BEGINNER', durationMinutes: 40,
           bodyWeightGrams: null, focus: null }, health: { type: 'Health', answers },
         gym: { type: 'Gym', items: equipment, dumbbellMode: 'PER_HAND' },
-        style: { type: 'TrainingStyle', bodyweight: true, clusters: false },
-        schedule: { type: 'Schedule', days: ['SATURDAY'], time: '14:00', canReschedule: true, effectiveFrom: null } },
+        style: { type: 'TrainingStyle', bodyweight: true, clusters: false } },
     screening: { answers, limits: [], clearanceDate: null, rulesReviewed: false, specialistAssessmentCurrent: false },
     gate, healthNotices: ['UNREVIEWED_RULES'], needsAssessment: [], equipment, newEquipment: scene === 'home' ? [{ ...equipment[0], id: 'elliptical', type: 'elliptical', nameFa: 'الپتیکال', stepGrams: 0, maxGrams: 0 }] : [], muscles, day, active: open && scene !== 'home' ? active : null,
     timer: active.timer, summary: fresh ? null : summary, history: fresh ? [] : [summary],
-    catalog, importPreview: null,
+    catalog, moves: [], extrasEnabled: { BALANCE: true, SPEED: true, STRETCH: true }, importPreview: null,
     sync: { status: scene === 'offline' || scene === 'neverSynced' ? 'OFFLINE' : scene === 'loginExpired' ? 'LOGIN_EXPIRED' : 'SYNCED',
       ready: scene !== 'neverSynced', pending: scene === 'offline' ? 1 : 0, otherDeviceActive: scene === 'otherDevice' },
   }
@@ -137,7 +136,7 @@ export function createFake(scene: Scenario = 'home'): Core & { show(scene: Scena
             const muscles = c.picks?.map(p => {
               const { muscle, level, daysSince, exerciseIds } = state.muscles.find(m => m.muscle === p.muscle)!
               return { muscle, level, daysSince, picked: p.exerciseIds,
-                suggestions: exerciseIds.map(exerciseId => ({ exerciseId, helper: false, lastLoadGrams: null })) }
+                suggestions: exerciseIds.map(exerciseId => ({ exerciseId, parts: [], helper: false, lastLoadGrams: null })) }
             })
               ?? samples.muscles.slice(0, c.variant === 'SHORT' ? 3 : 7)
             const slots = muscles.flatMap(m => m.picked).map((id, order) =>
