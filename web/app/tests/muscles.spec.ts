@@ -225,3 +225,18 @@ test('the journal counts completed extras once per move and hides skipped moves'
   await expect(page.locator('.extras')).toContainText('۲ بار')
   await expect(page.locator('.extras')).not.toContainText('کشش')
 })
+
+test('level one side plank rests on the lower knee and counts each side', async ({ page }) => {
+  await home(page)
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.home = { minutes: 12, daysSince: null, moves: [{
+      id: 'home-side', moveId: 'side_plank', kind: 'HOME', sets: 2, step: 1, seconds: 15,
+      reps: null, loadGrams: null, restSeconds: null, state: 'OPEN', perSide: true,
+    }] }
+    window.stage!(state)
+  })
+  await page.locator('.home-round').tap()
+  await expect(page.locator('.drill')).toContainText('زانوی پایینی روی زیرانداز')
+  await expect(page.locator('.drill')).toContainText('۱۵ ثانیه برای هر طرف')
+})

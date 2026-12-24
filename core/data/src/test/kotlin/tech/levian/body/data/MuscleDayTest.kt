@@ -295,6 +295,31 @@ class MuscleDayTest {
     private fun rampFor(slot: PlannedSlot) = WarmupPlan(slot, emptyList(), 5,
         listOf(SetTarget(null, 8, null, Reason(ReasonCode.WARMUP))))
 
+    @Test fun stretchAndBalanceDoseCountsBothSidesOnlyForSeparateHolds() {
+        val together = setOf("standing_hug_stretch", "seated_back_round", "heel_to_toe_walk")
+        val gym = data.moves.filter { it.kind == ExtraKind.STRETCH || it.kind == ExtraKind.BALANCE }
+        assertEquals(20, gym.size)
+        for (move in gym) {
+            val lift = catalog.values.first { move.muscles.isEmpty() || it.muscle in move.muscles }
+            val slot = PlannedSlot(0, lift, lift.equipmentType, 3, null, 60, null, Reason(ReasonCode.PLANNED), lift.muscle)
+            val preview = SessionPreview(SessionType.UPPER_A, full, listOf(slot), emptyList(), emptyList(), 55..70)
+            val policy = Extras(listOf(move), data.healthRules, base, emptyList(), emptyList(), emptySet(), origin, zone)
+            if (move.careful != null) {
+                assertTrue(policy.plan(preview).isEmpty())
+                continue
+            }
+            val block = policy.plan(preview).single()
+            assertEquals(move.id, move.id !in together, block.perSide)
+            assertEquals(2, block.sets)
+            assertEquals(30, block.seconds)
+            val once = preview.estimatedMinutes(listOf(block.copy(perSide = false)))
+            val actual = preview.estimatedMinutes(listOf(block))
+            val extra = if (move.id in together) 0 else 1
+            assertEquals(move.id, once.first + extra, actual.first)
+            assertEquals(move.id, once.last + extra, actual.last)
+        }
+    }
+
     @Test fun speedUsesEarlierCleanDaysAndOnlyAnAvailableHalfLoad() {
         val eligible = catalog.values.filter { it.speed }
         assertEquals(7, eligible.size)

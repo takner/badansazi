@@ -1305,3 +1305,32 @@ test('review stale queued cursor cannot block a later write to a closed visit',a
   assert.equal((await port.load()).outbox.length,0)
   assert.ok(c.getState().history[0].records.length>=2)
 })
+
+test('open legacy visit reads the current stretch dose and keeps its identity through completion', async t => {
+  const name = 'stretch-sides'
+  const port = await indexedDBPort(name)
+  const {transport} = server()
+  const c = await connect(port,transport)
+  await onboard(c)
+  const picks = [pick('UPPER_BACK','chest_supported_row')]
+  assert.equal((await c.dispatch(begin(picks))).type,'Started')
+  while (c.getState().active.position) {
+    assert.equal((await c.dispatch(entry(c))).type,'Saved')
+    await c.dispatch({type:'skip'})
+  }
+  await sync(c)
+  const {rows,meta} = await port.load()
+  const old = rows.find(r=>r.table==='ExtraRow' && JSON.parse(r.row.detail).moveId==='standing_hug_stretch')
+  const block = JSON.parse(old.row.detail)
+  old.row.detail = JSON.stringify({...block,perSide:true})
+  await port.commit({changes:[old],meta:{...meta,revision:meta.revision+1}})
+  await c.close()
+  const reopened = await connect(await indexedDBPort(name),transport)
+  t.after(()=>reopened.close())
+  const stretch = () => reopened.getState().active.extras.find(e=>e.id===block.id)
+  assert.equal(stretch().perSide,false)
+  assert.equal(reopened.getState().sync.pending,0)
+  assert.equal((await reopened.dispatch(finishBlock(block.id))).type,'Ok')
+  assert.equal(stretch().state,'DONE')
+  assert.equal(stretch().perSide,false)
+})
