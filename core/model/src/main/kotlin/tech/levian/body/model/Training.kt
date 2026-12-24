@@ -75,7 +75,6 @@ enum class PainFollowUpKind { ASK_IF_STILL_IN_PAIN, DISCUSS_REPEATED_PAIN_WITH_C
 @Serializable
 data class PainFollowUp(val slotOrder: Int, val exerciseId: String, val kind: PainFollowUpKind)
 
-enum class WarmupActivity { TREADMILL_WALK, STATIONARY_BIKE, STANDING_MARCH }
 
 /** The first surviving work slot owns the ramp sets. Cardio choices and standing movement are skippable. */
 @Serializable

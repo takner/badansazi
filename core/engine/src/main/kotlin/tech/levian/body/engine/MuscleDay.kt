@@ -18,6 +18,9 @@ data class DaySelection(val muscles: List<DayMuscle>, val slots: List<PlannedSlo
 
 // Rest length alone cannot distinguish e.g. a fly from a press.
 private val compoundLifts = setOf(
+    "incline_barbell_press", "plate_incline_chest_press", "split_smith_incline_press", "seated_barbell_shoulder_press",
+    "plate_loaded_shoulder_press", "plate_loaded_chest_press", "plate_loaded_lat_pulldown", "assisted_pull_up",
+    "chest_supported_t_bar_row", "assisted_dip", "v_squat", "machine_hip_thrust",
     "barbell_bench_press", "dumbbell_bench_press", "machine_chest_press", "dip",
     "incline_dumbbell_press", "smith_incline_press", "seated_dumbbell_shoulder_press", "machine_shoulder_press",
     "chest_supported_row", "seated_cable_row", "one_arm_dumbbell_row", "lat_pulldown", "pull_up",

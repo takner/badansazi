@@ -25,6 +25,7 @@ assets = data / 'assets'
 payloads = [*sorted(assets.glob('*.json')), assets/'media/manifest.json']
 media = [p.name for p in sorted((assets/'media').iterdir())]
 equipment = [v.text for v in ET.parse(data/'res/values/strings.xml').findall('.//string-array[@name="equipment_names"]/item')]
+machines = [v.text for v in ET.parse(data/'res/values/strings.xml').findall('.//string-array[@name="machine_names"]/item')]
 schema = json.loads(next((root/'data/schemas').glob('*/7.json')).read_text())['database']
 entities = {e['tableName']: e for e in schema['entities']}
 header = """package tech.levian.body.data
@@ -39,6 +40,7 @@ with (out/'Packaged.kt').open('w') as f:
     print(')', file=f)
     print('internal val mediaFiles = arrayOf('+', '.join(map(quote,media))+')', file=f)
     print('internal val equipmentNames = arrayOf('+', '.join(map(quote,equipment))+')', file=f)
+    print('internal val machineNames = arrayOf('+', '.join(map(quote,machines))+')', file=f)
     print('internal val schema = listOf(', file=f)
     for table, entity in entities.items():
         statements = [entity['createSql']] + [index['createSql'] for index in entity.get('indices', [])]
