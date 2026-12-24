@@ -113,7 +113,11 @@ export function attachments(g, spec, tools) {
         mount = center.clone();
         tube(g, [pivotX, 0.09, knee.z], [pivotX, knee.y, knee.z], 0.034);
         base(g, pivotX, knee.z, 0.28, 0.15);
-        tube(g, [-0.285, knee.y, knee.z], [pivotX, knee.y, knee.z], 0.019, c.steel);
+        // Independent side bearings leave the space between the knees clear.
+        tube(g, [-.285, knee.y, knee.z], [-.207, knee.y, knee.z], .019, c.steel);
+        tube(g, [-.235,.09,knee.z],[-.235,knee.y,knee.z],.03);
+        base(g,-.235,knee.z,.26,.15);
+        tube(rotating, [-.235, 0, 0], [-.235,-leverLength,behind], .023, c.darkSteel);
         hub(g, [-0.285, knee.y, knee.z], 0.072);
         if (cfg.kneeLever === 'extend') {
           // Two return pulleys keep the cam cable below the seat on its way to the stack.

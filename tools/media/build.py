@@ -18,11 +18,19 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 
 ROOT = Path(__file__).resolve().parent
 
-FRAMES_PER_REP = 64
 ASSETS = ROOT.parents[1] / 'core/data/src/main/assets'
 MEDIA = ASSETS / 'media'
 REVIEW = ROOT / 'review'
 RESAMPLE = Image.Resampling.LANCZOS
+
+
+def delivery(spec):
+    # Sample the original time curve at the delivery cadence. Keep the rig
+    # checks on their original full grid, independent of the WebP settings.
+    w, h = spec['size']
+    width = spec.get('width', 320)
+    spec['size'] = [width, round(h * width / w)]
+    return 54 if spec['durationMs'] < 3600 else 56
 
 
 def frames_for(spec, count):
@@ -75,6 +83,7 @@ def decode(path, spec):
     with Image.open(path) as img:
         assert img.format == 'WEBP' and img.info['loop'] == 0
         assert img.size == tuple(spec['size']) and img.width <= 480
+        assert img.n_frames == spec['steps']
         for i in range(img.n_frames):
             img.seek(i)
             frames.append(img.convert('RGBA'))
@@ -217,6 +226,7 @@ def main():
         key = path.stem
         assert spec['id'] == key
         spec.update(views.get(key, {}))
+        spec['steps'] = delivery(spec)
         spec['targets'] = targets[key]
         entry = catalog.get(key, {})
         if 'muscle' in entry:
@@ -238,7 +248,7 @@ def main():
             raw = frames_for(spec, 8)
             sheet(raw).save(args.preview / (key + '.png'))
         else:
-            raw = frames_for(spec, spec.get('framesPerRep', FRAMES_PER_REP))
+            raw = frames_for(spec, spec['steps'])
             encode(raw, spec, MEDIA)
 
     if not args.check and not args.refresh:

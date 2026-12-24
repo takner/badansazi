@@ -36,11 +36,13 @@ def encode_frames(frames, durations, colors):
     for frame, duration in zip(frames, durations):
         rgb = frame.convert('RGB').quantize(palette=palette_image, dither=Image.Dither.NONE).convert('RGB')
         alpha = frame.getchannel('A')
-        # Budget a few translucent shades for the soft shadow and silhouette.
-        edge = alpha.point(lambda a: 255 if a < 244 else 0)
-        rgb.paste((49, 61, 74), (0, 0, w, h), edge)
-        rgb.paste((0, 0, 0), (0, 0, w, h), alpha.point(lambda a: 255 if a < 12 else 0))
-        rgb.putalpha(alpha.point(lambda a: 0 if a < 12 else min(255, max(32, round(a/32)*32))))
+        # Keep edge luminance from the unassociated source. A dark matte on
+        # every translucent pixel produces a sawtooth outline on white cards.
+        edge = alpha.point(lambda a: 255 if a < 245 else 0)
+        tone = frame.convert('L').point(lambda x: min(224, 16 + round((x-16)/42)*42))
+        rgb.paste(Image.merge('RGB', (tone, tone, tone)), (0, 0, w, h), edge)
+        rgb.paste((0, 0, 0), (0, 0, w, h), alpha.point(lambda a: 255 if a < 10 else 0))
+        rgb.putalpha(alpha.point(lambda a: 0 if a < 10 else 255 if a >= 245 else round(a/17)*17))
         if previous is None:
             box = (0, 0, w, h)
         else:
@@ -67,7 +69,7 @@ def encode_frames(frames, durations, colors):
 def encode(frames, spec, out):
     boundaries = [round(i * spec['durationMs'] / len(frames)) for i in range(len(frames) + 1)]
     durations = [b - a for a, b in itertools.pairwise(boundaries)]
-    for colors in (35, 23, 16, 12):
+    for colors in (23, 14, 10):
         data, expected = encode_frames(frames, durations, colors)
         if len(data) <= 300_000:
             with Image.open(io.BytesIO(data)) as im:
