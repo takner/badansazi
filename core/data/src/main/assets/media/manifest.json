@@ -1822,5 +1822,41 @@
     "retrievedAt": null,
     "sha256": "c2a8b749adabc5f65e8626a4b40a395167d12c06153d94886b4e50b10de9882e",
     "reviewer": "lead"
+  },
+  {
+    "exerciseId": "horizontal_cable_triceps_extension",
+    "file": "horizontal_cable_triceps_extension.webp",
+    "posterFile": "horizontal_cable_triceps_extension.poster.webp",
+    "posterSha256": "c650fead0addf5334a4ac2964e46292b8cacd5a2e561db2fe3fc76cf45817fc1",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "076add8b7c68250579ed500d9b797ec679958dae44a51b8d64f897822ff4a98b"
+  },
+  {
+    "exerciseId": "supported_dumbbell_calf_raise",
+    "file": "supported_dumbbell_calf_raise.webp",
+    "posterFile": "supported_dumbbell_calf_raise.poster.webp",
+    "posterSha256": "f60a500ffe140e4b85fda5088680b5a849027f2e9c01cd9ca04e7fbc16e1b3cf",
+    "source": "BUNDLED",
+    "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
+    "sourceUrl": null,
+    "upstreamId": null,
+    "license": "Original project artwork",
+    "licenseNote": "ساخته‌شده برای همین اپ",
+    "attribution": "GPT (OpenAI Codex)",
+    "reviewedAt": null,
+    "reviewNote": null,
+    "releaseReady": false,
+    "retrievedAt": null,
+    "sha256": "e854885fcc902f66c26dab9a498c6800ed72d4861263a1ad6e386903ba6b3dba"
   }
 ]

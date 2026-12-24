@@ -94,5 +94,7 @@
   "decline_bench_crunch": ["UPPER_ABS", "LOWER_ABS"],
   "high_to_low_cable_fly": ["CHEST", "FRONT_DELT"],
   "cable_external_rotation": ["REAR_DELT"],
-  "incline_bench_y_raise": ["UPPER_BACK", "REAR_DELT"]
+  "incline_bench_y_raise": ["UPPER_BACK", "REAR_DELT"],
+  "horizontal_cable_triceps_extension": ["TRICEPS"],
+  "supported_dumbbell_calf_raise": ["CALVES"]
 }
