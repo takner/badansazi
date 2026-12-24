@@ -405,7 +405,8 @@ export type Command =
   | ({ type: 'setMovementLimits' } & MovementLimits)
   | { type: 'confirmClearance'; date: string }
   | { type: 'updateEquipment'; item: Equipment }
-  | { type: 'confirmNewEquipment'; items: Equipment[] } // Pass all newEquipment, including disabled items.
+  // Include every pending type, even disabled ones. Other edits on the same form are optional.
+  | { type: 'confirmNewEquipment'; items: Equipment[]; existing?: Equipment[]; dumbbellMode?: DumbbellEntryMode }
   | { type: 'loadStep'; equipmentId: string; fromGrams: number; up: boolean }
   | { type: 'setMuscleLevel'; muscle: BodyMuscle; level: MuscleLevel }
   | { type: 'resetMuscleLevels' }

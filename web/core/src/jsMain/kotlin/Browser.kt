@@ -56,17 +56,25 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         }
     }
 
-    private suspend fun confirmMachines(items: List<Equipment>) {
+    private suspend fun confirmMachines(items: List<Equipment>, existing: List<Equipment>, mode: DumbbellEntryMode?) {
         store.transaction {
             require(store.onboarding().gym != null)
             val saved = store.gear()
             val expected = missing(saved)
             require(expected.isNotEmpty() && items.size == expected.size)
+            require(existing.distinctBy { it.id }.size == existing.size)
+            for (item in existing) {
+                require(saved.any { it.id == item.id && it.type == item.type } && item.validMachineRange())
+                store.dao.put(EquipmentRow(item.id, item.pack()))
+            }
             for (item in expected) {
                 val choice = items.single { it.type == item.type }
-                require(saved.none { it.id == choice.id } && choice == item.copy(available = choice.available))
+                require(saved.none { it.id == choice.id } && choice.validMachineRange())
+                require(if (item.stepGrams == 0) choice.stepGrams == 0 else choice.stepGrams > 0)
+                require(choice == item.copy(available = choice.available, stepGrams = choice.stepGrams))
                 store.dao.put(EquipmentRow(choice.id, choice.pack()))
             }
+            if (mode != null) store.dao.put(store.profile().copy(dumbbellMode = mode))
         }
         gym.refreshGear()
     }
@@ -178,7 +186,9 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 validateEquipment(listOf(item), false)
                 gym.update(item)
             }
-            "confirmNewEquipment" -> confirmMachines(decode(c.items))
+            "confirmNewEquipment" -> confirmMachines(decode(c.items),
+                if (c.existing == null) emptyList() else decode(c.existing),
+                if (c.dumbbellMode == null) null else decode(c.dumbbellMode))
             "loadStep" -> return json("type" to "LoadStep", "grams" to gym.loadStep(c.equipmentId, decode(c.fromGrams), c.up))
             "setMuscleLevel" -> {
                 val muscle = decode<BodyMuscle>(c.muscle)
