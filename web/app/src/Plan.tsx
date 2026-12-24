@@ -17,7 +17,10 @@ export function cardio(plan: WarmupPlan) {
     STANDING_MARCH: s.warmup_activity_march,
   }
   return plan.activities.length
-    ? fmt(s.warmup_cardio_plan_body, plan.cardioMinutes, plan.activities.map((a) => names[a]).join(w.or))
+    ? fa(plan.cardioMinutes) +
+        ' دقیقه ' +
+        plan.activities.map((a) => names[a]).join(w.or) +
+        '، بعد مفصل‌ها را ایستاده حرکت بده.'
     : s.warmup_cardio_fallback_body
 }
 export function FinishButton({ title }: { title: string }) {
@@ -436,7 +439,12 @@ function Today({ day }: { day: DayPlan }) {
             {state.muscles
               .filter((m) => !included(m.muscle))
               .map((m) => (
-                <button key={m.muscle} className="bare" onClick={() => choose(m.muscle)}>
+                <button
+                  key={m.muscle}
+                  className="bare"
+                  data-add-muscle={m.muscle}
+                  onClick={() => choose(m.muscle)}
+                >
                   <Level level={m.level} />
                   <span className="grow">{names[m.muscle]}</span>
                   <small>{ago(m.daysSince)}</small>
@@ -449,6 +457,12 @@ function Today({ day }: { day: DayPlan }) {
       {current && (
         <MuscleSheet
           item={current}
+          pick={(id) =>
+            update(current.muscle, [
+              ...(day.muscles.find((m) => m.muscle === current.muscle)?.picked ?? []),
+              id,
+            ])
+          }
           close={() => choose(undefined)}
           remove={included(current.muscle) ? () => update(current.muscle, null) : undefined}
           add={!included(current.muscle) && available ? () => update(current.muscle, [available]) : undefined}

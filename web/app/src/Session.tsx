@@ -49,7 +49,8 @@ function Pain({
     <Sheet close={close} title={fmt(s.pain_sheet_title, exercise.nameFa)}>
       <section className="danger">
         <b>{s.pain_sheet_warning_title}</b>
-        {s.pain_sheet_warning_body}
+        بقیهٔ ست‌های این حرکت را متوقف می‌کنیم و وزنه را بالا نمی‌بریم. اگر حرکت جایگزین مجاز باشد، نشانت
+        می‌دهیم.
       </section>
       <b>{s.pain_sheet_pick_area}</b>
       <Choices
@@ -98,25 +99,32 @@ function useLoadStep(
   const [confirmed, confirm] = useState<string | null>(null)
   useEffect(() => confirm(null), [load])
   const high = !locked && conversion?.high && confirmed !== load
-  const suggestion = high ? (
-    <button className="danger" onClick={() => confirm(load)}>
-      {fmt(s.keypad_high_weight_confirm_btn, load)}
-    </button>
-  ) : conversion?.nearest != null ? (
-    <button
-      onClick={(event) => {
-        // The numeric keyboard can scroll the heading offscreen. Return to
-        // the exercise and both fields when the suggestion collapses.
-        event.currentTarget.closest('main.entry')?.scrollTo(0, 0)
-        setLoad(kg(conversion.nearest))
-      }}
-    >
-      {fmt(s.keypad_nearest_suggestion, kg(conversion.nearest))}
-    </button>
-  ) : null
+  const suggestion =
+    high && assisted(exercise) ? (
+      <aside>کمک از محدودهٔ دستگاه بیشتر است.</aside>
+    ) : high ? (
+      <button className="danger" onClick={() => confirm(load)}>
+        {fmt(s.keypad_high_weight_confirm_btn, load)}
+      </button>
+    ) : conversion?.nearest != null ? (
+      <button
+        onClick={(event) => {
+          // The numeric keyboard can scroll the heading offscreen. Return to
+          // the exercise and both fields when the suggestion collapses.
+          event.currentTarget.closest('main.entry')?.scrollTo(0, 0)
+          setLoad(kg(conversion.nearest))
+        }}
+      >
+        {fmt(s.keypad_nearest_suggestion, kg(conversion.nearest))}
+      </button>
+    ) : null
   async function step(up: boolean) {
     const fromGrams = conversion?.stored ?? gear?.minGrams
     if (fromGrams == null) return
+    if (!load && gear && assisted(exercise)) {
+      setLoad(kg(up ? gear.stepGrams : 0))
+      return
+    }
     if (!load && gear) {
       setLoad(shown(state, exercise, gear.minGrams))
       return
@@ -233,7 +241,9 @@ function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
   return (
     <footer className="timer">
       <div className="row">
-        <b className="grow">{label('timer_' + timer.kind + '_label')}</b>
+        <b className="grow">
+          {timer.kind === 'REST' ? 'استراحت بین ست‌ها' : label('timer_' + timer.kind + '_label')}
+        </b>
         <strong role="timer" dir="ltr">
           {clock(left)}
         </strong>
@@ -423,7 +433,6 @@ function Entry({
         )}
         {at.isWarmup && warm && at.setIndex === 0 && !dismissed && (
           <section className="row cardio">
-            <Icon name="Today" />
             <div className="grow">
               <b>اول گرم کن</b>
               <p>{cardio(warm)}</p>
@@ -454,7 +463,7 @@ function Entry({
             <small>{s.drop_manual_hint}</small>
           </section>
         )}
-        {left > 0 && <small className="inset center">{s.timer_next_preview_hint}</small>}
+        {left > 0 && <small className="inset center">وزنه و تکرار ست بعد را می‌توانی تغییر بدهی.</small>}
         <div className="grid cols2 fields">
           {(['weight', 'reps'] as const).map((field) => {
             const weight = field === 'weight',

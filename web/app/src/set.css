@@ -109,3 +109,5 @@
 .swap p { font-size: var(--caption); }
 .swap .picture { flex: none; width: 22%; height: 76px; }
 .swap .primary { min-height: 48px; font-size: var(--body); }
+.entry:has(.cardio) .stage .picture, .shell:has(.timer) .stage .picture { height: clamp(142px, 100dvh - 22rem - 280px, 240px); }
+.entry:has(.cardio) { gap: 8px; }

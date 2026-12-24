@@ -97,9 +97,11 @@ export function MuscleSheet({
   close,
   add,
   remove,
+  pick,
 }: {
   item: MuscleStatus
   close: () => void
+  pick?: (id: string) => void
   add?: () => void
   remove?: () => void
 }) {
@@ -158,11 +160,24 @@ export function MuscleSheet({
         <aside>{reason(blocked, state)}</aside>
       ) : (
         exerciseIds.map((id) => (
-          <button key={id} className="exercise-link bare" onClick={() => go({ exercise: id })}>
-            <Picture id={id} />
-            <span className="grow">{state.catalog[id].exercise.nameFa}</span>
-            <Icon name="Next" />
-          </button>
+          <div key={id} className="row">
+            <button className="exercise-link bare grow" onClick={() => go({ exercise: id })}>
+              <Picture id={id} />
+              <span className="grow">{state.catalog[id].exercise.nameFa}</span>
+              <Icon name="Next" />
+            </button>
+            {pick && !state.day?.muscles.some((m) => m.picked.includes(id)) && (
+              <button
+                className="soft"
+                disabled={busy}
+                data-add={id}
+                onClick={() => pick(id)}
+                aria-label={'اضافه کردن ' + state.catalog[id].exercise.nameFa}
+              >
+                <Icon name="Plus" />
+              </button>
+            )}
+          </div>
         ))
       )}
     </Sheet>

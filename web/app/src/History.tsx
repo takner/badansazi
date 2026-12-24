@@ -215,7 +215,8 @@ export function History() {
             <span className="grow">
               <strong>{date(x.startedAt)}</strong>
               <small>
-                {label('session_type_' + x.type)} · {label('session_variant_' + x.variant)}
+                {label('session_type_' + x.type)}
+                {x.variant === 'SHORT' && ' · کوتاه'}
               </small>
               <span>{fmt(s.history_card_stats, x.doneWorkSets, x.plannedWorkSets, x.workReps)}</span>
               <small>
@@ -253,7 +254,8 @@ export function Summary({ item: x, history }: { item: SessionSummary; history: b
           <div className="row">
             <div className="grow">
               <small>
-                {label('session_type_' + x.type)} · {label('session_variant_' + x.variant)}
+                {label('session_type_' + x.type)}
+                {x.variant === 'SHORT' && ' · کوتاه'}
               </small>
               <h2>{label('summary_status_' + x.status)}</h2>
               <p>{complete ? 'خسته نباشی!' : 'ست‌هایی که انجام دادی ذخیره شدند.'}</p>

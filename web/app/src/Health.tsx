@@ -270,8 +270,8 @@ export function Health({ page }: { page: string }) {
         ) : (
           <>
             {page !== 'specialist' && <Gate />}
-            <h3>{s.limits_section_title}</h3>
-            <p>{s.limits_section_desc}</p>
+            <h3>چه حرکت‌هایی را کنار بگذاریم؟</h3>
+            <p>هرچه انتخاب کنی از تمرین، گرم‌کردن و حرکت‌های جایگزین حذف می‌شود. تمرین روی زمین هم نداریم.</p>
             <b>{s.limits_source_label}</b>
             <Choices
               cols={2}

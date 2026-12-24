@@ -101,3 +101,13 @@ dialog [role=alert] { padding: 12px; border-radius: var(--inset); background: va
 .limit[aria-pressed=true] { box-shadow: none; background: none; }
 .limit i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; border: 2px solid var(--stroke); flex: none; }
 .limit[aria-pressed=true] i { background: var(--gold); color: var(--gold-ink); border-color: var(--accent); }
+.time { position: relative; text-align: center; padding: 10px; margin-top: 6px; background: var(--surface); border-radius: var(--inset); font-size: var(--headline); }
+.time input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.time:focus-within { outline: 2px solid var(--accent); }
+.time input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
+.schedule .wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.2rem, 1fr)); }
+.schedule .wrap button { padding-inline: 2px; font-size: var(--caption); }
+.setup .gear .picture { width: clamp(54px, 16vw, 74px); }
+.gear .adjust { margin-inline: -6px; }
+.gear .switch { margin-inline-end: -4px; }
+.history .grow { text-wrap: pretty; }

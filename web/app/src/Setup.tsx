@@ -154,6 +154,9 @@ function category(item: Equipment) {
 }
 
 const sketches: Record<string, string> = {
+  rack: 'M4 40h40M9 40V7h30v33M9 17h6v-5m24 5h-6v-5M9 31h6v-5m24 5h-6v-5',
+  bench: 'M6 21h36v6H6zM12 27v11m24-11v11M7 38h10m14 0h10',
+  biceps_machine: 'M7 40h34M11 40V9h7v31M20 19l11 6m-1 5h10m-5 0v10M23 19l4-9m-4 0h9',
   elliptical: 'M6 39h36M18 39l14-24h5l2 24M20 32l13-7 1-19M22 34l18-4 2-22M12 25a7 7 0 1 0 .1 0',
   bike: 'M7 40h35M15 40l3-13-4-10m-5 0h11m-2 10 15-7 4-12h6M27 30a7 7 0 1 0 .1 0M19 32l8 5',
   treadmill: 'M4 36h39l-4 5H6zM34 36l5-25-8-4m8 8-18 6',
@@ -172,8 +175,9 @@ function GearPicture({ type }: { type: string }) {
     ({ media }) => media.type === 'Animated' && media.posterPath,
   )
   const art =
-    options.find(({ exercise }) => exercise.equipmentType === type) ??
-    options.find(({ exercise }) => exercise.requiredEquipmentTypes.includes(type))
+    !['bench', 'rack'].includes(type) &&
+    (options.find(({ exercise }) => exercise.equipmentType === type) ??
+      options.find(({ exercise }) => exercise.requiredEquipmentTypes.includes(type)))
   const press = type.includes('shoulder') ? 'M17 12h25M21 12v8m18-8v8' : 'M15 10l19 14h8M26 12a5 5 0 1 0 .1 0'
   const frame = type.includes('station')
     ? 'M6 40h36M11 40V8m27 32V8M5 14h39M17 21l10 12h9m-6 0v7'
@@ -214,7 +218,7 @@ function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => 
             {item.barWeightGrams != null && ' · ' + fmt(s.equip_bar_summary, kg(item.barWeightGrams))}
           </small>
         </div>
-        {item.available && item.stepGrams > 0 && (
+        {item.type !== 'ez_bar' && item.available && item.stepGrams > 0 && (
           <button
             className="subtle adjust"
             aria-expanded={edit}
@@ -267,7 +271,6 @@ function Gym({ save, editing }: { save: Save; editing: boolean }) {
     state.equipment.length ? state.equipment : (state.onboarding.gym?.items ?? []),
   )
   const [fresh, setFresh] = useState(editing ? (state.newEquipment ?? []) : [])
-  const [changed, mark] = useState(false)
   const sections = [...groups.map(([title]) => title), 'سایر وسایل']
   function rows(list: Equipment[], update: (list: Equipment[]) => void) {
     return list.map((item) => (
@@ -279,9 +282,19 @@ function Gym({ save, editing }: { save: Save; editing: boolean }) {
     ))
   }
   async function submit() {
-    if (fresh.length && !changed && mode === state.onboarding.gym?.dumbbellMode) {
-      if (await send({ type: 'confirmNewEquipment', items: fresh })) back()
-    } else save({ type: 'Gym', items: [...items, ...fresh], dumbbellMode: mode })
+    const step = { type: 'Gym' as const, items, dumbbellMode: mode }
+    if (!fresh.length) return save(step)
+    // Submit only edits alongside new stations so untouched rows stay intact.
+    const existing = items.filter((item) => !state.equipment.includes(item))
+    if (
+      await send({
+        type: 'confirmNewEquipment',
+        items: fresh,
+        existing,
+        dumbbellMode: mode === state.onboarding.gym?.dumbbellMode ? undefined : mode,
+      })
+    )
+      back()
   }
   return (
     <>
@@ -309,7 +322,6 @@ function Gym({ save, editing }: { save: Save; editing: boolean }) {
             <h2>{title}</h2>
             <div className="gear-list">
               {rows(group, (next) => {
-                mark(true)
                 set(items.map((i) => next.find((n) => n.id === i.id) ?? i))
               })}
             </div>
@@ -337,7 +349,7 @@ function Schedule({ save }: { save: Save }) {
     [canReschedule, toggle] = useState(schedule?.canReschedule ?? true)
   return (
     <>
-      <b>{fmt(s.onb_schedule_days_label, selected.length)}</b>
+      <b>روزهای تمرین · {fa(selected.length)} روز</b>
       <div className="grid cols4">
         {days.map((d) => (
           <button
@@ -351,7 +363,10 @@ function Schedule({ save }: { save: Save }) {
       </div>
       <label>
         {s.onb_schedule_time_label}
-        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        <div className="time">
+          <b dir="ltr">{fa(time || '—')}</b>
+          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        </div>
       </label>
       <div className="row wrap">
         {['08:00', '12:00', '17:00', '18:00', '20:00'].map((t) => (

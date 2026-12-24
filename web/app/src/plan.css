@@ -50,3 +50,4 @@
 .start span:last-child { font-size: var(--body); }
 .home-tools { display: grid; gap: 4px; }
 .add { background: var(--surface); }
+.home > aside { font-size: var(--caption); padding: 9px 12px; }
