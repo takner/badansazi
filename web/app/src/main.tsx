@@ -16,13 +16,22 @@ import {
 } from './browser'
 import { s, failure } from './labels'
 import { w } from './web'
-import { Context, type Page, type Swaps } from './ui'
+import { Context, Icon, type Page } from './ui'
 import { Login, Settings, Backup } from './Settings'
 import { Setup } from './Setup'
 import { Health } from './Health'
-import { Home, Preview } from './Plan'
+import { Home } from './Plan'
+import { Muscles } from './Muscles'
+
 import { Session } from './Session'
 import { Catalog, Detail, History, Summary } from './History'
+
+const tabs = [
+  ['root', 'Today', 'امروز'],
+  ['muscles', 'Body', 'عضلات'],
+  ['history', 'History', s.home_nav_history],
+  ['settings', 'Sliders', s.home_nav_settings],
+] as const
 
 function Shell({
   core,
@@ -40,14 +49,9 @@ function Shell({
   const [error, notify] = useState(''),
     [busy, setBusy] = useState(false),
     [status, announce] = useState('')
-  const [stack, setStack] = useState<Page[]>(['root']),
-    [choices, setChoices] = useState<{ basis: string; swaps: Swaps }>()
+  const [stack, setStack] = useState<Page[]>(['root'])
   // Lists returned by Kotlin are valid only for the inputs that produced them.
   const sessionBasis = JSON.stringify([state.screening, state.equipment])
-  const basis = JSON.stringify([sessionBasis, state.preview?.type, state.preview?.variant,
-    state.preview?.painFollowUps])
-  const swaps = choices?.basis === basis ? choices.swaps : {}
-  const setSwaps = (swaps: Swaps) => setChoices({ basis, swaps })
   const [expiredLogin, setExpired] = useState(expired)
   useEffect(() => setExpired(expired), [expired])
   const locked = useRef(false)
@@ -55,7 +59,7 @@ function Shell({
     if (workerError) notify(workerError)
   }, [workerError])
   const page = stack.at(-1)!
-  const { sync, active, gate, preview } = state
+  const { sync, active, gate } = state
   const go = (next: Page) => {
     notify('')
     setStack((prev) =>
@@ -235,9 +239,8 @@ function Shell({
         return <History />
       case 'catalog':
         return <Catalog />
-      case 'preview':
-        if (preview && gate.type === 'Open' && !sync.otherDeviceActive) return <Preview key={basis} plan={preview} />
-        break
+      case 'muscles':
+        return <Muscles />
       case 'active':
         if (active && training) return <Session key={active.id + sessionBasis} a={active} />
         break
@@ -258,8 +261,6 @@ function Shell({
         error,
         left,
         busy,
-        swaps,
-        setSwaps,
         signOut,
         change: (p) => {
           const next = { ...prefs, ...p }
@@ -279,7 +280,7 @@ function Shell({
         onKeyDown={prefs.sound ? unlock : undefined}
       >
         {error && (
-          <button role="alert" className="danger banner" onClick={() => notify('')}>
+          <button role="alert" className="banner" onClick={() => notify('')}>
             {error} ×
           </button>
         )}
@@ -310,6 +311,19 @@ function Shell({
             )
           ))}
         {render()}
+        {sync.ready && state.onboarding.currentStep === 'COMPLETE' && tabs.some(([key]) => key === page) && (
+          <nav aria-label="صفحه‌ها">
+            {tabs.map(([key, icon, title]) => (
+              <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => {
+                notify('')
+                setStack(key === 'root' ? ['root'] : ['root', key])
+              }}>
+                <span><Icon name={icon} /></span>
+                {title}
+              </button>
+            ))}
+          </nav>
+        )}
         <span className="sr" role="status">
           {status}
         </span>

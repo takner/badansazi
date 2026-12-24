@@ -10,6 +10,7 @@ export function fmt(pattern: string, ...args: (number | string)[]) {
   )
 }
 export function label(key: string) {
+  if (key === 'session_type_MUSCLE_DAY') return 'تمرین عضلات'
   return s[key.toLowerCase() as keyof typeof s]
 }
 export const exerciseName = (state: CoreState, id: string) => state.catalog[id]?.exercise.nameFa ?? id

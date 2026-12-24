@@ -24,7 +24,7 @@ const scenes: Record<Scenario, string> = {
   new: s.onb_disclaimer_title,
   redFlags: s.gate_blocked_title,
   needsLimits: s.gate_specialist_title,
-  home: s.home_start_preview,
+  home: 'شروع تمرین',
   warmup: s.session_warmup_done,
   normal: s.rating_ok,
   cluster: s.session_cluster_last_hint,
@@ -77,10 +77,7 @@ for (const [theme, scale] of [
 }
 test('one tap, delayed Saved, reload, offline restart and finish', async ({ page, context }) => {
   await start(page, 'home')
-  await button(page, s.home_start_preview).tap()
-  await expect(button(page, s.preview_start_session)).toBeVisible()
-  await shot(page, 'preview')
-  await button(page, s.preview_start_session).tap()
+  await page.locator('.start').tap()
   await button(page, s.session_warmup_done).tap()
   await expect(button(page, s.rating_ok)).toBeEnabled()
   const input = page.getByRole('textbox', { name: s.session_weight_header })
@@ -169,7 +166,7 @@ test('health wizard, forms and gate', async ({ page }) => {
     await page.getByRole('group', { name: k }).getByText(s.health_answer_unknown).click()
   await button(page, s.onb_health_save_continue).click()
   await expect(page.getByText(s.home_gate_closed_desc)).toBeVisible()
-  await expect(button(page, s.preview_start_session)).toHaveCount(0)
+  await expect(page.locator('.start')).toHaveCount(0)
 })
 test('pain never submits a rating, filtered and unavailable paths', async ({ page }) => {
   await session(page)
@@ -212,7 +209,7 @@ test('verified video is inert before tap, isolated after tap, offline fallback',
     const state = window.snapshot!(),
       item = state.catalog.demo
     item.exercise.youtube = { type: 'Verified', videoId: e.youtubeVideoId }
-    item.media = { type: 'Animated', path: '/media/' + e.id + '.webp', releaseReady: true, sourceNote: '' }
+    item.media = { type: 'Animated', posterPath: '', path: '/media/' + e.id + '.webp', releaseReady: true, sourceNote: '' }
     window.stage!(state)
   })
   await page.locator('.compact .bare').click()
@@ -396,8 +393,7 @@ test('three work sets and completed summary offline with scripted snapshots', as
     await navigator.serviceWorker.ready
   })
   await context.setOffline(true)
-  await button(page, s.home_start_preview).click()
-  await button(page, s.preview_start_session).click()
+  await page.locator('.start').click()
   await button(page, s.session_warmup_done).click()
   await expect(button(page, s.rating_ok)).toBeEnabled()
   await page.evaluate(() => {
@@ -505,7 +501,7 @@ test('onboarding resumes from the provided step and saves schedule', async ({ pa
   await expect(page.getByText(s.onb_schedule_title)).toBeVisible()
   await shot(page, 'schedule')
   await button(page, s.settings_schedule_done).click()
-  await expect(button(page, s.home_start_preview)).toBeVisible()
+  await expect(page.locator('.start')).toBeVisible()
   expect(
     await page.evaluate(() => window.commands.flatMap((c) => (c.type === 'save' ? [c.step.type] : []))),
   ).toEqual(['Gym', 'TrainingStyle', 'Schedule'])

@@ -1,6 +1,6 @@
 import { useBack } from './back'
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
-import type { Command, CoreState, Exercise, OnboardingStep, Result, SessionSummary } from './core/contract'
+import type { Command, CoreState, OnboardingStep, Result, SessionSummary } from './core/contract'
 import type { Prefs } from './browser'
 import base from './generated/icons'
 import { s } from './labels'
@@ -28,13 +28,11 @@ export type Page =
   | 'questions'
   | 'equipment'
   | 'history'
-  | 'preview'
   | 'active'
   | 'catalog'
   | { exercise: string }
   | { summary: SessionSummary }
   | { edit: OnboardingStep }
-export type Swaps = Record<number, Exercise>
 export type UI = {
   state: CoreState
   busy: boolean
@@ -47,8 +45,6 @@ export type UI = {
   change: (p: Partial<Prefs>) => void
   left: number
   error: string
-  swaps: Swaps
-  setSwaps: (items: Swaps) => void
   signOut: (action: 'erase' | 'local' | 'logout', password: string) => Promise<void>
 }
 export const Context = createContext<UI>(null!)
