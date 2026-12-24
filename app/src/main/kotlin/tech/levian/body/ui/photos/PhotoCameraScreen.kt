@@ -91,6 +91,7 @@ fun PhotoCameraScreen(
     onSaved: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    mandatoryForStart: Boolean = false,
     initialPermissionGranted: Boolean? = null,
     countdownTickMs: Long = 1000L,
     cameraPreviewOverride: (@Composable (
@@ -246,14 +247,40 @@ fun PhotoCameraScreen(
                         )
                     }
                 }
-                Text(
-                    text = stringResource(
-                        if (capturedBytes != null) R.string.photo_review_title else R.string.photo_camera_title,
-                    ),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.ink,
+                Row(
                     modifier = Modifier.weight(1f),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            when {
+                                capturedBytes != null -> R.string.photo_review_title
+                                mandatoryForStart -> R.string.photo_start_camera_title
+                                else -> R.string.photo_camera_title
+                            },
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.ink,
+                    )
+                    if (mandatoryForStart) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(colors.accentSoft)
+                                .border(1.dp, colors.accent.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .testTag("photo_start_mandatory_badge"),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.photo_start_camera_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
                 if (hasPermission && capturedBytes == null) {
                     Surface(
                         onClick = { isFrontCamera = !isFrontCamera },
@@ -311,7 +338,10 @@ fun PhotoCameraScreen(
                                 color = colors.ink,
                             )
                             Text(
-                                text = stringResource(R.string.photo_camera_permission_body),
+                                text = stringResource(
+                                    if (mandatoryForStart) R.string.photo_start_permission_body
+                                    else R.string.photo_camera_permission_body,
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.inkMuted,
                             )
@@ -444,7 +474,11 @@ fun PhotoCameraScreen(
                     ) {
                         BadansaziPrimaryButton(
                             text = stringResource(
-                                if (isSaving) R.string.photo_review_saving else R.string.photo_review_save_btn,
+                                when {
+                                    isSaving -> R.string.photo_review_saving
+                                    mandatoryForStart -> R.string.photo_start_save_and_begin
+                                    else -> R.string.photo_review_save_btn
+                                },
                             ),
                             enabled = !isSaving,
                             onClick = {
@@ -457,8 +491,12 @@ fun PhotoCameraScreen(
                                             SaveResult.SAVED -> {
                                                 capturedBytes = null
                                                 savedHere = savedHere + selectedPose
-                                                val next = PhotoPose.entries.firstOrNull { it !in taken && it != selectedPose }
-                                                if (next == null) onSaved() else selectedPose = next
+                                                if (mandatoryForStart) {
+                                                    onSaved()
+                                                } else {
+                                                    val next = PhotoPose.entries.firstOrNull { it !in taken && it != selectedPose }
+                                                    if (next == null) onSaved() else selectedPose = next
+                                                }
                                             }
                                             else -> {
                                                 errorRes = result.messageRes()
@@ -527,6 +565,25 @@ fun PhotoCameraScreen(
                                         )
                                     }
                                 }
+                            }
+                        }
+
+                        if (mandatoryForStart) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(colors.accentSoft)
+                                    .border(1.dp, colors.accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("photo_start_banner"),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.photo_start_camera_banner),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.ink,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
                             }
                         }
 

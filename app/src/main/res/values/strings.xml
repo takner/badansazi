@@ -208,7 +208,7 @@
     <string name="preview_back">بازگشت</string>
     <string name="preview_start_session">شروع جلسه</string>
     <string name="preview_short_hint">وقت کمتر دارم</string>
-    <string name="preview_machine_busy">دستگاه اشغال است</string>
+    <string name="preview_machine_busy">تغییر حرکت</string>
     <string name="preview_removed_title">حرکت‌های حذف‌شده به‌علت فیلترها</string>
     <string name="preview_empty_title">هیچ حرکتی برای اجرا نماند</string>
     <string name="preview_empty_body">همهٔ جایگاه‌های این جلسه به‌علت محدودیت‌های سلامت یا نبود تجهیزات حذف شدند. تنظیمات تجهیزات و محدودیت‌ها را بررسی کن.</string>
@@ -286,8 +286,8 @@
     <string name="pain_sheet_footer">اگر درد ادامه داشت، محدودیت‌های حرکتی را مرور کن و با متخصص مشورت کن.</string>
 
     <!-- Substitute sheet (PLN-03, 9.6) -->
-    <string name="sub_sheet_title">جایگزین مجاز برای %1$s</string>
-    <string name="sub_sheet_subtitle">فیلترهای سلامت، تجهیزات و بدون تماس با زمین اعمال شده‌اند.</string>
+    <string name="sub_sheet_title">تغییر حرکت — %1$s</string>
+    <string name="sub_sheet_subtitle">دستگاه پر است یا حرکت دیگری برای همین عضله می‌خواهی؟ همهٔ گزینه‌ها با فیلتر سلامت، تجهیزات و بدون تماس با زمین سازگارند.</string>
     <string name="sub_sheet_empty">جایگزین مجازی موجود نیست؛ می‌توانی از این جایگاه عبور کنی.</string>
     <string name="sub_sheet_select">انتخاب</string>
     <string name="sub_sheet_skip_slot">عبور از این جایگاه</string>
@@ -1195,4 +1195,37 @@
     <string name="reminder_example_unavailable">برای وضعیت فعلی هفته نمونه‌ای وجود ندارد.</string>
     <string name="second_session_question">امروز یک جلسه ثبت کرده‌ای. جلسهٔ دیگری شروع می‌کنی؟</string>
     <string name="second_session_confirm">شروع جلسهٔ دوم</string>
+
+    <!-- YouTube iframe player -->
+    <string name="youtube_iframe_loading">در حال بارگذاری ویدیوی آموزش حرکت…</string>
+    <string name="youtube_iframe_offline_title">ویدیو نیاز به اینترنت دارد</string>
+    <string name="youtube_iframe_offline_body">در حالت آفلاین مشکلی برای ثبت تمرین نیست؛ با اتصال اینترنت ویدیوی آموزشی پخش می‌شود.</string>
+    <string name="youtube_iframe_retry">تلاش مجدد</string>
+    <string name="youtube_iframe_search_fallback">ویدیوی این حرکت در یوتیوب قابل مشاهده است.</string>
+    <string name="youtube_open_external">باز کردن در یوتیوب</string>
+
+    <!-- Mandatory start photo gate -->
+    <string name="preview_photo_required_title">عکس شروع تمرین (اجباری)</string>
+    <string name="preview_photo_required_body">پیش از شروع تمرین باید یک عکس ثبت کنی. تا عکس گرفته نشود، جلسه شروع نمی‌شود.</string>
+    <string name="preview_photo_done_title">عکس شروع تمرین ثبت شد</string>
+    <string name="preview_photo_done_body">عکست در حافظهٔ خصوصی گوشی ذخیره شد. الان می‌توانی تمرین را شروع کنی.</string>
+    <string name="preview_photo_take_btn">گرفتن عکس</string>
+    <string name="preview_photo_retake_btn">عکس دوباره</string>
+    <string name="preview_start_with_photo">ثبت عکس و شروع تمرین</string>
+    <string name="photo_start_camera_title">عکس شروع تمرین</string>
+    <string name="photo_start_camera_badge">اجباری</string>
+    <string name="photo_start_camera_banner">برای شروع جلسه یک عکس بگیر و ذخیره کن. بلافاصله پس از ذخیره، تمرین شروع می‌شود.</string>
+    <string name="photo_start_save_and_begin">ذخیرهٔ عکس و شروع تمرین</string>
+    <string name="photo_start_permission_body">برای شروع تمرین، ثبت عکس اجباری است. دسترسی دوربین را فعال کن تا بتوانی عکس بگیری و تمرین را شروع کنی. عکس‌ها فقط در فضای خصوصی اپ ذخیره می‌شوند.</string>
+
+    <!-- Same-muscle exercise swap -->
+    <string name="sub_sheet_title_muscle">حرکت‌های جایگزین عضلهٔ %1$s</string>
+    <string name="sub_sheet_current_label">حرکت فعلی: %1$s</string>
+    <string name="sub_sheet_count">%1$s گزینهٔ سازگار برای این عضله</string>
+
+    <!-- Theme mode -->
+    <string name="settings_theme_system">خودکار (سیستم)</string>
+    <string name="settings_theme_dark">تیره</string>
+    <string name="settings_theme_light">روشن</string>
+    <string name="home_style_simple_3sets">همهٔ حرکات ۳ ست ساده</string>
 </resources>

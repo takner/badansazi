@@ -138,7 +138,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     fun inputs(): PlanInputs {
         val style = profile().trainingStyle?.unpack<OnboardingAnswer.TrainingStyle>()
-        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, style?.clusters ?: true, painStates(), focus = settings().muscles.unpack())
+        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack())
     }
     fun summary(row: Workout) = execution(row, dao.sets(row.id), dao.pain(row.id))
 

@@ -153,11 +153,20 @@ internal class FakePlan(private val store: FakeStore) : PlanRepository {
         previewVariant = variant
         it.preview(variant)
     }
-    override suspend fun substitutes(type: SessionType, slotOrder: Int): List<Exercise> {
+    override suspend fun substitutes(type: SessionType, slotOrder: Int): List<Exercise> =
+        substitutes(type, slotOrder, emptyMap())
+    override suspend fun substitutes(type: SessionType, slotOrder: Int, swaps: Map<Int, String>): List<Exercise> {
         if (type != SessionType.UPPER_A) return emptyList()
         return store.transaction { state ->
-            val slots = state.session?.preview?.slots ?: state.preview(previewVariant ?: state.defaultVariant())?.slots.orEmpty()
-            state.substitutes(slots, slotOrder)
+            val activeSlots = state.session?.preview?.slots
+            val baseSlots = activeSlots ?: state.preview(previewVariant ?: state.defaultVariant())?.slots.orEmpty()
+            val effectiveSlots = if (activeSlots == null && swaps.isNotEmpty()) {
+                baseSlots.map { slot ->
+                    val swapped = swaps[slot.order]?.let(UpperA::exercise)
+                    if (swapped != null) slot.copy(exercise = swapped) else slot
+                }
+            } else baseSlots
+            state.substitutes(effectiveSlots, slotOrder)
         }
     }
 }

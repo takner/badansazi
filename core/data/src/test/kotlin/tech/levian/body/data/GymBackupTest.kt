@@ -100,16 +100,11 @@ class GymBackupTest {
             assertEquals(LogResult.Saved(point), gym.logWarmup(point, 12_500, 8))
             gym.timer.skip()
         }
-        repeat(2) {
-            val at = active().position!!
-            assertEquals(LogResult.Saved(at), gym.logClusterPart(at, 22_500, 2))
-            gym.timer.skip()
-        }
-        val last = active().position!!
-        assertEquals(LogResult.Saved(last), gym.finishCluster(last, 22_500, 1, SetRating.OK))
+        val first = active().position!!
+        assertEquals(LogResult.Saved(first), gym.logSet(first, 22_500, 8, SetRating.OK))
         gym.timer.skip()
         val logged = requireNotNull(active().position)
-        assertEquals(LogResult.Saved(logged), gym.logClusterPart(logged, 22_500, 2))
+        assertEquals(LogResult.Saved(logged), gym.logSet(logged, 22_500, 8, SetRating.OK))
         val session = active()
         val timer = gym.timer.state.first()
         val app = gym.container(backup)
@@ -118,7 +113,7 @@ class GymBackupTest {
         app.focus.setFocus(setOf(Muscle.BACK))
         photo()
         val info = export(true)
-        assertEquals(1, info.setCount) // One finished cluster across both sessions, alongside skips, warm-ups and a partial.
+        assertEquals(2, info.setCount) // Two finished working sets alongside skips and warm-ups.
         assertEquals(2, info.sessionCount)
         assertTrue(info.photosIncluded)
         assertEquals(1, info.photoCount)
@@ -136,7 +131,7 @@ class GymBackupTest {
         open()
         assertEquals(session, active())
         assertEquals(timer, gym.timer.state.first())
-        assertEquals(LogResult.AlreadyLogged(logged), gym.logClusterPart(logged, 22_500, 2))
+        assertEquals(LogResult.AlreadyLogged(logged), gym.logSet(logged, 22_500, 8, SetRating.OK))
         assertEquals(LogResult.Saved(logged), gym.undo(logged))
     }
 

@@ -10,7 +10,7 @@ val validateCatalog by tasks.registering {
         require(root["catalogVersion"] == 1)
         val rows = (root["exercises"] as List<*>).map { it as Map<*, *> }
         val ids = rows.map { it["id"] }.toSet()
-        require(rows.size == 40 && ids.size == rows.size) { "v1 requires 40 distinct exercises" }
+        require(rows.size >= 40 && ids.size == rows.size) { "v1 requires at least 40 distinct exercises" }
 
         val key = Regex("[a-z][a-z0-9_]*")
         val allowedTags = "AXIAL OVERHEAD DEEP_KNEE HIP_HINGE GRIP SHOULDER_EXTENSION HIGH_BRACING SPINAL_FLEXION FLOOR_CONTACT".split(" ")

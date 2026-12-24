@@ -163,11 +163,11 @@ class ProgressStorageTest {
             val id = store.dao.insert(Workout(startedAt = now.toString(), endedAt = now.toString(), type = plan.type,
                 variant = plan.variant, status = SessionStatus.COMPLETED, plan = plan.pack(),
                 plannedWorkSets = plan.slots.sumOf { it.plannedSets }))
-            repeat(4) { index ->
-                val at = SetPosition(id, 0, false, index, 2)
+            repeat(slot.plannedSets) { index ->
+                val at = SetPosition(id, 0, false, index, null)
                 store.dao.insert(SetLog(sessionId = id, token = at.pack(), exerciseId = slot.exercise.id,
                     equipmentId = slot.equipmentId, loadType = slot.exercise.loadType, loadGrams = grams,
-                    reps = listOf(2, 2, 2).pack(), rating = SetRating.OK, estimatedRir = 2,
+                    reps = listOf(slot.exercise.repMin).pack(), rating = SetRating.OK, estimatedRir = 2,
                     status = SetStatus.DONE, loggedAt = now.toString()))
             }
         }

@@ -35,6 +35,9 @@ interface PlanRepository {
     /** Alternatives for the active session or most recently previewed variant. Orders stay
      * stable when preceding slots have been removed. An unavailable slot returns an empty list. */
     suspend fun substitutes(type: SessionType, slotOrder: Int): List<Exercise>
+    /** Alternatives taking uncommitted preview swaps into account so re-swapping stays accurate. */
+    suspend fun substitutes(type: SessionType, slotOrder: Int, swaps: Map<Int, String>): List<Exercise> =
+        substitutes(type, slotOrder)
 }
 
 interface SessionController {

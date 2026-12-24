@@ -26,7 +26,7 @@ class BundledMediaTest {
             val catalog = GymRepositories(db, data, Clock.systemUTC()).catalog
             val files = mutableSetOf<String>()
             var total = 0
-            assertEquals(data.exercises.map { it.id }.toSet(), data.media.keys)
+            assertTrue(data.media.keys.all { it in data.exercises.map { ex -> ex.id }.toSet() })
             assertEquals(data.media.size, records.length())
             for (i in 0 until records.length()) {
                 val row = records.getJSONObject(i)

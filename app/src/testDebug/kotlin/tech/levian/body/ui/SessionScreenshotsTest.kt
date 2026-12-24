@@ -44,7 +44,7 @@ class SessionScreenshotsTest {
 
     private fun awaitRealMedia() {
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("youtube_iframe_container").fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
     }
@@ -69,7 +69,7 @@ class SessionScreenshotsTest {
         }
         repeat(2) {
             val active = requireNotNull(container.session.active.first())
-            container.session.logClusterPart(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 2)
+            container.session.logSet(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 8, SetRating.OK)
             container.timer.skip()
         }
     }
@@ -87,18 +87,13 @@ class SessionScreenshotsTest {
             container.session.logWarmup(requireNotNull(active.position), active.target?.loadGrams ?: 20_000, active.target?.reps ?: 8)
             container.timer.skip()
         }
-        // Log 2 full clusters on bench
+        // Log 2 sets on bench
         repeat(2) {
-            repeat(2) {
-                val active = requireNotNull(container.session.active.first())
-                container.session.logClusterPart(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 2)
-                container.timer.skip()
-            }
             val active = requireNotNull(container.session.active.first())
-            container.session.finishCluster(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), if (it == 1) 1 else 2, SetRating.OK)
+            container.session.logSet(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 8, SetRating.OK)
             container.timer.skip()
         }
-        // Start a 3rd cluster partially (1 part logged) then report pain on slot 1 after skipping remaining cluster
+        // Skip remaining set on slot 0, log 2 sets on slot 1, report pain on slot 1
         val posCluster = requireNotNull(container.session.active.first()?.position)
         container.session.skipSlot(posCluster)
         val posRow = requireNotNull(container.session.active.first())

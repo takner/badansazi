@@ -71,21 +71,36 @@ fun BadansaziBottomSheetOverlay(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(top = 16.dp)
-                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .background(colors.bg)
                 .border(
-                    width = 1.5.dp,
-                    color = colors.borderStrong,
-                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+                    width = 1.dp,
+                    color = colors.border,
+                    shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                 )
                 .pointerInput(Unit) { detectTapGestures { } }
                 .testTag(sheetTag),
         ) {
+            // Drag handle pill
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colors.borderStrong),
+                )
+            }
             // Fixed header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -101,13 +116,13 @@ fun BadansaziBottomSheetOverlay(
                 Surface(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 38.dp)
                         .testTag("${sheetTag}_close"),
-                    shape = RoundedCornerShape(8.dp),
-                    color = colors.bgElev,
+                    shape = RoundedCornerShape(999.dp),
+                    color = colors.bgSubtle,
                     border = BorderStroke(1.dp, colors.border),
                 ) {
-                    Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(R.string.keypad_close),
                             style = MaterialTheme.typography.labelMedium,
@@ -589,10 +604,17 @@ fun SubstitutePickerSheet(
     onSelect: (Exercise) -> Unit,
     onSkipSlot: () -> Unit,
     onDismiss: () -> Unit,
+    muscle: Muscle? = null,
+    equipment: List<Equipment> = emptyList(),
 ) {
     val colors = BadansaziThemeTokens.colors
+    val sheetTitle = if (muscle != null) {
+        stringResource(R.string.sub_sheet_title_muscle, stringResource(muscle.labelRes()))
+    } else {
+        stringResource(R.string.sub_sheet_title, originalExerciseName)
+    }
     BadansaziBottomSheetOverlay(
-        title = stringResource(R.string.sub_sheet_title, originalExerciseName),
+        title = sheetTitle,
         onDismiss = onDismiss,
         sheetTag = "substitute_sheet",
         footer = if (allowSkipSlot) {
@@ -605,19 +627,34 @@ fun SubstitutePickerSheet(
             }
         } else null,
     ) {
-        Text(
-            text = stringResource(R.string.sub_sheet_subtitle),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.inkMuted,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.sub_sheet_current_label, originalExerciseName),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.accent,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(R.string.sub_sheet_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+            )
+            if (substitutes.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.sub_sheet_count, formatPersianInt(substitutes.size)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.inkFaint,
+                )
+            }
+        }
 
         if (substitutes.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(colors.bgElev)
-                    .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
                     .padding(14.dp),
             ) {
                 Text(
@@ -628,24 +665,34 @@ fun SubstitutePickerSheet(
             }
         } else {
             substitutes.forEach { ex ->
+                val gearName = equipment.firstOrNull { it.type == ex.equipmentType }?.nameFa
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(colors.bgElev)
-                        .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-                        .padding(12.dp),
+                        .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = ex.nameFa,
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.ink,
                         )
+                        val meta = buildString {
+                            append(stringResource(ex.primaryMuscle.labelRes()))
+                            if (gearName != null) {
+                                append(" · ")
+                                append(gearName)
+                            }
+                            append(" · ")
+                            append("${formatPersianInt(ex.repMin)} تا ${formatPersianInt(ex.repMax)} ${stringResource(R.string.unit_reps)}")
+                        }
                         Text(
-                            text = "${stringResource(ex.primaryMuscle.labelRes())} · ${formatPersianInt(ex.repMin)} تا ${formatPersianInt(ex.repMax)} ${stringResource(R.string.unit_reps)}",
+                            text = meta,
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.inkMuted,
                         )
@@ -659,13 +706,13 @@ fun SubstitutePickerSheet(
                     Surface(
                         onClick = { onSelect(ex) },
                         modifier = Modifier
-                            .heightIn(min = BadansaziThemeTokens.touchMin)
+                            .heightIn(min = 48.dp)
                             .testTag("sub_select_${ex.id}"),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(999.dp),
                         color = colors.accent,
                         contentColor = colors.accentInk,
                     ) {
-                        Box(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 text = stringResource(R.string.sub_sheet_select),
                                 style = MaterialTheme.typography.labelLarge,

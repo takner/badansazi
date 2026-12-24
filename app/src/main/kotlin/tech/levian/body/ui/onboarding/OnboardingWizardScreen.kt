@@ -129,9 +129,9 @@ fun OnboardingWizardScreen(
         mutableStateOf(state.gym?.dumbbellMode ?: DumbbellEntryMode.PER_HAND)
     }
 
-    // Step 5: Training style (both ON by default, completely independent)
+    // Step 5: Training style (simple 3-set training; bodyweight movements optional)
     var allowBodyweight by remember(state.style) { mutableStateOf(state.style?.bodyweight ?: true) }
-    var allowClusters by remember(state.style) { mutableStateOf(state.style?.clusters ?: true) }
+    val allowClusters = false
 
     // Step 6: Schedule (Persian week starting Saturday)
     var selectedDays by remember(state.schedule) { mutableStateOf(state.schedule?.days ?: DEFAULT_DAYS) }
@@ -538,13 +538,6 @@ fun OnboardingWizardScreen(
                             checked = allowBodyweight,
                             tag = "onb_style_bodyweight",
                             onCheckedChange = { allowBodyweight = it },
-                        )
-                        StyleToggleCard(
-                            title = stringResource(R.string.onb_style_cluster_title),
-                            description = stringResource(R.string.onb_style_cluster_desc),
-                            checked = allowClusters,
-                            tag = "onb_style_clusters",
-                            onCheckedChange = { allowClusters = it },
                         )
                     }
 

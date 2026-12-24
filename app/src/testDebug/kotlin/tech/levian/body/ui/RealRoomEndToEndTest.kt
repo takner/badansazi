@@ -110,10 +110,28 @@ class RealRoomEndToEndTest {
         compose.onNodeWithTag("preview_start_button").assertExists()
     }
 
+    private fun tinyValidJpeg(): ByteArray {
+        val bmp = android.graphics.Bitmap.createBitmap(120, 160, android.graphics.Bitmap.Config.ARGB_8888)
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+        bmp.recycle()
+        return out.toByteArray()
+    }
+
+    private fun captureMandatoryStartPhoto() {
+        waitForTag("photo_camera_screen")
+        compose.onNodeWithTag("photo_start_mandatory_badge").assertIsDisplayed()
+        compose.onNodeWithTag("camera_timer_0").performScrollTo().performClick()
+        compose.onNodeWithTag("camera_capture_button").performClick()
+        waitForTag("photo_review_save_button")
+        compose.onNodeWithTag("photo_review_save_button").performClick()
+    }
+
     @Test fun onboardingToUpperAWithClusterNormalSetRecreateResumeFinishAndHistory() {
         val initialContainer = runBlocking { openGym(appContext, fixedClock) }
         var containerState by mutableStateOf<AppContainer>(initialContainer)
         var recreateEpoch by mutableIntStateOf(0)
+        val sampleJpeg = tinyValidJpeg()
 
         compose.setContent {
             key(recreateEpoch) {
@@ -123,6 +141,10 @@ class RealRoomEndToEndTest {
                     nowProvider = { fixedInstant },
                     armingDelayMs = 0L,
                     zoneId = ZoneOffset.UTC,
+                    initialCameraPermissionGranted = true,
+                    cameraPreviewOverride = { _, registerCapture ->
+                        registerCapture { onBytes -> onBytes(sampleJpeg) }
+                    },
                 )
             }
         }
@@ -175,11 +197,12 @@ class RealRoomEndToEndTest {
         }
         compose.onNodeWithTag("home_preview_button").performClick()
 
-        // Start Upper A
+        // Start Upper A -> requires mandatory pre-workout photo first
         compose.waitUntil(5_000L) {
             compose.onAllNodesWithTag("preview_start_button").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("preview_start_button").performClick()
+        captureMandatoryStartPhoto()
         compose.waitUntil(5_000L) {
             compose.onAllNodesWithTag("active_session_screen").fetchSemanticsNodes().isNotEmpty()
         }
@@ -215,9 +238,9 @@ class RealRoomEndToEndTest {
         }
         assertTrue("Expected at least 1 warm-up set", warmupLogged >= 1)
 
-        // Now on Cluster Set 1 (2+2+2): set working weight if empty (first session has no history)
+        // Now on Set 1 of 3 (simple 3-set plan, no clusters): set working weight if empty
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("cluster_part_done_button").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("rate_ok").fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
         if (runBlocking { initialContainer.session.active.first()?.target?.loadGrams } == null) {
@@ -225,33 +248,15 @@ class RealRoomEndToEndTest {
             compose.waitForIdle()
         }
 
-        // Part 1 -> intra-cluster rest -> skip
-        compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled().performClick()
-        skipTimerUi("cluster_part_1")
+        // Set 1 -> rate OK -> rest -> skip
+        compose.onNodeWithTag("rate_ok").assertIsEnabled().performClick()
+        skipTimerUi("set_1")
 
-        // Part 2 -> intra-cluster rest -> skip
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("cluster_part_done_button").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.waitForIdle()
-        compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled().performClick()
-        skipTimerUi("cluster_part_2")
-
-        // Part 3 -> rate OK to finish the cluster -> inter-cluster rest -> skip
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("rate_ok").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.waitForIdle()
-        compose.onNodeWithTag("rate_ok").performClick()
-        skipTimerUi("cluster_part_3")
-
-        // The next cluster is ready without another weight entry.
+        // The next set is ready without another weight entry.
         compose.onNodeWithText("وزنهٔ ست قبلی همین جلسه").assertExists()
         compose.onNodeWithText("اولین ثبت این حرکت").assertDoesNotExist()
-        compose.onNodeWithTag("cluster_part_done_button").assertIsEnabled().performClick()
-        skipTimerUi("cluster_2_part_1")
 
-        // Skip remaining sets of the cluster slot so we reach the normal-set exercise (slot 1)
+        // Skip remaining sets of slot 0 so we reach slot 1
         compose.onNodeWithTag("session_skip_button").performClick()
         compose.waitUntil(5_000L) {
             compose.onAllNodesWithTag("skip_slot_confirm_button").fetchSemanticsNodes().isNotEmpty()
@@ -441,7 +446,7 @@ class RealRoomEndToEndTest {
         compose.waitUntil(5_000L) { compose.onAllNodesWithTag("home_resume_button").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("home_resume_button").performClick()
         val original = requireNotNull(delayed.value.position)
-        runBlocking { assertEquals(LogResult.Saved(original), real.session.logClusterPart(original, 20_000, 2)) }
+        runBlocking { assertEquals(LogResult.Saved(original), real.session.logSet(original, 20_000, 8, SetRating.OK)) }
 
         // Room has committed rest, but the UI still has the previous cursor.
         assertTrue(runBlocking { real.timer.state.first() } is TimerState.Running)
@@ -452,7 +457,7 @@ class RealRoomEndToEndTest {
         compose.waitUntil(5_000L) { runBlocking { real.timer.state.first() } == TimerState.Idle }
         delayed.value = realSession(real)
         compose.onNodeWithTag("timer_skip").assertDoesNotExist()
-        assertEquals(original.copy(clusterPart = 1), delayed.value.position)
+        assertEquals(original.copy(setIndex = 1), delayed.value.position)
     }
 
     private fun waitForTag(tag: String) = compose.waitUntil(10_000L) {
@@ -527,6 +532,7 @@ class RealRoomEndToEndTest {
         val container = runBlocking {
             openGym(appContext, fixedClock).also { seedOnboarding(it, allNoHealthAnswers()) }
         }
+        val sampleJpeg = tinyValidJpeg()
         compose.setContent {
             AppRoot(
                 dependencies = container,
@@ -535,6 +541,10 @@ class RealRoomEndToEndTest {
                 armingDelayMs = 0L,
                 reduceMotion = false,
                 zoneId = ZoneOffset.UTC,
+                initialCameraPermissionGranted = true,
+                cameraPreviewOverride = { _, registerCapture ->
+                    registerCapture { onBytes -> onBytes(sampleJpeg) }
+                },
             )
         }
 
@@ -555,19 +565,18 @@ class RealRoomEndToEndTest {
                 compose.onAllNodesWithTag("preview_start_button").fetchSemanticsNodes().isNotEmpty()
             }
 
-            // Every slot must have real bundled animated media, decodable asset, non-empty cues, and a working exercise page
+            // Every slot must have verified YouTube video, non-empty cues, 3 normal sets, and a working exercise page
             for (slot in expectedPreview.slots) {
                 val ex = slot.exercise
+                assertEquals(3, slot.plannedSets)
+                assertNull(slot.clusterPattern)
+                assertTrue("Expected verified YouTube video for ${ex.id}", ex.youtube is YoutubeLink.Verified)
                 assertTrue("Expected non-empty Persian cues for ${ex.id}", ex.cuesFa.isNotEmpty())
-                val media = container.catalog.media(ex.id)
-                assertTrue("Expected bundled Animated media for ${ex.id}", media is ExerciseMedia.Animated)
-                val path = (media as ExerciseMedia.Animated).path
-                assertNotNull("Expected decodable asset $path", loadMediaDrawableSafely(appContext, path, stillOnly = true))
 
                 compose.onNodeWithTag("preview_exercise_${ex.id}").performScrollTo().performClick()
                 compose.waitUntil(5_000L) {
                     compose.onAllNodesWithTag("exercise_detail_screen").fetchSemanticsNodes().isNotEmpty() &&
-                        compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+                        compose.onAllNodesWithTag("youtube_iframe_container").fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithTag("exercise_cues_card").performScrollTo().assertIsDisplayed()
                 openedExerciseIds += ex.id
@@ -578,8 +587,9 @@ class RealRoomEndToEndTest {
                 }
             }
 
-            // Only the first workout on this local date starts immediately.
+            // Mandatory pre-workout photo must be taken before starting; same-day confirmation applies on index > 0.
             compose.onNodeWithTag("preview_start_button").performClick()
+            captureMandatoryStartPhoto()
             if (index > 0) {
                 waitForTag("confirm_second_session")
                 assertNull(runBlocking { container.session.active.first() })

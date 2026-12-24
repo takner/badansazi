@@ -24,7 +24,8 @@ fun fakeApp(scenario: FakeScenario = FakeScenario.UPPER_A, clock: Clock = Clock.
                     timer.skip()
                 }
                 val active = requireNotNull(store.state.value.session)
-                session.logClusterPart(requireNotNull(active.position), requireNotNull(active.target?.loadGrams), 2)
+                session.logSet(requireNotNull(active.position), requireNotNull(active.target?.loadGrams),
+                    active.target?.reps ?: 8, SetRating.OK)
             }
         }
     }

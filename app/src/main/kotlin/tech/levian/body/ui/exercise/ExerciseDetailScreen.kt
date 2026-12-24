@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import tech.levian.body.ui.theme.BadansaziIcons
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -85,13 +87,23 @@ fun ExerciseDetailScreen(
             Surface(
                 onClick = onBack,
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 42.dp)
                     .testTag("exercise_detail_back"),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(999.dp),
                 color = colors.bgSubtle,
                 border = BorderStroke(1.dp, colors.border),
             ) {
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = BadansaziIcons.ArrowForwardRtl,
+                        contentDescription = null,
+                        tint = colors.ink,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Text(
                         text = stringResource(R.string.preview_back),
                         style = MaterialTheme.typography.labelMedium,
@@ -183,12 +195,12 @@ fun ExerciseDetailScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(colors.bgElev)
-                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-                    .padding(12.dp)
+                    .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+                    .padding(14.dp)
                     .testTag("exercise_cues_card"),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = stringResource(R.string.exercise_detail_cues_title),
@@ -205,44 +217,27 @@ fun ExerciseDetailScreen(
                 Spacer(Modifier.height(2.dp))
                 BadansaziSecondaryButton(
                     text = stringResource(R.string.exercise_detail_youtube_btn),
+                    icon = BadansaziIcons.Play,
                     onClick = { openYoutube(exercise.youtube) },
                     modifier = Modifier.testTag("exercise_detail_youtube"),
                 )
             }
 
-            // Media source & review status
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.bgElev)
-                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-                    .padding(12.dp)
-                    .testTag("exercise_media_source_card"),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.exercise_detail_media_source_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.ink,
-                )
-                val sourceText = when (media) {
-                    is ExerciseMedia.Animated -> stringResource(
-                        if (media.releaseReady) R.string.exercise_detail_media_source_ready
-                        else R.string.exercise_detail_media_source_draft,
-                    )
-                    ExerciseMedia.Placeholder -> stringResource(R.string.exercise_detail_media_placeholder)
-                }
-                Text(
-                    text = sourceText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted,
-                )
-                if (exercise.tags.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
+            // Exercise tags & movement info
+            if (exercise.tags.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.bgElev)
+                        .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+                        .padding(14.dp)
+                        .testTag("exercise_media_source_card"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
                         text = stringResource(R.string.exercise_detail_tags_title),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = colors.ink,
                     )
                     val tagLabels = exercise.tags.map { stringResource(it.labelRes()) }
@@ -374,21 +369,22 @@ private fun ExerciseHistoryRow(
             else -> null
         }
         if (badgeText != null) {
-            val (bg, fg) = when (record.rating) {
-                SetRating.EASY -> colors.easyBg to colors.easyInk
-                SetRating.OK -> colors.okBg to colors.okInk
-                SetRating.HARD -> colors.hardBg to colors.hardInk
+            val (bg, fg, borderColor) = when (record.rating) {
+                SetRating.EASY -> Triple(colors.easyBg, colors.easyInk, colors.easyBorder.copy(alpha = 0.5f))
+                SetRating.OK -> Triple(colors.bgElev, colors.ink, colors.borderStrong)
+                SetRating.HARD -> Triple(colors.hardBg, colors.hardInk, colors.hardBorder.copy(alpha = 0.5f))
                 null -> if (record.status == SetStatus.SKIPPED_PAIN) {
-                    colors.painSolidBg to colors.painSolidInk
+                    Triple(colors.painSolidBg, colors.painSolidInk, colors.painBorder)
                 } else {
-                    colors.bgElev to colors.inkMuted
+                    Triple(colors.bgElev, colors.inkMuted, colors.border)
                 }
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(bg)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .border(1.dp, borderColor, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 Text(
                     text = badgeText,

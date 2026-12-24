@@ -67,14 +67,12 @@ class B5ScreensFlowTest {
         // Tap first exercise in preview -> ExerciseDetailScreen
         compose.onNodeWithTag("preview_exercise_barbell_bench_press").performScrollTo().performClick()
         compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("exercise_media_animated").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("youtube_iframe_container").fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNodeWithTag("exercise_detail_screen").assertIsDisplayed()
-        compose.onNodeWithTag("exercise_media_animated").assertIsDisplayed()
+        compose.onNodeWithTag("youtube_iframe_container").assertIsDisplayed()
         compose.onNodeWithTag("exercise_cues_card").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("exercise_media_source_card").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("ساخته‌شده برای همین اپ؛ فرم حرکت را هوش مصنوعی بررسی کرده، نه مربی.").assertIsDisplayed()
         compose.onNodeWithTag("exercise_history_section").performScrollTo().assertIsDisplayed()
 
         // Back returns cleanly to preview
@@ -125,14 +123,43 @@ class B5ScreensFlowTest {
         var backDispatcher: OnBackPressedDispatcher? = null
         compose.setContent {
             backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-            AppRoot(container, nowProvider = { fixedInstant }, armingDelayMs = 0L, zoneId = ZoneOffset.UTC)
+            AppRoot(
+                container,
+                nowProvider = { fixedInstant },
+                armingDelayMs = 0L,
+                zoneId = ZoneOffset.UTC,
+                initialCameraPermissionGranted = true,
+                cameraPreviewOverride = { _, registerCapture ->
+                    registerCapture { onBytes -> onBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())) }
+                },
+            )
         }
 
-        // Start session via Preview
+        // Start session via Preview -> mandatory pre-workout photo gate blocks start until photo is saved
         compose.onNodeWithTag("home_preview_button").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("preview_start_button").performClick()
         compose.waitForIdle()
+        compose.onNodeWithTag("photo_camera_screen").assertIsDisplayed()
+        compose.onNodeWithTag("photo_start_mandatory_badge").assertIsDisplayed()
+        assertNull(runBlocking { container.session.active.first() })
+
+        // Back without photo returns to Preview and STILL does not start the workout
+        compose.onNodeWithTag("photo_camera_back").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("preview_screen").assertIsDisplayed()
+        assertNull(runBlocking { container.session.active.first() })
+
+        // Take mandatory start photo (instant timer -> capture -> save) -> starts workout!
+        compose.onNodeWithTag("preview_start_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("camera_timer_0").performScrollTo().performClick()
+        compose.onNodeWithTag("camera_capture_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("photo_review_save_button").performClick()
+        compose.waitUntil(5_000L) {
+            compose.onAllNodesWithTag("active_session_screen").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("active_session_screen").assertIsDisplayed()
 
         // Open exercise detail from active session, then press system Back -> still on Active
@@ -178,13 +205,14 @@ class B5ScreensFlowTest {
         assertFalse(settingsFlow.value.sound)
         assertFalse(settingsFlow.value.vibration)
 
-        // Switch dumbbell mode to BOTH_HANDS & toggle clusters off
+        // Switch dumbbell mode to BOTH_HANDS & toggle bodyweight off (clusters are always off)
         compose.onNodeWithTag("settings_db_both_hands").performScrollTo().performClick()
-        compose.onNodeWithTag("settings_cluster_toggle").performScrollTo().performClick()
+        compose.onNodeWithTag("settings_bw_toggle").performScrollTo().performClick()
         compose.waitForIdle()
 
         val savedState = runBlocking { container.onboarding.state.first() }
         assertEquals(DumbbellEntryMode.BOTH_HANDS, savedState.gym?.dumbbellMode)
+        assertEquals(false, savedState.style?.bodyweight)
         assertEquals(false, savedState.style?.clusters)
     }
 

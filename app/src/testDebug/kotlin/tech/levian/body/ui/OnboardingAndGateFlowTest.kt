@@ -140,9 +140,8 @@ class OnboardingAndGateFlowTest {
         assertEquals(OnboardingStep.TRAINING_STYLE, runBlocking { container.onboarding.state.first().currentStep })
         assertEquals(DumbbellEntryMode.BOTH_HANDS, runBlocking { container.onboarding.state.first().gym?.dumbbellMode })
 
-        // Step 5: Training style (independent toggles)
+        // Step 5: Training style (simple 3-set training; bodyweight toggle)
         compose.onNodeWithTag("onb_step_counter").assertTextContains("۵ از ۶", substring = true)
-        compose.onNodeWithTag("onb_style_clusters").performClick() // turn clusters off independently
         compose.onNodeWithTag("onb_continue_button").performClick()
         compose.waitForIdle()
         val style = runBlocking { requireNotNull(container.onboarding.state.first().style) }

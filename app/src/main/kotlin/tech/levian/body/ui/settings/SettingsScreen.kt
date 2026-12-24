@@ -30,6 +30,7 @@ import tech.levian.body.contract.RestAvailability
 import tech.levian.body.model.DumbbellEntryMode
 import tech.levian.body.model.OnboardingAnswer
 import tech.levian.body.model.OnboardingState
+import tech.levian.body.ui.ThemeMode
 import tech.levian.body.ui.components.BadansaziPrimaryButton
 import tech.levian.body.ui.components.RestAvailabilityBanner
 import tech.levian.body.ui.format.*
@@ -59,10 +60,12 @@ fun SettingsScreen(
     onOpenUpdates: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onSelectThemeMode: ((ThemeMode) -> Unit)? = null,
 ) {
     val colors = BadansaziThemeTokens.colors
     val dumbbellMode = onboarding.gym?.dumbbellMode ?: DumbbellEntryMode.PER_HAND
-    val style = onboarding.style ?: OnboardingAnswer.TrainingStyle(bodyweight = true, clusters = true)
+    val style = onboarding.style ?: OnboardingAnswer.TrainingStyle(bodyweight = true, clusters = false)
     val savedSchedule = onboarding.schedule ?: OnboardingAnswer.Schedule(
         days = setOf(DayOfWeek.SATURDAY, DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY),
         time = LocalTime.of(18, 0),
@@ -224,17 +227,7 @@ fun SettingsScreen(
                     checked = style.bodyweight,
                     tag = "settings_bw_toggle",
                     onToggle = {
-                        onSaveStyle(style.copy(bodyweight = !style.bodyweight))
-                        savedBannerVisible = true
-                    },
-                )
-                SettingsToggleRow(
-                    title = stringResource(R.string.onb_style_cluster_title),
-                    description = stringResource(R.string.onb_style_cluster_desc),
-                    checked = style.clusters,
-                    tag = "settings_cluster_toggle",
-                    onToggle = {
-                        onSaveStyle(style.copy(clusters = !style.clusters))
+                        onSaveStyle(style.copy(bodyweight = !style.bodyweight, clusters = false))
                         savedBannerVisible = true
                     },
                 )
@@ -434,11 +427,42 @@ fun SettingsScreen(
 
             // Section 4: Appearance & version
             SettingsSectionCard(title = stringResource(R.string.settings_section_appearance)) {
-                Text(
-                    text = stringResource(R.string.settings_theme_follows_system),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.ink,
-                )
+                if (onSelectThemeMode != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ModeChoiceChip(
+                            text = stringResource(R.string.settings_theme_system),
+                            selected = themeMode == ThemeMode.SYSTEM,
+                            tag = "settings_theme_system",
+                            onClick = { onSelectThemeMode(ThemeMode.SYSTEM) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                        ModeChoiceChip(
+                            text = stringResource(R.string.settings_theme_dark),
+                            selected = themeMode == ThemeMode.DARK,
+                            tag = "settings_theme_dark",
+                            onClick = { onSelectThemeMode(ThemeMode.DARK) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                        ModeChoiceChip(
+                            text = stringResource(R.string.settings_theme_light),
+                            selected = themeMode == ThemeMode.LIGHT,
+                            tag = "settings_theme_light",
+                            onClick = { onSelectThemeMode(ThemeMode.LIGHT) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.settings_theme_follows_system),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.ink,
+                    )
+                }
                 Text(
                     text = stringResource(
                         R.string.settings_version_label,
@@ -462,10 +486,10 @@ private fun SettingsSectionCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(colors.bgElev)
-            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(12.dp),
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(

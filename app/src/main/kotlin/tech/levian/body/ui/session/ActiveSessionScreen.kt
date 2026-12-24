@@ -9,8 +9,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,6 +20,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import tech.levian.body.ui.theme.BadansaziIcons
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -297,13 +302,23 @@ fun ActiveSessionScreen(
                 Surface(
                     onClick = onGoHome,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 44.dp)
                         .testTag("session_home_button"),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(999.dp),
                     color = colors.bgSubtle,
                     border = BorderStroke(1.dp, colors.border),
                 ) {
-                    Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = BadansaziIcons.ArrowForwardRtl,
+                            contentDescription = null,
+                            tint = colors.ink,
+                            modifier = Modifier.size(16.dp),
+                        )
                         Text(
                             text = stringResource(R.string.session_home_btn),
                             style = MaterialTheme.typography.titleSmall,
@@ -345,18 +360,19 @@ fun ActiveSessionScreen(
                 )
             }
 
-            // Thin orange progress indicator
+            // Glowing gradient progress indicator
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp)
-                    .background(colors.border),
+                    .height(4.dp)
+                    .background(colors.bgSubtle),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(sessionProgress)
                         .fillMaxHeight()
-                        .background(colors.accent),
+                        .clip(RoundedCornerShape(topEnd = 999.dp, bottomEnd = 999.dp))
+                        .background(Brush.horizontalGradient(listOf(colors.accent, colors.accentEnd))),
                 )
             }
 
@@ -568,15 +584,14 @@ fun ActiveSessionScreen(
 
                     // Case 3: Active exercise logging / resting (Direction A)
                     else -> {
-                        // Exercise title + compact action chips
-                        Row(
+                        // Exercise title + 3-set indicator + full-width action row
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.Top,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 Text(
                                     text = slot.exercise.nameFa,
@@ -611,34 +626,72 @@ fun ActiveSessionScreen(
                                         formatPersianInt(slot.exercise.repMax),
                                     )
                                 }
-                                Text(
-                                    text = subtitle,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (renderedPosition.isWarmup) colors.accent else colors.inkMuted,
-                                    modifier = Modifier.testTag("set_subtitle"),
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = subtitle,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (renderedPosition.isWarmup) colors.accent else colors.inkMuted,
+                                        modifier = Modifier.testTag("set_subtitle"),
+                                    )
+                                    if (!renderedPosition.isWarmup && slot.plannedSets > 0) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            for (i in 0 until slot.plannedSets) {
+                                                val isDone = i < renderedPosition.setIndex
+                                                val isCurrent = i == renderedPosition.setIndex
+                                                Box(
+                                                    modifier = Modifier
+                                                        .height(6.dp)
+                                                        .width(if (isCurrent) 24.dp else 12.dp)
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .background(
+                                                            when {
+                                                                isDone -> colors.easyBorder
+                                                                isCurrent -> colors.accent
+                                                                else -> colors.borderStrong
+                                                            },
+                                                        ),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
 
-                            CompactActionChip(
-                                text = stringResource(R.string.session_swap_btn),
-                                tag = "session_swap_button",
-                                onClick = {
-                                    scope.launch {
-                                        val subs = dependencies.plan.substitutes(active.preview.type, renderedPosition.slotOrder)
-                                        activeSheet = ActiveSheet.Substitute(subs, afterPain = false)
-                                    }
-                                },
-                            )
-                            CompactActionChip(
-                                text = stringResource(R.string.session_skip_btn),
-                                tag = "session_skip_button",
-                                onClick = { activeSheet = ActiveSheet.ConfirmSkip },
-                            )
-                            CompactActionChip(
-                                text = stringResource(R.string.session_history_btn),
-                                tag = "session_logged_sets_button",
-                                onClick = { activeSheet = ActiveSheet.LoggedSets },
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CompactActionChip(
+                                    text = stringResource(R.string.session_swap_btn),
+                                    tag = "session_swap_button",
+                                    icon = BadansaziIcons.Swap,
+                                    emphasized = true,
+                                    onClick = {
+                                        scope.launch {
+                                            val subs = dependencies.plan.substitutes(active.preview.type, renderedPosition.slotOrder)
+                                            activeSheet = ActiveSheet.Substitute(subs, afterPain = false)
+                                        }
+                                    },
+                                )
+                                CompactActionChip(
+                                    text = stringResource(R.string.session_skip_btn),
+                                    tag = "session_skip_button",
+                                    onClick = { activeSheet = ActiveSheet.ConfirmSkip },
+                                )
+                                CompactActionChip(
+                                    text = stringResource(R.string.session_history_btn),
+                                    tag = "session_logged_sets_button",
+                                    onClick = { activeSheet = ActiveSheet.LoggedSets },
+                                )
+                            }
                         }
 
                         // Standing warm-up cardio card on warmup set 0 (driven by WarmupPlan, never hardcoded)
@@ -949,7 +1002,9 @@ fun ActiveSessionScreen(
             is ActiveSheet.Substitute -> if (slot != null && renderedPosition != null) {
                 SubstitutePickerSheet(
                     originalExerciseName = slot.exercise.nameFa,
+                    muscle = slot.exercise.primaryMuscle,
                     substitutes = sheet.candidates,
+                    equipment = equipment,
                     dumbbellMode = dumbbellMode,
                     allowSkipSlot = true,
                     onSelect = { chosen ->
@@ -1279,22 +1334,37 @@ private fun CompactActionChip(
     text: String,
     tag: String,
     onClick: () -> Unit,
+    icon: ImageVector? = null,
+    emphasized: Boolean = false,
 ) {
     val colors = BadansaziThemeTokens.colors
     Surface(
         onClick = onClick,
         modifier = Modifier
-            .heightIn(min = 42.dp)
+            .heightIn(min = 40.dp)
             .testTag(tag),
-        shape = RoundedCornerShape(8.dp),
-        color = colors.bgElev,
-        border = BorderStroke(1.dp, colors.border),
+        shape = RoundedCornerShape(12.dp),
+        color = if (emphasized) colors.accentSoft else colors.bgElev,
+        border = BorderStroke(1.dp, if (emphasized) colors.accent.copy(alpha = 0.4f) else colors.border),
     ) {
-        Box(Modifier.padding(horizontal = 9.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (emphasized) colors.accent else colors.inkMuted,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                color = colors.ink,
+                color = if (emphasized) colors.accent else colors.ink,
+                fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
             )
         }

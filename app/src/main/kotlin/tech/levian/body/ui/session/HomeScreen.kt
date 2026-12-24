@@ -5,8 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -29,15 +34,16 @@ import tech.levian.body.ui.components.BadansaziPrimaryButton
 import tech.levian.body.ui.components.BadansaziSecondaryButton
 import tech.levian.body.ui.format.*
 import tech.levian.body.ui.health.ClosedGateCard
+import tech.levian.body.ui.theme.BadansaziIcons
 import tech.levian.body.ui.theme.BadansaziThemeTokens
 
 /**
- * Finished B3 Home screen:
- * - Shows interrupted session resume card (if active)
- * - Shows closed-gate card with actionable clearance/limits steps (if gate != Open; zero session route!)
- * - Shows missed-day card using real planned sets & muscle counts (never insults, never guesses)
- * - Shows next session card with FULL & SHORT preview entry
- * - Quick access to Health & Movement Limits and Gym Equipment editor
+ * Modern athletic Home screen:
+ * - Crisp brand header with icon actions for History & Settings
+ * - Quick-access pills for Health & Equipment (always accessible even when gate is closed)
+ * - Rich gradient Hero Next Session card (or Interrupted / Missed Day / Closed Gate)
+ * - Visual Weekly Momentum & Streak card with segmented progress bar
+ * - Modern icon-led Tracking cards for Food, Goals (with progress bar), and Progress Photos
  */
 @Composable
 fun HomeScreen(
@@ -93,19 +99,34 @@ fun HomeScreen(
             .statusBarsPadding()
             .displayCutoutPadding()
             .navigationBarsPadding()
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("home_screen"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Header: App title + one-tap History & Settings
+        // Modern Brand Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Brush.linearGradient(listOf(colors.accent, colors.accentEnd))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = BadansaziIcons.Dumbbell,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             Text(
                 text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
                 color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -113,26 +134,30 @@ fun HomeScreen(
             )
             HeaderActionChip(
                 text = stringResource(R.string.home_nav_history),
+                icon = BadansaziIcons.History,
                 tag = "home_open_history",
                 onClick = onOpenHistory,
             )
             HeaderActionChip(
                 text = stringResource(R.string.home_nav_settings),
+                icon = BadansaziIcons.Settings,
                 tag = "home_open_settings",
                 showDot = backupReminderDue || availableUpdate != null,
                 onClick = onOpenSettings,
             )
         }
 
-        // Quick-access bar for Health & Equipment (always accessible even when gate is closed)
+        // Quick-access icon pills for Health & Equipment
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             HomeUtilityChip(
                 text = stringResource(R.string.home_nav_health),
+                icon = BadansaziIcons.HeartPulse,
+                iconTint = colors.painBorder,
                 tag = "home_open_health",
                 onClick = { onOpenHealth(false) },
                 modifier = Modifier
@@ -141,6 +166,8 @@ fun HomeScreen(
             )
             HomeUtilityChip(
                 text = stringResource(R.string.home_nav_equipment),
+                icon = BadansaziIcons.Dumbbell,
+                iconTint = colors.clusterAccent,
                 tag = "home_open_equipment",
                 onClick = onOpenEquipment,
                 modifier = Modifier
@@ -204,11 +231,11 @@ fun HomeScreen(
                 }
 
                 val showMissedCard = preview != null && (weekStatus != null || preview.missedWeek != null) &&
-                        activeSession == null &&
-                        preview.slots.isNotEmpty() &&
-                        weekStatus?.pausedUntil == null &&
-                        (weekStatus == null || weekStatus.done < weekStatus.required) &&
-                        (preview.missedTrainingDate != null || (weekStatus != null && WeekReason.MISSED in weekStatus.reasons))
+                    activeSession == null &&
+                    preview.slots.isNotEmpty() &&
+                    weekStatus?.pausedUntil == null &&
+                    (weekStatus == null || weekStatus.done < weekStatus.required) &&
+                    (preview.missedTrainingDate != null || (weekStatus != null && WeekReason.MISSED in weekStatus.reasons))
                 if (preview != null) {
                     if (showMissedCard) {
                         MissedDayCard(
@@ -234,7 +261,7 @@ fun HomeScreen(
                     }
                 }
 
-                // Compact Week Strip (done & left until Friday, streak, shields, pause)
+                // Weekly Momentum Strip
                 if (weekStatus != null) {
                     HomeWeekStripCard(
                         weekStatus = weekStatus,
@@ -248,14 +275,12 @@ fun HomeScreen(
                 // Grouped secondary section: Food, Goals & Photos
                 HomeSectionHeader(title = stringResource(R.string.home_section_tracking))
 
-                // Today's Food (one tap from Home)
                 HomeFoodCard(
                     foodDay = foodDay,
                     onOpenFoodToday = onOpenFoodToday,
                     onOpenFoodSetup = onOpenFoodSetup,
                 )
 
-                // Calm Goal & Quick Body-Weight entry card (stays below Next Session)
                 HomeGoalCard(
                     goal = goal,
                     report = goalReport,
@@ -265,7 +290,6 @@ fun HomeScreen(
                     onOpenSetup = onOpenGoalSetup,
                 )
 
-                // Calm Progress Photos & Muscle Focus card
                 HomePhotoCard(
                     photoCount = photoCount,
                     dueComparison = dueComparison,
@@ -275,12 +299,10 @@ fun HomeScreen(
                     onOpenCamera = onOpenPhotoCamera,
                 )
 
-                // BAK-06: Backup reminder after 7 sessions since last backup
                 if (backupReminderDue) {
                     BackupReminderCard(onOpenBackup = onOpenBackup)
                 }
 
-                // UPD-01: Small calm notice when a background check found a newer release
                 if (availableUpdate != null) {
                     UpdateAvailableHomeNotice(
                         versionName = availableUpdate.versionName,
@@ -288,7 +310,6 @@ fun HomeScreen(
                     )
                 }
 
-                // Quiet training summary footer (history count + active style & dumbbell mode)
                 TrainingSummaryFooter(
                     historyCount = historyCount,
                     onboarding = onboarding,
@@ -302,6 +323,7 @@ fun HomeScreen(
 @Composable
 private fun HeaderActionChip(
     text: String,
+    icon: ImageVector,
     tag: String,
     onClick: () -> Unit,
     showDot: Boolean = false,
@@ -310,20 +332,27 @@ private fun HeaderActionChip(
     Surface(
         onClick = onClick,
         modifier = Modifier
-            .heightIn(min = 42.dp)
+            .heightIn(min = 40.dp)
             .testTag(tag),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(999.dp),
         color = colors.bgElev,
-        border = BorderStroke(1.dp, colors.borderStrong),
+        border = BorderStroke(1.dp, colors.border),
+        shadowElevation = 1.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.inkMuted,
+                modifier = Modifier.size(14.dp),
+            )
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = colors.ink,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -332,7 +361,7 @@ private fun HeaderActionChip(
                 Box(
                     modifier = Modifier
                         .size(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(CircleShape)
                         .background(colors.accent),
                 )
             }
@@ -348,10 +377,10 @@ private fun BackupReminderCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(colors.warnBg)
-            .border(1.dp, colors.warnBorder, RoundedCornerShape(12.dp))
-            .padding(12.dp)
+            .border(1.dp, colors.warnBorder.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+            .padding(14.dp)
             .testTag("home_backup_reminder_card"),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -373,11 +402,11 @@ private fun BackupReminderCard(
             modifier = Modifier
                 .heightIn(min = 42.dp)
                 .testTag("home_open_backup_from_reminder"),
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(999.dp),
             color = colors.bgElev,
             border = BorderStroke(1.dp, colors.warnBorder),
         ) {
-            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Text(
                     text = stringResource(R.string.home_backup_reminder_action),
                     style = MaterialTheme.typography.labelMedium,
@@ -398,10 +427,10 @@ private fun UpdateAvailableHomeNotice(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(colors.bgElev)
-            .border(1.dp, colors.accent, RoundedCornerShape(12.dp))
-            .padding(12.dp)
+            .border(1.dp, colors.accent.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+            .padding(14.dp)
             .testTag("home_update_notice_card"),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -423,11 +452,11 @@ private fun UpdateAvailableHomeNotice(
             modifier = Modifier
                 .heightIn(min = 42.dp)
                 .testTag("home_open_updates_from_notice"),
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(999.dp),
             color = colors.accentSoft,
-            border = BorderStroke(1.dp, colors.accent),
+            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)),
         ) {
-            Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Text(
                     text = stringResource(R.string.home_update_available_action),
                     style = MaterialTheme.typography.labelMedium,
@@ -442,6 +471,8 @@ private fun UpdateAvailableHomeNotice(
 @Composable
 private fun HomeUtilityChip(
     text: String,
+    icon: ImageVector,
+    iconTint: Color,
     tag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -450,21 +481,37 @@ private fun HomeUtilityChip(
     Surface(
         onClick = onClick,
         modifier = modifier
-            .heightIn(min = 46.dp)
+            .heightIn(min = 48.dp)
             .testTag(tag),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
         color = colors.bgElev,
         border = BorderStroke(1.dp, colors.border),
+        shadowElevation = 1.dp,
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(iconTint.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.ink,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -493,10 +540,10 @@ private fun InterruptedSessionCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(colors.accentSoft)
-            .border(1.5.dp, colors.accent, RoundedCornerShape(14.dp))
-            .padding(14.dp)
+            .border(1.5.dp, colors.accent.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+            .padding(16.dp)
             .testTag("resume_session_card"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -516,15 +563,16 @@ private fun InterruptedSessionCard(
             )
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(colors.bgElev)
-                    .border(1.dp, colors.border, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .border(1.dp, colors.border, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 Text(
                     text = stringResource(R.string.home_resume_sets_logged, formatPersianInt(loggedWorkSets)),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.ink,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -558,9 +606,9 @@ private fun InterruptedSessionCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(colors.painBg)
-                    .border(1.dp, colors.painBorder, RoundedCornerShape(8.dp))
+                    .border(1.dp, colors.painBorder, RoundedCornerShape(12.dp))
                     .padding(10.dp)
                     .testTag("home_finish_error_banner"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -577,11 +625,11 @@ private fun InterruptedSessionCard(
                     modifier = Modifier
                         .heightIn(min = 40.dp)
                         .testTag("home_retry_finish_button"),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(999.dp),
                     color = colors.painSolidBg,
                     contentColor = colors.painSolidInk,
                 ) {
-                    Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(R.string.session_retry_save),
                             style = MaterialTheme.typography.labelSmall,
@@ -594,6 +642,7 @@ private fun InterruptedSessionCard(
 
         BadansaziPrimaryButton(
             text = stringResource(R.string.resume),
+            icon = BadansaziIcons.Play,
             onClick = onResume,
             modifier = Modifier.testTag("home_resume_button"),
         )
@@ -618,22 +667,46 @@ private fun NextSessionCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.bgElev)
-            .border(1.5.dp, colors.border, RoundedCornerShape(14.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(colors.heroStart, colors.heroEnd)))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(R.string.home_next_session_kicker),
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.inkMuted,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(colors.accent.copy(alpha = 0.2f))
+                    .border(1.dp, colors.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.home_next_session_kicker),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFFFA588),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Icon(
+                imageVector = BadansaziIcons.Dumbbell,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.25f),
+                modifier = Modifier.size(26.dp),
+            )
+        }
+
         Text(
             text = stringResource(preview.type.labelRes()),
             style = MaterialTheme.typography.headlineMedium,
-            color = colors.ink,
+            color = colors.heroInk,
+            fontWeight = FontWeight.Black,
         )
+
         Text(
             text = stringResource(
                 R.string.home_session_meta,
@@ -642,42 +715,68 @@ private fun NextSessionCard(
                 duration,
             ),
             style = MaterialTheme.typography.bodyMedium,
-            color = colors.inkMuted,
+            color = colors.heroMuted,
         )
 
         if (showFirstSessionHint) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.bgSubtle)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
                 Text(
                     text = stringResource(R.string.home_first_session_empty),
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.ink,
+                    color = colors.heroInk,
                 )
             }
         }
 
         BadansaziPrimaryButton(
             text = stringResource(R.string.home_start_preview),
+            icon = BadansaziIcons.Play,
             onClick = { onOpenPreview(SessionVariant.FULL) },
             modifier = Modifier.testTag("home_preview_button"),
         )
-        BadansaziSecondaryButton(
-            text = stringResource(R.string.home_start_short),
+
+        Surface(
             onClick = { onOpenPreview(SessionVariant.SHORT) },
-            modifier = Modifier.testTag("home_short_button"),
-        )
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 50.dp)
+                .testTag("home_short_button"),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White.copy(alpha = 0.08f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = BadansaziIcons.Bolt,
+                    contentDescription = null,
+                    tint = Color(0xFFFFB088),
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = stringResource(R.string.home_start_short),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.heroInk,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
 /**
  * Missed-day card grounded strictly in real numbers.
- * When [weekStatus] is present, reads remaining sessions, days left until Friday, pending session,
- * volume debt, streak, shields, and moved date from [weekStatus] so it NEVER contradicts [HomeWeekStripCard].
  */
 @Composable
 private fun MissedDayCard(
@@ -707,18 +806,29 @@ private fun MissedDayCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(colors.warnBg)
-            .border(1.5.dp, colors.warnBorder, RoundedCornerShape(12.dp))
-            .padding(14.dp)
+            .border(1.2.dp, colors.warnBorder.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+            .padding(16.dp)
             .testTag("home_missed_day_card"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = stringResource(R.string.home_missed_day_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.warnInk,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = BadansaziIcons.Clock,
+                contentDescription = null,
+                tint = colors.warnInk,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = stringResource(R.string.home_missed_day_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.warnInk,
+            )
+        }
         preview.missedTrainingDate?.let { missedDate ->
             Text(
                 text = stringResource(
@@ -777,7 +887,7 @@ private fun MissedDayCard(
                     .fillMaxHeight()
                     .heightIn(min = 52.dp)
                     .testTag("missed_day_full_button"),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = colors.accent,
             ) {
                 Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
@@ -797,7 +907,7 @@ private fun MissedDayCard(
                     .fillMaxHeight()
                     .heightIn(min = 52.dp)
                     .testTag("missed_day_short_button"),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = colors.bgElev,
                 border = BorderStroke(1.dp, colors.warnBorder),
             ) {
@@ -819,7 +929,7 @@ private fun MissedDayCard(
                     .fillMaxWidth()
                     .heightIn(min = 44.dp)
                     .testTag("missed_day_move_button"),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = colors.bgElev,
                 border = BorderStroke(1.dp, colors.warnBorder),
             ) {
@@ -841,16 +951,15 @@ private fun HomeSectionHeader(title: String) {
     val colors = BadansaziThemeTokens.colors
     Text(
         text = title,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.titleSmall,
         color = colors.inkMuted,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 4.dp),
+        fontWeight = FontWeight.ExtraBold,
+        modifier = Modifier.padding(top = 4.dp, start = 2.dp),
     )
 }
 
 /**
- * Compact week status strip on Home: done/required, days left until Friday, streak, shields, pause,
- * moved date, and one-tap navigation to Streak/Pauses or Move Session (STK-01..05).
+ * Modern week momentum card with segmented progress bar, flame streak & shield indicators.
  */
 @Composable
 private fun HomeWeekStripCard(
@@ -880,49 +989,69 @@ private fun HomeWeekStripCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(colors.bgElev)
             .border(
-                width = if (isWarn) 1.5.dp else 1.dp,
+                width = if (isWarn) 1.4.dp else 1.dp,
                 color = if (isWarn) colors.warnBorder else colors.border,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(20.dp),
             )
-            .padding(12.dp)
+            .padding(16.dp)
             .testTag("home_week_strip_card"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = if (weekStatus.required == 0) {
-                        stringResource(R.string.home_week_strip_neutral)
-                    } else {
-                        stringResource(
-                            R.string.home_week_strip_title,
-                            formatPersianInt(weekStatus.done),
-                            formatPersianInt(weekStatus.required),
-                        )
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.ink,
-                    modifier = Modifier.testTag("home_week_progress_text"),
-                )
-                if (!compact) Text(
-                    text = context.daysThroughFridayText(weekStatus.daysLeft) +
-                        if (left > 0) " " + stringResource(R.string.home_sessions_left, formatPersianInt(left)) else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted,
-                    modifier = Modifier.testTag("home_week_left_text"),
-                )
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(colors.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = BadansaziIcons.Flame,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (weekStatus.required == 0) {
+                            stringResource(R.string.home_week_strip_neutral)
+                        } else {
+                            stringResource(
+                                R.string.home_week_strip_title,
+                                formatPersianInt(weekStatus.done),
+                                formatPersianInt(weekStatus.required),
+                            )
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.ink,
+                        modifier = Modifier.testTag("home_week_progress_text"),
+                    )
+                    if (!compact) Text(
+                        text = context.daysThroughFridayText(weekStatus.daysLeft) +
+                            if (left > 0) " " + stringResource(R.string.home_sessions_left, formatPersianInt(left)) else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkMuted,
+                        modifier = Modifier.testTag("home_week_left_text"),
+                    )
+                }
             }
             if (!compact && primaryReason != null) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .background(
                             when {
                                 isWarn -> colors.warnBg
@@ -930,16 +1059,7 @@ private fun HomeWeekStripCard(
                                 else -> colors.bgSubtle
                             },
                         )
-                        .border(
-                            1.dp,
-                            when {
-                                isWarn -> colors.warnBorder
-                                isGood -> colors.easyBorder
-                                else -> colors.border
-                            },
-                            RoundedCornerShape(6.dp),
-                        )
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                         .testTag("home_week_reason_badge"),
                 ) {
                     Text(
@@ -948,7 +1068,7 @@ private fun HomeWeekStripCard(
                         color = when {
                             isWarn -> colors.warnInk
                             isGood -> colors.easyInk
-                            else -> colors.ink
+                            else -> colors.inkMuted
                         },
                         fontWeight = FontWeight.Bold,
                     )
@@ -956,34 +1076,64 @@ private fun HomeWeekStripCard(
             }
         }
 
-        // Streak, shields, pause / moved line
-        Text(
-            text = buildString {
-                append(
-                    stringResource(
-                        R.string.home_week_strip_streak_shields,
-                        formatPersianInt(weekStatus.streakWeeks),
-                        formatPersianInt(weekStatus.shields),
-                    ),
-                )
-                weekStatus.pausedUntil?.let { until ->
-                    append(" · ")
-                    append(stringResource(R.string.home_week_strip_paused_until, formatJalaliDate(until)))
-                }
-                weekStatus.movedTo?.takeUnless { compact }?.let { moved ->
-                    append(" · ")
-                    append(
-                        stringResource(
-                            R.string.home_week_strip_moved_to,
-                            formatPersianWeekdayAndJalaliDate(moved, context),
-                        ),
+        // Visual segmented progress bar for the week
+        if (weekStatus.required > 0) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (i in 0 until weekStatus.required) {
+                    val filled = i < weekStatus.done
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (filled) colors.accent else colors.bgSubtle),
                     )
                 }
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.ink,
-            modifier = Modifier.testTag("home_week_meta_text"),
-        )
+            }
+        }
+
+        // Streak, shields, pause / moved line
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = BadansaziIcons.Shield,
+                contentDescription = null,
+                tint = colors.clusterAccent,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = buildString {
+                    append(
+                        stringResource(
+                            R.string.home_week_strip_streak_shields,
+                            formatPersianInt(weekStatus.streakWeeks),
+                            formatPersianInt(weekStatus.shields),
+                        ),
+                    )
+                    weekStatus.pausedUntil?.let { until ->
+                        append(" · ")
+                        append(stringResource(R.string.home_week_strip_paused_until, formatJalaliDate(until)))
+                    }
+                    weekStatus.movedTo?.takeUnless { compact }?.let { moved ->
+                        append(" · ")
+                        append(
+                            stringResource(
+                                R.string.home_week_strip_moved_to,
+                                formatPersianWeekdayAndJalaliDate(moved, context),
+                            ),
+                        )
+                    }
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.inkMuted,
+                modifier = Modifier.testTag("home_week_meta_text"),
+            )
+        }
 
         Row(
             modifier = Modifier
@@ -998,9 +1148,9 @@ private fun HomeWeekStripCard(
                     .fillMaxHeight()
                     .heightIn(min = 44.dp)
                     .testTag("home_open_streak_button"),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = colors.bgSubtle,
-                border = BorderStroke(1.dp, colors.borderStrong),
+                border = BorderStroke(1.dp, colors.border),
             ) {
                 Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Text(
@@ -1020,9 +1170,9 @@ private fun HomeWeekStripCard(
                         .fillMaxHeight()
                         .heightIn(min = 44.dp)
                         .testTag("home_open_move_session_button"),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = colors.accentSoft,
-                    border = BorderStroke(1.dp, colors.accent),
+                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
                 ) {
                     Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                         Text(
@@ -1048,9 +1198,9 @@ private fun AllFilteredCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(colors.painBg)
-            .border(1.5.dp, colors.painBorder, RoundedCornerShape(14.dp))
+            .border(1.2.dp, colors.painBorder, RoundedCornerShape(20.dp))
             .padding(16.dp)
             .testTag("home_all_filtered_card"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1083,13 +1233,7 @@ private fun TrainingSummaryFooter(
     onClick: () -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
-    val style = onboarding.style
-    val styleLabel = when {
-        style == null || (style.bodyweight && style.clusters) -> stringResource(R.string.home_style_both)
-        style.bodyweight -> stringResource(R.string.home_style_bw_only)
-        style.clusters -> stringResource(R.string.home_style_cluster_only)
-        else -> stringResource(R.string.home_style_standard)
-    }
+    val styleLabel = stringResource(R.string.home_style_simple_3sets)
     val dumbbellLabel = stringResource(
         if (onboarding.gym?.dumbbellMode == DumbbellEntryMode.BOTH_HANDS) {
             R.string.load_both_hands
@@ -1100,14 +1244,14 @@ private fun TrainingSummaryFooter(
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(18.dp),
         color = colors.bgElev,
         border = BorderStroke(1.dp, colors.border),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
@@ -1120,11 +1264,18 @@ private fun TrainingSummaryFooter(
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.ink,
                 )
-                Text(
-                    text = stringResource(R.string.home_offline_badge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.inkMuted,
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colors.bgSubtle)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_offline_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.inkMuted,
+                    )
+                }
             }
             Text(
                 text = stringResource(R.string.home_style_summary, styleLabel, dumbbellLabel),
@@ -1145,14 +1296,28 @@ private fun HomeFoodCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(colors.bgElev)
-            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(12.dp)
+            .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+            .padding(14.dp)
             .testTag("home_food_card"),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(colors.easyBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = BadansaziIcons.Utensils,
+                contentDescription = null,
+                tint = colors.easyBorder,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = stringResource(R.string.home_food_title),
@@ -1181,11 +1346,11 @@ private fun HomeFoodCard(
         Surface(
             onClick = if (foodDay == null) onOpenFoodSetup else onOpenFoodToday,
             modifier = Modifier
-                .heightIn(min = 46.dp)
+                .heightIn(min = 44.dp)
                 .testTag("home_open_food_button"),
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(12.dp),
             color = colors.bgSubtle,
-            border = BorderStroke(1.dp, colors.borderStrong),
+            border = BorderStroke(1.dp, colors.border),
         ) {
             Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Text(
@@ -1211,22 +1376,37 @@ private fun HomeGoalCard(
     onOpenSetup: () -> Unit,
 ) {
     val colors = BadansaziThemeTokens.colors
+    val percent = if (goal != null && !numbersHidden) report?.overallPercent else null
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(colors.bgElev)
-            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(12.dp)
+            .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+            .padding(14.dp)
             .testTag("home_goal_card"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(colors.accentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = BadansaziIcons.Target,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = stringResource(R.string.home_goal_title),
@@ -1236,35 +1416,53 @@ private fun HomeGoalCard(
                 val subtitle = when {
                     goal == null -> stringResource(R.string.home_goal_empty)
                     numbersHidden -> stringResource(R.string.home_goal_hidden_note)
-                    report?.overallPercent != null -> stringResource(
+                    percent != null -> stringResource(
                         R.string.home_goal_overall_label,
-                        formatPersianInt(report.overallPercent!!),
+                        formatPersianInt(percent),
                     )
                     else -> "${stringResource(goal.direction.labelRes())} · ${stringResource(R.string.home_goal_overall_pending)}"
                 }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (report?.overallPercent != null && !numbersHidden) colors.accent else colors.inkMuted,
-                    fontWeight = if (report?.overallPercent != null && !numbersHidden) FontWeight.Bold else FontWeight.Normal,
+                    color = if (percent != null) colors.accent else colors.inkMuted,
+                    fontWeight = if (percent != null) FontWeight.Bold else FontWeight.Normal,
                 )
             }
-            if (goal != null && !numbersHidden && report?.overallPercent != null) {
+            if (percent != null) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .background(colors.accentSoft)
-                        .border(1.dp, colors.accent, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .border(1.dp, colors.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
                         .testTag("home_goal_percent_badge"),
                 ) {
                     Text(
-                        text = "${formatPersianInt(report.overallPercent!!)}٪",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "${formatPersianInt(percent)}٪",
+                        style = MaterialTheme.typography.titleSmall,
                         color = colors.accent,
                         fontWeight = FontWeight.Black,
                     )
                 }
+            }
+        }
+
+        if (percent != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(colors.bgSubtle),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth((percent / 100f).coerceIn(0.04f, 1f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Brush.horizontalGradient(listOf(colors.accent, colors.accentEnd))),
+                )
             }
         }
 
@@ -1279,11 +1477,11 @@ private fun HomeGoalCard(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .heightIn(min = 46.dp)
+                    .heightIn(min = 44.dp)
                     .testTag("home_open_goals_button"),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = colors.bgSubtle,
-                border = BorderStroke(1.dp, colors.borderStrong),
+                border = BorderStroke(1.dp, colors.border),
             ) {
                 Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Text(
@@ -1301,11 +1499,11 @@ private fun HomeGoalCard(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .heightIn(min = 46.dp)
+                        .heightIn(min = 44.dp)
                         .testTag("home_quick_weight_button"),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = colors.accentSoft,
-                    border = BorderStroke(1.dp, colors.accent),
+                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
                 ) {
                     Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                         Text(
@@ -1335,22 +1533,36 @@ private fun HomePhotoCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(colors.bgElev)
             .border(
-                width = if (dueComparison != null) 1.5.dp else 1.dp,
+                width = if (dueComparison != null) 1.4.dp else 1.dp,
                 color = if (dueComparison != null) colors.accent else colors.border,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(20.dp),
             )
-            .padding(12.dp)
+            .padding(14.dp)
             .testTag("home_photo_card"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(colors.clusterSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = BadansaziIcons.Camera,
+                    contentDescription = null,
+                    tint = colors.clusterAccent,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = stringResource(R.string.home_photo_title),
@@ -1370,10 +1582,10 @@ private fun HomePhotoCard(
             if (dueComparison != null) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .background(colors.accentSoft)
-                        .border(1.dp, colors.accent, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .border(1.dp, colors.accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                         .testTag("home_photo_due_badge"),
                 ) {
                     Text(
@@ -1408,11 +1620,11 @@ private fun HomePhotoCard(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .heightIn(min = 46.dp)
+                    .heightIn(min = 44.dp)
                     .testTag("home_open_photos_gallery"),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = colors.bgSubtle,
-                border = BorderStroke(1.dp, colors.borderStrong),
+                border = BorderStroke(1.dp, colors.border),
             ) {
                 Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Text(
@@ -1429,9 +1641,9 @@ private fun HomePhotoCard(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .heightIn(min = 46.dp)
+                    .heightIn(min = 44.dp)
                     .testTag("home_open_photos_camera"),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = colors.bgSubtle,
                 border = BorderStroke(1.dp, colors.border),
             ) {

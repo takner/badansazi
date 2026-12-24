@@ -81,19 +81,12 @@ internal object UpperA : CatalogRepository {
 
     fun slot(order: Int, exercise: Exercise, equipmentId: String, variant: SessionVariant, clusters: Boolean): PlannedSlot {
         val short = variant == SessionVariant.SHORT
-        val clustered = order == 0 && clusters && exercise.clusterEligible
-        val sets = when {
-            clustered && !short -> 4
-            short && order > 0 -> 2
-            else -> 3
-        }
         val reason = when {
             exercise != originals[order] -> Reason(ReasonCode.SUBSTITUTED, listOf(ReasonArg.ExerciseId(originals[order].id)))
             short -> Reason(ReasonCode.SHORT_SESSION)
             else -> Reason(ReasonCode.PLANNED)
         }
-        return PlannedSlot(order, exercise, equipmentId, sets, pattern.takeIf { clustered },
-            when { clustered -> interRest; order < 4 -> 90; else -> 60 },
-            intraRest.takeIf { clustered }, reason)
+        return PlannedSlot(order, exercise, equipmentId, 3, null,
+            if (order < 4) 90 else 60, null, reason)
     }
 }
