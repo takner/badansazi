@@ -1,4 +1,10 @@
 [versions]
+joda = "6.3.2"
+timezone = "3.2.1"
+sqljs = "1.17.0"
+fflate = "0.8.4"
+esbuild = "0.28.2"
+fakeIndexedDb = "6.2.9"
 agp = "9.5.3"
 kotlin = "2.5.0"
 coroutines = "1.11.0"
@@ -20,6 +26,7 @@ ksp = "2.3.15"
 serialization = "1.13.0"
 
 [plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 room = { id = "androidx.room", version.ref = "room" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

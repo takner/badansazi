@@ -4,16 +4,22 @@ package tech.levian.body.model
 
 import kotlinx.serialization.Serializable
 
+@Serializable
 enum class SessionType { UPPER_A, LOWER_A, UPPER_B, LOWER_B }
+@Serializable
 enum class SessionVariant { FULL, SHORT }
 enum class SessionStatus { ACTIVE, COMPLETED, INCOMPLETE }
 enum class SetStatus { DONE, SKIPPED, SKIPPED_PAIN }
 enum class LoadType { PER_HAND, TOTAL, PLATES_ADDED, MACHINE_STACK, BODYWEIGHT }
+@Serializable
 enum class SetRating { EASY, OK, HARD }            // estimated RIR lives in EngineConfig
 enum class TimerKind { REST, CLUSTER_INTRA, CLUSTER_INTER }
+@Serializable
 enum class Muscle { CHEST, BACK, SHOULDERS, BICEPS, TRICEPS, QUADS, HAMSTRINGS, GLUTES, CALVES, CORE }
 enum class BodyPosition { STANDING, SEATED, LYING_ON_BENCH, LYING_ON_MACHINE, HANGING, SUPPORTED }
+@Serializable
 enum class BodyArea { NECK, SHOULDER, ELBOW, WRIST, CHEST, UPPER_BACK, LOWER_BACK, HIP, KNEE, ANKLE, OTHER }
+@Serializable
 enum class BioTag { AXIAL, OVERHEAD, DEEP_KNEE, HIP_HINGE, GRIP, SHOULDER_EXTENSION, HIGH_BRACING, SPINAL_FLEXION, FLOOR_CONTACT }
 enum class HealthAnswer { YES, NO, UNKNOWN }      // UNKNOWN is stored and shown as such
 @Serializable
@@ -75,6 +81,7 @@ data class WarmupPlan(
     val slot: PlannedSlot, val activities: List<WarmupActivity>, val cardioMinutes: Int, val ramp: List<SetTarget>,
 )
 
+@Serializable
 enum class HealthTag {
     LOWER_BACK, NECK, SHOULDER, KNEE, WRIST_ELBOW, HIGH_BP, HERNIA,
     PREGNANCY, KIDNEY, DIABETES, GLUCOSE_LOWERING_MED, EATING_DISORDER
@@ -126,8 +133,11 @@ sealed interface YoutubeLink {
     @Serializable
     data class Search(val url: String) : YoutubeLink
 }
+@Serializable
 sealed interface ExerciseMedia {
+    @Serializable
     data class Animated(val path: String, val sourceNote: String, val releaseReady: Boolean) : ExerciseMedia
+    @Serializable
     data object Placeholder : ExerciseMedia
 }
 

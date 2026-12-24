@@ -1,0 +1,403 @@
+import { useBack } from './back'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { Command, Core, Result } from './core/contract'
+import { openCore, eraseLocal } from './core'
+import { api, HttpError } from './api'
+import {
+  applyUpdate,
+  preferences,
+  unlock,
+  useTimer,
+  useWorker,
+  useWake,
+  notifications,
+  schedule,
+} from './browser'
+import { s, failure } from './labels'
+import { w } from './web'
+import { Context, type Page, type Swaps } from './ui'
+import { Login, Settings, Backup } from './Settings'
+import { Setup } from './Setup'
+import { Health } from './Health'
+import { Home, Preview } from './Plan'
+import { Session } from './Session'
+import { Catalog, Detail, History, Summary } from './History'
+
+function Shell({
+  core,
+  expired,
+  waiting,
+  workerError,
+}: {
+  core: Core
+  expired: boolean
+  waiting: ServiceWorker | null
+  workerError: string
+}) {
+  const [state, publish] = useState(() => core.getState())
+  const [prefs, setPrefs] = useState(preferences)
+  const [error, notify] = useState(''),
+    [busy, setBusy] = useState(false),
+    [status, announce] = useState('')
+  const [stack, setStack] = useState<Page[]>(['root']),
+    [choices, setChoices] = useState<{ basis: string; swaps: Swaps }>()
+  // Lists returned by Kotlin are valid only for the inputs that produced them.
+  const sessionBasis = JSON.stringify([state.screening, state.equipment])
+  const basis = JSON.stringify([sessionBasis, state.preview?.type, state.preview?.variant,
+    state.preview?.painFollowUps])
+  const swaps = choices?.basis === basis ? choices.swaps : {}
+  const setSwaps = (swaps: Swaps) => setChoices({ basis, swaps })
+  const [expiredLogin, setExpired] = useState(expired)
+  useEffect(() => setExpired(expired), [expired])
+  const locked = useRef(false)
+  useEffect(() => {
+    if (workerError) notify(workerError)
+  }, [workerError])
+  const page = stack.at(-1)!
+  const { sync, active, gate, preview } = state
+  const go = (next: Page) => {
+    notify('')
+    setStack((prev) =>
+      next === 'active' || (typeof next === 'object' && 'summary' in next && prev.at(-1) !== 'history')
+        ? ['root', next] : [...prev, next])
+  }
+  const back = () => {
+    notify('')
+    setStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))
+  }
+  useBack('page', stack.length > 1, back)
+  const home = () => {
+    notify('')
+    setStack(['root'])
+  }
+  useEffect(
+    () =>
+      core.subscribe((next) => {
+        if (!locked.current) publish(next)
+      }),
+    [core],
+  )
+  useEffect(() => {
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    const apply = () =>
+      document.documentElement.toggleAttribute(
+        'data-dark',
+        prefs.theme === 'DARK' || (prefs.theme === 'AUTO' && mq.matches),
+      )
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [prefs.theme])
+  const background = useCallback(
+    (type: 'refresh' | 'sync' | 'loginSync') => {
+      void core
+        .dispatch({ type })
+        .then((result) => {
+          const message = failure(result)
+          if (message && !(result.type === 'Failed' && result.cause === 'SYNC_FAILED')) notify(message)
+        })
+        .catch(() => notify(type === 'sync' ? w.syncLabels.ERROR : w.storage))
+    },
+    [core],
+  )
+  const refresh = useCallback(() => background('refresh'), [background])
+  const syncNow = useCallback(() => background('sync'), [background])
+  useEffect(() => {
+    function visible() {
+      if (!document.hidden) {
+        refresh()
+        if (navigator.onLine) syncNow()
+      }
+    }
+    document.addEventListener('visibilitychange', visible)
+    window.addEventListener('online', syncNow)
+    // A visible tab may stay open while another device edits screening.
+    const poll = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine) syncNow()
+    }, 30000)
+    return () => {
+      document.removeEventListener('visibilitychange', visible)
+      window.removeEventListener('online', syncNow)
+      clearInterval(poll)
+    }
+  }, [refresh, syncNow])
+  useEffect(() => {
+    if (!status) return
+    const id = setTimeout(() => announce(''), 1500)
+    return () => clearTimeout(id)
+  }, [status])
+  useEffect(() => {
+    if (!['ERROR', 'OFFLINE'].includes(sync.status) || !navigator.onLine) return
+    const retry = setTimeout(syncNow, 10000)
+    return () => clearTimeout(retry)
+  }, [sync.status, syncNow])
+  const training = !!active && !sync.otherDeviceActive && gate.type === 'Open'
+  useWake(training)
+  const left = useTimer(
+    training ? state.timer : { type: 'Idle' },
+    sync.otherDeviceActive || sync.status === 'LOGIN_EXPIRED' ? { ...prefs, notifications: 'OFF' } : prefs,
+    refresh,
+    notify,
+  )
+  async function send(command: Command): Promise<Result | undefined> {
+    if (locked.current) return
+    if (command.type === 'sync') {
+      syncNow()
+      return
+    }
+    locked.current = true
+    setBusy(true)
+    notify('')
+    announce('')
+    try {
+      const result = await core.dispatch(command)
+      const message = failure(result)
+      if (message) {
+        publish(core.getState())
+        notify(message)
+        return
+      }
+      if (['logSet', 'logWarmup', 'logClusterPart', 'finishCluster'].includes(command.type)) {
+        if (result.type !== 'Saved') {
+          notify(s.log_fail_save_failed)
+          return
+        }
+        announce(w.saved)
+      }
+      publish(core.getState())
+      return result
+    } catch (e) {
+      notify(
+        e instanceof DOMException && e.name === 'QuotaExceededError' ? s.backup_fail_no_space : w.storage,
+      )
+    } finally {
+      locked.current = false
+      setBusy(false)
+    }
+  }
+  async function signOut(action: 'erase' | 'logout' | 'local', password: string) {
+    const erase = action !== 'logout'
+    if (prefs.notifications === 'ON' && !erase) {
+      if (!sync.otherDeviceActive) await schedule(null, notify)
+      await notifications(false)
+      const disabled = { ...prefs, notifications: 'OFF' as const }
+      setPrefs(disabled)
+      localStorage.setItem('prefs', JSON.stringify(disabled))
+    }
+    if (action === 'erase') await api.erase(password)
+    else if (action === 'logout') await api.logout()
+    else if (navigator.onLine) await api.logout().catch(() => {})
+    localStorage.setItem('owner', 'signed-out')
+    if (erase) {
+      localStorage.removeItem('prefs')
+      await eraseLocal()
+    }
+    location.reload()
+  }
+  function render() {
+    if (page === 'login')
+      return (
+        <Login
+          done={() => {
+            setExpired(false)
+            background('loginSync')
+            home()
+          }}
+          cancel={back}
+        />
+      )
+    if (!sync.ready)
+      return (
+        <main>
+          <aside>{w.first}</aside>
+          <p>{w.syncLabels[sync.status]}</p>
+          <button onClick={syncNow}>{w.retry}</button>
+        </main>
+      )
+    if (typeof page === 'object') {
+      if ('edit' in page) return <Setup edit={page.edit} />
+      if ('summary' in page) return <Summary item={page.summary} history={stack.at(-2) === 'history'} />
+      return <Detail id={page.exercise} />
+    }
+    switch (page) {
+      case 'settings':
+        return <Settings />
+      case 'backup':
+        return <Backup />
+      case 'health':
+      case 'questions':
+      case 'specialist':
+        return <Health key={page} page={page} />
+      case 'equipment':
+        return <Setup edit="EQUIPMENT" />
+      case 'history':
+        return <History />
+      case 'catalog':
+        return <Catalog />
+      case 'preview':
+        if (preview && gate.type === 'Open' && !sync.otherDeviceActive) return <Preview key={basis} plan={preview} />
+        break
+      case 'active':
+        if (active && training) return <Session key={active.id + sessionBasis} a={active} />
+        break
+    }
+    if (state.onboarding.currentStep !== 'COMPLETE') return <Setup />
+    return <Home />
+  }
+  return (
+    <Context.Provider
+      value={{
+        state,
+        send,
+        go,
+        back,
+        home,
+        prefs,
+        notify,
+        error,
+        left,
+        busy,
+        swaps,
+        setSwaps,
+        signOut,
+        change: (p) => {
+          const next = { ...prefs, ...p }
+          setPrefs(next)
+          try {
+            localStorage.setItem('prefs', JSON.stringify(next))
+          } catch {
+            notify(w.storage)
+          }
+        },
+      }}
+    >
+      <div
+        className="shell"
+        key={stack.length}
+        onPointerDown={prefs.sound ? unlock : undefined}
+        onKeyDown={prefs.sound ? unlock : undefined}
+      >
+        {error && (
+          <button role="alert" className="danger banner" onClick={() => notify('')}>
+            {error} ×
+          </button>
+        )}
+        {page !== 'login' && (expiredLogin || sync.status === 'LOGIN_EXPIRED') && (
+          <button className="banner" onClick={() => go('login')}>
+            {w.expired} {w.login}
+          </button>
+        )}
+        {sync.otherDeviceActive && (
+          <aside>
+            {w.other}
+            <button onClick={() => send({ type: 'takeOver' })}>{w.transfer}</button>
+          </aside>
+        )}
+        {sync.ready && ['OFFLINE', 'ERROR', 'SCHEMA_CONFLICT', 'TOO_LARGE'].includes(sync.status) && (
+          <aside>{w.syncLabels[sync.status]}</aside>
+        )}
+        {waiting &&
+          (!active ? (
+            <button className="banner" onClick={() => applyUpdate(waiting)}>
+              {w.update} · {w.apply}
+            </button>
+          ) : (
+            page !== 'active' && (
+              <aside>
+                {w.update} · {w.later}
+              </aside>
+            )
+          ))}
+        {render()}
+        <span className="sr" role="status">
+          {status}
+        </span>
+      </div>
+    </Context.Provider>
+  )
+}
+
+function App() {
+  const [workerError, setWorkerError] = useState('')
+  const waiting = useWorker(setWorkerError)
+  const [core, set] = useState<Core>(),
+    [error, fail] = useState(''),
+    [expired, expire] = useState(false)
+  const [login, ask] = useState(false)
+  useEffect(() => {
+    function signedOut() {
+      if (localStorage.getItem('owner') === 'signed-out') location.reload()
+    }
+    function changed(e: StorageEvent) {
+      if (e.key === 'owner' && e.newValue === 'signed-out') signedOut()
+    }
+    function restored(e: PageTransitionEvent) {
+      if (e.persisted && core) signedOut()
+    }
+    window.addEventListener('storage', changed)
+    window.addEventListener('pageshow', restored)
+    return () => {
+      window.removeEventListener('storage', changed)
+      window.removeEventListener('pageshow', restored)
+    }
+  }, [core])
+  const prepare = useCallback(async (afterLogin = false) => {
+    try {
+      localStorage.setItem('owner', '1')
+      set(await openCore(afterLogin))
+    } catch {
+      fail(w.storage)
+    }
+  }, [])
+  useEffect(() => {
+    void (async () => {
+      try {
+        if (localStorage.getItem('owner') === 'signed-out') {
+          ask(true)
+          return
+        }
+        if (localStorage.getItem('owner')) {
+          await prepare()
+          void api
+            .me()
+            .then((me) => expire(me.authenticated === false))
+            .catch((e) => expire(e instanceof HttpError && e.status === 401))
+        } else {
+          const me = await api.me()
+          if (me.authenticated === false) ask(true)
+          else await prepare()
+        }
+      } catch (e) {
+        ask(true)
+        if (!(e instanceof HttpError && e.status === 401))
+          fail(e instanceof DOMException ? w.storage : w.first)
+      }
+    })()
+  }, [prepare])
+  if (core) return <Shell core={core} expired={expired} waiting={waiting} workerError={workerError} />
+  if (login)
+    return (
+      <Login
+        initial={error}
+        done={() => {
+          ask(false)
+          void prepare(true)
+        }}
+      />
+    )
+  return (
+    <main>
+      {error ? (
+        <>
+          <aside role="alert">{error}</aside>
+          <button onClick={() => location.reload()}>{w.retry}</button>
+        </>
+      ) : (
+        w.loading
+      )}
+    </main>
+  )
+}
+document.title = s.app_name
+createRoot(document.getElementById('root')!).render(<App />)

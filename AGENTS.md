@@ -15,8 +15,8 @@ For the rest: PRD decides *what* the product does, CONTRACTS decides the
 |---|---|---|
 | Owner | The human, speaks Persian | Product decisions, gym testing, secrets, signing key |
 | Lead | Claude | `AGENTS.md`, `docs/**`, starting the workers, reviews, pull requests, merging, deployment files |
-| Worker A | Codex | Gradle root files, `core/**`, `tools/**`, `.github/**`, `app/src/**/platform/**`, `app/src/**/di/**` |
-| Worker B | Antigravity | `app/src/**/ui/**`, `app/src/main/res/**`, `design/**`, `web/**` |
+| Worker A | Codex | `web/**` (since 2026-12-24), Gradle root files, `core/**`, `tools/**`, `.github/**`, `app/src/**/platform/**`, `app/src/**/di/**` |
+| Worker B | Antigravity | `app/src/**/ui/**`, `app/src/main/res/**`, `design/**` |
 
 Change only paths you own. If you need something elsewhere, say so in your PR
 under **Needs from others** and use a fake until it lands. `AndroidManifest.xml`
@@ -63,8 +63,10 @@ is a fine answer; a guess presented as a result is not.
 - The app never derives a personal protein or calorie target from body weight.
 - Pain is never recorded as "heavy".
 - Core training works in airplane mode and survives process death.
-- No AI API, analytics, ads, account or cloud storage in v1. Photos and health data
-  never leave the phone. `body.levian.tech` serves downloads only.
+- No AI API, analytics or ads. In the Android app, photos and health data never leave the phone.
+- Web app (owner's decision, 2026-12-24): training and health data go to the owner's own server at
+  `body.levian.tech` and nowhere else. Body photos stay off the server until the owner decides.
+  `docs/WEB.md` has the rules. The training and health rules exist once, in Kotlin.
 - Never claim muscle gain from a photo, and never shame the owner's body or food.
 - Do not invent YouTube ids, licenses, citations or test results. An exercise without a
   checked video uses the search link.
@@ -89,7 +91,8 @@ is a fine answer; a guess presented as a result is not.
 - Never commit keystores, passwords, tokens, server credentials or `local.properties`.
 - Never commit the owner's measurements, health data or photos. The weight and height already
   in the owner's PRD are the only exception; do not copy them anywhere. Fixtures are synthetic.
-- Do not connect to the server. Deployment is done by the lead with the owner.
+- Do not connect to the server. Deployment is done by the lead with the owner. This repository is
+  public: no server addresses, paths or names of other apps in it.
 - Do not install system tools or download large SDKs beyond workflow rule 8.
 
 ## Definition of done

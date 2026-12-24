@@ -3,9 +3,6 @@ package tech.levian.body.data
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tech.levian.body.contract.PhotoRepository
@@ -36,16 +33,7 @@ internal class RoomPhotos(private val store: GymStore) : PhotoRepository {
     }
 
     override suspend fun save(jpeg: ByteArray, pose: PhotoPose, sessionId: Long?) = decoder.withLock {
-        val images = try {
-            withContext(Dispatchers.Default) { PhotoCodec.prepare(jpeg) }
-        } catch (_: java.io.IOException) { return@withLock SaveResult.UNAVAILABLE } ?: return@withLock SaveResult.INVALID_INPUT
-        store.saveProgress {
-            if (sessionId != null && !dao.sessionExists(sessionId)) return@saveProgress SaveResult.NOT_FOUND
-            val id = UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE
-            dao.insert(Photo(id, store.clock.instant().toString(), pose.name, "$id.jpg", sessionId))
-            store.db.openHelper.writableDatabase.writeImages(id, images)
-            SaveResult.SAVED
-        }
+        store.savePhoto(jpeg, pose, sessionId)
     }
 
     override suspend fun full(id: Long) = store.transaction {

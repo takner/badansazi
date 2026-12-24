@@ -2,6 +2,7 @@ package tech.levian.body.model
 
 import kotlinx.serialization.Serializable
 
+@Serializable
 enum class DropChoice { KEEP, LIGHTER }
 @Serializable
 data class DropOption(val loadGrams: Int?, val reps: Int, val sets: Int)

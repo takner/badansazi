@@ -10,7 +10,10 @@ import tech.levian.body.contract.StorageAction
 import tech.levian.body.model.*
 
 /** Reads composing a screen and writes validating its token use the same database transaction. */
-internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: Clock) {
+internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: Clock,
+    // The browser invalidates this on every change outside the active workout.
+    internal val closedCache: MutableMap<String, List<SessionSummary>>? = null,
+) {
     val dao = db.gym()
     val planner = Planner(data.exercises, data.healthRules)
     suspend fun <T> transaction(block: () -> T): T {
@@ -261,9 +264,11 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
 
     // Only read prior work for this exercise on the one-tap logging/render path.
     private fun comparableHistory(exercise: String): List<SessionSummary> {
+        closedCache?.get(exercise)?.let { return it }
         val sets = dao.closedExerciseSets(exercise).groupBy { it.sessionId }
         val pain = dao.exercisePain(exercise).groupBy { it.sessionId }
         return dao.closedExerciseWorkouts(exercise).map { execution(it, sets[it.id].orEmpty(), pain[it.id].orEmpty()) }
+            .also { closedCache?.put(exercise, it) }
     }
 }
 

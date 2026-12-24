@@ -14,14 +14,19 @@ data class SetPosition(
     val clusterPart: Int?, val revision: Int = 0,
 )
 
+@Serializable
 sealed interface TimerState {
+    @Serializable
     data object Idle : TimerState
+    @Serializable
     data class Running(val kind: TimerKind, val endsAt: Instant, val startedAt: Instant) : TimerState {
         val totalSeconds get() = java.time.Duration.between(startedAt, endsAt).seconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
     }
+    @Serializable
     data class Finished(val kind: TimerKind) : TimerState
 }
 
+@Serializable
 data class PainEvent(
     val position: SetPosition, val exerciseId: String, val area: BodyArea,
     val noteFa: String?, val createdAt: Instant,
@@ -29,6 +34,7 @@ data class PainEvent(
 
 /** A completed cluster has one id, one rating and actual reps for each part.
  * Skipped records have empty reps and no rating. Warm-ups never have a rating. */
+@Serializable
 data class SetRecord(
     val id: Long, val position: SetPosition, val exerciseId: String, val equipmentId: String,
     val loadType: LoadType, val loadGrams: Int?, val reps: List<Int>, val rating: SetRating?,
@@ -39,6 +45,7 @@ fun SetRecord.isWorkingSetOf(slot: PlannedSlot): Boolean =
     status == SetStatus.DONE && !position.isWarmup && exerciseId == slot.exercise.id &&
         equipmentId == slot.equipmentId && loadType == slot.exercise.loadType
 
+@Serializable
 data class ActiveSession(
     val id: Long, val startedAt: Instant, val preview: SessionPreview,
     /** Null when the plan is exhausted. The summary can still be edited before finish. */
@@ -62,6 +69,7 @@ data class ActiveSession(
 @Serializable
 data class PartialCluster(val position: SetPosition, val exerciseId: String, val loadGrams: Int, val reps: List<Int>)
 
+@Serializable
 data class SessionSummary(
     val id: Long, val type: SessionType, val variant: SessionVariant, val status: SessionStatus,
     val startedAt: Instant, val endedAt: Instant, val plannedWorkSets: Int,
@@ -75,24 +83,38 @@ data class SessionSummary(
     val skippedPainSets get() = records.count { !it.position.isWarmup && it.status == SetStatus.SKIPPED_PAIN }
 }
 
+@Serializable
 sealed interface StartResult {
+    @Serializable
     data class Started(val sessionId: Long) : StartResult
+    @Serializable
     data class AlreadyActive(val sessionId: Long) : StartResult
+    @Serializable
     data class GateClosed(val gate: TrainingGate) : StartResult
+    @Serializable
     data class OnboardingIncomplete(val step: OnboardingStep) : StartResult
+    @Serializable
     data object ConfirmSameDay : StartResult
+    @Serializable
     data object NoAllowedExercises : StartResult
+    @Serializable
     data class InvalidSwap(val slotOrder: Int) : StartResult
+    @Serializable
     data object SaveFailed : StartResult
 }
 enum class LogFailure {
     SAVE_FAILED, WRONG_ACTION, INVALID_LOAD, INVALID_REPS, REST_RUNNING,
     UNDO_EXPIRED, UNKNOWN_SET, SUBSTITUTE_UNAVAILABLE, PAIN_DECISION_REQUIRED, EXERCISE_UNAVAILABLE
 }
+@Serializable
 sealed interface LogResult {
+    @Serializable
     data class Saved(val position: SetPosition) : LogResult
+    @Serializable
     data class AlreadyLogged(val position: SetPosition) : LogResult
     /** Null when the session has ended or all positions have been consumed. */
+    @Serializable
     data class StalePosition(val current: SetPosition?) : LogResult
+    @Serializable
     data class Failed(val cause: LogFailure) : LogResult
 }

@@ -14,6 +14,7 @@ enum class GoalType { MAINTAIN_WEIGHT, CHANGE_WEIGHT, PERFORMANCE, MUSCLE_FOCUS 
 enum class Experience { BEGINNER, INTERMEDIATE, ADVANCED }
 enum class OnboardingStep { DISCLAIMER, PROFILE, HEALTH, EQUIPMENT, TRAINING_STYLE, SCHEDULE, COMPLETE }
 
+@Serializable
 sealed interface OnboardingAnswer {
     @Serializable
     data class Disclaimer(val acceptedAt: Instant) : OnboardingAnswer
@@ -22,7 +23,9 @@ sealed interface OnboardingAnswer {
         val goal: GoalType, val ageYears: Int, val experience: Experience, val durationMinutes: Int,
         val bodyWeightGrams: Int? = null, val focus: Muscle? = null,
     ) : OnboardingAnswer
+    @Serializable
     data class Health(val answers: HealthAnswers) : OnboardingAnswer
+    @Serializable
     data class Gym(val items: List<Equipment>, val dumbbellMode: DumbbellEntryMode) : OnboardingAnswer
     @Serializable
     data class TrainingStyle(val bodyweight: Boolean, val clusters: Boolean) : OnboardingAnswer
@@ -67,11 +70,16 @@ data class HealthScreening(
     /** New answers need a fresh assessment. Existing movement limits remain in force. */
     val specialistAssessmentCurrent: Boolean = false,
 )
+@Serializable
 sealed interface TrainingGate {
+    @Serializable
     data object Open : TrainingGate
+    @Serializable
     data object NeedsScreening : TrainingGate
     /** Pregnancy also requires clearance. It remains a HealthTag in the questionnaire. */
+    @Serializable
     data class Blocked(val redFlags: Set<RedFlag>, val pregnancy: Boolean = false) : TrainingGate
+    @Serializable
     data class NeedsSpecialistLimits(
         val tags: Set<HealthTag>, val currentPain: Boolean = false, val relatedSurgery: Boolean = false,
     ) : TrainingGate

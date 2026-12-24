@@ -1,0 +1,178 @@
+import { useBack } from './back'
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import type { Command, CoreState, Exercise, OnboardingStep, Result, SessionSummary } from './core/contract'
+import type { Prefs } from './browser'
+import icons from './generated/icons'
+import { s } from './labels'
+import { fa } from './input'
+export type Page =
+  | 'root'
+  | 'login'
+  | 'settings'
+  | 'backup'
+  | 'health'
+  | 'specialist'
+  | 'questions'
+  | 'equipment'
+  | 'history'
+  | 'preview'
+  | 'active'
+  | 'catalog'
+  | { exercise: string }
+  | { summary: SessionSummary }
+  | { edit: OnboardingStep }
+export type Swaps = Record<number, Exercise>
+export type UI = {
+  state: CoreState
+  busy: boolean
+  send: (command: Command) => Promise<Result | undefined>
+  go: (p: Page) => void
+  back: () => void
+  home: () => void
+  notify: (msg: string) => void
+  prefs: Prefs
+  change: (p: Partial<Prefs>) => void
+  left: number
+  error: string
+  swaps: Swaps
+  setSwaps: (items: Swaps) => void
+  signOut: (action: 'erase' | 'local' | 'logout', password: string) => Promise<void>
+}
+export const Context = createContext<UI>(null!)
+export const useApp = () => useContext(Context)
+export function Icon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill={name === 'Play' ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={icons[name]} />
+    </svg>
+  )
+}
+export function Header({ title, sub }: { title: string; sub?: string }) {
+  const { back } = useApp()
+  return (
+    <header>
+      <button className="chip" onClick={back}>
+        <Icon name="ArrowForwardRtl" />
+        {s.preview_back}
+      </button>
+      <div>
+        <h1>{title}</h1>
+        {sub && <small>{sub}</small>}
+      </div>
+    </header>
+  )
+}
+export function Dock({ children }: { children: ReactNode }) {
+  return <footer>{children}</footer>
+}
+export function Sheet({ children, title, close }: { children: ReactNode; title: string; close: () => void }) {
+  useBack('sheet', true, close)
+  const ref = useRef<HTMLDialogElement>(null)
+  const { error } = useApp()
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog ref={ref} aria-label={title} onCancel={close}>
+      <header>
+        <h2>{title}</h2>
+        <button className="chip" onClick={close}>
+          {s.keypad_close}
+        </button>
+      </header>
+      {error && (
+        <div className="danger" role="alert">
+          {error}
+        </div>
+      )}
+      {children}
+    </dialog>
+  )
+}
+export function Choices<T extends string>({
+  items,
+  value,
+  pick,
+  cols = 3,
+}: {
+  items: Record<T, string>
+  value: T | null
+  pick: (v: T) => void
+  cols?: number
+}) {
+  return (
+    <div className={'grid cols' + cols}>
+      {(Object.keys(items) as T[]).map((key) => (
+        <button key={key} aria-pressed={value === key} onClick={() => pick(key)}>
+          {items[key]}
+        </button>
+      ))}
+    </div>
+  )
+}
+export function Toggle({
+  title,
+  desc,
+  on,
+  toggle,
+}: {
+  title: string
+  desc?: string
+  on: boolean
+  toggle: () => void
+}) {
+  return (
+    <button className="toggle" role="switch" aria-label={title} aria-checked={on} onClick={toggle}>
+      <span>
+        {title}
+        {desc && <small>{desc}</small>}
+      </span>
+      <b>{on ? s.onb_style_on : s.onb_style_off}</b>
+    </button>
+  )
+}
+export function Numeric({
+  title,
+  value,
+  set,
+  decimal = false,
+  locked = false,
+  hint,
+}: {
+  title: string
+  value: string
+  set: (v: string) => void
+  decimal?: boolean
+  locked?: boolean
+  hint?: string
+}) {
+  return (
+    <input
+      type="text"
+      dir="ltr"
+      inputMode={decimal ? 'decimal' : 'numeric'}
+      aria-label={title}
+      value={value}
+      readOnly={locked}
+      placeholder={hint}
+      autoComplete="off"
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => set(fa(e.target.value))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+      }}
+    />
+  )
+}

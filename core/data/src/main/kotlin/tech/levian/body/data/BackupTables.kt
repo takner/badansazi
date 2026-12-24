@@ -8,15 +8,6 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.InputStream
 import java.io.OutputStream
 
-/** Parent tables precede children. SQLite/Room bookkeeping never crosses the file boundary. */
-internal val versionOneTables = listOf("ProfileRow", "ScreeningRow", "AnswerRow", "LimitRow", "EquipmentRow",
-    "ExercisePain", "Workout", "ActiveCursor", "LogReceipt", "SetLog", "PainRow")
-internal val versionTwoTables = versionOneTables + listOf("BackupLog", "Photo", "PhotoPart")
-internal val versionFourTables = versionTwoTables + "DeloadResponse"
-internal val versionFiveTables = versionFourTables + listOf("GoalRow", "ProgressSettings", "MeasureRow", "PhotoThumb")
-internal val backupTables = versionFiveTables + listOf("PastSchedule", "FoodSettings", "FoodEdit", "MealEntry", "PauseRow", "ReminderRow", "MoveRow", "ReminderSent")
-internal const val photoPartSize = 64 * 1024
-
 private data class Column(val name: String, val type: String, val nullable: Boolean)
 private fun SupportSQLiteDatabase.columns(table: String) = query("PRAGMA table_info(`$table`)").use { c ->
     buildList { while (c.moveToNext()) add(Column(c.getString(1), c.getString(2), c.getInt(3) == 0)) }

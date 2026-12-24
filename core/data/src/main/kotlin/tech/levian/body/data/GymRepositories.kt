@@ -9,7 +9,7 @@ import tech.levian.body.contract.*
 import tech.levian.body.engine.*
 import tech.levian.body.model.*
 
-internal class GymRepositories(private val store: GymStore, permissionCheck: () -> Boolean? = { null }) : OnboardingRepository, HealthRepository,
+internal class GymRepositories(internal val store: GymStore, permissionCheck: () -> Boolean? = { null }) : OnboardingRepository, HealthRepository,
     EquipmentRepository, PlanRepository, SessionController by RoomSessions(store), HistoryRepository {
     constructor(db: GymDatabase, data: TrainingData, clock: Clock) : this(GymStore(db, data, clock))
     private val dao = store.dao
@@ -92,18 +92,14 @@ internal class GymRepositories(private val store: GymStore, permissionCheck: () 
         refreshGear()
     }
     private val gearLock = Mutex()
-    private suspend fun refreshGear() = gearLock.withLock {
+    internal suspend fun refreshGear() = gearLock.withLock {
         gearSnapshot = store.transaction { store.gear().associateBy { it.id } }
     }
 
-    fun backup(context: Context, versionCode: Int, files: BackupFiles = SafFiles(context)) =
-        GymBackup(context, store, versionCode, files) { staged ->
-            val gear = staged.gym().gear().associate { it.id to it.item.unpack<Equipment>() }
-            gearLock.withLock {
-                store.transaction { replaceTables(store.db.openHelper.writableDatabase, staged.openHelper.readableDatabase) }
-                gearSnapshot = gear
-            }
-        }
+    internal suspend fun replaceGear(gear: Map<String, Equipment>, replace: suspend () -> Unit) = gearLock.withLock {
+        replace()
+        gearSnapshot = gear
+    }
 
     @Volatile private var previewVariant: SessionVariant? = null
     private fun defaultVariant() = defaultVariant(store.profile().profile?.unpack<OnboardingAnswer.Profile>()?.durationMinutes
@@ -159,28 +155,7 @@ internal class GymRepositories(private val store: GymStore, permissionCheck: () 
         reminders = week, storageFailures = storageFailures)
 }
 
-suspend fun openGym(context: Context, clock: Clock = DeviceClock): AppContainer =
-    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        GymBackup.clearAbandonedStaging(context)
-        val repositories = GymRepositories(GymStore(GymDatabase.open(context), TrainingData.load(context.assets), clock)) {
-            val manager = context.getSystemService(android.app.NotificationManager::class.java)
-            (android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED) && manager.areNotificationsEnabled() &&
-                manager.getNotificationChannel("training_reminders")?.importance != android.app.NotificationManager.IMPORTANCE_NONE
-        }
-        repositories.initializeGear(context)
-        @Suppress("DEPRECATION")
-        val versionCode = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
-        repositories.container(repositories.backup(context, versionCode))
-    }
-
 private object PendingUpdates : UpdateService {
     override suspend fun check() = UpdateCheck.Failed(UpdateFailure.UNAVAILABLE)
     override suspend fun download(info: UpdateInfo) = DownloadResult.Failed(UpdateFailure.UNAVAILABLE)
-}
-
-private object DeviceClock : Clock() {
-    override fun instant(): Instant = Instant.now()
-    override fun getZone(): ZoneId = ZoneId.systemDefault()
-    override fun withZone(zone: ZoneId): Clock = Clock.system(zone)
 }

@@ -2,6 +2,11 @@ package tech.levian.body.data
 
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.ByteArrayOutputStream
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import tech.levian.body.model.PhotoPose
+import tech.levian.body.model.SaveResult
 
 internal fun SupportSQLiteDatabase.photoBytes(id: Long): ByteArray? {
     val out = ByteArrayOutputStream()
@@ -33,5 +38,25 @@ internal fun upgradePhotoImages(db: SupportSQLiteDatabase) {
         db.execSQL("DELETE FROM PhotoPart WHERE photoId=?", arrayOf(id))
         db.writeImages(id, images)
         db.execSQL("UPDATE Photo SET file=? WHERE id=?", arrayOf<Any>("$id.jpg", id))
+    }
+}
+
+internal fun GymStore.validateImage(id: Long) {
+    val sql = db.openHelper.writableDatabase
+    checkBackup(PhotoCodec.isStoredJpeg(sql.photoBytes(id), PhotoCodec.maxEdge))
+    checkBackup(PhotoCodec.isStoredJpeg(progress.thumb(id), PhotoCodec.thumbEdge))
+}
+
+internal suspend fun GymStore.savePhoto(jpeg: ByteArray, pose: PhotoPose, sessionId: Long?): SaveResult {
+    val dao = progress
+    val images = try {
+        withContext(Dispatchers.Default) { PhotoCodec.prepare(jpeg) }
+    } catch (_: java.io.IOException) { return SaveResult.UNAVAILABLE } ?: return SaveResult.INVALID_INPUT
+    return saveProgress {
+        if (sessionId != null && !dao.sessionExists(sessionId)) return@saveProgress SaveResult.NOT_FOUND
+        val id = UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE
+        dao.insert(Photo(id, clock.instant().toString(), pose.name, "$id.jpg", sessionId))
+        db.openHelper.writableDatabase.writeImages(id, images)
+        SaveResult.SAVED
     }
 }

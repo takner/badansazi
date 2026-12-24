@@ -1,0 +1,554 @@
+import '../build/node_modules/fake-indexeddb/auto/index.mjs'
+import { createCore, indexedDBPort } from '../build/dist/core.mjs'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const now = () => '2026-03-20T20:30:01.123Z'
+const zone = 'Asia/Tehran'
+const connect = (port, transport, deviceNumber = 42) => createCore({ port, transport, autoSync: false, now, zone, deviceNumber })
+const sync = c => c.dispatch({ type: 'sync' })
+const file = n => readFileSync('../../core/data/src/test/resources/fixtures/' + n + '.bsbak')
+const inspect = (c, file, password = 'synthetic-fixture') => c.dispatch({ type: 'inspect', file, password })
+const restore = c => c.dispatch({ type: 'restore', confirmed: true, exportDownloaded: true })
+
+// Simulate ordered, paginated, idempotent HTTP responses. No network access.
+function server() {
+  const log = [], ids = new Set()
+  const transport = async ({ cursor, transactions, deviceId, schema }) => {
+    assert.equal(schema, 6)
+    const applied = []
+    for (const { id, changes } of transactions) {
+      if (!ids.has(id)) {
+        for (const change of changes) log.push({ ...change, seq: log.length + 1, deviceId, receipt:id })
+        ids.add(id)
+      }
+      applied.push(id)
+    }
+    const changes = log.slice(cursor, cursor + 4)
+    cursor += changes.length
+    return { status: 200, data: { applied, changes, cursor, more: cursor < log.length } }
+  }
+  return { transport, log }
+}
+
+const answers = {
+  conditions: Object.fromEntries('LOWER_BACK NECK SHOULDER KNEE WRIST_ELBOW HIGH_BP HERNIA PREGNANCY KIDNEY DIABETES GLUCOSE_LOWERING_MED EATING_DISORDER'.split(' ').map(k => [k,'NO'])),
+  redFlags: Object.fromEntries('EXERTIONAL_CHEST_PAIN EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS BREATHLESSNESS_WITH_LIGHT_ACTIVITY HEART_DISEASE_WITHOUT_CLEARANCE ADVISED_AGAINST_EXERCISE RECENT_SURGERY_WITHOUT_CLEARANCE'.split(' ').map(k => [k,'NO'])),
+  relatedSurgery: 'NO', currentPain: 'NO',
+}
+async function setup(c) {
+  assert.equal((await sync(c)).type, 'Ok')
+  for (const step of [
+    { type:'Disclaimer', acceptedAt: now() },
+    { type:'Profile', goal:'PERFORMANCE', ageYears:31, durationMinutes:60, experience:'BEGINNER' },
+    { type:'Health', answers },
+    { type:'Gym', items:c.getState().equipment, dumbbellMode:'PER_HAND' },
+    { type:'TrainingStyle', bodyweight:true, clusters:false },
+    { type:'Schedule', days:['SATURDAY'], time:'12:00', canReschedule:true },
+  ]) assert.equal((await c.dispatch({ type:'save', step })).type, 'Ok', step.type)
+  assert.equal(c.getState().onboarding.currentStep, 'COMPLETE')
+  assert.equal(c.getState().gate.type, 'Open')
+  assert.equal(c.getState().onboarding.schedule.effectiveFrom, '2026-03-21')
+  assert.equal(new Intl.DateTimeFormat('fa-IR-u-ca-persian', {timeZone:zone}).format(Date.parse(now())), '۱۴۰۵/۱/۱')
+  assert.equal((await c.dispatch({ type:'start', variant:'SHORT', swaps:{}, confirmedSameDay:false })).type,'Started')
+}
+
+function entry(c) {
+  const at = c.getState().active.position
+  return { type: at.isWarmup ? 'logWarmup' : 'logSet', at, loadGrams: 20000, reps: 8, rating: 'OK' }
+}
+
+test('fresh offline, 401, 409, paged pull, lost push response and retry', async () => {
+  const { transport, log } = server()
+  const port = await indexedDBPort('replay')
+  let mode = 'offline'
+  const c = await connect(port, async req => {
+    if (mode === 'offline') throw new Error()
+    if (typeof mode === 'number') return { status: mode }
+    const response = await transport(req)
+    if (mode === 'lost' && req.transactions.length) throw new Error()
+    return response
+  })
+  await sync(c)
+  assert.equal(c.getState().sync.ready, false)
+  assert.equal((await c.dispatch({type:'updateHealth',answers})).cause, 'INITIAL_SYNC_REQUIRED')
+  mode = 'ok'
+  await setup(c)
+  const original = await port.load()
+  for (const [code, status] of [[401, 'LOGIN_EXPIRED'], [409, 'SCHEMA_CONFLICT'], ['lost', 'OFFLINE']]) {
+    mode = code
+    await sync(c)
+    assert.equal(c.getState().sync.status, status)
+    assert.deepEqual((await port.load()).outbox, original.outbox)
+  }
+  assert.equal((await c.dispatch(entry(c))).type, 'Saved')
+  mode = 'ok'
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(c.getState().sync.pending, 0)
+  assert.equal(log.filter(x => x.table === 'SetLog').length,1)
+  assert.equal(log.filter(x => x.table === 'ProfileRow').length,5)
+  await c.close()
+})
+
+test('IDB abort, restart after every action, duplicate taps and monotone ids', async () => {
+  const { transport } = server()
+  let reject = false, commits = 0
+  async function open() {
+    const port = await indexedDBPort('restart')
+    return connect({ ...port, async commit(batch) {
+      commits++
+      if (reject) {
+        // Real DataCloneError after row puts, before outbox insert.
+        await port.commit({ ...batch, append: { ...batch.append, invalid() {} } })
+      } else await port.commit(batch)
+    } }, transport)
+  }
+  let c = await open()
+  await setup(c)
+  const start = Date.parse(now()) * 1000 + 42
+  assert.equal(c.getState().active.id, start)
+  let observed
+  const unsub = c.subscribe(state => { observed = state.active })
+  const before = observed
+  reject = true
+  assert.equal((await c.dispatch(entry(c))).cause, 'SAVE_FAILED')
+  assert.deepEqual(observed, before)
+  unsub()
+  reject = false
+  async function reopen() {
+    const snapshot = c.getState()
+    await c.close()
+    c = await open()
+    assert.deepEqual(c.getState().active, snapshot.active)
+    assert.deepEqual(c.getState().history, snapshot.history)
+    assert.equal(c.getState().sync.pending, snapshot.sync.pending)
+  }
+  await reopen()
+  const command = entry(c)
+  const count = commits
+  assert.deepEqual((await Promise.all([c.dispatch(command), c.dispatch(command)])).map(r => r.type), ['Saved','AlreadyLogged'])
+  assert.equal(commits, count + 1)
+  assert.equal(c.getState().active.records[0].id, start + 1)
+  await reopen()
+  const at = c.getState().active.undoPosition
+  assert.equal((await c.dispatch({type:'undo', at})).type, 'Saved')
+  await reopen()
+  while (c.getState().active.position) {
+    assert.equal((await c.dispatch(entry(c))).type,'Saved')
+    await reopen()
+    assert.equal((await c.dispatch({type:'skip'})).type,'Ok')
+    await reopen()
+  }
+  assert.ok(c.getState().active.records[0].id > start + 1)
+  assert.equal((await c.dispatch({ type:'finish' })).summary.status,'COMPLETED')
+  await reopen()
+  await c.close()
+})
+
+test('foreign active device blocks writes, takeover preserves offline sets', async () => {
+  const { transport } = server()
+  const a = await connect(await indexedDBPort('device-a'),transport)
+  const b = await connect(await indexedDBPort('device-b'),transport,72)
+  await setup(a)
+  await sync(a)
+  await sync(b)
+  assert.ok(b.getState().sync.otherDeviceActive)
+  assert.equal((await b.dispatch(entry(b))).cause, 'OTHER_DEVICE_ACTIVE')
+  assert.equal((await b.dispatch({type:'takeOver'})).type, 'Ok')
+  await sync(b)
+  assert.equal((await b.dispatch(entry(b))).type,'Saved')
+  await sync(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await sync(a)
+  assert.ok(a.getState().sync.otherDeviceActive)
+  await sync(b)
+  assert.equal(b.getState().sync.otherDeviceActive,false)
+  assert.equal(new Set(b.getState().active.records.map(r=>r.id)).size,2)
+  await a.close()
+  await b.close()
+})
+
+test('import schemas 1–6, skip photos, wrong password and damaged archive preserve rows', async () => {
+  const port = await indexedDBPort('import')
+  const c = await connect(port,server().transport)
+  await setup(c)
+  const original = await port.load()
+  for (const name of ['v1','v2','v3','v4','v4-photo','v5','v6','shipped-v01','shipped-v02']) {
+    const result = await inspect(c,file(name))
+    assert.equal(result.type,'Valid',name)
+    assert.equal(result.info.photoCount,['shipped-v02','v4-photo'].includes(name) ? 1 : 0)
+    assert.equal((await c.dispatch({type:'restore',confirmed:true,exportDownloaded:false})).cause,'CONFIRM_EXPORT_REQUIRED')
+  }
+  const f = file('shipped-v02')
+  assert.equal((await inspect(c,f,'wrong')).cause,'WRONG_PASSWORD')
+  assert.equal((await inspect(c,f.subarray(0,-1))).cause,'CORRUPT')
+  const changed = f.slice()
+  changed[100] ^= 1
+  assert.equal((await inspect(c,changed)).cause,'CORRUPT')
+  assert.equal((await restore(c)).cause,'PREVIEW_REQUIRED')
+  assert.deepEqual(await port.load(), original)
+  assert.equal((await inspect(c,file('shipped-v02'))).type, 'Valid')
+  assert.equal((await restore(c)).type, 'Restored')
+  const saved = await port.load()
+  assert.ok(saved.rows.some(r=>r.table==='Workout'))
+  assert.ok(!JSON.stringify(saved).includes('"table":"Photo'))
+  await c.close()
+})
+
+test('fresh encrypted Android export resumes an imported 0.3 cluster', async () => {
+  const port = await indexedDBPort('cluster')
+  const c = await connect(port,server().transport)
+  await sync(c)
+  const f = readFileSync('../../core/data/build/parity/testDebugUnitTest/cluster.bsbak')
+  assert.ok(f.length > 65536)
+  const before = await port.load()
+  const bad = readFileSync('../../core/data/build/parity/testDebugUnitTest/invalid-nested.bsbak')
+  assert.equal((await inspect(c,bad)).cause,'CORRUPT')
+  assert.deepEqual(await port.load(),before)
+  assert.equal((await inspect(c,f)).type,'Valid')
+  assert.equal((await restore(c)).type,'Restored')
+  const saved = await port.load()
+  assert.equal(saved.rows.filter(r => r.table === 'MealEntry').length,120)
+  assert.equal(saved.rows.filter(r => r.table === 'ReminderSent').length,0)
+  assert.deepEqual(c.getState().active.pendingClusterReps,[2,2])
+  assert.equal((await c.dispatch({...entry(c),type:'finishCluster',loadGrams:30000,reps:1})).type,'Saved')
+  assert.deepEqual(c.getState().active.records.at(-1).reps,[2,2,1])
+  await c.close()
+})
+
+test('interrupt each IDB request boundary in a set commit and reopen from durable rows only', async () => {
+  const { transport } = server()
+  const port = await indexedDBPort('boundaries')
+  let c = await connect(port, transport)
+  await setup(c)
+  const before = await port.load()
+  const command = entry(c)
+  let interrupted = 0
+  for (let stop = 1; stop < 10; stop++) {
+    const { put, add } = IDBObjectStore.prototype
+    let writes = 0
+    function intercept(fn) {
+      return function (...args) {
+        const req = fn.apply(this, args)
+        if (++writes === stop) req.onsuccess = () => req.transaction.abort()
+        return req
+      }
+    }
+    let result
+    try {
+      IDBObjectStore.prototype.put = intercept(put)
+      IDBObjectStore.prototype.add = intercept(add)
+      result = await c.dispatch(command)
+    } finally {
+      Object.assign(IDBObjectStore.prototype, { put, add })
+    }
+    await c.close()
+    const recovered = await indexedDBPort('boundaries')
+    c = await connect(recovered, transport)
+    if (stop > writes) {
+      assert.equal(result.type,'Saved')
+      assert.equal(c.getState().active.records.length,1)
+      assert.equal(c.getState().sync.pending,before.outbox.length + 1)
+      break
+    }
+    interrupted++
+    assert.equal(result.cause,'SAVE_FAILED')
+    assert.deepEqual(await recovered.load(),before)
+    assert.deepEqual(c.getState().active.position,command.at)
+  }
+  assert.equal(interrupted,5) // cursor, set, receipt, outbox, metadata
+  await c.close()
+})
+
+test('in-flight pull never blocks logging or loses new writes', async () => {
+  const { transport } = server()
+  let resume
+  const gate = new Promise(resolve => { resume = resolve })
+  let pause = false
+  const c = await connect(await indexedDBPort('inflight'),async request => {
+    if (pause) await gate
+    return transport(request)
+  })
+  await setup(c)
+  pause = true
+  const pulling = sync(c)
+  assert.equal((await c.dispatch(entry(c))).type,'Saved')
+  resume()
+  assert.equal((await pulling).type,'Ok')
+  assert.equal(c.getState().sync.pending,0)
+  assert.equal(c.getState().active.records.length,1)
+  await c.close()
+})
+
+test('concurrent offline starts preserve the displaced workout as history', async () => {
+  const { transport } = server()
+  const a = await connect(await indexedDBPort('concurrent-a'), transport, 123)
+  const b = await connect(await indexedDBPort('concurrent-b'), transport, 789)
+  await setup(a)
+  await setup(b)
+  await a.dispatch(entry(a))
+  await b.dispatch(entry(b))
+  const id = a.getState().active.id
+  await sync(b)
+  assert.equal((await sync(a)).type, 'Ok')
+  assert.ok(a.getState().sync.otherDeviceActive)
+  assert.equal((await sync(b)).type, 'Ok')
+  assert.equal(b.getState().history.find(s => s.id === id).records.length, 1)
+  assert.equal(b.getState().active.records.length, 1)
+  await a.close()
+  await b.close()
+})
+
+test('browser catalog returns the bundled media records and locally verified files', async () => {
+  const c = await connect(await indexedDBPort('media'), server().transport)
+  const { catalog } = c.getState()
+  const base = '../../core/data/src/main/assets/'
+  const manifest = JSON.parse(readFileSync(base + 'media/manifest.json'))
+  assert.equal(Object.values(catalog).filter(x => x.media.type === 'Animated').length, manifest.length)
+  for (const record of manifest) {
+    const { exercise, media } = catalog[record.exerciseId]
+    assert.equal(exercise.id, record.exerciseId)
+    assert.equal(media.path, 'media/' + record.file)
+    assert.equal(media.sourceNote, record.licenseNote)
+    assert.equal(media.releaseReady, record.releaseReady)
+    const hash = await crypto.subtle.digest('SHA-256',readFileSync(base + media.path))
+    assert.equal(Buffer.from(hash).toString('hex'),record.sha256)
+  }
+  await c.close()
+})
+
+test('a single oversized change is rejected visibly without publishing or poisoning the outbox',async () => {
+  const port = await indexedDBPort('oversize')
+  const c = await connect(port,server().transport)
+  await sync(c)
+  const result = await c.dispatch({type:'setMovementLimits',tags:[],fromSpecialist:false,noteFa:'ن'.repeat(2 ** 21)})
+  assert.equal(result.cause,'TOO_LARGE')
+  assert.equal(c.getState().screening.limits.length,0)
+  assert.equal((await port.load()).outbox.length,0)
+  await c.close()
+})
+
+test('401 survives restart, replaces stale rows and overlays only unsent edits',async () => {
+  const old = server(), fresh = server()
+  let expired = false
+  const open = async transport => connect(await indexedDBPort('new-login'),transport)
+  const a = await open(req => expired ? {status:401} : old.transport(req))
+  await setup(a)
+  await sync(a)
+  await a.dispatch({type:'setMovementLimits',tags:['OVERHEAD'],fromSpecialist:false,noteFa:null})
+  expired = true
+  await sync(a)
+  await a.close()
+  let first
+  const b = await open(req => { first ??= req; return fresh.transport(req) })
+  assert.equal((await sync(b)).type,'Ok')
+  assert.equal(first.cursor,0)
+  assert.equal(b.getState().active,null)
+  assert.equal(b.getState().onboarding.currentStep,'DISCLAIMER')
+  assert.deepEqual(b.getState().screening.limits[0].tags,['OVERHEAD'])
+  assert.deepEqual(fresh.log.map(c => c.table),['LimitRow'])
+  await b.close()
+})
+
+test('restore before a workout retains the parent of unsent sets without re-uploading old sets', async () => {
+  let backend = server()
+  const port = await indexedDBPort('lost-parent')
+  const c = await connect(port, req => backend.transport(req))
+  await setup(c)
+  assert.equal((await c.dispatch(entry(c))).type,'Saved')
+  await c.dispatch({type:'skip'})
+  await sync(c)
+  const oldSet = c.getState().active.records[0].id
+  assert.equal((await c.dispatch(entry(c))).type,'Saved')
+  backend = server()
+  assert.equal((await c.dispatch({type:'loginSync'})).type,'Ok')
+  const saved = await port.load()
+  assert.equal(saved.outbox.length,0)
+  assert.equal(backend.log.filter(x => x.table === 'Workout').length,1)
+  assert.equal(backend.log.filter(x => x.table === 'SetLog').length,1)
+  assert.ok(!saved.rows.some(c => c.table === 'SetLog' && c.row.id === oldSet))
+  assert.equal(saved.rows.length,backend.log.length)
+  await c.close()
+})
+
+test('late sets from the old owner cannot block the new position or be erased by undo', async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('receipt-a'),transport)
+  const b = await connect(await indexedDBPort('receipt-b'),transport,92)
+  await setup(a)
+  await sync(a)
+  await sync(b)
+  await b.dispatch({type:'takeOver'})
+  await sync(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await sync(a)
+  await sync(b)
+  assert.equal((await b.dispatch({...entry(b), reps:11})).type,'Saved')
+  assert.equal((await b.dispatch({type:'undo',at:b.getState().active.undoPosition})).type,'Saved')
+  await sync(b)
+  await sync(a)
+  assert.deepEqual(a.getState().active.records.map(x=>x.reps),[[8]])
+  await a.close()
+  await b.close()
+})
+
+test('a clock behind the last synced id cannot overwrite an offline set at takeover', async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('clock-a'),transport)
+  const b = await createCore({port:indexedDBPort('clock-b'), transport, autoSync:false,
+    deviceNumber:77, zone, now:()=>'2026-03-20T14:30:01.123Z'})
+  await setup(a)
+  await sync(a)
+  await sync(b)
+  await b.dispatch({type:'takeOver'})
+  await sync(b)
+  assert.equal((await b.dispatch({...entry(b), reps:11})).type,'Saved')
+  await sync(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await sync(a)
+  await sync(b)
+  assert.deepEqual(b.getState().active.records.map(x=>x.reps[0]).sort((x,y)=>x-y),[8,11])
+  await a.close()
+  await b.close()
+})
+
+test('offline starts with identical clocks and device numbers keep both sessions and their sets', async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('same-a'),transport)
+  const b = await connect(await indexedDBPort('same-b'),transport)
+  await setup(a)
+  await setup(b)
+  await a.dispatch(entry(a))
+  await b.dispatch({...entry(b),reps:11})
+  await sync(b)
+  assert.equal((await sync(a)).type,'Ok')
+  assert.equal((await sync(b)).type,'Ok')
+  assert.deepEqual(b.getState().active.records.map(x=>x.reps),[[11]])
+  assert.deepEqual(b.getState().history.map(x=>x.records.map(y=>y.reps)),[[[8]]])
+  await a.close()
+  await b.close()
+})
+
+test('offline finish losing to a takeover does not leave an active session in history', async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('ended-a'),transport)
+  const b = await connect(await indexedDBPort('ended-b'),transport,92)
+  await setup(a)
+  await sync(a)
+  await sync(b)
+  await b.dispatch({type:'takeOver'})
+  await sync(b)
+  await a.dispatch({type:'finish'})
+  await sync(a)
+  assert.ok(a.getState().active)
+  assert.deepEqual(a.getState().history,[])
+  await a.close()
+  await b.close()
+})
+
+for (const first of ['clearance','answers']) test('concurrent '+first+' cannot clear a different red flag',async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort(first+'-a'),transport)
+  const b = await connect(await indexedDBPort(first+'-b'),transport,67)
+  await setup(a)
+  await a.dispatch({type:'finish'})
+  const prior = structuredClone(answers)
+  prior.redFlags.EXERTIONAL_CHEST_PAIN = 'YES'
+  await a.dispatch({type:'updateHealth',answers:prior})
+  await sync(a)
+  await sync(b)
+  await a.dispatch({type:'confirmClearance',date:'2026-03-21'})
+  assert.equal(a.getState().gate.type,'Open')
+  prior.redFlags.ADVISED_AGAINST_EXERCISE = 'YES'
+  await b.dispatch({type:'updateHealth',answers:prior})
+  assert.equal(b.getState().gate.type,'Blocked')
+  for (const c of first === 'clearance' ? [a,b,a] : [b,a,b]) assert.equal((await sync(c)).type,'Ok')
+  for (const c of [a,b]) {
+    assert.equal(c.getState().gate.type,'Blocked')
+    assert.equal((await c.dispatch({type:'start',variant:'FULL',swaps:{},confirmedSameDay:true})).type,'GateClosed')
+    await c.close()
+  }
+})
+
+test('idle sync in a second tab does not break the first tab and refresh reads durable edits',async () => {
+  const {transport} = server()
+  const a = await connect(await indexedDBPort('tabs'),transport)
+  await setup(a)
+  await sync(a)
+  const b = await connect(await indexedDBPort('tabs'),transport)
+  await sync(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await b.dispatch({type:'refresh'})
+  assert.deepEqual(b.getState().active.records,a.getState().active.records)
+  assert.equal((await sync(b)).type,'Ok')
+  await a.dispatch({type:'refresh'})
+  assert.equal(a.getState().sync.pending,0)
+  assert.equal((await a.dispatch({type:'skip'})).type,'Ok')
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await a.close()
+  await b.close()
+})
+
+test('a reset_cursor response triggers a fresh pull without flushing pending work or retrying schema errors',async () => {
+  let backend = server()
+  const c = await connect(await indexedDBPort('reset-cursor'), req => req.cursor > backend.log.length
+    ? {status:409,resetCursor:true} : backend.transport(req))
+  await setup(c)
+  await sync(c)
+  await c.dispatch(entry(c))
+  backend = server()
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(backend.log.filter(c => c.table === 'SetLog').length,1)
+  assert.equal(c.getState().sync.pending,0)
+  await c.close()
+})
+
+test('a timezone change during a live tab affects the next local calendar decision', async () => {
+  const {transport} = server()
+  const prior = process.env.TZ
+  try {
+    process.env.TZ = 'Asia/Tehran'
+    const c = await createCore({port:indexedDBPort('new-zone'),autoSync:false,now,transport})
+    await setup(c)
+    await c.dispatch({type:'finish'})
+    process.env.TZ = 'America/Los_Angeles'
+    await c.dispatch({type:'refresh'})
+    await c.dispatch({type:'save',step:{type:'Schedule',days:['MONDAY'],time:'12:00',canReschedule:true}})
+    assert.equal(c.getState().onboarding.schedule.effectiveFrom,'2026-03-20')
+    await c.close()
+  } finally {
+    if (prior === undefined) delete process.env.TZ
+    else process.env.TZ = prior
+  }
+})
+
+test('a lost acknowledgement followed by a takeover edit must not replay the original set',async () => {
+  const {transport} = server()
+  let drop = false
+  const a = await connect(await indexedDBPort('ack-a'), async req => {
+    const result = await transport(req)
+    if (drop && req.transactions.length) throw new Error('lost reply')
+    return result
+  })
+  const b = await connect(await indexedDBPort('ack-b'),transport,99)
+  await setup(a)
+  while (a.getState().active.position.isWarmup) {
+    await a.dispatch(entry(a))
+    await a.dispatch({type:'skip'})
+  }
+  await sync(a)
+  drop = true
+  await a.dispatch(entry(a))
+  assert.equal((await sync(a)).type,'Failed')
+  drop = false
+  await sync(b)
+  await b.dispatch({type:'takeOver'})
+  const setId = b.getState().active.records.at(-1).id
+  assert.equal((await b.dispatch({type:'editSet',setId,loadGrams:12000,reps:[7],rating:'OK'})).type,'Saved')
+  await sync(b)
+  await sync(a)
+  assert.deepEqual(a.getState().active.records,b.getState().active.records)
+  await a.close()
+  await b.close()
+})

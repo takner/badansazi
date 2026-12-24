@@ -106,8 +106,7 @@ internal fun GymStore.validateBackup() {
             checkBackup(id > 0 && rows.getString(2).isNotEmpty())
             Instant.parse(rows.getString(1))
             PhotoPose.valueOf(rows.getString(3))
-            checkBackup(PhotoCodec.isStoredJpeg(sql.photoBytes(id), PhotoCodec.maxEdge))
-            checkBackup(PhotoCodec.isStoredJpeg(progress.thumb(id), PhotoCodec.thumbEdge))
+            validateImage(id)
         }
     }
 }

@@ -56,3 +56,9 @@ val checkFoodCatalog = tasks.register<Exec>("checkFoodCatalog") {
     commandLine("python3", rootProject.file("tools/food/check.py"))
 }
 tasks.named("preBuild").configure { dependsOn(checkFoodCatalog) }
+
+tasks.withType<Test>().configureEach {
+    val parity = layout.buildDirectory.dir("parity/$name")
+    systemProperty("parityOutput", parity.get().asFile.absolutePath)
+    outputs.dir(parity)
+}

@@ -1,0 +1,57 @@
+import type { Core, Equipment, LoadType, DumbbellEntryMode } from '../app/src/core/contract'
+
+export function loadEntry(type: LoadType, count: number, mode: DumbbellEntryMode, grams: number,
+  fromDisplay: boolean, gear?: Equipment): { display: number; stored: number; nearest: number | null; high: boolean }
+export type Row = Record<string, string | number | null>
+export interface Change { table: string; key: string; row: Row | null }
+export interface Transaction { id: string; at: string; changes: Change[] }
+export interface OutboxEntry extends Transaction { index: number }
+export interface Metadata {
+  revision: number
+  ready: boolean
+  owner: string | null
+  reset?: boolean
+  serverSession?: number | null
+  lastId: number
+  cursor: number
+  deviceId: string
+  deviceNumber: number
+}
+export interface PersistencePort {
+  load(): Promise<{ rows: Change[]; outbox: OutboxEntry[]; meta?: Metadata }>
+  commit(batch: {
+    changes: Change[]
+    meta: Metadata
+    append: OutboxEntry | null
+    remove?: number[]
+    replace?: OutboxEntry[]
+  }): Promise<void>
+  close?(): void
+}
+export interface SyncRequest {
+  deviceId: string
+  schema: 6
+  guarded?: boolean
+  upload?: {id: string; part: number; total: number}
+  cursor: number
+  transactions: Transaction[]
+}
+export interface SyncResponse {
+  applied: string[]
+  rebase?: boolean
+  staged?: boolean
+  cursor: number
+  more: boolean
+  changes: (Change & { seq: number; deviceId: string; receipt?: string })[]
+}
+export function indexedDBPort(name?: string): Promise<PersistencePort>
+export function createCore(options?: {
+  port?: PersistencePort | Promise<PersistencePort>
+  transport?: (body: SyncRequest) => Promise<{ status: number; data: SyncResponse | null; resetCursor?: boolean }>
+  afterLogin?: boolean
+  autoSync?: boolean
+  zone?: string
+  now?: () => string
+  deviceId?: string
+  deviceNumber?: number
+}): Promise<Core & { close(): Promise<void> }>
