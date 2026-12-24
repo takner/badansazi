@@ -128,3 +128,4 @@ dialog [role=alert] { padding: 12px; border-radius: var(--inset); background: va
   .drill section { gap: 8px; }
   .drill:has(.toggle) .picture:has(img) { height: clamp(140px, 47dvh - 9rem, 240px); }
 }
+details.extras .row { margin-top: 12px; }

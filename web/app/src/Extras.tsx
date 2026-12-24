@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Extra, ExtraKind } from './core/contract'
+import { alarm } from './browser'
 import { clock, fa, kg } from './input'
 import { Picture } from './Picture'
 import { Dock, Header, Icon, Toggle, useApp } from './ui'
@@ -40,32 +41,44 @@ function useMove(item: Extra) {
   return exercise?.nameFa ?? state.moves?.find((m) => m.id === item.moveId)?.nameFa ?? titles[item.kind]
 }
 
-function ExtraRow({ item }: { item: Extra }) {
+function ExtraRow({ item, count }: { item: Extra; count: number }) {
   const name = useMove(item)
   return (
     <div className="row">
       <Picture id={item.moveId} />
       <span className="grow">{name}</span>
-      <small>
-        {item.state === 'DONE' ? 'انجام شد' : item.state === 'SKIPPED' ? 'رد شد' : titles[item.kind]}
-      </small>
+      <small>{count > 1 ? fa(count) + ' بار' : count ? 'انجام شد' : titles[item.kind]}</small>
     </div>
   )
 }
 
-export function ExtraList({ items }: { items: Extra[] }) {
-  if (!items?.length) return null
+export function ExtraList({ items, planned = false }: { items: Extra[]; planned?: boolean }) {
+  const groups = new Map<string, { item: Extra; count: number }>()
+  for (const item of items ?? []) {
+    if (!planned && item.state !== 'DONE') continue
+    const key = planned ? item.id : item.moveId
+    const count = planned ? 0 : (groups.get(key)?.count ?? 0) + 1
+    groups.set(key, { item, count })
+  }
+  if (!groups.size) return null
+  const rows = Array.from(groups, ([key, group]) => <ExtraRow key={key} {...group} />)
+  if (planned)
+    return (
+      <details className="extras card">
+        <summary>کنار تمرین اصلی</summary>
+        {rows}
+      </details>
+    )
   return (
     <section className="extras">
       {items[0].kind !== 'HOME' && <h3>کنار تمرین اصلی</h3>}
-      {items.map((item) => (
-        <ExtraRow item={item} key={item.id} />
-      ))}
+      {rows}
     </section>
   )
 }
 
 function Countdown({ seconds, stamp }: { seconds: number; stamp: string }) {
+  const { prefs } = useApp()
   const [end, setEnd] = useState(() => {
     const value = localStorage.getItem('extra-timer')
     return value?.startsWith(stamp + ':') ? Number(value.slice(stamp.length + 1)) : 0
@@ -75,14 +88,21 @@ function Countdown({ seconds, stamp }: { seconds: number; stamp: string }) {
   const running = remaining > 0
   useEffect(() => {
     if (!running) return
-    const tick = () => setNow(Date.now())
+    const tick = () => {
+      const time = Date.now()
+      if (time >= end && localStorage.getItem('extra-timer') === stamp + ':' + end) {
+        localStorage.removeItem('extra-timer')
+        alarm(prefs)
+      }
+      setNow(time)
+    }
     const timer = setInterval(tick, 250)
     document.addEventListener('visibilitychange', tick)
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [running])
+  }, [running, end, stamp, prefs])
   function start() {
     const time = Date.now()
     const until = time + seconds * 1000
@@ -179,10 +199,15 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
   const move = state.moves?.find((m) => m.id === item.moveId)
   const stamp = (atHome ? 'home' : state.active!.id) + '-' + item.id
   async function complete(skip: boolean) {
-    const result = await send(
-      skip ? { type: 'skipExtra', id: item.id } : { type: 'finishExtra', id: item.id, easy },
-    )
-    if (result) localStorage.removeItem('extra-timer')
+    const block =
+      skip && !atHome
+        ? state.active!.extras.filter((x) => x.kind === item.kind && x.state === 'OPEN')
+        : [item]
+    for (const { id } of block) {
+      const result = await send(skip ? { type: 'skipExtra', id } : { type: 'finishExtra', id, easy })
+      if (!result) break
+      localStorage.removeItem('extra-timer')
+    }
   }
   return (
     <>
@@ -210,7 +235,7 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
             <p>فقط کمی کشش حس کن. اگر درد داشتی، ادامه نده.</p>
           )}
           {item.kind === 'SPEED' && <p>با کنترل و سریع بالا ببر و آرام پایین بیاور.</p>}
-          {item.seconds != null && <Countdown seconds={item.seconds} stamp={stamp} />}
+          {item.seconds != null && item.seconds >= 10 && <Countdown seconds={item.seconds} stamp={stamp} />}
           {item.restSeconds != null && (
             <>
               <small>بین نوبت‌ها {fa(item.restSeconds)} ثانیه استراحت کن.</small>
@@ -219,7 +244,7 @@ export function ExtraScreen({ item, sub }: { item: Extra; sub?: string }) {
           )}
         </section>
         {(atHome || item.kind === 'BALANCE') && (
-          <Toggle title={atHome ? 'راحت بود' : 'آسان بود'} on={easy} toggle={() => setEasy(!easy)} />
+          <Toggle title="راحت بود" on={easy} toggle={() => setEasy(!easy)} />
         )}
       </main>
       <Dock>

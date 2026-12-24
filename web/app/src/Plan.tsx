@@ -549,7 +549,7 @@ function Today({ day }: { day: DayPlan }) {
           )}
         </section>
       )}
-      <ExtraList items={day.extras} />
+      <ExtraList planned items={day.extras} />
       {adding && !current && (
         <Sheet title="عضلهٔ دیگر" close={() => setAdding(false)}>
           <Figure view="today" choose={choose} />

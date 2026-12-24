@@ -82,7 +82,7 @@ export function unlock() {
     /* The vibration and visual timer are independent. */
   }
 }
-function alarm(prefs: Prefs) {
+export function alarm(prefs: Prefs) {
   if (prefs.vibration) navigator.vibrate?.([180, 100, 180])
   if (!prefs.sound || audio?.state !== 'running') return
   const tone = audio.createOscillator(),

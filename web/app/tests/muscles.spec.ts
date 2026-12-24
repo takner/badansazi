@@ -206,3 +206,21 @@ test('today numbers muscles in order and keeps the full estimate on one line at 
     return new Set([...range.getClientRects()].map(r=>r.top)).size
   })).toBe(1)
 })
+
+test('the journal counts completed extras once per move and hides skipped moves', async ({ page }) => {
+  await home(page)
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    const move: (typeof state.moves)[number] = { id:'one', nameFa:'گردن', kind:'POSTURE', muscles:[], tags:[], cuesFa:[], careful:null } as const
+    state.moves = [move,{...move,id:'two',nameFa:'کشش'}]
+    const block = { id:'a', kind:'POSTURE', moveId:'one', sets:1, seconds:3, reps:8, loadGrams:null,
+      step:1, state:'DONE', perSide:false, restSeconds:null } as const
+    state.homeHistory = [{date:'2026-12-12',moves:[block,{...block,id:'b'},{...block,id:'c',moveId:'two',state:'SKIPPED'}]}]
+    window.stage!(state)
+  })
+  await page.locator('nav button').nth(2).tap()
+  await page.locator('.journal details summary').tap()
+  await expect(page.locator('.extras .row')).toHaveCount(1)
+  await expect(page.locator('.extras')).toContainText('۲ بار')
+  await expect(page.locator('.extras')).not.toContainText('کشش')
+})

@@ -199,7 +199,10 @@ const duration = (x: SessionSummary) => fmt(s.history_card_duration, minutes(x.s
 export function History() {
   const { state, go } = useApp()
   const days = new Intl.DateTimeFormat('sv-SE')
-  const entries = [...state.history, ...(state.homeHistory ?? [])]
+  const entries = [
+    ...state.history,
+    ...(state.homeHistory ?? []).filter((x) => x.moves.some((m) => m.state === 'DONE')),
+  ]
   const day = (entry: (typeof entries)[number]) =>
     'date' in entry ? entry.date : days.format(new Date(entry.startedAt))
   entries.sort((a, b) => day(b).localeCompare(day(a)))

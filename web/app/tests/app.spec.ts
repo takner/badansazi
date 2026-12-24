@@ -593,7 +593,7 @@ test('optional blocks resume a running clock, send explicit ease and skip indepe
   await page.goBack()
   await button(page,s.resume).tap()
   await expect(button(page,'از اول')).toBeDisabled()
-  await page.getByRole('switch',{name:'آسان بود'}).tap()
+  await page.getByRole('switch',{name:'راحت بود'}).tap()
   await button(page,'انجام شد').tap()
   await expect(page.locator('.drill')).toContainText('۱۰ کیلو')
   await expect(page.locator('.drill')).toContainText('۹۰ ثانیه')
