@@ -1,0 +1,7 @@
+services:
+  body:
+    image: body-w2:test
+    networks: !reset []
+    network_mode: none
+    labels: !reset {}
+networks: !reset {}

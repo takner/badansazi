@@ -1,0 +1,32 @@
+name: body
+services:
+  body:
+    build:
+      context: ../..
+      dockerfile: web/deploy/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    user: node
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 80
+    environment:
+      ORIGIN: https://${BODY_HOST:?set BODY_HOST}
+    volumes:
+      - data:/data
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "${PROXY_NETWORK:?set PROXY_NETWORK}"
+      traefik.http.routers.body.rule: "Host(`${BODY_HOST:?set BODY_HOST}`)"
+      traefik.http.routers.body.entrypoints: "${ENTRYPOINT:?set ENTRYPOINT}"
+      traefik.http.routers.body.tls: "true"
+      traefik.http.routers.body.tls.certresolver: "${CERT_RESOLVER:?set CERT_RESOLVER}"
+      traefik.http.services.body.loadbalancer.server.port: "8080"
+networks:
+  proxy:
+    external: true
+    name: "${PROXY_NETWORK:?set PROXY_NETWORK}"
+volumes:
+  data:
