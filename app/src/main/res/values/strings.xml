@@ -229,7 +229,6 @@
     <string name="session_finish_btn">پایان</string>
     <string name="session_slot_progress">حرکت %1$s از %2$s · %3$s</string>
     <string name="session_set_normal">ست %1$s از %2$s · هدف: %3$s تا %4$s تکرار</string>
-    <string name="session_set_cluster">خوشهٔ %1$s از %2$s · الگو: %3$s</string>
     <string name="session_set_warmup">گرم‌کردن %1$s از %2$s · پیشرونده</string>
     <string name="session_swap_btn">جایگزین</string>
     <string name="session_skip_btn">عبور</string>
@@ -248,7 +247,9 @@
     <string name="session_reps_header">تکرار</string>
     <string name="session_reps_cluster_header">تکرار بخش %1$s</string>
     <string name="session_reps_range">بازه %1$s تا %2$s</string>
-    <string name="session_cluster_strip">خوشهٔ %1$s · بخش %2$s از %3$s</string>
+    <string name="session_cluster_strip">خوشهٔ %1$s از %2$s · بخش %3$s از %4$s</string>
+    <string name="session_cluster_ready">مکث تمام شد، بخش بعدی را انجام بده</string>
+    <string name="session_cluster_last_ready">مکث تمام شد، تکرار آخر و سختی کل خوشه را ثبت کن</string>
     <string name="session_cluster_part_done">زدم (بخش %1$s از %2$s)</string>
     <string name="session_cluster_part_hint">ثبت بخش فعلی و شروع مکث کوتاه ۲۰ ثانیه‌ای</string>
     <string name="session_cluster_last_hint">بخش آخر خوشه: یک لمس = ثبت تکرار آخر و سختی کل خوشه</string>

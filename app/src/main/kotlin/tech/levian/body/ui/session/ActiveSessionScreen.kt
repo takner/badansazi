@@ -454,7 +454,7 @@ fun ActiveSessionScreen(
                 }
 
                 if (timerState is TimerState.Finished && renderedPosition != null &&
-                    (!loggingWork || renderedPosition.clusterPart != null || target == null)
+                    (!loggingWork || target == null)
                 ) {
                     TimerFinishedBanner()
                 }
@@ -606,60 +606,64 @@ fun ActiveSessionScreen(
                                         .heightIn(min = 48.dp)
                                         .wrapContentHeight(),
                                 )
-                                val totalWarmupSets = (active.preview.warmup?.ramp?.size ?: 1)
-                                    .coerceAtLeast(renderedPosition.setIndex + 1)
-                                val subtitle = when {
-                                    renderedPosition.isWarmup -> stringResource(
-                                        R.string.session_set_warmup,
-                                        formatPersianInt(renderedPosition.setIndex + 1),
-                                        formatPersianInt(totalWarmupSets),
+                                if (renderedPosition.clusterPart != null && slot.clusterPattern != null) {
+                                    ClusterPartsStrip(
+                                        clusterIndex = renderedPosition.setIndex,
+                                        totalSets = slot.plannedSets,
+                                        currentPart = renderedPosition.clusterPart!!,
+                                        pattern = slot.clusterPattern!!,
+                                        pendingReps = active.pendingClusterReps,
                                     )
-                                    slot.clusterPattern != null -> stringResource(
-                                        R.string.session_set_cluster,
-                                        formatPersianInt(renderedPosition.setIndex + 1),
-                                        formatPersianInt(slot.plannedSets),
-                                        formatClusterReps(slot.clusterPattern!!),
-                                    )
-                                    else -> stringResource(
-                                        R.string.session_set_normal,
-                                        formatPersianInt(renderedPosition.setIndex + 1),
-                                        formatPersianInt(slot.plannedSets),
-                                        formatPersianInt(slot.exercise.repMin),
-                                        formatPersianInt(slot.exercise.repMax),
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = subtitle,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (renderedPosition.isWarmup) colors.accent else colors.inkMuted,
-                                        modifier = Modifier.testTag("set_subtitle"),
-                                    )
-                                    if (!renderedPosition.isWarmup && slot.plannedSets > 0) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            for (i in 0 until slot.plannedSets) {
-                                                val isDone = i < renderedPosition.setIndex
-                                                val isCurrent = i == renderedPosition.setIndex
-                                                Box(
-                                                    modifier = Modifier
-                                                        .height(6.dp)
-                                                        .width(if (isCurrent) 24.dp else 12.dp)
-                                                        .clip(RoundedCornerShape(999.dp))
-                                                        .background(
-                                                            when {
-                                                                isDone -> colors.easyBorder
-                                                                isCurrent -> colors.accent
-                                                                else -> colors.borderStrong
-                                                            },
-                                                        ),
-                                                )
+                                } else {
+                                    val totalWarmupSets = (active.preview.warmup?.ramp?.size ?: 1)
+                                        .coerceAtLeast(renderedPosition.setIndex + 1)
+                                    val subtitle = when {
+                                        renderedPosition.isWarmup -> stringResource(
+                                            R.string.session_set_warmup,
+                                            formatPersianInt(renderedPosition.setIndex + 1),
+                                            formatPersianInt(totalWarmupSets),
+                                        )
+                                        else -> stringResource(
+                                            R.string.session_set_normal,
+                                            formatPersianInt(renderedPosition.setIndex + 1),
+                                            formatPersianInt(slot.plannedSets),
+                                            formatPersianInt(slot.exercise.repMin),
+                                            formatPersianInt(slot.exercise.repMax),
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = subtitle,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (renderedPosition.isWarmup) colors.accent else colors.inkMuted,
+                                            modifier = Modifier.testTag("set_subtitle"),
+                                        )
+                                        if (!renderedPosition.isWarmup && slot.plannedSets > 0) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                for (i in 0 until slot.plannedSets) {
+                                                    val isDone = i < renderedPosition.setIndex
+                                                    val isCurrent = i == renderedPosition.setIndex
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .height(6.dp)
+                                                            .width(if (isCurrent) 24.dp else 12.dp)
+                                                            .clip(RoundedCornerShape(999.dp))
+                                                            .background(
+                                                                when {
+                                                                    isDone -> colors.easyBorder
+                                                                    isCurrent -> colors.accent
+                                                                    else -> colors.borderStrong
+                                                                },
+                                                            ),
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -786,16 +790,6 @@ fun ActiveSessionScreen(
                                         handleLogResult(dependencies.session.answerDrop(renderedPosition, question, choice))
                                     }
                                 },
-                            )
-                        }
-
-                        // Cluster progress strip when in a cluster set (SES-07)
-                        if (renderedPosition.clusterPart != null && slot.clusterPattern != null) {
-                            ClusterPartsStrip(
-                                clusterIndex = renderedPosition.setIndex,
-                                currentPart = renderedPosition.clusterPart!!,
-                                pattern = slot.clusterPattern!!,
-                                pendingReps = active.pendingClusterReps,
                             )
                         }
 
@@ -1150,7 +1144,7 @@ private fun BottomLoggingDock(
             }
             isIntermediateCluster -> {
                 Text(
-                    text = stringResource(R.string.session_cluster_part_hint),
+                    text = stringResource(if (restFinished) R.string.session_cluster_ready else R.string.session_cluster_part_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkMuted,
                     textAlign = TextAlign.Center,
@@ -1171,6 +1165,7 @@ private fun BottomLoggingDock(
             }
             else -> {
                 val hint = when {
+                    clusterPart != null && restFinished -> stringResource(R.string.session_cluster_last_ready)
                     clusterPart != null -> stringResource(R.string.session_cluster_last_hint)
                     restFinished -> stringResource(R.string.timer_finished_banner)
                     else -> stringResource(R.string.session_normal_hint)
@@ -1276,6 +1271,7 @@ private fun LastRecordAndReasonStrip(
 @Composable
 private fun ClusterPartsStrip(
     clusterIndex: Int,
+    totalSets: Int,
     currentPart: Int,
     pattern: List<Int>,
     pendingReps: List<Int>,
@@ -1287,7 +1283,7 @@ private fun ClusterPartsStrip(
             .clip(RoundedCornerShape(10.dp))
             .background(colors.clusterSoft)
             .border(1.dp, colors.clusterAccent, RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
             .testTag("cluster_progress_strip"),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -1296,11 +1292,13 @@ private fun ClusterPartsStrip(
             text = stringResource(
                 R.string.session_cluster_strip,
                 formatPersianInt(clusterIndex + 1),
+                formatPersianInt(totalSets),
                 formatPersianInt(currentPart + 1),
                 formatPersianInt(pattern.size),
             ),
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = colors.ink,
+            modifier = Modifier.weight(1f),
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),

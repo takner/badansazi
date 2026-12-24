@@ -1,5 +1,13 @@
 package tech.levian.body.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -307,7 +315,7 @@ class SessionScreenshotsTest {
     }
 
     // Model the saved state from 0.3 without changing how a new plan starts.
-    private fun showRecoveredLastPart(dark: Boolean) {
+    private fun showRecoveredLastPart(dark: Boolean, afterRest: Boolean = false) {
         val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         seedFirstWorkSet(base)
         val work = runBlocking { requireNotNull(base.session.active.first()) }
@@ -316,19 +324,33 @@ class SessionScreenshotsTest {
         val restored = work.copy(
             preview = work.preview.copy(slots = listOf(saved) + work.preview.slots.drop(1)),
             position = requireNotNull(work.position).copy(clusterPart = 2),
+            timer = if (afterRest) TimerState.Finished(TimerKind.CLUSTER_INTRA) else work.timer,
             pendingClusterReps = listOf(2, 2),
             target = SetTarget(50000, 2, pattern, Reason(ReasonCode.CLUSTER_IN_PROGRESS)),
         )
         val container = base.copy(session = object : SessionController by base.session {
             override val active = flowOf(restored)
         })
-        compose.setContent { AppRoot(container, darkTheme = dark, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false) }
+        compose.setContent {
+            Box(if (afterRest) Modifier.fillMaxSize().padding(top = 24.dp, bottom = 48.dp) else Modifier) {
+                AppRoot(container, darkTheme = dark, nowProvider = { fixedInstant }, armingDelayMs = 0L, reduceMotion = false)
+            }
+        }
         compose.onNodeWithTag("home_resume_button").performClick()
         awaitRealMedia()
         compose.onNodeWithTag("cluster_progress_strip").assertIsDisplayed()
         compose.onNodeWithTag("weight_display").assertIsNotEnabled()
         compose.onNodeWithTag("reps_display").assertIsDisplayed()
         compose.onNodeWithTag("rate_ok").assertIsEnabled()
+    }
+
+    @Test fun recoveredClusterFitsAfterRestWithSystemBars() {
+        showRecoveredLastPart(false, afterRest = true)
+        for (tag in listOf("exercise_title", "weight_display", "reps_display", "reps_plus", "reps_minus",
+                "rate_easy", "rate_ok", "rate_hard")) {
+            val node = compose.onNodeWithTag(tag).assertIsDisplayed()
+            assertEquals(tag, node.getUnclippedBoundsInRoot(), node.getBoundsInRoot())
+        }
     }
 
     @Test fun clusterPart3Light360() {
