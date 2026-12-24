@@ -427,11 +427,16 @@ class RealRoomEndToEndTest {
         waitForTag("move_session_saved_banner")
         assertEquals(today.plusDays(1), runBlocking { gym.streak.week.first()!!.movedTo })
         click("move_session_done_button")
+        waitForTag("streak_moved_banner")
         click("streak_add_pause_button")
         click("pause_kind_TRAVEL")
         click("pause_save_button")
         val pause = runBlocking { gym.streak.pauses.first { it.isNotEmpty() }.single() }
         assertEquals(PauseKind.TRAVEL, pause.period.kind)
+        // The Room row can arrive before the save sheet closes and the
+        // refreshed week shifts the pause list down below both banners.
+        waitForTag("streak_feedback_banner")
+        waitForTag("streak_paused_banner")
         click("streak_end_pause_${pause.id}")
         click("pause_end_confirm_button")
         compose.waitUntil(5000) { runBlocking { gym.streak.pauses.first().single().period.lastDay == today } }
