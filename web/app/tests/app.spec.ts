@@ -516,3 +516,33 @@ test('edit sends signed grams and reps, without logging a new set', async ({ pag
     { type: 'editSet', loadGrams: 6250, reps: [9], setId: 1 },
   ])
 })
+
+test('the first password state is distinct from a temporary outage', async ({ page }) => {
+  await page.route('**/api/me', (r) => r.fulfill({json:{authenticated:false}}))
+  let error = 'not_set_up'
+  await page.route('**/api/login', (r) => r.fulfill({status:503,json:{error}}))
+  await page.goto('/')
+  await page.getByLabel(w.password).fill('fixture')
+  await button(page,w.login).tap()
+  await expect(page.getByRole('alert')).toContainText(w.setup)
+  await expect(page.getByLabel(w.password)).toHaveCount(0)
+  await button(page,w.retry).tap()
+  error='unavailable'
+  await page.getByLabel(w.password).fill('fixture')
+  await button(page,w.login).tap()
+  await expect(page.getByRole('alert')).toHaveText(w.offline)
+})
+
+test('swap sheet shows the supplied alternatives and sends the exact selection',async({page})=>{
+  await session(page)
+  const id = await page.evaluate(()=>{
+    const state=window.snapshot!()
+    const alternative=Object.keys(state.catalog).find(id=>id!==state.active!.currentSlot!.exercise.id)!
+    window.alternatives=[alternative]
+    return alternative
+  })
+  await button(page,s.session_swap_btn).tap()
+  await expect(page.locator('dialog .swap .picture')).toHaveCount(1)
+  await button(page,s.sub_sheet_select).tap()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toMatchObject({type:'swap',exerciseId:id})
+})

@@ -122,3 +122,19 @@ test('lists use posters, long press opens the loop, reduced motion restores its 
   await page.locator('.info').first().tap()
   await expect(page.locator('.media')).toBeVisible()
 })
+
+test('priority buttons and chart use the same descending saffron steps in dark mode', async ({ page }) => {
+  await page.emulateMedia({colorScheme:'dark'})
+  await home(page)
+  await page.locator('nav').getByText('عضلات').tap()
+  await page.locator('.muscle-list button').first().tap()
+  const colours=await page.locator('.priorities button').evaluateAll(buttons=>
+    buttons.map(b=>getComputedStyle(b).backgroundColor))
+  expect(colours.slice(0,3)).toEqual(['rgb(255, 188, 33)','rgb(206, 135, 31)','rgb(133, 93, 57)'])
+  for(const level of [1,2,3,4]){
+    const tone='[data-tone="'+level+'"]'
+    await page.locator('.priorities button'+tone).tap()
+    await expect(page.locator('.figure path[data-muscle="FRONT_DELT"]')).toHaveCSS('fill',colours[level-1])
+    await expect(page.locator('.level'+tone).first()).toHaveCSS('background-color', colours[level-1])
+  }
+})

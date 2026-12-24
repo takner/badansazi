@@ -13,6 +13,7 @@ declare global {
     stage?: (s: CoreState) => void
     snapshot?: () => CoreState
     scripted?: CoreState[]
+    alternatives?: string[]
   }
 }
 export async function fixture(): Promise<Core> {
@@ -39,6 +40,8 @@ export async function fixture(): Promise<Core> {
       if (c.type === 'sync' || c.type === 'refresh') return { type: 'Ok' }
       if (c.type !== 'inspect') window.commands.push(c)
       if (c.type === 'logSet' && window.failSave) throw new DOMException('', 'QuotaExceededError')
+      if (c.type === 'substitutes' && window.alternatives)
+        return {type:'Substitutes',exercises:window.alternatives.map(id=>state.catalog[id].exercise)}
       const scripted = window.scripted?.shift()
       if (scripted) {
         publish(scripted)
