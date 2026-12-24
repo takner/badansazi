@@ -39,9 +39,7 @@ private fun SessionSummary.summary(rows: List<ExtraRow>): dynamic {
     return result
 }
 
-internal val training by lazy { TrainingData.load(Context().assets).let { data ->
-    data.copy(exercises = data.exercises.map { it.forMuscleDay() })
-} }
+internal val training by lazy { TrainingData.load(Context().assets) }
 
 private class Browser(val db: GymDatabase, val clock: Clock) {
     val store = GymStore(db, training, clock, flexibleVisits = true, closedCache = mutableMapOf())
@@ -103,7 +101,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
     private val catalog: dynamic by lazy<dynamic> {
         val result = json()
         for (exercise in training.exercises) {
-            result[exercise.id] = json("exercise" to exercise.wire(), "media" to gym.catalog.media(exercise.id).wire())
+            result[exercise.id] = json("exercise" to exercise.forMuscleDay().wire(), "media" to gym.catalog.media(exercise.id).wire())
         }
         result
     }
@@ -235,7 +233,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         fun reps() = decode<Int>(c.reps)
         fun setId() = decode<Long>(c.setId)
         fun rating() = decode<SetRating>(c.rating)
-        fun alternatives(exercises: List<Exercise>) = json("type" to "Substitutes", "exercises" to exercises.wire())
+        fun alternatives(exercises: List<Exercise>) = json("type" to "Substitutes", "exercises" to exercises.map { it.forMuscleDay() }.wire())
         if (c.type == "loadStep") gym.refreshGear()
         val result: Any = when (c.type as String) {
             "save" -> {

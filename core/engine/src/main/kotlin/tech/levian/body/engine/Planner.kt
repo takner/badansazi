@@ -194,7 +194,8 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
             return daySlot(order, target, actual, filters, Reason(ReasonCode.SUBSTITUTED,
                 listOf(ReasonArg.ExerciseId(previous.exercise.id))))
         }
-        val replacement = slot(plan.type, plan.variant, order, actual, filters)
+        val lift = if (filters.inputs.web) actual.forMuscleDay() else actual
+        val replacement = slot(plan.type, plan.variant, order, lift, filters)
         val inputs = filters.inputs
         if (plan.deload != null || inputs.focus.isEmpty() || plan.variant == SessionVariant.SHORT || !filters.health.allowClustersAndLoadIncrease)
             return replacement
