@@ -2,6 +2,7 @@ import init from 'sql.js/dist/sql-wasm-browser.js'
 import module from '../../build/compileSync/js/main/productionExecutable/kotlin/Badansazi-web-core.js'
 import { indexedDBPort } from './persistence.mjs'
 import { rowStore, diff, identity } from './rows.mjs'
+import { collisions } from './collisions.mjs'
 import { inspect } from './backup.mjs'
 
 export { indexedDBPort }
@@ -126,6 +127,12 @@ export async function createCore({
       const entries = !sync && changes.length
         ? transactions(changes, result.type === 'Restored', now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))
         : []
+      if (entries.length && result.type !== 'Restored') {
+        const workout = changes.find(c => c.table === 'Workout')
+        if (workout) entries[0].priorWorkout = committed.get(identity(workout))
+        entries[0].created = changes.filter(c => c.row && ['Workout','SetLog','PainRow'].includes(c.table)
+          && !committed.has(identity(c))).map(identity)
+      }
       if (sync || entries.length) {
         saving = true
         await port.commit({ changes, meta: next, append: sync?.append ?? entries[0] ?? null,
@@ -195,7 +202,9 @@ export async function createCore({
     let foreignCursor = false
     let serverSession = reset ? null : meta.serverSession ?? null
     const affected = new Set()
+    const incoming = new Set()
     for (const { table, key, row, deviceId } of changes) {
+      if (deviceId !== meta.deviceId && row) incoming.add(identity({table,key}))
       latest.set(identity({ table, key }), { table, key, row })
       if (table === 'ActiveCursor') {
         if (serverSession != null) affected.add(String(serverSession))
@@ -207,24 +216,47 @@ export async function createCore({
     }
     // Concurrent offline starts have different workout IDs. Close our local
     // workout with the shared session controller before installing the winner.
-    const localId = state.active?.id
+    const remaining = outbox.filter(e => !applied.has(e.id))
+    const {workout, remap} = collisions(remaining, incoming,
+      rows.lastId(changes.filter(c => c.row), meta.lastId), latest)
+    const localId = workout(state.active?.id)
+    const historyOnly = new Set()
     const displaced = foreignCursor && serverSession && localId && !affected.has(String(localId)) &&
-      outbox.some(entry => entry.changes.some(c => c.table === 'Workout' && c.key === String(localId)))
+      outbox.some(entry => entry.changes.some(c => c.table === 'Workout' && c.key === String(state.active?.id)))
     for (let entry of outbox) {
       if (applied.has(entry.id)) { remove.push(entry.index); continue }
+      const mapped = entry.changes.map(remap)
+      const created = mapped.filter((_,i) => entry.created?.includes(identity(entry.changes[i]))).map(identity)
       if (foreignCursor) {
         // A stale offline cursor must not steal the session back. Unique
         // SetLog and PainRow keys remain in the original order as history.
-        const keep = entry.changes.filter(c => {
-          if (c.table === 'Workout') return !affected.has(c.key)
+        const keep = mapped.filter(c => {
+          if (c.table === 'LogReceipt' && affected.has(String(JSON.parse(c.key)[0]))) {
+            // A receipt is a lock on a live position, not exercise history.
+            if (!latest.has(identity(c))) latest.set(identity(c), {...c,row:null})
+            return false
+          }
+          if (c.table === 'Workout' && affected.has(c.key)) {
+            if (!latest.has(identity(c)) && entry.priorWorkout) latest.set(identity(c), entry.priorWorkout)
+            return false
+          }
           if (c.table === 'ActiveCursor') return !serverSession && c.row && !affected.has(String(c.row.sessionId))
           return true
+        }).map(c => {
+          if (c.table !== 'SetLog' || !c.row || !affected.has(String(c.row.sessionId))) return c
+          if (created.includes(identity(c))) historyOnly.add(c.key)
+          if (!historyOnly.has(c.key)) return c
+          // Reserve the last revision for historical tokens. Kotlin undo
+          // deletes every DONE record with a matching live token.
+          const token = JSON.stringify({...JSON.parse(c.row.token), revision: 2147483647})
+          return {...c, row:{...c.row, token}}
         })
         if (!keep.length) { remove.push(entry.index); continue }
-        if (keep.length !== entry.changes.length) {
-          entry = { ...entry, changes: keep }
-          replace.push(entry)
-        }
+        entry = { ...entry, changes: keep, created }
+        replace.push(entry)
+      } else if (mapped.some((c,i) => c.key !== entry.changes[i].key || c.row !== entry.changes[i].row)) {
+        entry = { ...entry, changes: mapped, created }
+        replace.push(entry)
       }
       pending.push(entry)
       for (const change of entry.changes) {
@@ -260,13 +292,14 @@ export async function createCore({
       }
       if (displaced) {
         await core.dispatch({ type: 'finish' })
-        const closedWorkout = rows.read().get(identity({ table: 'Workout', key: String(localId) }))
+        const closedWorkout = remap(rows.read().get(identity({ table: 'Workout', key: String(state.active.id) })))
         latest.set(identity(closedWorkout), closedWorkout)
         batch.append = transactions([closedWorkout], false, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))[0]
         pending.push(batch.append)
       }
+      const before = displaced ? rows.read() : committed
       const updates = [...latest].filter(([id, change]) =>
-        JSON.stringify(committed.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
+        JSON.stringify(before.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
       if (updates.length) rows.apply(updates)
       return ok
     }, batch)
