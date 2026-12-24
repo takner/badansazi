@@ -54,7 +54,7 @@ async function site(t) {
     await once(server, 'listening')
     port = server.address().port
     origin = 'https://127.0.0.1:' + port
-    app = createApp({ origin, dir, root })
+    app = createApp({ origin, dir, root, send: async () => {} })
   }
   async function stop() {
     server.closeAllConnections()
@@ -900,4 +900,27 @@ test('evicted storage pulls the complete synced history and treats Persian notes
   await next.locator('.history').first().tap()
   await expect(next.getByText(note,{exact:false})).toHaveCount(1)
   assert.deepEqual(sorted((await synced(next,host)).rows),sorted(expected.rows))
+})
+
+test('after login renewal the existing notification subscription can schedule a rest without a prompt',async t => {
+  const host = await site(t), p = await setup(host)
+  const {createECDH, randomBytes} = await import('node:crypto')
+  const sub = {endpoint:'https://fcm.googleapis.com/fcm/send/synthetic',
+    keys:{auth:randomBytes(16).toString('base64url'),p256dh:createECDH('prime256v1').generateKeys('base64url')}}
+  await p.evaluate(sub => {
+    localStorage.setItem('prefs',JSON.stringify({notifications:'ON'}))
+    return fetch('/api/push/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)})
+  },sub)
+  await p.addInitScript(sub=>{
+    PushManager.prototype.getSubscription = async ()=>({toJSON:()=>sub})
+    Notification.requestPermission = async ()=>{throw Error('unexpected prompt')}
+  },sub)
+  await p.reload()
+  await tap(p,s.resume)
+  host.db.exec('DELETE FROM sessions')
+  await step(p)
+  await p.getByText(w.expired,{exact:false}).tap()
+  await host.login(p,false)
+  await synced(p,host)
+  await expect.poll(()=>host.db.prepare('SELECT count(*) n FROM timer').get().n).toBe(1)
 })

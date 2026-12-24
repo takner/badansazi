@@ -136,7 +136,7 @@ function Shell({
   useWake(training)
   const left = useTimer(
     training ? state.timer : { type: 'Idle' },
-    sync.otherDeviceActive ? { ...prefs, notifications: 'OFF' } : prefs,
+    sync.otherDeviceActive || sync.status === 'LOGIN_EXPIRED' ? { ...prefs, notifications: 'OFF' } : prefs,
     refresh,
     notify,
   )

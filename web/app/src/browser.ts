@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import type { SettingsState, TimerState } from './core/contract'
-import { api } from './api'
+import { api, HttpError } from './api'
 import { secondsLeft } from './input'
 import { w } from './web'
 
@@ -124,7 +124,18 @@ let timerQueue = Promise.resolve()
 export function schedule(endsAt: string | null, notify: (message: string) => void) {
   timerQueue = timerQueue
     .then(async () => {
-      await api.timer(endsAt)
+      try {
+        await api.timer(endsAt)
+      } catch (error) {
+        // A new login has no server subscription. Reuse only the existing
+        // browser grant, without a permission request or a new subscription.
+        if (!endsAt || !(error instanceof HttpError && error.status === 409)) throw error
+        const registration = await navigator.serviceWorker.getRegistration()
+        const existing = await registration?.pushManager.getSubscription()
+        if (!existing) throw error
+        await api.subscribe(existing)
+        if (secondsLeft(endsAt)) await api.timer(endsAt)
+      }
     })
     .catch(() => notify(w.limit))
   return timerQueue
