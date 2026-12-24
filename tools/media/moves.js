@@ -119,13 +119,22 @@ const onMat = arm(81, 82.6, 11, 1, down),
 const kneel = leg(0, -90, 158);
 const plant = reach([0.202, 0.019, 0.52], [0.3, -0.16, -1], down, flat);
 const above = [2.49, 1.68, -0.81];
-const plankLeg = leg(-83.6, -83.6, 90);
+// Level one rests on the knees. Continue the trunk angle through the
+// thighs and lift the relaxed feet clear of the mat.
+const plankPitch = 71.4;
+const plankLeg = leg(-plankPitch, -114, 155);
 const sideLeg = (shoe, upper, lower) => ({
   mode: 'lateral',
   sideFoot: 90,
   shoe: fixed(shoe),
   upper,
   lower
+});
+// Viewed from the front, the lower knee carries the stacked legs.
+// Bend both shins behind the body and turn the shoes with them.
+const stackedLeg = (slope) => ({
+  ...sideLeg(90, [0, slope, -1], [-1, 0.016, -0.22]),
+  yaw: 78
 });
 const wallArm = arm(123, 178, 16, 1, [0, 0, -1]);
 const homeMoves = [
@@ -137,23 +146,23 @@ const homeMoves = [
     kneel,
     { pitch: 37, spine: { curl: fixed(47) }, pelvis: [0, 0.479, 0], mat: [1.68, 0] }
   ),
-  home('plank', ['UPPER_ABS'], [3, 0.31, 0.41], arm(0, 86, 3, 0, down, flat), plankLeg, {
-    pitch: 83.2,
-    pelvis: [0, 0.292, 0]
+  home('plank', ['UPPER_ABS'], [3, 0.81, 1.19], arm(0, 86, 3, 0, down, flat), plankLeg, {
+    pitch: plankPitch,
+    pelvis: [0, 0.191, 0]
   }),
   home(
     'side_plank',
     ['OBLIQUES'],
-    [2.98, 1.35, 0.7],
+    [2.8, 1.45, -1.55],
     arm(180, 178, 0, 0, [1, 0, 0]),
-    sideLeg(70, [0, -0.33, -1], [0, -0.33, -1]),
+    stackedLeg(-0.596),
     {
-      pitch: 70,
-      mat: [2.02, 0, 0.882],
+      pitch: 65,
+      mat: [1.74, 0, 1.08],
       roll: 90,
-      pelvis: [0, 0.354, 0],
+      pelvis: [0, 0.311, 0],
       left: arm(0, 29, 0, -87, down, [1, 0, 0]),
-      other: sideLeg(70, [0, -0.231, -1], [0, -0.231, -1])
+      other: stackedLeg(-0.454)
     }
   ),
   home(
