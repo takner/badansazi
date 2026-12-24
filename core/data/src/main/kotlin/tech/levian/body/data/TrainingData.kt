@@ -11,7 +11,8 @@ import tech.levian.body.model.*
 /** The only I/O boundary for the bundled catalog and screening table. No network or profile data. */
 data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, val healthRules: HealthRules,
     val media: Map<String, ExerciseMedia.Animated> = emptyMap(),
-    val foods: List<FoodItem> = emptyList(), val dishes: List<tech.levian.body.engine.MealIdea> = emptyList()) {
+    val foods: List<FoodItem> = emptyList(), val dishes: List<tech.levian.body.engine.MealIdea> = emptyList(),
+    val moves: List<Move> = emptyList()) {
     companion object {
         fun load(assets: AssetManager, legacyAndroid: Boolean = false): TrainingData {
             fun read(name: String) = assets.open(name).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
@@ -24,7 +25,8 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
                 HealthRules(ReviewStatus.valueOf(health.getString("reviewStatus")),
                     HealthTag.entries.associateWith { mappings.strings(it.name).map(BioTag::valueOf).toSet() },
                     health.strings("requiresClearance").map(HealthTag::valueOf).toSet(),
-                    health.strings("fastingNotice").map(HealthTag::valueOf).toSet()), BundledMedia.load(assets, legacyAndroid), foods, dishes)
+                    health.strings("fastingNotice").map(HealthTag::valueOf).toSet()), BundledMedia.load(assets, legacyAndroid), foods, dishes,
+                storage.decodeFromString<List<Move>>(catalog.getJSONArray("moves").toString()))
         }
 
         private fun exercise(row: JSONObject): Exercise {
@@ -44,7 +46,8 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
                 row.getInt("implementCount"), row.strings("tags").map(BioTag::valueOf).toSet(), row.strings("substitutes"),
                 row.strings("cuesFa"), youtube, row.strings("requiredEquipmentTypes").toSet(),
                 BodyMuscle.valueOf(row.getString("muscle")), row.strings("helpers").map(BodyMuscle::valueOf).toSet(),
-                !row.isNull("dayOnly") && row.getBoolean("dayOnly"))
+                !row.isNull("dayOnly") && row.getBoolean("dayOnly"),
+                row.strings("parts").map(MusclePart::valueOf).toSet(), row.getBoolean("speed"), row.getBoolean("compound"))
         }
     }
 }

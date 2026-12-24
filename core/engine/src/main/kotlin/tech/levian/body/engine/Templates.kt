@@ -23,7 +23,7 @@ internal fun normalRest(id: String): Int = when (id) {
     "barbell_bench_press", "dumbbell_bench_press", "machine_chest_press", "chest_supported_row",
     "one_arm_dumbbell_row", "seated_dumbbell_shoulder_press", "machine_shoulder_press", "lat_pulldown",
     "incline_dumbbell_press", "smith_incline_press", "pull_up", "seated_cable_row", "bulgarian_split_squat",
-    "dumbbell_step_up", "goblet_squat", "barbell_curl", "straight_arm_pulldown", "pec_deck_fly" ->
+    "dumbbell_step_up", "goblet_squat", "barbell_curl", "straight_arm_pulldown", "pec_deck_fly", "high_to_low_cable_fly" ->
         EngineConfig.mediumRestSeconds
     else -> EngineConfig.shortRestSeconds
 }

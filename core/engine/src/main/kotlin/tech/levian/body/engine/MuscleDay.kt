@@ -16,18 +16,6 @@ internal fun daySlot(order: Int, target: BodyMuscle, exercise: Exercise, filters
 
 data class DaySelection(val muscles: List<DayMuscle>, val slots: List<PlannedSlot>, val followUps: List<PainFollowUp>)
 
-// Rest length alone cannot distinguish e.g. a fly from a press.
-private val compoundLifts = setOf(
-    "incline_barbell_press", "plate_incline_chest_press", "split_smith_incline_press", "seated_barbell_shoulder_press",
-    "plate_loaded_shoulder_press", "plate_loaded_chest_press", "plate_loaded_lat_pulldown", "assisted_pull_up",
-    "chest_supported_t_bar_row", "assisted_dip", "v_squat", "machine_hip_thrust",
-    "barbell_bench_press", "dumbbell_bench_press", "machine_chest_press", "dip",
-    "incline_dumbbell_press", "smith_incline_press", "seated_dumbbell_shoulder_press", "machine_shoulder_press",
-    "chest_supported_row", "seated_cable_row", "one_arm_dumbbell_row", "lat_pulldown", "pull_up",
-    "barbell_back_squat", "hack_squat", "leg_press", "goblet_squat", "bulgarian_split_squat", "dumbbell_step_up",
-    "romanian_deadlift", "dumbbell_romanian_deadlift", "barbell_deadlift", "dumbbell_good_morning",
-)
-
 private val quick = setOf(BodyMuscle.UPPER_ABS, BodyMuscle.LOWER_ABS, BodyMuscle.OBLIQUES,
     BodyMuscle.CALVES, BodyMuscle.FOREARMS)
 
@@ -95,7 +83,7 @@ class MuscleDay(
             val reason = if (options.isNotEmpty()) null else
                 catalog.firstOrNull { it.muscle == muscle }?.let { filters.exclude(it) } ?: Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
             MuscleStatus(muscle, level, sets.keys.minOrNull(), volume[muscle] ?: 0,
-                Config.weeklyTargets[level - 1] * Config.directHalfSets, rest == 0, rest, ranked.map { it.id }, reason)
+                (Config.weeklyTargets.getOrNull(level - 1) ?: 0) * Config.directHalfSets, rest == 0, rest, ranked.map { it.id }, reason)
         }
     }
 
@@ -105,7 +93,7 @@ class MuscleDay(
         val projected = volume.toMutableMap()
         val credited = mutableSetOf<BodyMuscle>()
         val selected = mutableSetOf<BodyMuscle>()
-        val choices = statuses.filter { it.ready && it.blocked == null }.toMutableList()
+        val choices = statuses.filter { it.level > 0 && it.ready && it.blocked == null }.toMutableList()
         fun need(s: MuscleStatus): Double {
             val missing = (s.targetHalfSets - (projected[s.muscle] ?: 0)).coerceAtLeast(0)
             val overdue = s.muscle !in credited && (lastCredit[s.muscle] ?: span) >= Config.coverageDays
@@ -160,7 +148,7 @@ class MuscleDay(
         val reason = Reason(if (short) ReasonCode.SHORT_SESSION else ReasonCode.PLANNED)
         val slots = groups.flatMap { group -> group.picked.map { group.muscle to byId.getValue(it) } }
             .sortedWith(compareBy<Pair<BodyMuscle, Exercise>> { statuses[it.first.ordinal].level }
-                .thenByDescending { it.second.id in compoundLifts })
+                .thenByDescending { it.second.compound })
             .mapIndexed { index, (target, ex) -> daySlot(index, target, ex, filters, reason) }
         val followUps = catalog.mapIndexedNotNull { order, ex ->
             val kind = when (filters.inputs.pain[ex.id]?.status) {
