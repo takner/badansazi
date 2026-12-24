@@ -1,14 +1,30 @@
 package tech.levian.body.engine
 
 import java.time.Duration
-import tech.levian.body.model.SetRating
+import tech.levian.body.model.*
 
 /** Initial P1 prescription values. Rep ranges specific to an exercise live with its catalog row. */
 object EngineConfig {
     val weeklyTargets = listOf(10, 8, 6, 4)
-    val needWeights = listOf(15, 3, 2, 1)
+    const val lowerBackRecoveryDays = 3
+    const val isolationRestSeconds = 75
+    const val firstPlaces = 2
+    const val sparseVisits = 1
+    val pressReps = 8..12
+    val armReps = 10..15
+    val isolationReps = 12..15
+
+    fun prescription(ex: Exercise): Pair<IntRange, Int> = when (ex.muscle) {
+        BodyMuscle.QUADS, BodyMuscle.KNEE_QUADS, BodyMuscle.HAMSTRINGS, BodyMuscle.GLUTES ->
+            armReps to if (ex.id == "leg_press") longRestSeconds else mediumRestSeconds
+        BodyMuscle.LOWER_BACK -> armReps to mediumRestSeconds
+        BodyMuscle.TRICEPS, BodyMuscle.BICEPS, BodyMuscle.INNER_ARM -> armReps to isolationRestSeconds
+        BodyMuscle.UPPER_ABS, BodyMuscle.LOWER_ABS, BodyMuscle.OBLIQUES, BodyMuscle.FOREARMS, BodyMuscle.CALVES ->
+            isolationReps to shortRestSeconds
+        else -> if (ex.compound) pressReps to longRestSeconds else isolationReps to isolationRestSeconds
+    }
+    val needWeights = listOf(4, 3, 2, 1)
     const val coverageDays = 7
-    const val coverageBonus = 10
     const val partDays = 14
     const val helperRecoverySets = 6
     const val shrinkAfter = 3
@@ -18,13 +34,7 @@ object EngineConfig {
     const val upperVisits = 3
     const val minUpperVisits = 2
     const val fullLegSlots = 4
-    const val smallLegSlots = 3
     const val weekSets = 110
-    const val reserveParts = 3
-    const val reserveSets = 4
-    const val partLeadDays = 5
-    const val multiPartBonus = 2
-    const val priorityBonus = 100
     const val fillSets = 14
     const val extraSeconds = 30
     const val extraSets = 2

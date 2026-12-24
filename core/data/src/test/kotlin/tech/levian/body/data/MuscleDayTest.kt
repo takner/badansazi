@@ -46,7 +46,7 @@ class MuscleDayTest {
             }
         }
         return SessionSummary(id, SessionType.LOWER_A, full, SessionStatus.COMPLETED, at, at, records.size,
-            records, emptyList())
+            records, emptyList(), plannedSlots = slots)
     }
 
     @Test fun calendarRecoveryAndLastComparableUseOnlyClosedActualWork() {
@@ -62,7 +62,7 @@ class MuscleDayTest {
         assertTrue(chest.ready)
         assertEquals(1, one.statuses.first().weekHalfSets)
         assertEquals("high_to_low_cable_fly", chest.exerciseIds.first()) // Lower chest has no work yet.
-        assertEquals(record.exerciseId, chest.exerciseIds.first { MusclePart.CHEST_MID in catalog.getValue(it).parts })
+        assertEquals("machine_chest_press", chest.exerciseIds.first { MusclePart.CHEST_MID in catalog.getValue(it).parts })
         assertEquals(listOf("2026-01-03"), one.trainedDays)
         assertTrue(engine(history = listOf(original.copy(records = listOf(record.copy(status = SetStatus.SKIPPED_PAIN))))).trainedDays.isEmpty())
         val future = engine(history = listOf(incomplete), at = time(-1))
@@ -271,6 +271,7 @@ class MuscleDayTest {
                 if (weekday !in days) return@repeat
                 val today = engine(inputs, history, time(d))
                 val plan = today.select(full, null)!!
+                checkOrder(plan)
                 val knee = plan.focus == DayFocus.KNEE_AND_BACK
                 val limit = when { today.daysInRow >= 6 -> 3; today.daysInRow >= 3 -> 5; else -> 7 }
                 assertTrue(label, plan.slots.size <= limit)
@@ -283,7 +284,7 @@ class MuscleDayTest {
                 for (s in plan.muscles.flatMap { it.suggestions }) assertTrue(catalog.getValue(s.exerciseId) in permitted)
                 for (slot in plan.slots) {
                     val ex = slot.exercise
-                    assertTrue(label, ex in permitted)
+                    assertTrue(label, permitted.any { it.id == ex.id })
                     assertEquals(3, slot.plannedSets)
                     val m = requireNotNull(ex.muscle)
                     assertTrue(label, today.statuses.single { it.muscle == m }.ready)
@@ -316,7 +317,7 @@ class MuscleDayTest {
                 stretches += trained.count { m -> stretch.none { m in it.muscles } &&
                     data.moves.any { it.kind == ExtraKind.STRETCH && m in it.muscles && tag !in it.tags } }
                 extras += blocks.map { ExtraResult(it.copy(state = ExtraState.DONE), true, time(d)) }
-                if (week == 3) example += "day=$d " + plan.slots.joinToString { "${it.targetMuscle}/${it.exercise.parts}/${it.exercise.id}" } +
+                if (week == 3) example += "day=$d ${plan.focus} " + plan.slots.joinToString { "${it.targetMuscle}/${it.exercise.parts}/${it.exercise.id}" } +
                     " extras=" + blocks.joinToString { it.moveId }
                 history += session(d, plan.slots)
             }
@@ -335,7 +336,52 @@ class MuscleDayTest {
         val late = gaps.filter { (p,v) -> p.parent.defaultLevel in 1..3 && v > if (p.parent in legs) 14 else 10 }
         val high = BodyMuscle.entries.maxOf { m -> totals.sumOf { it[m] ?: 0 } } / 16.0
         return "$label levels=${levels(0,true)} high=$high min=${minPriority/2.0} knees=${knees.size} empty=$empty inversion=$inversion stretch=$stretches blank=$blank late=$late gaps=$gaps" +
-            if (!mixed && gym == fullGym && !packed && tag == null && counts.first() == 4) "\n" + example.joinToString("\n") else ""
+            if (!mixed && gym == withoutSix && !packed && tag == null && counts.first() == 4) "\n" + example.joinToString("\n") else ""
+    }
+
+    @Test fun orderAppliesToManualPicksAndEverySwitch() {
+        val today = engine()
+        for (type in DayFocus.entries - DayFocus.CUSTOM) {
+            val chosen = today.select(full, null, type)!!
+            assertEquals(type, chosen.focus)
+            checkOrder(chosen)
+            if (type == DayFocus.PULL || type == DayFocus.SHOULDERS_ARMS)
+                assertTrue(chosen.slots.any { it.exercise.id in setOf("face_pull","cable_external_rotation","incline_bench_y_raise") })
+        }
+        val seed = kotlin.random.Random(20261224)
+        repeat(250) {
+            val chosen = catalog.values.filter { it.careful == null }.shuffled(seed).distinctBy { it.muscle }
+                .take(8).map { DayPick(requireNotNull(it.muscle), listOf(it.id)) }
+            val day = today.select(full, chosen)!!
+            assertEquals(DayFocus.CUSTOM, day.focus)
+            checkOrder(day)
+        }
+        for (ex in catalog.values.filter { it.careful == null }) {
+            val lift = today.select(full, listOf(DayPick(requireNotNull(ex.muscle), listOf(ex.id))))!!.slots.single()
+            assertTrue(lift.exercise.repMin >= 8)
+            assertEquals(if (ex.compound) 120 else when (ex.muscle) {
+                BodyMuscle.LOWER_BACK, BodyMuscle.HAMSTRINGS, BodyMuscle.KNEE_QUADS -> 90
+                BodyMuscle.UPPER_ABS, BodyMuscle.LOWER_ABS, BodyMuscle.OBLIQUES, BodyMuscle.CALVES, BodyMuscle.FOREARMS -> 60
+                else -> 75
+            }, lift.restSeconds)
+        }
+    }
+
+    private fun checkOrder(day: DaySelection) {
+        val lifts = day.slots.map { it.exercise }
+        val muscles = lifts.map { it.muscle }
+        for (i in lifts.indices) {
+            val before = muscles.take(i)
+            when (muscles[i]) {
+                BodyMuscle.FRONT_DELT, BodyMuscle.CHEST, BodyMuscle.UPPER_CHEST -> assertFalse(BodyMuscle.TRICEPS in before)
+                BodyMuscle.UPPER_BACK, BodyMuscle.LATS -> assertTrue(before.none { it in listOf(BodyMuscle.INNER_ARM, BodyMuscle.BICEPS, BodyMuscle.FOREARMS) })
+                BodyMuscle.LOWER_BACK -> assertEquals(muscles.lastIndex, i)
+                else -> Unit
+            }
+            if (lifts[i].compound) assertFalse(lifts.take(i).any { it.muscle == muscles[i] && !it.compound })
+            if (muscles[i] != BodyMuscle.KNEE_QUADS && muscles[i] in before) assertEquals(muscles[i], before.last())
+        }
+        if ("leg_press" in lifts.map { it.id }) assertEquals("leg_press", lifts.first().id)
     }
 
     @Test fun safeCoverageInSavedGym() {
