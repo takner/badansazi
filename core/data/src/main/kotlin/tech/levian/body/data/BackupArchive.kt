@@ -78,13 +78,7 @@ internal class BackupArchive(private val db: SupportSQLiteDatabase) {
         val version = manifest.getValue("schemaVersion").jsonPrimitive.int
         if (version > GYM_VERSION) throw InvalidBackup(BackupFailure.NEWER_SCHEMA)
         checkBackup(version >= 1)
-        val tables = when (version) {
-            1 -> versionOneTables
-            2, 3 -> versionTwoTables
-            4 -> versionFourTables
-            5 -> versionFiveTables
-            else -> backupTables
-        }
+        val tables = tablesFor(version)
         val counts = storage.decodeFromJsonElement<Map<String, Int>>(manifest.getValue("recordCounts"))
         val hashes = storage.decodeFromJsonElement<Map<String, String>>(manifest.getValue("sha256"))
         checkBackup(names == hashes.keys + "manifest.json" && counts.keys == tables.toSet() && counts.values.all { it >= 0 })

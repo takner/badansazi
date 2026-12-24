@@ -1,0 +1,49 @@
+import type { Core } from '../app/src/core/contract'
+
+export type Row = Record<string, string | number | null>
+export interface Change { table: string; key: string; row: Row | null }
+export interface Transaction { id: string; at: string; changes: Change[] }
+export interface OutboxEntry extends Transaction { index: number }
+export interface Metadata {
+  revision: number
+  ready: boolean
+  owner: string | null
+  serverSession?: number | null
+  lastId: number
+  cursor: number
+  deviceId: string
+  deviceNumber: number
+}
+export interface PersistencePort {
+  load(): Promise<{ rows: Change[]; outbox: OutboxEntry[]; meta?: Metadata }>
+  commit(batch: {
+    changes: Change[]
+    meta: Metadata
+    append: OutboxEntry | null
+    remove?: number[]
+    replace?: OutboxEntry[]
+  }): Promise<void>
+  close?(): void
+}
+export interface SyncRequest {
+  deviceId: string
+  schema: 6
+  cursor: number
+  transactions: Transaction[]
+}
+export interface SyncResponse {
+  applied: string[]
+  cursor: number
+  more: boolean
+  changes: (Change & { seq: number; deviceId: string })[]
+}
+export function indexedDBPort(name?: string): Promise<PersistencePort>
+export function createCore(options?: {
+  port?: PersistencePort | Promise<PersistencePort>
+  transport?: (body: SyncRequest) => Promise<{ status: number; data: SyncResponse | null }>
+  autoSync?: boolean
+  zone?: string
+  now?: () => string
+  deviceId?: string
+  deviceNumber?: number
+}): Promise<Core & { close(): Promise<void> }>

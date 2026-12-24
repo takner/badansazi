@@ -7,9 +7,6 @@ import javax.crypto.*
 import javax.crypto.spec.*
 import tech.levian.body.model.BackupFailure
 
-internal class InvalidBackup(val failure: BackupFailure = BackupFailure.CORRUPT) : Exception()
-internal fun checkBackup(valid: Boolean) { if (!valid) throw InvalidBackup() }
-
 internal fun sha256() = MessageDigest.getInstance("SHA-256")
 internal fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 

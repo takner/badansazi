@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Badansazi"
 include(":app", ":core:model", ":core:engine", ":core:data", ":core:testing")
+include(":web:core")
