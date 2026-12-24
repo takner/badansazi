@@ -64,7 +64,8 @@ test('fresh offline, 401, 409, paged pull, lost push response and retry', async 
   assert.equal((await sync(c)).type,'Ok')
   assert.equal(c.getState().sync.pending, 0)
   assert.equal(log.filter(x => x.table === 'SetLog').length,1)
-  assert.equal(log.filter(x => x.table === 'ProfileRow').length,5)
+  assert.equal(log.filter(x => x.table === 'ProfileRow').length,4)
+  assert.ok(log.filter(x => x.table === 'ProfileRow').every(x => x.row.schedule === null))
   await c.close()
 })
 
@@ -495,11 +496,17 @@ test('a timezone change during a live tab affects the next local calendar decisi
     process.env.TZ = 'Asia/Tehran'
     const c = await createCore({port:indexedDBPort('new-zone'),autoSync:false,now,transport})
     await setup(c)
+    while (c.getState().active.position.isWarmup) {
+      await c.dispatch(entry(c))
+      await c.dispatch({ type: 'skip' })
+    }
+    await c.dispatch(entry(c))
     await c.dispatch({type:'finish'})
+    assert.deepEqual(c.getState().day.trainedDays, ['2026-03-21'])
     process.env.TZ = 'America/Los_Angeles'
     await c.dispatch({type:'refresh'})
-    await c.dispatch({type:'save',step:{type:'Schedule',days:['MONDAY'],time:'12:00',canReschedule:true}})
-    assert.equal(c.getState().onboarding.schedule.effectiveFrom,'2026-03-20')
+    assert.deepEqual(c.getState().day.trainedDays, ['2026-03-20'])
+    assert.equal((await c.dispatch({type:'save',step:{type:'Schedule',days:['MONDAY'],time:'12:00',canReschedule:true}})).cause, 'INVALID_INPUT')
     await c.close()
   } finally {
     if (prior === undefined) delete process.env.TZ
@@ -554,7 +561,7 @@ test('priorities are sparse, durable, synced and reset. Manual picks drive both 
   const defaults = c.getState().muscles
   assert.equal(c.getState().day.preview.slots.length, 7)
   assert.equal(c.getState().day.preview.type, 'MUSCLE_DAY')
-  assert.equal(Object.keys(c.getState().catalog).length, 93)
+  assert.equal(Object.keys(c.getState().catalog).length, 96)
   const level = level => c.dispatch({ type: 'setMuscleLevel', muscle: 'LATS', level })
   assert.equal((await level(5)).cause, 'INVALID_INPUT')
   assert.equal((await level(1)).type, 'Ok')
@@ -580,15 +587,15 @@ test('priorities are sparse, durable, synced and reset. Manual picks drive both 
   assert.equal(c.getState().day.preview.slots.reduce((n, s) => n + s.plannedSets, 0), 24)
   for (const invalid of [[...choices, pick('LATS','lat_pulldown')], [choices[0], choices[0]],
     [pick('LATS','lat_pulldown','lat_pulldown')], [pick('CHEST','lat_pulldown')],
-    [pick('LATS','one_arm_dumbbell_row','lat_pulldown','pull_up')]]) {
+    [pick('CHEST','pec_deck_fly','machine_chest_press')], [pick('LATS','one_arm_dumbbell_row','lat_pulldown','pull_up')]]) {
     assert.equal((await c.dispatch(planDay(invalid))).cause, 'INVALID_INPUT')
     assert.equal((await c.dispatch(begin(invalid))).type, 'NoAllowedExercises')
     assert.equal(c.getState().active, null)
   }
-  const picks = [pick('TRAPS','dumbbell_shrug'), pick('CHEST','pec_deck_fly','machine_chest_press')]
+  const picks = [pick('TRAPS','dumbbell_shrug'), pick('CHEST','high_to_low_cable_fly','machine_chest_press')]
   await c.dispatch(planDay(picks))
   const { slots } = c.getState().day.preview
-  assert.deepEqual(slots.map(s => s.exercise.id), ['machine_chest_press','pec_deck_fly','dumbbell_shrug'])
+  assert.deepEqual(slots.map(s => s.exercise.id), ['machine_chest_press','high_to_low_cable_fly','dumbbell_shrug'])
   assert.equal((await c.dispatch(begin(picks))).type, 'Started')
   assert.deepEqual(c.getState().active.preview.slots, slots)
   await c.dispatch({ type: 'finish' })

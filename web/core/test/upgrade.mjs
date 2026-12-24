@@ -20,7 +20,7 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   const name = 'in-place-upgrade'
   const port = await old.indexedDBPort(name)
   const tab = await old.createCore({ ...options, port })
-  await onboard(tab)
+  await onboard(tab, true)
   const start = { type: 'start', variant: 'SHORT', swaps: {}, confirmedSameDay: true }
   async function work(c) {
     do {
@@ -57,6 +57,10 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   t.after(() => c.close())
   assert.deepEqual(await reopened.load(), before)
   assert.equal(c.getState().active.preview.type, 'UPPER_A')
+  assert.ok(!('schedule' in c.getState().onboarding))
+  assert.ok(!/missedWeek|missedTrainingDate|fullSetsByMuscle/.test(JSON.stringify(c.getState())))
+  assert.deepEqual(c.getState().active.extras, [])
+  assert.equal(api.db.prepare('SELECT count(*) n FROM ExtraRow').get().n, 0)
   assert.equal(c.getState().active.currentSlot.exercise.muscle, 'CHEST')
   assert.equal(c.getState().history[0].plannedSlots[0].exercise.muscle, 'CHEST')
   assert.equal(c.getState().muscles.find(m => m.muscle === 'CHEST').weekHalfSets, 2)
@@ -110,6 +114,8 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   assert.deepEqual(await reopened.load(), after)
 
   assert.equal((await c.dispatch(pending)).type, 'Started')
+  const balance = c.getState().active.extras.find(e => e.kind === 'BALANCE')
+  assert.equal((await c.dispatch({ type:'finishExtra', id:balance.id, easy:true })).type, 'Ok')
   while (c.getState().active.position) {
     const command = entry(c)
     assert.equal((await c.dispatch(command)).cause, 'INVALID_LOAD')
@@ -129,6 +135,9 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   t.after(() => peer.close())
   assert.equal((await peer.dispatch({ type: 'sync' })).type, 'Ok')
   assert.deepEqual(peer.getState().newEquipment, [])
+  assert.equal(api.db.prepare('SELECT easy FROM ExtraRow WHERE slot=?').get(balance.id).easy, 1)
+  assert.ok(peer.getState().history.flatMap(h => h.extras).some(e => e.id === balance.id && e.state === 'DONE'))
+  assert.equal(JSON.parse(api.db.prepare('SELECT schedule FROM ProfileRow').get().schedule).effectiveFrom,'2026-03-21')
   assert.deepEqual(peer.getState().equipment, c.getState().equipment)
   const sets = peer.getState().history.flatMap(s => s.records).filter(r => r.exerciseId === 'assisted_pull_up')
   assert.deepEqual(sets.filter(r => !r.position.isWarmup).map(r => r.loadGrams), [-20000, -20000, -15000])

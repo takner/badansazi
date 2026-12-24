@@ -9,11 +9,17 @@ import tech.levian.body.model.*
 data class DeloadDecision(val offer: DeloadOffer, val accept: Boolean)
 data class DeloadState(val offer: DeloadOffer? = null, val active: DeloadCause? = null)
 
-fun deloadState(history: List<SessionSummary>, decision: DeloadDecision?, now: Instant, zone: ZoneId): DeloadState {
+fun deloadState(history: List<SessionSummary>, decision: DeloadDecision?, now: Instant, zone: ZoneId, flexibleVisits: Boolean = false): DeloadState {
     val completed = history.filter { it.status == SessionStatus.COMPLETED }.sortedByDescending { it.id }
     val latest = completed.firstOrNull() ?: return DeloadState()
-    if (decision != null && completed.count { it.id > decision.offer.afterSessionId } < EngineConfig.deloadSessions)
-        return DeloadState(active = decision.offer.cause.takeIf { decision.accept })
+    if (decision != null) {
+        val cycle = completed.filter { it.id > decision.offer.afterSessionId }
+        val first = cycle.minOfOrNull { it.startedAt }
+        val withinWeek = flexibleVisits && decision.accept && first != null &&
+            now.atZone(zone).toLocalDate().toEpochDay() - first.atZone(zone).toLocalDate().toEpochDay() < EngineConfig.volumeDays
+        if (cycle.size < EngineConfig.deloadSessions || withinWeek)
+            return DeloadState(active = decision.offer.cause.takeIf { decision.accept })
+    }
 
     val regular = completed.takeWhile { it.deload == null }
     val cause = when {
