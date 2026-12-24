@@ -275,7 +275,10 @@ async function download(page: Page) {
 
 test('only a current export with no unsent changes can authorize restore', async ({ page }) => {
   await preview(page)
-  await page.route('**/api/export', (route) => route.fulfill({ json: { rows: [] } }))
+  const versions = ['demo-1', 'incoming']
+  await page.route('**/api/export', (route) =>
+    route.fulfill({ headers: { 'X-Restore-Revision': versions.shift()! }, json: { rows: [] } }),
+  )
   const restore = button(page, s.backup_confirm_restore_button)
   const confirm = page.getByRole('checkbox')
   await download(page)
@@ -315,9 +318,10 @@ test('a new revision while exporting or on the final tap sends the owner back to
   page,
 }) => {
   await preview(page)
+  const versions = ['demo-1', 'during-download']
   await page.route('**/api/export', async (route) => {
     await page.evaluate(() => window.stage!({ ...window.snapshot!(), restoreRevision: 'during-download' }))
-    await route.fulfill({ json: { rows: [] } })
+    await route.fulfill({ headers: { 'X-Restore-Revision': versions.shift()! }, json: { rows: [] } })
   })
   await download(page)
   await expect(page.getByText(w.outdated)).toBeInViewport()
@@ -448,4 +452,20 @@ test('a refused upload keeps the queue, names the safe copy and offers a retry',
     window.stage!(st)
   })
   await expect(page.getByText(w.retrySync)).toHaveCount(0)
+})
+
+test('a file from an older server or a different snapshot never enables restore', async ({ page }) => {
+  await preview(page)
+  for (const revision of [null, 'other']) {
+    await page.route(
+      '**/api/export',
+      (route) =>
+        route.fulfill({ headers: revision ? { 'X-Restore-Revision': revision } : {}, json: { rows: [] } }),
+      { times: 1 },
+    )
+    await download(page)
+    await expect(page.getByText(revision ? w.outdated : w.unverified)).toBeInViewport()
+    await expect(page.getByRole('checkbox')).toBeDisabled()
+    await expect(button(page, s.backup_confirm_restore_button)).toBeDisabled()
+  }
 })

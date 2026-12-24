@@ -212,25 +212,27 @@ export function Settings() {
 export function Backup() {
   const { state, send, notify, home, busy } = useApp()
   const { importPreview: info, restoreRevision } = state
-  const [file, setFile] = useState<{ revision: string; confirmed: boolean } | 'outdated' | null>(null)
+  const [file, setFile] = useState<{ revision: string | null; confirmed: boolean } | 'outdated' | null>(null)
   const [working, setWorking] = useState(false)
   const exportStep = useRef<HTMLElement>(null)
   const needsExport = state.restoreNeedsExport !== false
   const pending = state.sync.pending > 0
-  const outdated = file === 'outdated' || (!!file && (pending || file.revision !== restoreRevision))
-  const current = file && file !== 'outdated' && !outdated && typeof file.revision === 'string' ? file : null
+  const unverified = !!file && file !== 'outdated' && !file.revision
+  const outdated =
+    file === 'outdated' || (!!file && !unverified && (pending || file.revision !== restoreRevision))
+  const current = file && file !== 'outdated' && !outdated && !unverified ? file : null
   useEffect(() => {
-    if (!outdated) return
-    setFile('outdated')
+    if (!outdated && !unverified) return
+    if (outdated) setFile('outdated')
     exportStep.current?.scrollIntoView({ block: 'start' })
-  }, [outdated])
+  }, [outdated, unverified])
   async function download() {
     if (pending || working || busy) return
     setWorking(true)
-    // Bind to the state before the request, never to a later render while the file is in flight.
     try {
-      await api.download()
-      setFile({ revision: restoreRevision, confirmed: false })
+      // Only the server knows which snapshot was streamed into this file.
+      const revision = await api.download()
+      setFile({ revision, confirmed: false })
     } catch (e) {
       notify(httpMessage(e))
     } finally {
@@ -244,9 +246,9 @@ export function Backup() {
         <section ref={exportStep}>
           <h2>خروجی تمرین و سلامت</h2>
           {outdated && <aside role="alert">{w.outdated}</aside>}
+          {unverified && <aside role="alert">{w.unverified}</aside>}
           <p>{w.exportScope}</p>
           <small>{w.exportWarn}</small>
-          {pending && <aside>{w.waitSync}</aside>}
           <button className="soft" onClick={download} disabled={working || busy || pending}>
             {w.export}
           </button>
@@ -284,7 +286,9 @@ export function Backup() {
               )}
               <button
                 className="primary"
-                disabled={working || busy || pending || outdated || (needsExport && !current?.confirmed)}
+                disabled={
+                  working || busy || pending || outdated || unverified || (needsExport && !current?.confirmed)
+                }
                 onClick={async () => {
                   const r = await send({
                     type: 'restore',

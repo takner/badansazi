@@ -281,7 +281,7 @@ test('import stays local, download and explicit confirmation required', async ({
   page.on('request', (req) => {
     if (req.url().includes('/api/')) calls.push(new URL(req.url()).pathname)
   })
-  await page.route('**/api/export', (route) => route.fulfill({ json: { rows: [] } }))
+  await page.route('**/api/export', (route) => route.fulfill({ headers: { 'X-Restore-Revision': 'demo-1' }, json: { rows: [] } }))
   await start(page, 'home')
   await button(page, s.home_nav_settings).click()
   await button(page, s.settings_item_backup_title).click()

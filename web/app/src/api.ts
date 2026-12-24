@@ -61,12 +61,14 @@ export const api = {
   subscribe: (sub: PushSubscription) => request('push/subscription', 'POST', sub.toJSON()),
   unsubscribe: (endpoint: string) => revoke('push/subscription', 'DELETE', { endpoint }),
   async download() {
-    const file = await (await request('export')).blob()
+    const response = await request('export')
+    const file = await response.blob()
     JSON.parse(await file.text())
     const link = document.createElement('a')
     link.href = URL.createObjectURL(file)
     link.download = 'badansazi.json'
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+    return response.headers.get('X-Restore-Revision')
   },
 }
