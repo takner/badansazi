@@ -399,7 +399,9 @@ class ActiveSessionFlowTest {
     @Test fun visibleWorkControlsLight() = checkControls(false)
     @Test fun visibleWorkControlsDark() = checkControls(true)
 
-    private fun checkControls(dark: Boolean) {
+    @Test fun visibleWorkControlsAfterRestWithoutNotifications() = checkControls(false, afterRest = true)
+
+    private fun checkControls(dark: Boolean, afterRest: Boolean = false) {
         val base = fakeApp(FakeScenario.UPPER_A, fixedClock).withRealBundledMedia(fixedClock)
         startAtNormalSlot(base)
         val slot = runBlocking { base.session.active.first()!!.currentSlot!! }
@@ -408,8 +410,29 @@ class ActiveSessionFlowTest {
         val container = base.copy(history = object : HistoryRepository by base.history {
             override fun exercise(id: String) = flowOf(listOf(prior))
         })
-        compose.setContent { AppRoot(container, darkTheme = dark, nowProvider = { fixedInstant }, armingDelayMs = 0L) }
+        val app = if (!afterRest) container else container.copy(
+            session = object : SessionController by base.session {
+                override val active = base.session.active.map { it?.copy(timer = TimerState.Finished(TimerKind.REST)) }
+            },
+            restAlerts = object : RestAlerts {
+                override val availability = flowOf(RestAvailability.NOTIFICATIONS_DISABLED)
+                override val settings = flowOf(FeedbackSettings(true, true))
+                override fun setSound(enabled: Boolean) {}
+                override fun setVibration(enabled: Boolean) {}
+                override fun enableNotifications() {}
+            },
+        )
+        compose.setContent {
+            // MainActivity reserves the system bars on a three-button navigation device.
+            Box(if (afterRest) Modifier.fillMaxSize().padding(top = 24.dp, bottom = 48.dp) else Modifier) {
+                AppRoot(app, darkTheme = dark, nowProvider = { fixedInstant }, armingDelayMs = 0L)
+            }
+        }
         compose.onNodeWithTag("home_resume_button").performClick()
+        if (afterRest) {
+            compose.onNodeWithTag("enable_notifications_button").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            compose.onNodeWithText("زمان استراحت تمام شد", substring = true).assertIsDisplayed()
+        }
         compose.onNodeWithTag("last_record_line").assertHeightIsAtLeast(30.dp)
         for (tag in listOf("weight_plus", "weight_minus", "reps_plus", "reps_minus", "youtube_button",
                 "exercise_title", "weight_display", "reps_display", "rate_easy", "rate_ok", "rate_hard",

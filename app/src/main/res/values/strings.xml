@@ -111,6 +111,7 @@
     <string name="timer_edit_last">ویرایش ست قبلی</string>
     <string name="timer_next_preview_hint">مقادیر ست بعدی — همین الان هم قابل تغییر است</string>
     <string name="timer_notif_disabled_banner">اعلان تایمر خاموش است؛ تایمر داخل اپ کار می‌کند ولی با صفحهٔ قفل هشدار نمی‌دهد.</string>
+    <string name="timer_alerts_compact">هشدار فقط در اپ</string>
     <string name="timer_notif_enable_btn">فعال‌کردن اعلان</string>
     <string name="timer_start_restricted_banner">گوشی اجرای سرویس پس‌زمینهٔ تایمر را محدود کرده است؛ تایمر داخل اپ دقیق می‌ماند ولی در پس‌زمینه ممکن است هشدار ندهد.</string>
 

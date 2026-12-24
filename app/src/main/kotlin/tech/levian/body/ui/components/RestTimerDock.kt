@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -267,9 +268,35 @@ fun RestAvailabilityBanner(
     availability: RestAvailability,
     onEnableNotifications: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     if (availability == RestAvailability.AVAILABLE) return
     val colors = BadansaziThemeTokens.colors
+    if (compact) {
+        val enable = onEnableNotifications.takeIf { availability == RestAvailability.NOTIFICATIONS_DISABLED }
+        Box(modifier.testTag("rest_availability_banner")) {
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.warnBg)
+                    .border(1.dp, colors.warnBorder, RoundedCornerShape(12.dp))
+                    .then(if (enable != null) Modifier.clickable(onClick = enable)
+                        .testTag("enable_notifications_button") else Modifier)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(stringResource(R.string.timer_alerts_compact),
+                    style = MaterialTheme.typography.labelSmall, color = colors.warnInk)
+                if (enable != null) {
+                    Text(stringResource(R.string.timer_notif_enable_btn), fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelSmall, color = colors.warnInk)
+                }
+            }
+        }
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()

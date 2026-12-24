@@ -124,6 +124,10 @@ fun ActiveSessionScreen(
             ?: kotlinx.coroutines.flow.flowOf(RestAvailability.AVAILABLE)
     }.collectAsState(initial = RestAvailability.AVAILABLE)
 
+    val loggingWork = renderedPosition?.isWarmup == false && slot != null &&
+        oldSessionConfirmed && !active.awaitingPainDecision
+    val enableNotifications = dependencies.restAlerts?.let { alerts -> { alerts.enableNotifications() } }
+
     // Live wall-clock countdown for RestTimerDock (recomputes from endsAt every 250ms)
     var now by remember(timerState) { mutableStateOf(nowProvider()) }
     LaunchedEffect(timerState) {
@@ -381,12 +385,9 @@ fun ActiveSessionScreen(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                RestAvailabilityBanner(
-                    availability = restAvailability,
-                    onEnableNotifications = dependencies.restAlerts?.let { alerts ->
-                        { alerts.enableNotifications() }
-                    },
-                )
+                if (!loggingWork) {
+                    RestAvailabilityBanner(restAvailability, enableNotifications)
+                }
 
                 // Inline feedback / Save failure banner (never marks set as saved!)
                 feedbackMessageRes?.let { @StringRes val msgRes = it
@@ -452,7 +453,9 @@ fun ActiveSessionScreen(
                     }
                 }
 
-                if (timerState is TimerState.Finished && renderedPosition != null) {
+                if (timerState is TimerState.Finished && renderedPosition != null &&
+                    (!loggingWork || renderedPosition.clusterPart != null || target == null)
+                ) {
                     TimerFinishedBanner()
                 }
 
@@ -663,10 +666,10 @@ fun ActiveSessionScreen(
                                 }
                             }
 
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 CompactActionChip(
                                     text = stringResource(R.string.session_swap_btn),
@@ -690,6 +693,9 @@ fun ActiveSessionScreen(
                                     tag = "session_logged_sets_button",
                                     onClick = { activeSheet = ActiveSheet.LoggedSets },
                                 )
+                                if (!renderedPosition.isWarmup) {
+                                    RestAvailabilityBanner(restAvailability, enableNotifications, compact = true)
+                                }
                             }
                         }
 
@@ -931,6 +937,7 @@ fun ActiveSessionScreen(
                     )
                 } else {
                     BottomLoggingDock(
+                        restFinished = timerState is TimerState.Finished,
                         position = renderedPosition,
                         slot = slot,
                         loadGrams = draftLoadGrams,
@@ -1099,6 +1106,7 @@ fun ActiveSessionScreen(
 
 @Composable
 private fun BottomLoggingDock(
+    restFinished: Boolean,
     position: SetPosition,
     slot: PlannedSlot,
     loadGrams: Int?,
@@ -1162,10 +1170,10 @@ private fun BottomLoggingDock(
                 )
             }
             else -> {
-                val hint = if (clusterPart != null) {
-                    stringResource(R.string.session_cluster_last_hint)
-                } else {
-                    stringResource(R.string.session_normal_hint)
+                val hint = when {
+                    clusterPart != null -> stringResource(R.string.session_cluster_last_hint)
+                    restFinished -> stringResource(R.string.timer_finished_banner)
+                    else -> stringResource(R.string.session_normal_hint)
                 }
                 Text(
                     text = hint,
