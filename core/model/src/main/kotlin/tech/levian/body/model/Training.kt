@@ -37,6 +37,7 @@ data class Exercise(
     val muscle: BodyMuscle? = null, // Pre-v7 embedded prescriptions are resolved by ID.
     val helpers: Set<BodyMuscle> = emptySet(),
     val dayOnly: Boolean = false,
+    val parts: Set<MusclePart> = emptySet(), val speed: Boolean = false, val compound: Boolean = false,
 )
 
 @Serializable

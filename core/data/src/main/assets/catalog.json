@@ -36,7 +36,12 @@
       "helpers": [
         "FRONT_DELT",
         "TRICEPS"
-      ]
+      ],
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "dumbbell_bench_press",
@@ -68,7 +73,12 @@
       "helpers": [
         "FRONT_DELT",
         "TRICEPS"
-      ]
+      ],
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "machine_chest_press",
@@ -99,7 +109,12 @@
       "helpers": [
         "FRONT_DELT",
         "TRICEPS"
-      ]
+      ],
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": true,
+      "compound": true
     },
     {
       "id": "incline_dumbbell_press",
@@ -133,7 +148,12 @@
       "helpers": [
         "FRONT_DELT",
         "TRICEPS"
-      ]
+      ],
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "smith_incline_press",
@@ -165,7 +185,12 @@
       "helpers": [
         "FRONT_DELT",
         "TRICEPS"
-      ]
+      ],
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "dip",
@@ -200,7 +225,12 @@
       "helpers": [
         "FRONT_DELT",
         "TRICEPS"
-      ]
+      ],
+      "parts": [
+        "CHEST_LOWER"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "seated_dumbbell_shoulder_press",
@@ -237,7 +267,12 @@
       "helpers": [
         "SIDE_DELT",
         "TRICEPS"
-      ]
+      ],
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "machine_shoulder_press",
@@ -270,7 +305,12 @@
       "helpers": [
         "SIDE_DELT",
         "TRICEPS"
-      ]
+      ],
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": true,
+      "compound": true
     },
     {
       "id": "dumbbell_lateral_raise",
@@ -300,7 +340,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "SIDE_DELT",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "SIDE_DELT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "machine_lateral_raise",
@@ -328,7 +373,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "SIDE_DELT",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "SIDE_DELT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "face_pull",
@@ -360,7 +410,14 @@
       "muscle": "REAR_DELT",
       "helpers": [
         "UPPER_BACK"
-      ]
+      ],
+      "parts": [
+        "REAR_DELT_HEAD",
+        "ROTATOR_CUFF",
+        "LOWER_TRAPS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "reverse_pec_deck",
@@ -390,7 +447,12 @@
       "muscle": "REAR_DELT",
       "helpers": [
         "UPPER_BACK"
-      ]
+      ],
+      "parts": [
+        "REAR_DELT_HEAD"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "chest_supported_row",
@@ -425,7 +487,12 @@
         "LATS",
         "REAR_DELT",
         "BICEPS"
-      ]
+      ],
+      "parts": [
+        "MID_BACK"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "seated_cable_row",
@@ -459,7 +526,12 @@
       "helpers": [
         "LATS",
         "BICEPS"
-      ]
+      ],
+      "parts": [
+        "MID_BACK"
+      ],
+      "speed": true,
+      "compound": true
     },
     {
       "id": "one_arm_dumbbell_row",
@@ -491,7 +563,12 @@
       "helpers": [
         "UPPER_BACK",
         "BICEPS"
-      ]
+      ],
+      "parts": [
+        "LATS_LOWER"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "lat_pulldown",
@@ -527,7 +604,12 @@
       "helpers": [
         "UPPER_BACK",
         "BICEPS"
-      ]
+      ],
+      "parts": [
+        "LATS_UPPER"
+      ],
+      "speed": true,
+      "compound": true
     },
     {
       "id": "pull_up",
@@ -563,7 +645,12 @@
       "helpers": [
         "UPPER_BACK",
         "BICEPS"
-      ]
+      ],
+      "parts": [
+        "LATS_UPPER"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "cable_triceps_pushdown",
@@ -593,7 +680,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "TRICEPS",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "TRICEPS_LATERAL"
+      ],
+      "speed": true,
+      "compound": false
     },
     {
       "id": "overhead_cable_triceps_extension",
@@ -623,7 +715,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "TRICEPS",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "TRICEPS_LONG"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "dumbbell_curl",
@@ -655,7 +752,12 @@
       "muscle": "BICEPS",
       "helpers": [
         "INNER_ARM"
-      ]
+      ],
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "cable_curl",
@@ -685,7 +787,12 @@
       "muscle": "BICEPS",
       "helpers": [
         "INNER_ARM"
-      ]
+      ],
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "hanging_knee_raise",
@@ -721,7 +828,12 @@
       "muscle": "LOWER_ABS",
       "helpers": [
         "UPPER_ABS"
-      ]
+      ],
+      "parts": [
+        "LOWER_ABS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "hanging_leg_raise",
@@ -754,7 +866,12 @@
       "muscle": "LOWER_ABS",
       "helpers": [
         "UPPER_ABS"
-      ]
+      ],
+      "parts": [
+        "LOWER_ABS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "captains_chair_knee_raise",
@@ -788,7 +905,12 @@
       "muscle": "LOWER_ABS",
       "helpers": [
         "UPPER_ABS"
-      ]
+      ],
+      "parts": [
+        "LOWER_ABS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "pallof_press",
@@ -820,7 +942,12 @@
       "muscle": "OBLIQUES",
       "helpers": [
         "UPPER_ABS"
-      ]
+      ],
+      "parts": [
+        "OBLIQUES"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "barbell_back_squat",
@@ -858,7 +985,13 @@
       "helpers": [
         "GLUTES",
         "KNEE_QUADS"
-      ]
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "hack_squat",
@@ -893,7 +1026,13 @@
       "helpers": [
         "GLUTES",
         "KNEE_QUADS"
-      ]
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "leg_press",
@@ -929,7 +1068,13 @@
       "helpers": [
         "GLUTES",
         "KNEE_QUADS"
-      ]
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": true,
+      "compound": true
     },
     {
       "id": "goblet_squat",
@@ -962,7 +1107,13 @@
       "helpers": [
         "GLUTES",
         "KNEE_QUADS"
-      ]
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "bulgarian_split_squat",
@@ -998,7 +1149,13 @@
       "helpers": [
         "GLUTES",
         "KNEE_QUADS"
-      ]
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "dumbbell_step_up",
@@ -1030,7 +1187,12 @@
       "helpers": [
         "QUADS",
         "GLUTES"
-      ]
+      ],
+      "parts": [
+        "VASTUS_MEDIALIS"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "leg_extension",
@@ -1062,7 +1224,13 @@
       "muscle": "KNEE_QUADS",
       "helpers": [
         "QUADS"
-      ]
+      ],
+      "parts": [
+        "VASTUS_MEDIALIS",
+        "RECTUS_FEMORIS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "seated_leg_curl",
@@ -1092,7 +1260,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "HAMSTRINGS",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "HAM_KNEE"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "lying_leg_curl",
@@ -1120,7 +1293,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "HAMSTRINGS",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "HAM_KNEE"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "romanian_deadlift",
@@ -1158,7 +1336,12 @@
       "helpers": [
         "GLUTES",
         "LOWER_BACK"
-      ]
+      ],
+      "parts": [
+        "HAM_HIP"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "barbell_deadlift",
@@ -1197,7 +1380,12 @@
         "GLUTES",
         "HAMSTRINGS",
         "TRAPS"
-      ]
+      ],
+      "parts": [
+        "LOWER_BACK"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "back_extension_45",
@@ -1232,7 +1420,12 @@
       "helpers": [
         "GLUTES",
         "HAMSTRINGS"
-      ]
+      ],
+      "parts": [
+        "LOWER_BACK"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "cable_pull_through",
@@ -1264,7 +1457,12 @@
       "muscle": "GLUTES",
       "helpers": [
         "HAMSTRINGS"
-      ]
+      ],
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "standing_calf_raise",
@@ -1296,7 +1494,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "CALVES",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "GASTROCNEMIUS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "seated_calf_raise",
@@ -1326,7 +1529,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "CALVES",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "SOLEUS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "hammer_curl",
@@ -1358,11 +1566,17 @@
       "youtubeVideoId": "Hy5L3-QJETc",
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
-      "muscle": "BICEPS",
+      "muscle": "INNER_ARM",
       "helpers": [
-        "INNER_ARM",
+        "BICEPS",
         "FOREARMS"
-      ]
+      ],
+      "parts": [
+        "BRACHIALIS",
+        "BRACHIORADIALIS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "incline_dumbbell_curl",
@@ -1398,7 +1612,12 @@
       "muscle": "BICEPS",
       "helpers": [
         "INNER_ARM"
-      ]
+      ],
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "barbell_curl",
@@ -1433,7 +1652,12 @@
       "muscle": "BICEPS",
       "helpers": [
         "INNER_ARM"
-      ]
+      ],
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "dumbbell_overhead_triceps_extension",
@@ -1468,7 +1692,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "TRICEPS",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "TRICEPS_LONG"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "bench_dumbbell_skull_crusher",
@@ -1500,7 +1729,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "TRICEPS",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "TRICEPS_MEDIAL"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "rope_triceps_pushdown",
@@ -1531,7 +1765,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "TRICEPS",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "TRICEPS_LATERAL"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "leg_press_calf_raise",
@@ -1564,7 +1803,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "CALVES",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "GASTROCNEMIUS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "smith_standing_calf_raise",
@@ -1597,7 +1841,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "CALVES",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "GASTROCNEMIUS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "dumbbell_romanian_deadlift",
@@ -1636,7 +1885,12 @@
       "helpers": [
         "GLUTES",
         "LOWER_BACK"
-      ]
+      ],
+      "parts": [
+        "HAM_HIP"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "cable_glute_kickback",
@@ -1669,7 +1923,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "GLUTES",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "pec_deck_fly",
@@ -1702,7 +1961,12 @@
       "muscle": "CHEST",
       "helpers": [
         "FRONT_DELT"
-      ]
+      ],
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "straight_arm_pulldown",
@@ -1736,7 +2000,12 @@
       "youtubeVerifiedBy": "youtube_oembed",
       "youtubeVerifiedAt": "2026-12-13",
       "muscle": "LATS",
-      "helpers": []
+      "helpers": [],
+      "parts": [
+        "LATS_LOWER"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "incline_dumbbell_fly",
@@ -1767,7 +2036,12 @@
       "helpers": [
         "FRONT_DELT"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "low_to_high_cable_fly",
@@ -1795,7 +2069,12 @@
       "helpers": [
         "FRONT_DELT"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "dumbbell_front_raise",
@@ -1821,7 +2100,12 @@
       ],
       "muscle": "FRONT_DELT",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "cable_front_raise",
@@ -1847,7 +2131,12 @@
       ],
       "muscle": "FRONT_DELT",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "cable_lateral_raise",
@@ -1873,7 +2162,12 @@
       ],
       "muscle": "SIDE_DELT",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "SIDE_DELT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "chest_supported_rear_delt_raise",
@@ -1902,7 +2196,12 @@
       "helpers": [
         "UPPER_BACK"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "REAR_DELT_HEAD"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "seated_concentration_curl",
@@ -1931,7 +2230,12 @@
       "helpers": [
         "BICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "incline_bench_preacher_curl",
@@ -1960,7 +2264,12 @@
       "helpers": [
         "BICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "high_cable_curl",
@@ -1988,7 +2297,12 @@
       "helpers": [
         "BICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "standing_cable_crunch",
@@ -2018,7 +2332,12 @@
       "helpers": [
         "LOWER_ABS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "UPPER_ABS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "seated_cable_crunch",
@@ -2049,7 +2368,12 @@
       "helpers": [
         "LOWER_ABS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "UPPER_ABS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "cable_terminal_knee_extension",
@@ -2075,7 +2399,12 @@
       ],
       "muscle": "KNEE_QUADS",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "VASTUS_MEDIALIS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "dumbbell_good_morning",
@@ -2108,7 +2437,12 @@
         "HAMSTRINGS",
         "GLUTES"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "LOWER_BACK"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "standing_cable_woodchop",
@@ -2138,7 +2472,12 @@
       "helpers": [
         "UPPER_ABS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "OBLIQUES"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "dumbbell_side_bend",
@@ -2167,7 +2506,12 @@
       ],
       "muscle": "OBLIQUES",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "OBLIQUES"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "standing_cable_hip_abduction",
@@ -2195,7 +2539,12 @@
       ],
       "muscle": "GLUTES",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "dumbbell_shrug",
@@ -2226,7 +2575,12 @@
       "helpers": [
         "FOREARMS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "TRAPS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "barbell_shrug",
@@ -2257,7 +2611,12 @@
       "helpers": [
         "FOREARMS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "TRAPS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "cable_shrug",
@@ -2288,7 +2647,12 @@
       "helpers": [
         "FOREARMS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "TRAPS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "seated_dumbbell_wrist_curl",
@@ -2317,7 +2681,12 @@
       ],
       "muscle": "FOREARMS",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "FOREARM_FLEXORS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "seated_dumbbell_reverse_wrist_curl",
@@ -2346,7 +2715,12 @@
       ],
       "muscle": "FOREARMS",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "FOREARM_EXTENSORS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "barbell_reverse_curl",
@@ -2374,9 +2748,16 @@
       ],
       "muscle": "FOREARMS",
       "helpers": [
-        "BICEPS"
+        "BICEPS",
+        "INNER_ARM"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "BRACHIALIS",
+        "BRACHIORADIALIS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "incline_barbell_press",
@@ -2408,7 +2789,12 @@
         "FRONT_DELT",
         "TRICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "plate_incline_chest_press",
@@ -2437,7 +2823,12 @@
         "FRONT_DELT",
         "TRICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": true,
+      "compound": true
     },
     {
       "id": "split_smith_incline_press",
@@ -2467,7 +2858,12 @@
         "FRONT_DELT",
         "TRICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "seated_barbell_shoulder_press",
@@ -2501,7 +2897,12 @@
         "SIDE_DELT",
         "TRICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "plate_loaded_shoulder_press",
@@ -2532,7 +2933,12 @@
         "SIDE_DELT",
         "TRICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": true,
+      "compound": true
     },
     {
       "id": "plate_loaded_chest_press",
@@ -2561,7 +2967,12 @@
         "FRONT_DELT",
         "TRICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": true,
+      "compound": true
     },
     {
       "id": "plate_loaded_lat_pulldown",
@@ -2592,7 +3003,12 @@
         "UPPER_BACK",
         "BICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "LATS_UPPER"
+      ],
+      "speed": true,
+      "compound": true
     },
     {
       "id": "chest_supported_t_bar_row",
@@ -2624,7 +3040,12 @@
         "REAR_DELT",
         "BICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "MID_BACK"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "assisted_pull_up",
@@ -2656,7 +3077,12 @@
         "UPPER_BACK",
         "BICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "LATS_UPPER"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "assisted_dip",
@@ -2687,7 +3113,12 @@
         "FRONT_DELT",
         "TRICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "CHEST_LOWER"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "v_squat",
@@ -2720,7 +3151,13 @@
         "GLUTES",
         "KNEE_QUADS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "machine_hip_thrust",
@@ -2751,7 +3188,12 @@
       "helpers": [
         "HAMSTRINGS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": true
     },
     {
       "id": "machine_hip_abduction",
@@ -2779,7 +3221,12 @@
       ],
       "muscle": "GLUTES",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "machine_preacher_curl",
@@ -2809,7 +3256,12 @@
       "helpers": [
         "BICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "ez_bar_preacher_curl",
@@ -2840,7 +3292,12 @@
       "helpers": [
         "BICEPS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "ez_bar_curl",
@@ -2870,7 +3327,12 @@
       "helpers": [
         "INNER_ARM"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "ez_bar_skull_crusher",
@@ -2899,7 +3361,12 @@
       ],
       "muscle": "TRICEPS",
       "helpers": [],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "TRICEPS_MEDIAL"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "ez_bar_reverse_curl",
@@ -2927,9 +3394,16 @@
       ],
       "muscle": "FOREARMS",
       "helpers": [
-        "BICEPS"
+        "BICEPS",
+        "INNER_ARM"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "BRACHIALIS",
+        "BRACHIORADIALIS"
+      ],
+      "speed": false,
+      "compound": false
     },
     {
       "id": "decline_bench_crunch",
@@ -2960,7 +3434,333 @@
       "helpers": [
         "LOWER_ABS"
       ],
-      "dayOnly": true
+      "dayOnly": true,
+      "parts": [
+        "UPPER_ABS"
+      ],
+      "speed": false,
+      "compound": false
+    },
+    {
+      "id": "high_to_low_cable_fly",
+      "nameFa": "کراس‌اور تک‌دست از بالا به پایین",
+      "nameEn": "High to Low Cable Fly",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "آرنج را کمی خم نگه دار.",
+        "دسته را آرام به سمت پایین و جلو بکش."
+      ],
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "CHEST_LOWER"
+      ],
+      "speed": false,
+      "compound": false
+    },
+    {
+      "id": "cable_external_rotation",
+      "nameFa": "چرخش بیرونی شانه با سیم‌کش",
+      "nameEn": "Cable External Rotation",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "آرنج را کنار بدن نگه دار.",
+        "ساعد را آرام به بیرون بچرخان."
+      ],
+      "muscle": "REAR_DELT",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "ROTATOR_CUFF"
+      ],
+      "speed": false,
+      "compound": false
+    },
+    {
+      "id": "incline_bench_y_raise",
+      "nameFa": "نشر Y با تکیه روی نیمکت",
+      "nameEn": "Incline Bench Y Raise",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "OVERHEAD"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "سینه را به نیمکت شیب‌دار تکیه بده.",
+        "دست‌ها را آرام به شکل Y بالا ببر."
+      ],
+      "muscle": "UPPER_BACK",
+      "helpers": [
+        "REAR_DELT"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "LOWER_TRAPS"
+      ],
+      "speed": false,
+      "compound": false
+    }
+  ],
+  "moves": [
+    {
+      "id": "single_leg_stand",
+      "nameFa": "ایستادن روی یک پا",
+      "kind": "BALANCE",
+      "muscles": [],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "tandem_stand",
+      "nameFa": "ایستادن پاشنه به پنجه",
+      "kind": "BALANCE",
+      "muscles": [],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "heel_to_toe_walk",
+      "nameFa": "راه رفتن پاشنه به پنجه",
+      "kind": "BALANCE",
+      "muscles": [],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "single_leg_reach",
+      "nameFa": "خم شدن روی یک پا",
+      "kind": "BALANCE",
+      "muscles": [],
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "single_leg_knee_drive",
+      "nameFa": "بالا آوردن زانو روی یک پا",
+      "kind": "BALANCE",
+      "muscles": [],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "post_chest_stretch",
+      "nameFa": "کشش سینه کنار ستون",
+      "kind": "STRETCH",
+      "muscles": [
+        "CHEST",
+        "UPPER_CHEST",
+        "FRONT_DELT"
+      ],
+      "tags": [
+        "SHOULDER_EXTENSION"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "cross_body_shoulder_stretch",
+      "nameFa": "کشش پشت سرشانه از جلوی سینه",
+      "kind": "STRETCH",
+      "muscles": [
+        "REAR_DELT",
+        "SIDE_DELT"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "overhead_triceps_stretch",
+      "nameFa": "کشش پشت‌بازو بالای سر",
+      "kind": "STRETCH",
+      "muscles": [
+        "TRICEPS"
+      ],
+      "tags": [
+        "OVERHEAD"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "wall_biceps_stretch",
+      "nameFa": "کشش جلوبازو کنار دیوار",
+      "kind": "STRETCH",
+      "muscles": [
+        "BICEPS",
+        "INNER_ARM"
+      ],
+      "tags": [
+        "SHOULDER_EXTENSION"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "wrist_flexor_stretch",
+      "nameFa": "کشش جلوی ساعد",
+      "kind": "STRETCH",
+      "muscles": [
+        "FOREARMS"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "wrist_extensor_stretch",
+      "nameFa": "کشش پشت ساعد",
+      "kind": "STRETCH",
+      "muscles": [
+        "FOREARMS"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "post_lat_stretch",
+      "nameFa": "کشش زیربغل با گرفتن ستون",
+      "kind": "STRETCH",
+      "muscles": [
+        "LATS"
+      ],
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "standing_hug_stretch",
+      "nameFa": "کشش میان دو کتف",
+      "kind": "STRETCH",
+      "muscles": [
+        "UPPER_BACK"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "side_neck_stretch",
+      "nameFa": "کشش کنار گردن",
+      "kind": "STRETCH",
+      "muscles": [
+        "TRAPS"
+      ],
+      "tags": [
+        "AXIAL"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "standing_side_reach",
+      "nameFa": "کشش پهلو ایستاده",
+      "kind": "STRETCH",
+      "muscles": [
+        "OBLIQUES"
+      ],
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "seated_back_round",
+      "nameFa": "گردکردن آرام کمر نشسته روی نیمکت",
+      "kind": "STRETCH",
+      "muscles": [
+        "LOWER_BACK"
+      ],
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "equipment": [
+        "bench"
+      ]
+    },
+    {
+      "id": "standing_quad_stretch",
+      "nameFa": "کشش جلوران ایستاده با تکیه",
+      "kind": "STRETCH",
+      "muscles": [
+        "KNEE_QUADS",
+        "QUADS"
+      ],
+      "tags": [
+        "DEEP_KNEE"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "bench_hamstring_stretch",
+      "nameFa": "کشش پشت‌ران با پاشنه روی نیمکت",
+      "kind": "STRETCH",
+      "muscles": [
+        "HAMSTRINGS"
+      ],
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "equipment": [
+        "bench"
+      ]
+    },
+    {
+      "id": "wall_calf_stretch",
+      "nameFa": "کشش ساق با زانوی صاف",
+      "kind": "STRETCH",
+      "muscles": [
+        "CALVES"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "bent_knee_calf_stretch",
+      "nameFa": "کشش ساق با زانوی خم",
+      "kind": "STRETCH",
+      "muscles": [
+        "CALVES"
+      ],
+      "tags": [],
+      "equipment": []
     }
   ]
 }

@@ -319,7 +319,7 @@ class CatalogPlannerTest {
         assertEquals(1, data.catalogVersion)
         assertEquals(52, data.exercises.count { !it.dayOnly })
         assertEquals(BodyMuscle.entries.toSet(), data.exercises.map { it.muscle }.toSet())
-        assertEquals(93, data.exercises.map { it.id }.distinct().size)
+        assertEquals(96, data.exercises.map { it.id }.distinct().size)
         assertTrue(data.exercises.all { BioTag.FLOOR_CONTACT !in it.tags })
         assertEquals(setOf("hanging_leg_raise", "hanging_knee_raise", "captains_chair_knee_raise"),
             data.exercises.filterNot { it.autoLoad }.map { it.id }.toSet())
