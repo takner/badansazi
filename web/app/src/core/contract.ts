@@ -81,6 +81,7 @@ export type LogResult
   | { type: 'Failed'; cause: LogFailure }
 
 export interface Reason {
+  careful: Careful | null
   code: ReasonCode
   args: ReasonArg[]
 }
@@ -114,9 +115,13 @@ export type MusclePart =
   | 'GLUTES'
 export interface PartStatus { part: MusclePart; halfSets14: number; daysSince: number | null; blocked: Reason | null }
 export type DayAdvice = 'NONE' | 'SMALLER_DAY' | 'REST_ADVISED' | 'WEEK_FULL'
-export type DayFocus = 'UPPER' | 'KNEE_AND_BACK'
-export type ExtraKind = 'BALANCE' | 'SPEED' | 'STRETCH'
+export type Careful = 'LOADED_BACK' | 'BAR_OVER_BODY' | 'KNEE_LOAD' | 'SHOULDER_STRETCH' | 'SLIP_OR_SWING'
+export type DayFocus = 'PUSH' | 'PULL' | 'SHOULDERS_ARMS' | 'KNEE_AND_BACK' | 'FULL_UPPER' | 'CUSTOM'
+export type DayWhy = 'FIRST_WHILE_FRESH' | 'AFTER_PRESSES' | 'AFTER_PULLS' | 'SMALL_AFTER_BIG' | 'TRUNK_LAST'
+export interface HomeRound { minutes: number; moves: Extra[]; daysSince: number | null }
+export type ExtraKind = 'BALANCE' | 'SPEED' | 'STRETCH' | 'HOME' | 'POSTURE'
 export interface Move {
+  careful: Careful | null; cuesFa: string[]
   id: string; nameFa: string; kind: ExtraKind; muscles: BodyMuscle[]; tags: BioTag[]
 }
 export interface Extra {
@@ -139,6 +144,7 @@ export interface MuscleStatus {
 
 export interface Suggestion { exerciseId: string; helper: boolean; lastLoadGrams: number | null; parts: MusclePart[] }
 export interface DayMuscle {
+  why: DayWhy
   muscle: BodyMuscle
   level: MuscleLevel
   daysSince: number | null
@@ -162,6 +168,7 @@ export interface DayPlan {
 export type DayPick = { muscle: BodyMuscle; exerciseIds: string[] }
 
 export interface Exercise {
+  careful: Careful | null
   parts: MusclePart[]
   speed: boolean
   compound: boolean
@@ -338,6 +345,7 @@ export interface SetRecord {
 }
 
 export interface ActiveSession {
+  restMove: Extra | null
   extras: Extra[]
   id: number
   startedAt: string
@@ -401,6 +409,8 @@ export interface SyncStatus {
   otherDeviceActive: boolean
 }
 export interface CoreState {
+  home: HomeRound | null
+  homeHistory: { date: string; moves: Extra[] }[]
   moves: Move[]
   extrasEnabled: Record<ExtraKind, boolean>
   onboarding: OnboardingState
@@ -448,7 +458,7 @@ export type Command =
   | { type: 'finishExtra'; id: string; easy: boolean }
   | { type: 'skipExtra'; id: string }
   | { type: 'setExtras'; kind: ExtraKind; on: boolean }
-  | { type: 'planDay'; variant: SessionVariant; picks: DayPick[] | null }
+  | { type: 'planDay'; focus?: DayFocus; variant: SessionVariant; picks: DayPick[] | null }
   | { type: 'answerDeload'; offer: DeloadOffer; accept: boolean }
   | { type: 'answerStillInPain'; exerciseId: string; yes: boolean }
   | { type: 'reactivateManually'; exerciseId: string }

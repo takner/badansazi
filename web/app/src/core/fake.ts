@@ -8,13 +8,13 @@ export function snapshot(scene: Scenario): CoreState {
   const now = new Date().toISOString()
   const equipment: Equipment[] = [{ id: 'test', type: 'test', nameFa: 'دستگاه نمونه', available: true,
     minGrams: 0, stepGrams: 500, maxGrams: 30000, extraLoadsGrams: [], barWeightGrams: null }]
-  const exercise: Exercise = { id: 'demo', parts: [], speed: false, compound: false, muscle: 'UPPER_BACK', helpers: ['BICEPS'], nameFa: 'حرکت نمونه', nameEn: 'Demo', primaryMuscle: 'BACK',
+  const exercise: Exercise = { id: 'demo', careful: null, parts: [], speed: false, compound: false, muscle: 'UPPER_BACK', helpers: ['BICEPS'], nameFa: 'حرکت نمونه', nameEn: 'Demo', primaryMuscle: 'BACK',
     bodyPosition: 'SEATED', loadType: 'TOTAL', equipmentType: 'test', requiredEquipmentTypes: ['test'],
     repMin: 5, repMax: 9, clusterEligible: false, autoLoad: true, implementCount: 1, tags: [],
     substitutes: [], cuesFa: ['نمونه'], youtube: { type: 'Search', url: 'https://www.youtube.com/results?search_query=demo' } }
   const pattern = scene === 'cluster' ? [3, 3] : null
   const slot = { order: 0, exercise, equipmentId: 'test', plannedSets: 3, clusterPattern: pattern,
-    restSeconds: 60, intraClusterSeconds: null, reason: { code: 'PLANNED' as const, args: [] } }
+    restSeconds: 60, intraClusterSeconds: null, reason: { careful: null, code: 'PLANNED' as const, args: [] } }
   const target = { loadGrams: 5500, reps: 7, clusterPattern: pattern, reason: slot.reason, dropQuestion: null }
   const preview: SessionPreview = { type: 'UPPER_A', variant: 'FULL', slots: [slot], removed: [],
     healthNotices: [], durationMinutes: '30..40', warmup: { slot, activities: ['STANDING_MARCH'],
@@ -25,7 +25,7 @@ export function snapshot(scene: Scenario): CoreState {
   const record: SetRecord = { id: 1, position, exerciseId: 'demo', equipmentId: 'test', loadType: 'TOTAL',
     loadGrams: 5500, reps: [7], rating: 'OK', estimatedRir: null, status: 'DONE', loggedAt: now }
   const rest = scene === 'resting'
-  const active: ActiveSession = { extras: [], id: 2, startedAt: now, preview, position: rest ? { ...position, setIndex: 1 } : position,
+  const active: ActiveSession = { restMove: null, extras: [], id: 2, startedAt: now, preview, position: rest ? { ...position, setIndex: 1 } : position,
     target: scene === 'unavailable' || scene === 'pain' ? null : target, records: rest ? [record] : [],
     painEvents: scene === 'pain' ? [{ position, exerciseId: 'demo', area: 'WRIST', noteFa: null, createdAt: now }] : [],
     pendingClusterReps: pattern ? [3] : [], undoPosition: rest ? position : null, awaitingPainDecision: scene === 'pain',
@@ -70,14 +70,14 @@ export function snapshot(scene: Scenario): CoreState {
       return id
     })
     return { muscle, parts: [], level, daysSince, weekHalfSets, targetHalfSets, ready: index !== 7, readyInDays: index === 7 ? 1 : 0,
-      exerciseIds: open ? exerciseIds : [], blocked: open ? null : { code: 'NO_ALLOWED_SUBSTITUTE', args: [] } }
+      exerciseIds: open ? exerciseIds : [], blocked: open ? null : { careful: null, code: 'NO_ALLOWED_SUBSTITUTE', args: [] } }
   })
   const selected = muscles.slice(0, open ? 7 : 0).map(({ muscle, level, daysSince, exerciseIds }) => ({
-    muscle, level, daysSince, picked: exerciseIds.slice(0, 1),
+    why: 'SMALL_AFTER_BIG' as const, muscle, level, daysSince, picked: exerciseIds.slice(0, 1),
     suggestions: exerciseIds.map((exerciseId, i) => ({ exerciseId, parts: [], helper: false, lastLoadGrams: i || !daysSince ? null : 7500 })),
   }))
   const slots = selected.map(({ picked }, order) => ({ ...slot, order, exercise: catalog[picked[0]].exercise }))
-  const day: CoreState['day'] = open ? { trainedDays: [], daysInRow: 0, advice: 'NONE', focus: 'UPPER', extras: [], variant: 'FULL', daysSinceSession: 1,
+  const day: CoreState['day'] = open ? { trainedDays: [], daysInRow: 0, advice: 'NONE', focus: 'FULL_UPPER', extras: [], variant: 'FULL', daysSinceSession: 1,
     lastSessionAt: new Date(Date.now() - 86400000).toISOString(), muscles: selected,
     preview: { ...preview, type: 'MUSCLE_DAY', slots, warmup: { ...preview.warmup!, slot: slots[0] } } } : null
   const summary: CoreState['summary'] = { extras: [], id: 1, type: 'UPPER_A', variant: 'SHORT', status: 'INCOMPLETE',
@@ -95,7 +95,7 @@ export function snapshot(scene: Scenario): CoreState {
     screening: { answers, limits: [], clearanceDate: null, rulesReviewed: false, specialistAssessmentCurrent: false },
     gate, healthNotices: ['UNREVIEWED_RULES'], needsAssessment: [], equipment, newEquipment: scene === 'home' ? [{ ...equipment[0], id: 'elliptical', type: 'elliptical', nameFa: 'الپتیکال', stepGrams: 0, maxGrams: 0 }] : [], muscles, day, active: open && scene !== 'home' ? active : null,
     timer: active.timer, summary: fresh ? null : summary, history: fresh ? [] : [summary],
-    catalog, moves: [], extrasEnabled: { BALANCE: true, SPEED: true, STRETCH: true }, importPreview: null,
+    catalog, home: null, homeHistory: [], moves: [], extrasEnabled: { BALANCE: true, SPEED: true, STRETCH: true, HOME: true, POSTURE: true }, importPreview: null,
     sync: { status: scene === 'offline' || scene === 'neverSynced' ? 'OFFLINE' : scene === 'loginExpired' ? 'LOGIN_EXPIRED' : 'SYNCED',
       ready: scene !== 'neverSynced', pending: scene === 'offline' ? 1 : 0, otherDeviceActive: scene === 'otherDevice' },
   }
@@ -135,13 +135,13 @@ export function createFake(scene: Scenario = 'home'): Core & { show(scene: Scena
             const samples = snapshot('home').day!
             const muscles = c.picks?.map(p => {
               const { muscle, level, daysSince, exerciseIds } = state.muscles.find(m => m.muscle === p.muscle)!
-              return { muscle, level, daysSince, picked: p.exerciseIds,
+              return { why: 'SMALL_AFTER_BIG' as const, muscle, level, daysSince, picked: p.exerciseIds,
                 suggestions: exerciseIds.map(exerciseId => ({ exerciseId, parts: [], helper: false, lastLoadGrams: null })) }
             })
               ?? samples.muscles.slice(0, c.variant === 'SHORT' ? 3 : 7)
             const slots = muscles.flatMap(m => m.picked).map((id, order) =>
               ({ ...samples.preview.slots[0], order, exercise: state.catalog[id].exercise }))
-            publish({ ...state, day: { ...day, variant: c.variant, muscles, preview: { ...day.preview, slots, warmup: slots.length ? { ...samples.preview.warmup!, slot: slots[0] } : null, variant: c.variant } } })
+            publish({ ...state, day: { ...day, focus: c.focus ?? (c.picks ? 'CUSTOM' : samples.focus), variant: c.variant, muscles, preview: { ...day.preview, slots, warmup: slots.length ? { ...samples.preview.warmup!, slot: slots[0] } : null, variant: c.variant } } })
           }
           break
         }
