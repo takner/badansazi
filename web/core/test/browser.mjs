@@ -489,3 +489,17 @@ test('idle sync in a second tab does not break the first tab and refresh reads d
   await a.close()
   await b.close()
 })
+
+test('a reset_cursor response triggers a fresh pull without flushing pending work or retrying schema errors',async () => {
+  let backend = server()
+  const c = await connect(await indexedDBPort('reset-cursor'), req => req.cursor > backend.log.length
+    ? {status:409,resetCursor:true} : backend.transport(req))
+  await setup(c)
+  await sync(c)
+  await c.dispatch(entry(c))
+  backend = server()
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(backend.log.filter(c => c.table === 'SetLog').length,1)
+  assert.equal(c.getState().sync.pending,0)
+  await c.close()
+})

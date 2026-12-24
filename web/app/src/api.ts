@@ -1,7 +1,7 @@
 import type { SyncRequest, SyncResponse } from '../../core/index.mjs'
 export class HttpError extends Error {
   status: number
-  constructor(status: number) {
+  constructor(status: number, readonly resetCursor = false) {
     super()
     this.status = status
   }
@@ -18,7 +18,8 @@ async function request(path: string, method = 'GET', data?: unknown) {
       ? {}
       : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   })
-  if (!response.ok) throw new HttpError(response.status)
+  if (!response.ok) throw new HttpError(response.status,
+    response.status === 409 && (await response.json()).error === 'reset_cursor')
   return response
 }
 export const api = {
@@ -26,12 +27,12 @@ export const api = {
   login: (password: string) => request('login', 'POST', { password }),
   logout: () => request('logout', 'POST'),
   erase: (password: string) => request('erase', 'POST', { password }),
-  async sync(page: SyncRequest): Promise<{ status: number; data: SyncResponse | null }> {
+  async sync(page: SyncRequest): Promise<{ status: number; data: SyncResponse | null; resetCursor?: boolean }> {
     try {
       const response = await request('sync', 'POST', page)
       return { status: response.status, data: await response.json() }
     } catch (error) {
-      if (error instanceof HttpError) return { status: error.status, data: null }
+      if (error instanceof HttpError) return { status: error.status, data: null, resetCursor: error.resetCursor }
       throw error
     }
   },

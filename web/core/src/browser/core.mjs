@@ -40,7 +40,8 @@ async function post(body) {
     method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
-  return { status: response.status, data: response.ok ? await response.json() : null }
+  return { status: response.status, data: response.ok ? await response.json() : null,
+    resetCursor: response.status === 409 && (await response.json()).error === 'reset_cursor' }
 }
 
 export async function createCore({
@@ -368,7 +369,7 @@ export async function createCore({
     let pull = true
     try {
       await serialize(catchUp)
-      do {
+      exchangeLoop: do {
         const startingCursor = meta.cursor
         const group = outbox[0]?.group
         const sending = pull ? [] : group ? outbox.filter(e => e.group === group) : outbox.slice(0,1)
@@ -381,6 +382,11 @@ export async function createCore({
           const upload = chunk.length && sending.length > 1 ? {id:sending[0].id,part,total:sending.length} : undefined
           const response = await transport({deviceId:meta.deviceId,schema:6,cursor,guarded:true,upload,transactions:chunk})
           if (response.status !== 200) {
+            if (response.status === 409 && response.resetCursor && !reset) {
+              await markReset()
+              pull = true
+              continue exchangeLoop
+            }
             if (response.status === 401 && !meta.reset) await markReset()
             status = ({ 401: 'LOGIN_EXPIRED', 409: 'SCHEMA_CONFLICT', 413: 'TOO_LARGE' })[response.status] ?? 'ERROR'
             return failed('SYNC_FAILED')

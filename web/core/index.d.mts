@@ -47,7 +47,7 @@ export interface SyncResponse {
 export function indexedDBPort(name?: string): Promise<PersistencePort>
 export function createCore(options?: {
   port?: PersistencePort | Promise<PersistencePort>
-  transport?: (body: SyncRequest) => Promise<{ status: number; data: SyncResponse | null }>
+  transport?: (body: SyncRequest) => Promise<{ status: number; data: SyncResponse | null; resetCursor?: boolean }>
   afterLogin?: boolean
   autoSync?: boolean
   zone?: string
