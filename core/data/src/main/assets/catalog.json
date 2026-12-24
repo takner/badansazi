@@ -4135,6 +4135,254 @@
       ],
       "tags": [],
       "equipment": []
+    },
+    {
+      "id": "cat_cow",
+      "nameFa": "گربه‌وگاو آرام",
+      "kind": "HOME",
+      "muscles": [
+        "LOWER_BACK"
+      ],
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "plank",
+      "nameFa": "پلانک",
+      "kind": "HOME",
+      "muscles": [
+        "UPPER_ABS"
+      ],
+      "tags": [
+        "HIGH_BRACING"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "side_plank",
+      "nameFa": "پلانک پهلو",
+      "kind": "HOME",
+      "muscles": [
+        "OBLIQUES"
+      ],
+      "tags": [
+        "HIGH_BRACING"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "dead_bug",
+      "nameFa": "ددباگ",
+      "kind": "HOME",
+      "muscles": [
+        "LOWER_ABS"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "curl_up",
+      "nameFa": "کرل‌آپ با یک زانوی خم",
+      "kind": "HOME",
+      "muscles": [
+        "UPPER_ABS"
+      ],
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "bird_dog",
+      "nameFa": "برد‌داگ",
+      "kind": "HOME",
+      "muscles": [
+        "LOWER_BACK"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "prone_y_lift",
+      "nameFa": "بلندکردن دست‌ها به شکل Y، دمر",
+      "kind": "HOME",
+      "muscles": [
+        "UPPER_BACK"
+      ],
+      "tags": [
+        "OVERHEAD"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "quad_set",
+      "nameFa": "سفت‌کردن جلوی زانو با حوله",
+      "kind": "HOME",
+      "muscles": [
+        "KNEE_QUADS"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "straight_leg_raise",
+      "nameFa": "بالا آوردن پای صاف",
+      "kind": "HOME",
+      "muscles": [
+        "KNEE_QUADS"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "lying_hamstring_stretch",
+      "nameFa": "کشش پشت‌ران خوابیده با حوله",
+      "kind": "HOME",
+      "muscles": [
+        "HAMSTRINGS"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "childs_pose",
+      "nameFa": "حالت سجده برای کشش کمر",
+      "kind": "HOME",
+      "muscles": [
+        "LOWER_BACK",
+        "LATS"
+      ],
+      "tags": [
+        "DEEP_KNEE",
+        "SPINAL_FLEXION"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "lying_chest_opener",
+      "nameFa": "بازکردن سینه خوابیده به پهلو",
+      "kind": "HOME",
+      "muscles": [
+        "CHEST",
+        "FRONT_DELT"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "chin_tuck",
+      "nameFa": "چانه عقب، گردن بلند",
+      "kind": "POSTURE",
+      "muscles": [
+        "TRAPS"
+      ],
+      "tags": [
+        "AXIAL"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "scapular_squeeze",
+      "nameFa": "جمع‌کردن دو کتف",
+      "kind": "POSTURE",
+      "muscles": [
+        "UPPER_BACK"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "wall_slide",
+      "nameFa": "سُر دادن دست‌ها روی دیوار",
+      "kind": "POSTURE",
+      "muscles": [
+        "UPPER_BACK",
+        "FRONT_DELT"
+      ],
+      "tags": [
+        "OVERHEAD"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "seated_thoracic_extension",
+      "nameFa": "بازکردن بالای پشت روی پشتی نیمکت",
+      "kind": "POSTURE",
+      "muscles": [
+        "UPPER_BACK"
+      ],
+      "tags": [
+        "AXIAL"
+      ],
+      "equipment": [
+        "bench"
+      ],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
     }
   ]
 }

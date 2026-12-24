@@ -61,7 +61,7 @@ enum class MusclePart(val parent: BodyMuscle) {
 data class PartStatus(val part: MusclePart, val halfSets14: Int, val daysSince: Int?, val blocked: Reason?)
 
 @Serializable
-enum class ExtraKind { BALANCE, SPEED, STRETCH }
+enum class ExtraKind { BALANCE, SPEED, STRETCH, HOME, POSTURE }
 @Serializable
 enum class ExtraState { OPEN, DONE, SKIPPED }
 @Serializable
@@ -72,3 +72,6 @@ data class Move(val id: String, val nameFa: String, val kind: ExtraKind, val mus
 data class Extra(val id: String, val kind: ExtraKind, val moveId: String, val sets: Int,
     val seconds: Int? = null, val reps: Int? = null, val perSide: Boolean = true, val loadGrams: Int? = null,
     val step: Int = 1, val state: ExtraState = ExtraState.OPEN)
+
+@Serializable
+data class HomeRound(val minutes: Int, val moves: List<Extra>, val daysSince: Int?)

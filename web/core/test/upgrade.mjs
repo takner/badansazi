@@ -114,6 +114,8 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   assert.deepEqual(await reopened.load(), after)
 
   assert.equal((await c.dispatch(pending)).type, 'Started')
+  const home = c.getState().home.moves[0]
+  assert.equal((await c.dispatch({type:"finishExtra", id:home.id, easy:true})).type, "Ok")
   const balance = c.getState().active.extras.find(e => e.kind === 'BALANCE')
   assert.equal((await c.dispatch({ type:'finishExtra', id:balance.id, easy:true })).type, 'Ok')
   while (c.getState().active.position) {
@@ -135,6 +137,8 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   t.after(() => peer.close())
   assert.equal((await peer.dispatch({ type: 'sync' })).type, 'Ok')
   assert.deepEqual(peer.getState().newEquipment, [])
+  assert.deepEqual(peer.getState().homeHistory, c.getState().homeHistory)
+  assert.equal(api.db.prepare('SELECT easy FROM ExtraRow WHERE slot=?').get(home.id).easy, 1)
   assert.equal(api.db.prepare('SELECT easy FROM ExtraRow WHERE slot=?').get(balance.id).easy, 1)
   assert.ok(peer.getState().history.flatMap(h => h.extras).some(e => e.id === balance.id && e.state === 'DONE'))
   assert.equal(JSON.parse(api.db.prepare('SELECT schedule FROM ProfileRow').get().schedule).effectiveFrom,'2026-03-21')

@@ -146,5 +146,6 @@ internal interface GymDao {
 internal data class MusclePriority(@PrimaryKey val muscle: BodyMuscle, val level: Int)
 
 // Session zero holds switches by kind. Positive sessions hold the ordered prescription and its result.
+internal const val HOME_SESSION = -1L // Day and move are in the slot key. No synthetic Workout.
 @Entity(primaryKeys = ["sessionId", "slot"])
 internal data class ExtraRow(val sessionId: Long, val slot: String, val detail: String, val easy: Boolean, val at: String)

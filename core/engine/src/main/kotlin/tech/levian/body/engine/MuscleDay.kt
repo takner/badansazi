@@ -17,7 +17,7 @@ internal fun distinctParts(m: BodyMuscle, a: Exercise, b: Exercise): Boolean {
     return first.any { x -> second.any { y -> x != y } } && first.toSet() != second.toSet()
 }
 
-val legs = setOf(BodyMuscle.KNEE_QUADS, BodyMuscle.QUADS, BodyMuscle.HAMSTRINGS, BodyMuscle.CALVES, BodyMuscle.GLUTES)
+val legs = legOrder.toSet()
 enum class DayAdvice { NONE, SMALLER_DAY, REST_ADVISED, WEEK_FULL }
 fun Exercise.forMuscleDay(): Exercise {
     val (range, _) = Config.prescription(this)
@@ -272,7 +272,7 @@ class MuscleDay(
         // Group by the actual lift, including a helper picked under another heading.
         val byMuscle = lifts.groupBy { requireNotNull(it.second.muscle) }
         val sorted = byMuscle.keys.sortedWith(compareBy<BodyMuscle> {
-            if (knee && it in legs) legsAndBack.indexOf(it) - legsAndBack.size else it.phase()
+            if (knee && it in legs) legOrder.indexOf(it) - legOrder.size else it.phase()
         }.thenBy { if (it.phase() == 1) statuses[it.ordinal].level else 0 }
             .thenByDescending { byMuscle.getValue(it).any { lift -> lift.second.compound } })
             .flatMap { m -> byMuscle.getValue(m).sortedByDescending { it.second.compound } }.toMutableList()
