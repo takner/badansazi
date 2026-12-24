@@ -20,7 +20,7 @@ function server() {
     const applied = []
     for (const { id, changes } of transactions) {
       if (!ids.has(id)) {
-        for (const change of changes) log.push({ ...change, seq: log.length + 1, deviceId })
+        for (const change of changes) log.push({ ...change, seq: log.length + 1, deviceId, receipt:id })
         ids.add(id)
       }
       applied.push(id)
@@ -521,4 +521,34 @@ test('a timezone change during a live tab affects the next local calendar decisi
     if (prior === undefined) delete process.env.TZ
     else process.env.TZ = prior
   }
+})
+
+test('a lost acknowledgement followed by a takeover edit must not replay the original set',async () => {
+  const {transport} = server()
+  let drop = false
+  const a = await connect(await indexedDBPort('ack-a'), async req => {
+    const result = await transport(req)
+    if (drop && req.transactions.length) throw new Error('lost reply')
+    return result
+  })
+  const b = await connect(await indexedDBPort('ack-b'),transport,99)
+  await setup(a)
+  while (a.getState().active.position.isWarmup) {
+    await a.dispatch(entry(a))
+    await a.dispatch({type:'skip'})
+  }
+  await sync(a)
+  drop = true
+  await a.dispatch(entry(a))
+  assert.equal((await sync(a)).type,'Failed')
+  drop = false
+  await sync(b)
+  await b.dispatch({type:'takeOver'})
+  const setId = b.getState().active.records.at(-1).id
+  assert.equal((await b.dispatch({type:'editSet',setId,loadGrams:12000,reps:[7],rating:'OK'})).type,'Saved')
+  await sync(b)
+  await sync(a)
+  assert.deepEqual(a.getState().active.records,b.getState().active.records)
+  await a.close()
+  await b.close()
 })

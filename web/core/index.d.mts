@@ -42,7 +42,7 @@ export interface SyncResponse {
   staged?: boolean
   cursor: number
   more: boolean
-  changes: (Change & { seq: number; deviceId: string })[]
+  changes: (Change & { seq: number; deviceId: string; receipt?: string })[]
 }
 export function indexedDBPort(name?: string): Promise<PersistencePort>
 export function createCore(options?: {

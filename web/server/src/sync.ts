@@ -18,7 +18,7 @@ function encode(table: Table, key: string, value: unknown) {
   return JSON.stringify(row)
 }
 
-function page(db: DB, cursor: number) {
+function page(db: DB, cursor: number, requester?: string) {
   const rows = db.prepare(`SELECT seq, c.tx, "table", key, row, deviceId FROM changes c
     JOIN transactions t ON c.tx=t.id WHERE seq>? ORDER BY seq`)
   const changes = []
@@ -29,7 +29,8 @@ function page(db: DB, cursor: number) {
     if (tx !== previous && (changes.length >= 256 || bytes >= 512 * 1024)) {
       return { cursor, more: true, changes }
     }
-    changes.push({ seq, table, key, row: row === null ? null : JSON.parse(String(row)), deviceId })
+    const receipt = requester === deviceId && tx !== previous ? { receipt: tx } : {}
+    changes.push({ seq, table, key, ...receipt, row: row === null ? null : JSON.parse(String(row)), deviceId })
     bytes += Buffer.byteLength(String(row)) + Buffer.byteLength(String(key))
     previous = tx
     cursor = Number(seq)
@@ -50,7 +51,7 @@ export function sync(db: DB, input: Fields, session: string) {
   // Compared under the same write lock as the inserts. The device must
   // reconcile any intervening takeover/finish before submitting its outbox.
   if (input.guarded && transactions.length && cursor !== last)
-    return { applied: [], rebase: true, ...page(db, cursor) }
+    return { applied: [], rebase: true, ...page(db, cursor, input.guarded ? device : undefined) }
   const begin = db.prepare('INSERT INTO transactions VALUES(?,?,?) ON CONFLICT(id) DO NOTHING')
   const log = db.prepare('INSERT INTO changes(tx,"table",key,row) VALUES(?,?,?,?)')
   const upsert = db.prepare('INSERT OR REPLACE INTO heads VALUES(?,?,?)')
@@ -101,5 +102,5 @@ export function sync(db: DB, input: Fields, session: string) {
     db.prepare('DELETE FROM upload WHERE session=?').run(session)
   }
   for (const transaction of transactions) apply(transaction)
-  return { applied: [...applied], ...page(db, cursor) }
+  return { applied: [...applied], ...page(db, cursor, input.guarded ? device : undefined) }
 }

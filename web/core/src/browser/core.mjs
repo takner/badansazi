@@ -405,13 +405,15 @@ export async function createCore({
           for (const change of page.changes) {
             if (!Number.isSafeInteger(change.seq) || change.seq <= cursor || change.seq > page.cursor)
               throw new Error('Invalid change sequence')
+            // A previous POST may have committed before its response was lost.
+            if (change.deviceId === meta.deviceId && change.receipt) applied.add(change.receipt)
             changes.push(change)
             cursor = change.seq
           }
           cursor = page.cursor
           more = page.more
         } while (more || part < sending.length)
-        if (sending.length && !rebase && applied.size !== sending.length) { status = 'ERROR'; return failed('SYNC_FAILED') }
+        if (sending.length && !rebase && sending.some(e => !applied.has(e.id))) { status = 'ERROR'; return failed('SYNC_FAILED') }
         const result = await serialize(() => {
           if (meta.cursor !== startingCursor || reset !== !!meta.reset) return {type:'Retry'}
           return reconcile(changes, applied, cursor, reset)
