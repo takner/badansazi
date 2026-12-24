@@ -336,7 +336,7 @@ test('every exercise, poster, move and body figure decodes offline', async ({ pa
       for (const src of files) {
         const img = new Image()
         img.src = src
-        await img.decode()
+        await img.decode().catch(() => { throw Error('Cannot decode ' + src) })
       }
       return manifest.length
     }),

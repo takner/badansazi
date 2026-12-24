@@ -20,6 +20,7 @@
 !web/app/tests/fixture.ts
 !web/app/tests/pictures.ts
 !web/app/icons/**
+!web/app/retired/**
 !web/app/scripts/**
 web/app/src/generated
 !web/core/index.mjs

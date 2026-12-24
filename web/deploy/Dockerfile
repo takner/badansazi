@@ -13,6 +13,7 @@ COPY app/ /work/app/
 COPY core/data/src/main/assets/ /work/core/data/src/main/assets/
 COPY web/app/scripts/assets.py scripts/
 COPY web/app/icons/ icons/
+COPY web/app/retired/ retired/
 RUN python3 scripts/assets.py
 
 FROM node:26.15.1-bookworm-slim AS frontend

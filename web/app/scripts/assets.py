@@ -13,6 +13,16 @@ generated = Path('src/generated')
 generated.mkdir(parents=True, exist_ok=True)
 public.mkdir(exist_ok=True)
 copytree(data / 'media', public / 'media', dirs_exist_ok=True)
+# Retired moves can still appear in saved history. Include their approved
+# stills without restoring them to the engine's choices (see 6463f15).
+moves = public / 'media/moves'
+manifest = moves / 'manifest.json'
+pictures = json.loads(manifest.read_text())
+for record in json.loads(Path('retired/manifest.json').read_text()):
+    if not any(item['moveId'] == record['moveId'] for item in pictures):
+        copy(Path('retired') / record['file'], moves)
+        pictures.append(record)
+manifest.write_text(json.dumps(pictures, ensure_ascii=False))
 copytree(data / 'body', public / 'body', dirs_exist_ok=True)
 copy(data / 'body/figure.source.json', public)
 copy(data / 'catalog.json', public)
