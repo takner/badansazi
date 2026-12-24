@@ -198,8 +198,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             val past = if (activeOnly && rows.any { it.sessionId == active.id && it.detail.unpack<Extra>().kind == ExtraKind.SPEED })
                 store.history() else closed
             session.extras = visible(active, rows, past).wire()
-            val offer = rest(active, rows)
-            session.restMove = offer.wire()
+            val reserved = rest(active, rows, completing = true)
+            val offer = reserved?.let { rest(active, rows) }
+            session.restMove = reserved.wire()
+            if (reserved != null) session.restMove.confirmOnly = offer == null
             session.restOfferUntil = offer?.let { restOfferUntil(it, active.timer as TimerState.Running).toString() }
             session.currentSlot = active.currentSlot.wire()
             val next = active.position?.let { at -> active.preview.slots.firstOrNull { it.order > at.slotOrder } }

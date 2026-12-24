@@ -37,7 +37,10 @@ class Extras(
         val recent = previous.filter { it.extra.kind == ExtraKind.SPEED && it.extra.state == ExtraState.DONE }
             .map { age(it.at) }.filter { it < Config.volumeDays }
         if (recent.any { it < Config.speedGap } || recent.distinct().size >= Config.speedFrequency) return null
+        val warm = plan.warmup?.takeIf { it.ramp.isNotEmpty() } ?: return null
         for (slot in plan.slots) {
+            if (slot.order != warm.slot.order || slot.exercise.id != warm.slot.exercise.id ||
+                slot.equipmentId != warm.slot.equipmentId) continue
             val lift = slot.exercise
             if (slot.reason.code == ReasonCode.SUBSTITUTED) continue
             if (slot.targetMuscle in inputs.disabledMuscles || !lift.speed || lift.loadType !in setOf(LoadType.PLATES_ADDED, LoadType.MACHINE_STACK) ||
@@ -88,8 +91,15 @@ class Extras(
         return when (extra.kind) {
             ExtraKind.BALANCE -> at != null && !at.isWarmup && at.slotOrder == active.preview.slots.first().order &&
                 work.isEmpty() && at.setIndex == 0
-            ExtraKind.SPEED -> at != null && !at.isWarmup && active.currentSlot?.exercise?.id == extra.moveId &&
-                at.setIndex == 0 && work.none { it.position.slotOrder == at.slotOrder }
+            ExtraKind.SPEED -> {
+                val warm = active.preview.warmup ?: return false
+                val records = active.records.filter { it.position.slotOrder == warm.slot.order }
+                records.none { !it.position.isWarmup } && work.none { it.exerciseId == extra.moveId } &&
+                    warm.ramp.indices.all { index -> records.any {
+                        it.position.isWarmup && it.position.setIndex == index && it.status == SetStatus.DONE &&
+                            it.exerciseId == extra.moveId && it.equipmentId == warm.slot.equipmentId
+                    } }
+            }
             ExtraKind.STRETCH -> at == null && moves.any { move -> move.id == extra.moveId &&
                 work.any { catalog[it.exerciseId]?.muscle in move.muscles } }
             else -> false
@@ -143,7 +153,7 @@ class Extras(
     fun rest(active: ActiveSession, current: List<Extra>, catalog: Map<String, Exercise>, completing: Boolean = false): Extra? {
         if (!open || ExtraKind.POSTURE in disabled || active.awaitingPainDecision || active.painEvents.isNotEmpty()) return null
         val timer = active.timer as? TimerState.Running ?: return null
-        if (timer.kind != TimerKind.REST || timer.totalSeconds < Config.minPostureRest) return null
+        if (timer.kind != TimerKind.REST || (!completing && timer.totalSeconds < Config.minPostureRest)) return null
         val next = active.currentSlot?.exercise ?: return null
         val record = active.records.lastOrNull() ?: return null
         if (record.loggedAt != timer.startedAt || record.status != SetStatus.DONE || record.position.isWarmup ||
