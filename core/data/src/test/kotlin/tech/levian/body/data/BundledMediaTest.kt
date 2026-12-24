@@ -1,9 +1,9 @@
 package tech.levian.body.data
 
-import java.security.MessageDigest
 import java.time.Clock
 import java.time.LocalDate
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +24,21 @@ class BundledMediaTest {
         val db = GymDatabase.open(context, "media-test.db")
         try {
             val catalog = GymRepositories(db, data, Clock.systemUTC()).catalog
-            val files = mutableSetOf<String>()
+            val files = mutableSetOf("manifest.json", "moves/manifest.json")
+            fun checkFile(file: String, limit: Int, expectedSha: String): Int {
+                assertTrue("Duplicate media file: $file", files.add(file))
+                val bytes = assets.open("media/$file").use { it.readBytes() }
+                assertTrue(file, bytes.size in 1..limit)
+                assertEquals(file, expectedSha, sha256().digest(bytes).hex())
+                return bytes.size
+            }
+            fun checkReview(row: JSONObject) {
+                if (!row.getBoolean("releaseReady")) return
+                assertFalse(row.isNull("reviewedAt"))
+                LocalDate.parse(row.getString("reviewedAt"))
+                assertFalse(row.isNull("reviewNote"))
+                assertTrue(row.getString("reviewNote").isNotBlank())
+            }
             var total = 0
             assertTrue(data.media.keys.all { it in data.exercises.map { ex -> ex.id }.toSet() })
             assertEquals((0 until records.length()).count { !records.getJSONObject(it).isNull("posterFile") }, data.media.size)
@@ -32,35 +46,40 @@ class BundledMediaTest {
                 val row = records.getJSONObject(i)
                 val id = row.getString("exerciseId")
                 val file = row.getString("file")
-                assertTrue(files.add(file))
+                checkReview(row)
+                total += checkFile(file, 300_000, row.getString("sha256"))
                 assertNotNull(catalog.exercise(id))
                 val item = catalog.media(id)
                 if (row.isNull("posterFile")) {
                     assertEquals(ExerciseMedia.Placeholder, item)
                 } else {
                     val poster = row.getString("posterFile")
-                    assertTrue(files.add(poster))
+                    checkFile(poster, 20_000, row.getString("posterSha256"))
                     assertEquals("media/$poster", (item as ExerciseMedia.Animated).posterPath)
                     assertEquals("media/$file", item.path)
                     assertEquals(row.getBoolean("releaseReady"), item.releaseReady)
-                    val still = assets.open(item.posterPath).use { it.readBytes() }
-                    assertTrue(still.size in 1..20_000)
-                    assertEquals(row.getString("posterSha256"), sha256().digest(still).hex())
                 }
-                if (row.getBoolean("releaseReady")) {
-                    assertFalse(row.isNull("reviewedAt"))
-                    LocalDate.parse(row.getString("reviewedAt"))
-                    assertFalse(row.isNull("reviewNote"))
-                    assertTrue(row.getString("reviewNote").isNotBlank())
-                }
-                val bytes = assets.open("media/$file").use { it.readBytes() }
-                assertTrue(file, bytes.size in 1..300_000)
-                total += bytes.size
-                val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-                assertEquals(file, row.getString("sha256"), sha)
             }
-            assertEquals(files, assets.list("media").orEmpty().filter { it.endsWith(".webp") }.toSet())
             assertTrue(total <= 20_000_000)
+
+            val stills = assets.open("media/moves/manifest.json").bufferedReader().use { JSONArray(it.readText()) }
+            val moveIds = mutableSetOf<String>()
+            for (i in 0 until stills.length()) {
+                val row = stills.getJSONObject(i)
+                val id = row.getString("moveId")
+                assertTrue("Duplicate move: $id", moveIds.add(id))
+                assertEquals("$id.webp", row.getString("file"))
+                checkReview(row)
+                checkFile("moves/$id.webp", 25_000, row.getString("sha256"))
+            }
+            assertEquals(data.moves.filter { it.careful == null }.map { it.id }.toSet(), moveIds)
+
+            // Robolectric can return nested paths directly, Android can list the directory instead.
+            val packaged = assets.list("media").orEmpty().flatMap { entry ->
+                if (entry == "moves") assets.list("media/moves").orEmpty().map { "moves/$it" }
+                else listOf(entry)
+            }
+            assertEquals(files, packaged.toSet())
         } finally {
             db.close()
         }
