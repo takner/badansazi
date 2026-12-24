@@ -66,7 +66,7 @@ fun OnboardingWizardScreen(
     state: OnboardingState,
     gate: TrainingGate,
     screening: HealthScreening,
-    equipment: List<Equipment>,
+    equipment: List<Equipment>?,
     nowProvider: () -> Instant,
     today: LocalDate,
     onSaveStep: (OnboardingAnswer) -> Unit,
@@ -85,11 +85,15 @@ fun OnboardingWizardScreen(
         }
     }
 
-    // If health answers are saved but gate is closed, stop at the closed-gate screen (HLT-02 / HLT-10)
-    val healthSavedAndBlocked = state.health?.answers?.complete == true && gate != TrainingGate.Open &&
-        viewedStep != OnboardingStep.DISCLAIMER && viewedStep != OnboardingStep.PROFILE && viewedStep != OnboardingStep.HEALTH
-
-    val effectiveStep = if (viewedStep == OnboardingStep.COMPLETE) OnboardingStep.SCHEDULE else viewedStep
+    // A step is actionable only once its predecessor is saved. Room can deliver
+    // the completed questionnaire before the gate and the first equipment list.
+    // Exposing Continue in that gap lets the gate remove it during a press.
+    val savedStep = minOf(viewedStep, state.currentStep, OnboardingStep.SCHEDULE)
+    val waitingForHealth = savedStep >= OnboardingStep.EQUIPMENT &&
+        (gate == TrainingGate.NeedsScreening ||
+            (gate == TrainingGate.Open && state.gym == null && equipment == null))
+    val effectiveStep = if (waitingForHealth) OnboardingStep.HEALTH else savedStep
+    val healthSavedAndBlocked = effectiveStep >= OnboardingStep.EQUIPMENT && gate != TrainingGate.Open
     val stepNumber = when (effectiveStep) {
         OnboardingStep.DISCLAIMER -> 1
         OnboardingStep.PROFILE -> 2
@@ -123,7 +127,7 @@ fun OnboardingWizardScreen(
 
     // Step 4: Equipment + dumbbell mode
     var gymItems by remember(state.gym, equipment) {
-        mutableStateOf(state.gym?.items ?: equipment)
+        mutableStateOf(state.gym?.items ?: equipment.orEmpty())
     }
     var dumbbellMode by remember(state.gym) {
         mutableStateOf(state.gym?.dumbbellMode ?: DumbbellEntryMode.PER_HAND)
@@ -682,6 +686,7 @@ fun OnboardingWizardScreen(
                         if (healthAnswers.complete) {
                             BadansaziPrimaryButton(
                                 text = stringResource(R.string.onb_health_save_continue),
+                                enabled = !waitingForHealth,
                                 onClick = {
                                     onSaveStep(OnboardingAnswer.Health(healthAnswers))
                                     viewedStep = OnboardingStep.EQUIPMENT

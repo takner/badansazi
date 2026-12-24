@@ -28,6 +28,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -40,6 +42,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tech.levian.body.contract.AppContainer
+import tech.levian.body.contract.EquipmentRepository
+import tech.levian.body.contract.HealthRepository
+import tech.levian.body.contract.OnboardingRepository
 import tech.levian.body.data.ReminderDelivery
 import tech.levian.body.data.openGym
 import tech.levian.body.model.*
@@ -129,6 +134,65 @@ class RealRoomEndToEndTest {
         compose.onNodeWithTag("photo_review_save_button").performClick()
     }
 
+    private fun answerNoAndContinue() {
+        compose.onNodeWithTag("health_redflags_none_remaining").performScrollTo().performClick()
+        compose.onNodeWithTag("health_current_pain_NO").performScrollTo().performClick()
+        compose.onNodeWithTag("health_related_surgery_NO").performScrollTo().performClick()
+        compose.onNodeWithTag("health_conditions_none_remaining").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("onb_continue_button").performClick()
+    }
+
+    @Test fun independentRoomObserversCannotExposeATemporaryEquipmentButton() {
+        val real = runBlocking {
+            openGym(appContext, fixedClock).also {
+                it.onboarding.save(OnboardingAnswer.Disclaimer(fixedInstant))
+                it.onboarding.save(OnboardingAnswer.Profile(GoalType.PERFORMANCE, 30, Experience.INTERMEDIATE, 60))
+            }
+        }
+        // Hold notifications, not writes. The profile observer can see a committed
+        // questionnaire before the independent health observer publishes its gate.
+        val steps = MutableStateFlow(runBlocking { real.onboarding.state.first() })
+        val gates = MutableStateFlow(runBlocking { real.health.gate.first() })
+        val onboarding = object : OnboardingRepository by real.onboarding {
+            override val state = steps
+        }
+        val health = object : HealthRepository by real.health {
+            override val gate = gates
+        }
+        val gear = MutableSharedFlow<List<Equipment>>(replay = 1)
+        val equipment = object : EquipmentRepository by real.equipment {
+            override val equipment = gear
+        }
+        val container = real.copy(onboarding = onboarding, health = health, equipment = equipment)
+        compose.setContent { AppRoot(container, nowProvider = fixedClock::instant) }
+        waitForTag("health_questionnaire_form")
+        answerNoAndContinue()
+        compose.waitUntil(5_000L) { runBlocking { real.onboarding.state.first().health != null } }
+        val saved = runBlocking { real.onboarding.state.first() }
+        assertEquals(OnboardingStep.EQUIPMENT, saved.currentStep)
+        compose.onNodeWithTag("dumbbell_mode_both_hands").assertDoesNotExist()
+
+        steps.value = saved
+        compose.onNodeWithTag("closed_gate_card").assertDoesNotExist()
+        compose.onNodeWithTag("dumbbell_mode_both_hands").assertDoesNotExist()
+        gates.value = runBlocking { real.health.gate.first() }
+        compose.onNodeWithTag("dumbbell_mode_both_hands").assertDoesNotExist()
+        val defaults = runBlocking { real.equipment.equipment.first() }
+        assertTrue(defaults.isNotEmpty())
+        assertTrue(gear.tryEmit(defaults))
+        compose.onNodeWithTag("dumbbell_mode_both_hands").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("onb_continue_button").performClick()
+        compose.waitUntil(5_000L) { runBlocking { real.onboarding.state.first().gym != null } }
+        val afterGym = runBlocking { real.onboarding.state.first() }
+        assertEquals(OnboardingStep.TRAINING_STYLE, afterGym.currentStep)
+        assertEquals(DumbbellEntryMode.BOTH_HANDS, afterGym.gym?.dumbbellMode)
+        assertEquals(defaults, afterGym.gym?.items)
+        compose.onNodeWithTag("onb_style_bodyweight").assertDoesNotExist()
+        steps.value = afterGym
+        compose.onNodeWithTag("onb_style_bodyweight").assertIsDisplayed()
+    }
+
     @Test fun onboardingToUpperAWithClusterNormalSetRecreateResumeFinishAndHistory() {
         val initialContainer = runBlocking { openGym(appContext, fixedClock) }
         var containerState by mutableStateOf<AppContainer>(initialContainer)
@@ -151,47 +215,32 @@ class RealRoomEndToEndTest {
             }
         }
 
-        // Wait for Onboarding Step 1 (Disclaimer)
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("onb_disclaimer_checkbox").fetchSemanticsNodes().isNotEmpty()
+        fun awaitStep(step: OnboardingStep, counter: String, control: String) {
+            val header = hasTestTag("onb_step_counter") and hasText(counter, substring = true)
+            compose.waitUntil(5_000L) {
+                compose.onAllNodes(header).fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithTag(control).fetchSemanticsNodes().isNotEmpty() &&
+                    runBlocking { initialContainer.onboarding.state.first().currentStep == step }
+            }
+            compose.waitForIdle()
+            compose.onNode(header).assertIsDisplayed()
+            compose.onNodeWithTag(control).assertExists()
         }
+        fun continueStep() = compose.onNodeWithTag("onb_continue_button").assertIsDisplayed().assertIsEnabled().performClick()
+
+        awaitStep(OnboardingStep.DISCLAIMER, "۱ از ۶", "onb_disclaimer_checkbox")
         compose.onNodeWithTag("onb_disclaimer_checkbox").performClick()
-        compose.onNodeWithTag("onb_continue_button").performClick()
-
-        // Step 2: Profile (defaults are valid)
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۲ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("onb_continue_button").performClick()
-
-        // Step 3: Health — answer all health items "No"
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۳ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("health_redflags_none_remaining").performScrollTo().performClick()
-        compose.onNodeWithTag("health_current_pain_NO").performScrollTo().performClick()
-        compose.onNodeWithTag("health_related_surgery_NO").performScrollTo().performClick()
-        compose.onNodeWithTag("health_conditions_none_remaining").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("onb_continue_button").performClick()
-
-        // Step 4: Equipment
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۴ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("onb_continue_button").performClick()
-
-        // Step 5: Training style (keep bodyweight & clusters enabled)
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۵ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("onb_continue_button").performClick()
-
-        // Step 6: Schedule -> Finish onboarding
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۶ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("onb_continue_button").performClick()
+        continueStep()
+        awaitStep(OnboardingStep.PROFILE, "۲ از ۶", "onb_goal_PERFORMANCE")
+        continueStep()
+        awaitStep(OnboardingStep.HEALTH, "۳ از ۶", "health_questionnaire_form")
+        answerNoAndContinue()
+        awaitStep(OnboardingStep.EQUIPMENT, "۴ از ۶", "dumbbell_mode_both_hands")
+        continueStep()
+        awaitStep(OnboardingStep.TRAINING_STYLE, "۵ از ۶", "onb_style_bodyweight")
+        continueStep()
+        awaitStep(OnboardingStep.SCHEDULE, "۶ از ۶", "onb_reschedule_switch")
+        continueStep()
 
         // Home screen opens with Upper A next
         compose.waitUntil(5_000L) {
