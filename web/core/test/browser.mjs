@@ -9,7 +9,7 @@ const connect = (port, transport, deviceNumber = 42) => createCore({ port, trans
 const sync = c => c.dispatch({ type: 'sync' })
 const file = n => readFileSync('../../core/data/src/test/resources/fixtures/' + n + '.bsbak')
 const inspect = (c, file, password = 'synthetic-fixture') => c.dispatch({ type: 'inspect', file, password })
-const restore = c => c.dispatch({ type: 'restore', confirmed: true, exportDownloaded: true })
+const restore = c => c.dispatch({ type: 'restore', confirmed: true, exportedRevision: c.getState().restoreRevision })
 
 // Simulate ordered, paginated, idempotent HTTP responses. No network access.
 function server() {
@@ -150,13 +150,13 @@ test('foreign active device blocks writes, takeover preserves offline sets', asy
 test('import schemas 1–7, skip photos, wrong password and damaged archive preserve rows', async () => {
   const port = await indexedDBPort('import')
   const c = await connect(port,server().transport)
-  await setup(c)
+  await setup(c); await sync(c)
   const original = await port.load()
   for (const name of ['v1','v2','v3','v4','v4-photo','v5','v6','v7','shipped-v01','shipped-v02']) {
     const result = await inspect(c,file(name))
     assert.equal(result.type,'Valid',name)
     assert.equal(result.info.photoCount,['shipped-v02','v4-photo'].includes(name) ? 1 : 0)
-    assert.equal((await c.dispatch({type:'restore',confirmed:true,exportDownloaded:false})).cause,'CONFIRM_EXPORT_REQUIRED')
+    assert.equal((await c.dispatch({type:'restore',confirmed:true})).cause,'EXPORT_OUTDATED')
   }
   const f = file('shipped-v02')
   assert.equal((await inspect(c,f,'wrong')).cause,'WRONG_PASSWORD')
@@ -808,6 +808,13 @@ test('open extras survive restart, recheck safety, and stay outside every streng
   assert.equal(speed(), undefined)
   await c.dispatch({type:'finish'})
   await c.dispatch(limits([]))
+  await c.dispatch(begin([pick('UPPER_CHEST','incline_dumbbell_press'),...picks]))
+  assert.equal(active().currentSlot.exercise.id,'incline_dumbbell_press')
+  await c.dispatch({type:'skipSlot',at:active().position})
+  assert.equal(active().currentSlot.exercise.id,id)
+  assert.equal(speed(),undefined)
+  assert.equal((await c.dispatch(finishBlock(active().id+'-1'))).cause,'INVALID_INPUT')
+  await c.dispatch({type:'finish'})
   await c.dispatch(begin(picks))
   await warm(c)
   const swappedSpeed = speed().id
@@ -1054,7 +1061,7 @@ test('joined home alone requires export',async t=>{
   const [c]=await devices(t,'home-guard',1)
   await c.dispatch(finishBlock(c.getState().home.moves[0].id))
   await inspect(c,file('v6'))
-  assert.equal((await c.dispatch({type:'restore',confirmed:true,exportDownloaded:false})).cause,'CONFIRM_EXPORT_REQUIRED')
+  assert.equal((await c.dispatch({type:'restore',confirmed:true})).cause,'EXPORT_OUTDATED')
   assert.equal(c.getState().restoreNeedsExport,true)
 })
 
@@ -1139,9 +1146,10 @@ test('joined expired posture offer accepts only the existing rest completion',as
     if(!active().restMove) await c.dispatch({type:'skip'})
   }
   const {restMove,timer}=active()
+  assert.equal(restMove.confirmOnly,false)
   clock=Date.parse(timer.endsAt)-33000
   await c.dispatch({type:'refresh'})
-  assert.equal(active().restMove,null)
+  assert.deepEqual(active().restMove,{...restMove,confirmOnly:true})
   assert.equal((await c.dispatch(finishBlock(restMove.id))).type,'Ok')
 })
 
@@ -1194,4 +1202,84 @@ test('joined skipped work gives no stretch even without pain',async t=>{
   assert.equal(c.getState().active.position,null)
   assert.equal((await c.dispatch(finishBlock(id))).cause,'INVALID_INPUT')
   assert.ok(!c.getState().active.extras.some(e=>e.kind==='STRETCH'))
+})
+
+test('review server export cannot authorize pending work or work received later',async t=>{
+  const [a,b]=await devices(t,'export-revision')
+  await a.dispatch(finishBlock(a.getState().home.moves[0].id))
+  await sync(a);await sync(b)
+  const exportedRevision=b.getState().restoreRevision
+  await inspect(b,file('v6'))
+  await a.dispatch(begin(press)); await warm(a); await a.dispatch(entry(a)); await a.dispatch({type:'finish'})
+  await inspect(a,file('v6'))
+  assert.equal((await restore(a)).cause,'EXPORT_OUTDATED')
+  await sync(a); await sync(b)
+  assert.equal(typeof exportedRevision,'string')
+  assert.notEqual(b.getState().restoreRevision,exportedRevision)
+  const before=b.getState()
+  assert.equal((await b.dispatch({type:'restore',confirmed:true,exportedRevision})).cause,'EXPORT_OUTDATED')
+  assert.deepEqual(b.getState(),before)
+  assert.equal((await restore(b)).type,'Restored')
+})
+
+async function rewriteQueue(port, transform) {
+  const {meta,outbox}=await port.load()
+  await port.commit({changes:[],meta:{...meta,revision:meta.revision+1},replace:outbox.map(transform)})
+}
+
+test('review legacy finish without cursor deletion is repaired before first upload',async t=>{
+  const port=await indexedDBPort('old-finish')
+  const api=server(),writes=[]
+  const c=await connect(port,async req=>{
+    if(req.transactions.length) writes.push(req.transactions.flatMap(tx=>tx.changes))
+    return api.transport(req)
+  })
+  t.after(()=>c.close())
+  await onboard(c); await sync(c); writes.length=0
+  await c.dispatch(begin(press)); await warm(c); await c.dispatch(entry(c)); await c.dispatch({type:'finish'})
+  await rewriteQueue(port,e=>({...e,changes:e.changes.filter(c=>c.table!=='ActiveCursor'||c.row)}))
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(writes.length,1)
+  assert.ok(writes[0].some(c=>c.table==='ActiveCursor'&&!c.row))
+  assert.equal(c.getState().sync.pending,0)
+  assert.equal(c.getState().active,null)
+  assert.ok(c.getState().history[0].records.length>=2)
+})
+
+test('review pull of closed legacy visit creates a separate cursor repair',async t=>{
+  const {transport,log}=server()
+  const c=await connect(await indexedDBPort('bad-server'),transport)
+  t.after(()=>c.close())
+  await onboard(c);await c.dispatch(begin(press));await sync(c)
+  const w=log.find(c=>c.table==='Workout')
+  log.push({...w,seq:log.length+1,deviceId:'legacy',row:{...w.row,status:'INCOMPLETE',endedAt:now()}})
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(log.at(-1).table,'ActiveCursor')
+  assert.equal(log.at(-1).row,null)
+  assert.equal(c.getState().active,null)
+})
+
+const answerPain=(c,yes)=>c.dispatch({type:'answerStillInPain',exerciseId:'machine_chest_press',yes})
+for(const yesFirst of [true,false]) test('review still pain defeats concurrent no, yes first '+yesFirst,async t=>{
+  const [a,b]=await devices(t,'yes-pain'+yesFirst)
+  await a.dispatch(begin(press)); await a.dispatch(painAt(a)); await a.dispatch({type:'finish'})
+  await sync(a); await sync(b)
+  await answerPain(a,false); await answerPain(b,true)
+  for(const c of yesFirst?[b,a,b]:[a,b,a]) await sync(c)
+  for(const c of [a,b]) assert.equal(c.getState().day.preview.painFollowUps[0]?.kind,'ASK_IF_STILL_IN_PAIN')
+  await answerPain(a,false); await sync(a); await sync(b)
+  assert.equal(b.getState().day.preview.painFollowUps.length,0)
+})
+
+test('review legacy offline RETURNING without report identity asks again',async t=>{
+  const port=await indexedDBPort('legacy-pain')
+  const c=await connect(port,server().transport)
+  t.after(()=>c.close())
+  await onboard(c);await sync(c)
+  await c.dispatch(begin(press));await c.dispatch(painAt(c));await c.dispatch({type:'finish'})
+  await answerPain(c,false)
+  assert.equal(c.getState().day.preview.painFollowUps.length,0)
+  await rewriteQueue(port,({painBasis,...entry})=>entry)
+  await sync(c)
+  assert.equal(c.getState().day.preview.painFollowUps[0]?.kind,'ASK_IF_STILL_IN_PAIN')
 })

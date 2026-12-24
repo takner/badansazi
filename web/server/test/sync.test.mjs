@@ -142,3 +142,33 @@ test('every sync rejects a live cursor without an active visit', async t => {
   }
   assert.equal(db.prepare('SELECT count(*) AS n FROM ActiveCursor').get().n,0)
 })
+
+test('review export revision identifies the synced snapshot including edits', async t => {
+  const {http,login,sync}=await fixture(t)
+  const client=await login()
+  let prior
+  for(const change of [set(1),set(1,'[5]'),{...set(1),row:null}]) {
+    const reply=await sync(client,{...batch([tx(change)],prior?.cursor??0),guarded:true})
+    const file=await http('/api/export','GET',undefined,client)
+    assert.equal(typeof reply.data.restoreRevision,'string')
+    assert.equal(file.headers.get('x-restore-revision'),reply.data.restoreRevision)
+    assert.notEqual(prior?.restoreRevision,reply.data.restoreRevision)
+    assert.deepEqual(file.data.rows,change.row?[change]:[])
+    prior=reply.data
+  }
+})
+
+test('review an invalid legacy cursor heals on an unrelated write without losing sets',async t=>{
+  const {login,sync,db}=await fixture(t)
+  const client=await login()
+  const cursor={table:'ActiveCursor',key:'1',row:{id:1,sessionId:1,awaitingPain:0}}
+  const parent={table:'Workout',key:'1',row:{id:1,startedAt:'2026-01-01T00:00:00Z',
+    type:'MUSCLE_DAY',variant:'SHORT',status:'ACTIVE',plan:'{}',plannedWorkSets:3}}
+  assert.equal((await sync(client,batch([tx(parent,cursor)]))).status,200)
+  db.exec(`UPDATE changes SET row=json_set(row,'$.status','INCOMPLETE') WHERE "table"='Workout'`)
+  const reply=await sync(client,batch([tx(set(3))],2))
+  assert.equal(reply.status,200)
+  assert.equal(db.prepare('SELECT count(*) n FROM ActiveCursor').get().n,0)
+  assert.equal(db.prepare('SELECT count(*) n FROM SetLog').get().n,1)
+  assert.ok(reply.data.changes.some(c=>c.table==='ActiveCursor'&&!c.row))
+})
