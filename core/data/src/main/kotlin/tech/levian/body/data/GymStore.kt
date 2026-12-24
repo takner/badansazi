@@ -15,6 +15,10 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     internal val closedCache: MutableMap<String, List<SessionSummary>>? = null,
 ) {
     val dao = db.gym()
+    val flexibleVisits: Boolean get() = closedCache != null
+    fun step(): OnboardingStep = onboarding().currentStep.let {
+        if (flexibleVisits && it == OnboardingStep.SCHEDULE) OnboardingStep.COMPLETE else it
+    }
     val planner = Planner(data.exercises, data.healthRules)
     suspend fun <T> transaction(block: () -> T): T {
         // SQLITE_FULL can roll back at the SQLite level. Room's subsequent endTransaction
@@ -149,9 +153,10 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     fun resolved(row: Workout): SessionPreview {
         val saved = row.plan.unpack<SessionPreview>()
         fun resolve(slot: PlannedSlot): PlannedSlot {
-            if (slot.exercise.muscle != null) return slot
+            if (slot.exercise.parts.isNotEmpty()) return slot
             val current = byId[slot.exercise.id] ?: return slot
-            return slot.copy(exercise = slot.exercise.copy(muscle = current.muscle, helpers = current.helpers))
+            return slot.copy(exercise = slot.exercise.copy(muscle = current.muscle, helpers = current.helpers,
+                parts = current.parts, speed = current.speed, compound = current.compound))
         }
         return saved.copy(slots = saved.slots.map(::resolve), warmup = saved.warmup?.let { it.copy(slot = resolve(it.slot)) })
     }
@@ -171,7 +176,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             if (index < EngineConfig.fatigueWindow) summary(row) else execution(row, emptyList(), emptyList())
         }
         val decision = dao.latestDeloadResponse()?.let { DeloadDecision(DeloadOffer(it.afterSessionId, it.cause), it.accepted) }
-        return deloadState(history, decision, clock.instant(), clock.zone)
+        return deloadState(history, decision, clock.instant(), clock.zone, flexibleVisits)
     }
 
     fun adjusted(slot: PlannedSlot, deload: DeloadCause?) =

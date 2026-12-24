@@ -38,13 +38,14 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         startChecked(confirmedSameDay, swaps) { store.preview(variant) }
 
     suspend fun startChecked(confirmedSameDay: Boolean, swaps: Map<Int, String> = emptyMap(),
+        onStart: (Long, SessionPreview, PlanInputs) -> Unit = { _, _, _ -> },
         build: (PlanInputs) -> SessionPreview?): StartResult = try {
         store.transaction {
             val inputs = store.inputs()
             val gate = store.data.healthRules.assess(inputs.screening).gate
             if (gate != TrainingGate.Open) return@transaction StartResult.GateClosed(gate)
             dao.cursor()?.let { return@transaction StartResult.AlreadyActive(it.sessionId) }
-            val step = store.onboarding().currentStep
+            val step = store.step()
             if (step != OnboardingStep.COMPLETE) return@transaction StartResult.OnboardingIncomplete(step)
             val day = java.time.LocalDate.now(clock)
             if (!confirmedSameDay && dao.trainedBetween(day.atStartOfDay(clock.zone).toInstant().toString(),
@@ -61,6 +62,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             val id = dao.insert(Workout(startedAt = clock.instant().toString(), type = plan.type, variant = plan.variant, plan = plan.pack(),
                 plannedWorkSets = plan.slots.sumOf { it.plannedSets }))
             dao.insert(ActiveCursor(sessionId = id, position = initial(id, plan.slots.first(), plan.warmup != null).pack()))
+            onStart(id, plan, inputs)
             StartResult.Started(id)
         }
     } catch (_: SQLiteException) { StartResult.SaveFailed }

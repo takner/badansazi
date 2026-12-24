@@ -30,8 +30,9 @@ fun loadEntry(loadType: String, count: Int, mode: String, grams: Int, fromDispla
 private inline fun <reified T> T.wire(): dynamic = JSON.parse<dynamic>(pack())
 private inline fun <reified T> decode(value: dynamic): T = JSON.stringify(value).unpack()
 private fun String.tag() = json("type" to this)
-private fun SessionSummary.summary(): dynamic {
+private fun SessionSummary.summary(rows: List<ExtraRow>): dynamic {
     val result = wire()
+    result.extras = rows.map { it.detail.unpack<Extra>() }.wire()
     result.doneWorkSets = doneWorkSets
     result.workReps = workReps
     result.skippedPainSets = skippedPainSets
@@ -106,7 +107,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
 
     // Project the same closed sets and pain rows as the DAO, once per full
     // snapshot. Switching exercises during a session then needs no history scan.
-    private fun history(closed: List<SessionSummary>): Array<dynamic> {
+    private fun history(closed: List<SessionSummary>, rows: Map<Long, List<ExtraRow>>): Array<dynamic> {
         val byExercise = mutableMapOf<String, MutableList<SessionSummary>>()
         for (past in closed.asReversed()) {
             val logs = past.records.groupBy { it.exerciseId }
@@ -117,15 +118,51 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             }
         }
         requireNotNull(store.closedCache).apply { clear(); putAll(byExercise) }
-        return closed.map { it.summary() }.toTypedArray()
+        return closed.map { it.summary(rows[it.id].orEmpty()) }.toTypedArray()
+    }
+
+    private fun disabled(rows: List<ExtraRow>) = rows.filter { it.sessionId == 0L && it.detail == "false" }
+        .map { ExtraKind.valueOf(it.slot) }.toSet()
+
+    private fun extras(inputs: PlanInputs, closed: List<SessionSummary>, rows: List<ExtraRow>, exclude: Long? = null) =
+        Extras(training.moves, training.healthRules, inputs, closed, rows.filter { it.sessionId > 0 && it.sessionId != exclude }
+            .map { ExtraResult(it.detail.unpack(), it.easy, Instant.parse(it.at)) }, disabled(rows), clock.instant(), clock.zone)
+
+    private fun startExtras(id: Long, plan: SessionPreview, inputs: PlanInputs) {
+        val blocks = extras(inputs, store.history(), store.dao.extras()).plan(plan)
+        for ((index, block) in blocks.withIndex()) {
+            val extra = block.copy(id = "$id-$index")
+            store.dao.put(ExtraRow(id, extra.id, extra.pack(), false, clock.instant().toString()))
+        }
+    }
+
+    private fun visible(active: ActiveSession, rows: List<ExtraRow>, closed: List<SessionSummary>): List<Extra> {
+        if (active.preview.type != SessionType.MUSCLE_DAY) return emptyList()
+        val current = rows.filter { it.sessionId == active.id }.map { it.detail.unpack<Extra>() }
+        val policy = extras(store.inputs(), closed, rows, active.id)
+        return current.filter { policy.visible(it, active.preview) }.sortedBy { it.kind.ordinal }
+    }
+
+    private suspend fun finishExtra(id: String, skip: Boolean, easy: Boolean) {
+        val active = requireNotNull(gym.active.first())
+        store.transaction {
+            val rows = store.dao.extras()
+            val block = visible(active, rows, store.history()).single { it.id == id && it.state == ExtraState.OPEN }
+            val result = block.copy(state = if (skip) ExtraState.SKIPPED else ExtraState.DONE)
+            store.dao.put(ExtraRow(active.id, id, result.pack(), easy, clock.instant().toString()))
+        }
     }
 
     suspend fun state(activeOnly: Boolean): dynamic {
+        val rows = store.dao.extras()
         val closed = if (activeOnly) emptyList() else store.history()
-        val history = if (activeOnly) emptyArray<dynamic>() else history(closed)
+        val history = if (activeOnly) emptyArray<dynamic>() else history(closed, rows.groupBy { it.sessionId })
         val active = gym.active.first()
         val session = active?.wire()
         if (active != null) {
+            val past = if (activeOnly && rows.any { it.sessionId == active.id && it.detail.unpack<Extra>().kind == ExtraKind.SPEED })
+                store.history() else closed
+            session.extras = visible(active, rows, past).wire()
             session.currentSlot = active.currentSlot.wire()
             session.doneWorkSets = active.doneWorkSets
             session.plannedWorkSets = active.plannedWorkSets
@@ -140,23 +177,28 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val inputs = store.inputs()
         val today = decision(inputs, closed)
         val mode = variant ?: user.profile?.let { defaultVariant(it.durationMinutes) } ?: SessionVariant.FULL
-        val selected = if (user.currentStep != OnboardingStep.COMPLETE) null else
+        val selected = if (store.step() != OnboardingStep.COMPLETE) null else
             today.select(mode, picks) ?: today.select(mode, null)
         val plan = selected?.let {
-            json("variant" to mode.name, "daysSinceSession" to today.daysSinceSession,
+            val preview = preview(mode, inputs, it)
+            json("trainedDays" to today.trainedDays.wire(), "daysInRow" to today.daysInRow,
+                "advice" to it.advice.name, "focus" to it.focus.name,
+                "extras" to extras(inputs, closed, rows).plan(preview).wire(), "variant" to mode.name, "daysSinceSession" to today.daysSinceSession,
                 "lastSessionAt" to today.lastSessionAt?.toString(), "muscles" to it.muscles.wire(),
-                "preview" to preview(mode, inputs, it).wire())
+                "preview" to preview.wire())
         }
         fun step(answer: OnboardingAnswer?) = answer.wire()
         return json(
-            "onboarding" to json("currentStep" to user.currentStep.name, "disclaimer" to step(user.disclaimer),
+            "onboarding" to json("currentStep" to store.step().name, "disclaimer" to step(user.disclaimer),
                 "profile" to step(user.profile), "health" to step(user.health), "gym" to step(user.gym),
-                "style" to step(user.style), "schedule" to step(user.schedule)),
+                "style" to step(user.style)),
             "screening" to health.wire(), "gate" to assessment.gate.wire(),
             "needsAssessment" to assessment.needsAssessment.wire(), "healthNotices" to assessment.notices.map { it.name }.toTypedArray(),
             "equipment" to (if (user.gym == null && inputs.equipment.isEmpty())
                 defaultGear(Context(), training) + machines else inputs.equipment).wire(),
             "newEquipment" to (if (user.gym != null) missing(inputs.equipment) else emptyList()).wire(),
+            "moves" to training.moves.wire(),
+            "extrasEnabled" to ExtraKind.entries.associate { it.name to (it !in disabled(rows)) }.wire(),
             "catalog" to catalog, "muscles" to today.statuses.wire(), "day" to plan,
             "active" to session, "timer" to (session?.timer ?: "Idle".tag()),
             "history" to history, "summary" to history.firstOrNull())
@@ -175,6 +217,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 val step = JSON.parse<dynamic>(JSON.stringify(c.step))
                 step.type = "tech.levian.body.model.OnboardingAnswer." + step.type
                 val answer = decode<OnboardingAnswer>(step)
+                require(answer !is OnboardingAnswer.Schedule)
                 if (answer is OnboardingAnswer.Gym) validateEquipment(answer.items, store.onboarding().gym == null)
                 gym.save(answer)
             }
@@ -190,10 +233,16 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 if (c.existing == null) emptyList() else decode(c.existing),
                 if (c.dumbbellMode == null) null else DumbbellEntryMode.valueOf(c.dumbbellMode))
             "loadStep" -> return json("type" to "LoadStep", "grams" to gym.loadStep(c.equipmentId, decode(c.fromGrams), c.up))
+            "finishExtra" -> finishExtra(c.id, false, decode(c.easy))
+            "skipExtra" -> finishExtra(c.id, true, false)
+            "setExtras" -> store.transaction {
+                val kind = ExtraKind.valueOf(c.kind)
+                store.dao.put(ExtraRow(0, kind.name, decode<Boolean>(c.on).toString(), false, clock.instant().toString()))
+            }
             "setMuscleLevel" -> {
                 val muscle = decode<BodyMuscle>(c.muscle)
                 val level = decode<Int>(c.level)
-                require(level in 1..EngineConfig.weeklyTargets.size)
+                require(level in 0..EngineConfig.weeklyTargets.size)
                 store.transaction {
                     if (level == muscle.defaultLevel) store.dao.resetPriority(muscle)
                     else store.dao.put(MusclePriority(muscle, level))
@@ -203,7 +252,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "planDay" -> {
                 val mode = decode<SessionVariant>(c.variant)
                 val requested = decode<List<DayPick>?>(c.picks)
-                require(store.onboarding().currentStep == OnboardingStep.COMPLETE)
+                require(store.step() == OnboardingStep.COMPLETE)
                 requireNotNull(decision(store.inputs(), store.history()).select(mode, requested))
                 variant = mode
                 picks = requested
@@ -214,7 +263,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "answerStillInPain" -> gym.answerStillInPain(c.exerciseId, c.yes)
             "reactivateManually" -> gym.reactivateManually(c.exerciseId)
             "substitutes" -> return alternatives(gym.substitutes(decode(c.sessionType), c.slotOrder, decode(c.swaps)))
-            "start" -> RoomSessions(store).startChecked(decode(c.confirmedSameDay)) { inputs ->
+            "start" -> RoomSessions(store).startChecked(decode(c.confirmedSameDay), onStart = ::startExtras) { inputs ->
                 val mode = decode<SessionVariant>(c.variant)
                 val requested = decode<List<DayPick>?>(c.picks)
                 decision(inputs, store.history()).select(mode, requested)?.let { preview(mode, inputs, it) }
@@ -234,9 +283,16 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "skip" -> gym.timer.skip()
             "finish" -> {
                 val finished = gym.finish()
+                val blocks = store.dao.extras().filter { it.sessionId == finished?.id }
+                store.transaction {
+                    for (row in blocks) {
+                        val block = row.detail.unpack<Extra>()
+                        if (block.state == ExtraState.OPEN) store.dao.put(row.copy(detail = block.copy(state = ExtraState.SKIPPED).pack()))
+                    }
+                }
                 picks = null
                 variant = null
-                return json("type" to "Finished", "summary" to finished?.summary())
+                return json("type" to "Finished", "summary" to finished?.summary(store.dao.extras().filter { it.sessionId == finished.id }))
             }
             "refresh", "takeOver" -> Unit
             else -> error("Unknown command")

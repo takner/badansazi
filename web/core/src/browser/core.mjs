@@ -11,6 +11,7 @@ const { browserStore, stage } = module.tech.levian.body.data
 const ok = { type: 'Ok' }
 const failed = cause => ({ type: 'Failed', cause })
 const publicValue = value => JSON.parse(JSON.stringify(value), (key, v) =>
+  key === 'missedWeek' || key === 'missedTrainingDate' || key === 'fullSetsByMuscle' ? undefined :
   key === 'type' && typeof v === 'string' && v.startsWith('tech.levian.body.model.') ? v.split('.').pop() : v)
 
 class TooLarge extends Error {}
