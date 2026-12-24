@@ -1,6 +1,7 @@
 package tech.levian.body.data
 
 import android.content.Context
+import tech.levian.body.engine.ASSISTED_STATION
 import tech.levian.body.engine.EngineConfig
 import tech.levian.body.model.Equipment
 import tech.levian.body.model.LoadType
@@ -22,7 +23,7 @@ private fun gearFromNames(rows: Array<String>, data: TrainingData): List<Equipme
         when (type) {
             "ez_bar" -> return@map Equipment(type, type, name, true, EngineConfig.ezBarStepGrams,
                 EngineConfig.ezBarMinGrams, EngineConfig.ezBarMaxGrams)
-            "assisted_pullup_machine" -> return@map Equipment(type, type, name, true, EngineConfig.machineStepGrams,
+            ASSISTED_STATION -> return@map Equipment(type, type, name, true, EngineConfig.machineStepGrams,
                 -EngineConfig.stackMaxGrams, 0)
         }
         val step = when (type) {

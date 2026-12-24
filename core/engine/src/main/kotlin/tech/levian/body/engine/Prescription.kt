@@ -106,7 +106,9 @@ fun workTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, history: Lis
     require(pendingLoad == null || (clusterPart != null && clusterPart > 0))
     if (gear.type == ASSISTED_STATION) {
         // This history-only API cannot authorize an increase or infer an absence.
-        val at = history.maxOfOrNull { it.endedAt } ?: java.time.Instant.parse("1970-01-01T00:00:00Z")
+        if (!gear.validMachineRange() || pattern != null) return null
+        val at = history.maxOfOrNull { it.endedAt } ?: activeRecords.maxOfOrNull { it.loggedAt }
+            ?: return SetTarget(null, slot.exercise.repMin, null, Reason(ReasonCode.FIRST_LOG))
         return progressionTarget(slot, setIndex, clusterPart, history, gear, at, false, pain,
             pendingLoad = pendingLoad, activeRecords = activeRecords)
     }

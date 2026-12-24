@@ -1,7 +1,5 @@
 package tech.levian.body.data
 
-import tech.levian.body.engine.ASSISTED_STATION
-
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.take
@@ -14,6 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import tech.levian.body.engine.ASSISTED_STATION
 import tech.levian.body.model.*
 import tech.levian.body.contract.StorageAction
 
