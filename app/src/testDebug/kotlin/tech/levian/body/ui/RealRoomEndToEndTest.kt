@@ -343,7 +343,15 @@ class RealRoomEndToEndTest {
             openGym(appContext, fixedClock).also { seedOnboarding(it, allNoHealthAnswers()) }
         })
         compose.setContent { key(gym) { AppRoot(gym, nowProvider = fixedClock::instant, zoneId = fixedClock.zone) } }
-        click("home_open_food_button")
+        // The preview and week cards load above Food and move its tap target.
+        fun openFood(label: Int) {
+            waitForTag("home_preview_button")
+            waitForTag("home_open_streak_button")
+            val button = hasTestTag("home_open_food_button") and hasText(appContext.getString(label))
+            compose.waitUntil(5000) { compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+            click("home_open_food_button")
+        }
+        openFood(tech.levian.body.R.string.home_food_setup_btn)
         click("food_window_start_plus")
         click("food_setup_next_button")
         click("food_allergen_DAIRY")
@@ -393,7 +401,7 @@ class RealRoomEndToEndTest {
         compose.waitUntil(5000) { readDay().choices.isEmpty() }
         val reopened = runBlocking { openGym(appContext, fixedClock) }
         compose.runOnIdle { gym = reopened }
-        click("home_open_food_button")
+        openFood(tech.levian.body.R.string.home_food_open_btn)
         waitForTag("food_meal_dish_name_0")
         checkMeals(readDay())
         assertEquals(LocalTime.of(9, 0), readDay().trainingTime)
