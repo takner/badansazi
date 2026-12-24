@@ -1,0 +1,51 @@
+{
+  "id": "dumbbell_side_bend",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [0.64, 0.41, 2.8],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.92, 0],
+    "pitch": [0, 0],
+    "spine": {
+      "tilt": [0, -23]
+    }
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [5, 5],
+    "lower": [13, 13],
+    "flare": [12, 12],
+    "lowerFlare": [0, 0],
+    "left": {
+      "mode": "reach",
+      "grip": [
+        [0.16, 0.68, 0.015],
+        [0.16, 0.68, 0.015]
+      ],
+      "pole": [1, 0, 0.25],
+      "space": "trunk"
+    }
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bells",
+    "gripAxis": "z",
+    "single": true
+  },
+  "framesPerRep": 60
+}

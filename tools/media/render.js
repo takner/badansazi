@@ -4,12 +4,15 @@ import { equipment } from './equipment.js';
 import { rigChecks } from './checks.js';
 import { evaluate } from './rig.js';
 
-
 export function render(spec, steps) {
   const [w, h] = spec.size;
   const scene = new T.Scene();
 
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  const renderer = new T.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: true
+  });
   renderer.setSize(w * 1.5, h * 1.5, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.VSMShadowMap;
@@ -96,28 +99,35 @@ export function render(spec, steps) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d');
-  const fade = ctx.createRadialGradient(64,64,0,64,64,64);
+  const fade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
   fade.addColorStop(0, 'rgba(8,16,24,.44)');
   fade.addColorStop(1, 'rgba(8,16,24,0)');
   ctx.fillStyle = fade;
-  ctx.fillRect(0,0,128,128);
+  ctx.fillRect(0, 0, 128, 128);
   const mat = new T.MeshBasicMaterial({
-    map: new T.CanvasTexture(canvas), transparent: true, depthWrite: false
+    map: new T.CanvasTexture(canvas),
+    transparent: true,
+    depthWrite: false
   });
   function shadow(x, z, w, d) {
-    const m = new T.Mesh(new T.PlaneGeometry(w,d),mat);
+    const m = new T.Mesh(new T.PlaneGeometry(w, d), mat);
     m.rotation.x = -Math.PI / 2;
-    m.position.set(x, -.004, z);
+    m.position.set(x, -0.004, z);
     scene.add(m);
     return m;
   }
-  const feet = figure.limbs.map(() => shadow(0,0,.36,.52));
+  const feet = figure.limbs.map(() => shadow(0, 0, 0.36, 0.52));
   const bases = [];
-  scene.traverse(m => {
-    if (m.isMesh && m.geometry.type === 'BoxGeometry' && m.position.y <= .05 && m.scale.x + m.scale.z > .27)
+  scene.traverse((m) => {
+    if (
+      m.isMesh &&
+      m.geometry.type === 'BoxGeometry' &&
+      m.position.y <= 0.05 &&
+      m.scale.x + m.scale.z > 0.27
+    )
       bases.push(m.getWorldPosition(v()));
   });
-  for (const pos of bases) shadow(pos.x,pos.z,.76,.42);
+  for (const pos of bases) shadow(pos.x, pos.z, 0.76, 0.42);
   const frames = [];
   const check = rigChecks(spec, figure, kit, steps);
   // Also evaluate the next cycle's first pose without encoding a duplicate endpoint.
@@ -128,10 +138,10 @@ export function render(spec, steps) {
     scene.updateMatrixWorld(true);
     check(p, i);
     if (i < steps) {
-      feet.forEach((m,k) => {
-        const {ankle} = p.sides[k];
-        m.visible = ankle.y < .19;
-        m.position.set(ankle.x,-.004,ankle.z+.055);
+      feet.forEach((m, k) => {
+        const { ankle } = p.sides[k];
+        m.visible = ankle.y < 0.19;
+        m.position.set(ankle.x, -0.004, ankle.z + 0.055);
       });
       renderer.render(scene, camera);
       frames.push(renderer.domElement.toDataURL('image/png').split(',')[1]);

@@ -1,0 +1,54 @@
+{
+  "id": "low_to_high_cable_fly",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [-0.48, 1.05, 2.67],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [0, 93],
+    "lower": [22, 111],
+    "flare": [37, -8],
+    "lowerFlare": [26, -25],
+    "left": {
+      "mode": "fk",
+      "upper": [2, 2],
+      "lower": [12, 12],
+      "flare": [13, 13],
+      "lowerFlare": [0, 0]
+    }
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "single": true,
+    "gripAxis": "z",
+    "cable": {
+      "outlet": [1.05, 0.145, -0.25],
+      "stack": [1.28, -0.37],
+      "height": 1.96,
+      "single": true,
+      "cross": true,
+      "axis": [0, 0, 1]
+    }
+  },
+  "framesPerRep": 60,
+  "poster": 0.83
+}

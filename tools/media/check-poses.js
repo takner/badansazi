@@ -1,3 +1,4 @@
+import { contacts } from './contacts.js';
 import fs from 'node:fs';
 import { T } from './geometry.js';
 import { evaluate } from './rig.js';
@@ -6,7 +7,7 @@ import { equipment } from './equipment.js';
 import { rigChecks } from './checks.js';
 
 import { motionHash } from './motion.js';
-const read = file => JSON.parse(fs.readFileSync(new URL(file, import.meta.url)));
+const read = (file) => JSON.parse(fs.readFileSync(new URL(file, import.meta.url)));
 const targets = read('muscles.json');
 const approved = read('approved-motion.json');
 const poses = new URL('./poses/', import.meta.url);
@@ -27,6 +28,7 @@ for (const filename of fs.readdirSync(poses).filter((f) => f.endsWith('.json')))
       figure.update(p, kit);
       scene.updateMatrixWorld(true);
       check(p, i);
+      if (!approved[spec.id]) contacts(spec, p, kit);
     }
   } catch (error) {
     throw Error(filename + ': ' + error.message, { cause: error });

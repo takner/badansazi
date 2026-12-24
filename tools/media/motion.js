@@ -10,8 +10,16 @@ export function motionHash(spec) {
     const p = evaluate(spec, i / steps);
     const coords = [p.pitch, ...p.pelvis];
     for (const j of p.sides)
-      coords.push(...j.shoulder, ...j.elbow, ...j.grip, ...j.hip, ...j.knee, ...j.ankle, j.footPitch);
-    hash.update(JSON.stringify(coords.map(x => Math.round(x * 1e6))));
+      coords.push(
+        ...j.shoulder,
+        ...j.elbow,
+        ...j.grip,
+        ...j.hip,
+        ...j.knee,
+        ...j.ankle,
+        j.footPitch
+      );
+    hash.update(JSON.stringify(coords.map((x) => Math.round(x * 1e6))));
   }
   return hash.digest('hex');
 }

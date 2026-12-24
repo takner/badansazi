@@ -2,6 +2,7 @@
 import { T, v, X, Z, rad } from './geometry.js';
 import { joint, lengths, local } from './rig.js';
 
+export const handLength = 0.069;
 export const angleAt = (pair, t) => rad(pair[0] + (pair[1] - pair[0]) * t);
 function point(keys, t) {
   return v(...keys[0]).lerp(v(...keys[1]), t);
@@ -27,6 +28,17 @@ export function movement(spec, t) {
     sides: [],
     t
   };
+  if (spec.trunk.spine) {
+    const { curl, twist, tilt } = spec.trunk.spine;
+    root.spine = new T.Quaternion().setFromEuler(
+      new T.Euler(
+        angleAt(curl ?? [0, 0], t),
+        angleAt(twist ?? [0, 0], t),
+        angleAt(tilt ?? [0, 0], t)
+      )
+    );
+  }
+  root.shrug = (spec.arms.shrug ?? 0) * t;
   // A deadlift keeps straight arms and the bar over the mid-foot as the hips extend.
   if (spec.trunk.barZ !== undefined) {
     const arm = spec.arms;
@@ -40,9 +52,23 @@ export function movement(spec, t) {
     const arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms;
     const leg = side < 0 && spec.legs.left ? spec.legs.left : spec.legs;
     const hip = local(root, side * 0.089, 0, 0);
-    const shoulder = local(root, side * 0.19, 0.5, 0);
+    const onChest = (pt) => {
+      if (root.spine) {
+        pt.y -= 0.16;
+        pt.applyQuaternion(root.spine);
+        pt.y += 0.16;
+      }
+      return pt.applyAxisAngle(X, root.pitch).add(root.pelvis);
+    };
+    const shoulder = onChest(v(side * 0.19, 0.5 + root.shrug, 0));
     let grip, elbow, knee, ankle;
-    if (arm.mode === 'roll') {
+    let wrist;
+    if (arm.mode === 'fly') {
+      const spread = angleAt(arm.spread, t);
+      const ray = (a) => v(side * Math.sin(a), Math.cos(a), 0).applyAxisAngle(X, rad(arm.tilt));
+      elbow = shoulder.clone().addScaledVector(ray(spread), lengths.upperArm);
+      grip = elbow.clone().addScaledVector(ray(spread - rad(arm.bend)), lengths.elbowToGrip);
+    } else if (arm.mode === 'roll') {
       const lift = side * angleAt(arm.flare, t),
         bend = angleAt(arm.lower, t);
       elbow = shoulder
@@ -65,7 +91,7 @@ export function movement(spec, t) {
       if (arm.orbit) grip = orbit(arm.orbit, t, side);
       else {
         grip = mirror(point(arm.grip, t), side);
-        if (arm.space === 'trunk') grip.applyAxisAngle(X, root.pitch).add(root.pelvis);
+        if (arm.space === 'trunk') grip = onChest(grip);
         if (arm.space === 'shoulder') grip.add(shoulder);
       }
       elbow = joint(
@@ -75,6 +101,13 @@ export function movement(spec, t) {
         lengths.upperArm,
         lengths.elbowToGrip
       );
+    }
+    if (arm.wrist) {
+      const forearm = grip.clone().sub(elbow).normalize();
+      wrist = elbow.clone().addScaledVector(forearm, lengths.elbowToGrip - handLength);
+      grip = wrist
+        .clone()
+        .addScaledVector(forearm.applyAxisAngle(X, angleAt(arm.wrist, t)), handLength);
     }
     let footPitch = angleAt(leg.shoe ?? [0, 0], t);
     if (leg.mode === 'fk') {
@@ -98,7 +131,7 @@ export function movement(spec, t) {
       }
       knee = joint(hip, ankle, mirror(v(...leg.pole), side), lengths.thigh, lengths.shin);
     }
-    root.sides.push({ side, hip, knee, ankle, footPitch, shoulder, elbow, grip });
+    root.sides.push({ side, hip, knee, ankle, footPitch, shoulder, elbow, wrist, grip });
   }
   return root;
 }

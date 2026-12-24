@@ -1,0 +1,43 @@
+{
+  "id": "dumbbell_good_morning",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.94, 0.87, -1.7],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.922, -0.008],
+    "pitch": [3, 69],
+    "path": [
+      [0, 0.922, -0.008],
+      [0, 0.785, -0.295]
+    ]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.063, 0.38, 0.225],
+      [0.063, 0.38, 0.225]
+    ],
+    "pole": [1, -1, 0],
+    "space": "trunk"
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.152, 0.092, 0.043],
+      [0.152, 0.092, 0.043]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "goblet"
+  },
+  "framesPerRep": 60
+}

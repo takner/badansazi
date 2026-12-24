@@ -1,5 +1,5 @@
 /* Guided carriages and weight-stack levers. Pivot and rail positions are in world space. */
-import { v, group, block, palette as c, rad } from './geometry.js';
+import { X, v, group, block, palette as c, rad } from './geometry.js';
 
 export function attachments(g, spec, tools) {
   const { pad, base, tube, link, hub, roller } = tools;
@@ -22,17 +22,38 @@ export function attachments(g, spec, tools) {
         0.044,
         c.darkSteel
       );
-      tube(carriage, [x, bearing.y, bearing.z], [x * 0.74, bearing.y, bearing.z + 0.07], 0.028);
+      tube(
+        carriage,
+        [x, bearing.y, bearing.z],
+        [x * 0.74, bearing.y, bearing.z + (cfg.calfPlate ? 0.19 : 0.07)],
+        0.028
+      );
     }
     if (cfg.sled === 'footplate') {
-      pad(carriage, [0, -0.128, 0.045], [0.7, 0.063, 0.46]);
-      tube(carriage, [-0.44, -0.16, 0.04], [0.44, -0.16, 0.04], 0.022, c.steel);
+      if (cfg.calfPlate) pad(carriage, [0, -0.126, 0.22], [0.7, 0.065, 0.32]);
+      else pad(carriage, [0, -0.128, 0.045], [0.7, 0.063, 0.46]);
+      // Put the loads above the toe contact so the heels remain visible.
+      const axle = cfg.calfPlate ? 0.283 : 0.04;
+      tube(carriage, [-0.44, -0.16, axle], [0.44, -0.16, axle], 0.022, c.steel);
       for (const s of [-1, 1])
-        tube(carriage, [s * 0.36, -0.16, 0.04], [s * 0.405, -0.16, 0.04], 0.113, c.rubber);
+        tube(carriage, [s * 0.36, -0.16, axle], [s * 0.405, -0.16, axle], 0.113, c.rubber);
       updates.push((p) => {
         carriage.position.copy(p.sides[0].ankle);
         carriage.position.x = 0;
         carriage.rotation.x = p.sides[0].footPitch;
+        if (cfg.calfPlate) {
+          // The knees stay still while the ball of each foot drives the plate along the rails.
+          const angle = rad(-135);
+          const toe = v(0, -0.092, 0.14).applyAxisAngle(X, carriage.rotation.x - angle);
+          carriage.position.add(v(0, toe.y + 0.092, 0).applyAxisAngle(X, angle));
+          carriage.rotation.x = angle;
+          for (const leg of p.sides) {
+            const ball = leg.ankle.clone().add(v(0, -0.092, 0.14).applyAxisAngle(X, leg.footPitch));
+            const gap = ball.sub(carriage.position).applyAxisAngle(X, -angle).y + 0.0935;
+            if (Math.abs(gap) > 0.003) throw Error('Calf plate gap');
+          }
+          if (toe.z < 0.06 || toe.z > 0.38) throw Error('Toes off calf plate');
+        }
       });
     } else {
       pad(carriage, [0, 0.22, -0.133], [0.37, 0.67, 0.072]);
@@ -96,13 +117,27 @@ export function attachments(g, spec, tools) {
         hub(g, [-0.285, knee.y, knee.z], 0.072);
         if (cfg.kneeLever === 'extend') {
           // Two return pulleys keep the cam cable below the seat on its way to the stack.
-          const guideY = 0.26, radius = 0.032;
-          const frontZ = knee.z - 0.072 - radius, rearZ = stackZ + 0.043 + radius;
+          const guideY = 0.26,
+            radius = 0.032;
+          const frontZ = knee.z - 0.072 - radius,
+            rearZ = stackZ + 0.043 + radius;
           hub(g, [-0.285, guideY, frontZ], radius);
           hub(g, [stackX, guideY, rearZ], radius);
           camLead(v(-0.285, knee.y, frontZ + radius), v(-0.285, guideY, frontZ + radius));
-          tube(g, [-0.285, guideY - radius, frontZ], [stackX, guideY - radius, rearZ], 0.006, c.darkSteel);
-          tube(g, [stackX, guideY, rearZ - radius], [stackX, pulleyY, rearZ - radius], 0.006, c.darkSteel);
+          tube(
+            g,
+            [-0.285, guideY - radius, frontZ],
+            [stackX, guideY - radius, rearZ],
+            0.006,
+            c.darkSteel
+          );
+          tube(
+            g,
+            [stackX, guideY, rearZ - radius],
+            [stackX, pulleyY, rearZ - radius],
+            0.006,
+            c.darkSteel
+          );
         } else {
           camLead(v(-0.285, knee.y + 0.071, knee.z), v(stackX, pulleyY, stackZ));
         }

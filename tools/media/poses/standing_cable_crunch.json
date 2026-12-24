@@ -1,0 +1,48 @@
+{
+  "id": "standing_cable_crunch",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.37, 0.095, 2.28],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [10, 10],
+    "spine": {
+      "curl": [0, 33]
+    }
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.165, 0.655, 0.036],
+      [0.165, 0.655, 0.036]
+    ],
+    "pole": [1, -0.7, 1],
+    "space": "trunk"
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.195, 0.092, 0.015],
+      [0.195, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "cable": {
+      "outlet": [0, 1.951, -0.88],
+      "stack": [0, -1.14],
+      "height": 2.04,
+      "rope": 0.48
+    }
+  },
+  "framesPerRep": 60,
+  "poster": 0.83
+}

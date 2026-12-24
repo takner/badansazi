@@ -72,7 +72,7 @@ export function specialized(g, spec, handles, tools) {
   if (cfg.pecDeck) {
     const motion = spec.arms.orbit;
     const top = 1.69,
-      stackZ = 0.58,
+      stackZ = cfg.stackZ ?? 0.58,
       stack = group(g);
     base(g, 0, stackZ, 0.5, 0.24);
     for (const s of [-1, 1]) {

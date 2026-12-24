@@ -1,3 +1,4 @@
+import { handLength } from './movement.js';
 import { v } from './geometry.js';
 import { evaluate, lengths } from './rig.js';
 const tolerance = 1e-5;
@@ -19,8 +20,13 @@ export function rigChecks(spec, figure, kit, steps) {
         ['thigh', 'shin', 'thigh'],
         ['shin', 'foot', 'shin']
       ];
-      for (const [a, b, key] of chain)
-        near(limb[a].position.distanceTo(limb[b].position), lengths[key], key);
+      for (const [a, b, key] of chain) {
+        if (j.wrist && key === 'elbowToGrip') {
+          near(j.wrist.distanceTo(limb.fore.position), lengths[key] - handLength, 'forearm');
+          near(j.wrist.distanceTo(limb.palm.position), handLength, 'hand');
+          near(j.wrist.distanceTo(ref.wrist), 0, 'supported wrist drift');
+        } else near(limb[a].position.distanceTo(limb[b].position), lengths[key], key);
+      }
       if (kit.handles[k]) {
         const grip = kit.handles[k].worldToLocal(limb.palm.getWorldPosition(v()));
         const axial = grip.dot(kit.axis);
@@ -33,7 +39,8 @@ export function rigChecks(spec, figure, kit, steps) {
       if (leg.mode === 'feet' && leg.feet[0].every((n, k) => n === leg.feet[1][k])) {
         const pivot = limb.foot.localToWorld(v(0, -0.092, 0.14));
         if (i === 0) plantedToes[k] = pivot;
-        near(pivot.distanceTo(plantedToes[k]), 0, 'support or toe pivot drift');
+        if (!spec.apparatus.calfPlate)
+          near(pivot.distanceTo(plantedToes[k]), 0, 'support or toe pivot drift');
         if (!leg.toePivot) near(limb.foot.position.distanceTo(ref.ankle), 0, 'ankle drift');
       }
       if (spec.legs.mode === 'planted') {

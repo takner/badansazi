@@ -1,0 +1,56 @@
+{
+  "id": "dumbbell_overhead_triceps_extension",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.8, 0.5, 1.25],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.56, 0],
+    "pitch": [-6, -6]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [-175, -175],
+    "lower": [-167, -63],
+    "flare": [4, 4],
+    "lowerFlare": [-3, -3]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.14, 0.092, 0.43],
+      [0.14, 0.092, 0.43]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bells",
+    "gripAxis": "z",
+    "bench": {
+      "pads": [
+        [[0, 0.42600000000000005, 0.12], [0.34, 0.075, 0.42], 0],
+        [[0, 0.7641608321235487, -0.16222932727044204], [0.315, 0.67, 0.066], -6]
+      ],
+      "posts": [
+        [0, 0.24, 0.398],
+        [0, -0.16, 0.398]
+      ],
+      "braces": [
+        [
+          [0, 0.12, -0.16],
+          [0, 0.7641608321235487, -0.16222932727044204]
+        ]
+      ]
+    },
+    "rotateBell": true
+  },
+  "framesPerRep": 60,
+  "poster": 0.83
+}

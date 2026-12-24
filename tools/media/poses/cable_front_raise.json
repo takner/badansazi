@@ -1,0 +1,52 @@
+{
+  "id": "cable_front_raise",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.21, 0.69, 1.65],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [1, 79],
+    "lower": [14, 94],
+    "flare": [12, 12],
+    "lowerFlare": [1, 1],
+    "left": {
+      "mode": "fk",
+      "upper": [2, 2],
+      "lower": [12, 12],
+      "flare": [13, 13],
+      "lowerFlare": [0, 0]
+    }
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "single": true,
+    "gripAxis": "x",
+    "cable": {
+      "outlet": [0.27, 0.12, -0.67],
+      "stack": [0.27, -0.93],
+      "height": 1.96,
+      "single": true,
+      "cross": false
+    }
+  },
+  "framesPerRep": 60
+}
