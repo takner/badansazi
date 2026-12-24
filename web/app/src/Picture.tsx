@@ -12,12 +12,23 @@ export function Picture({ id, motion = false }: { id: string; motion?: boolean }
   const media = item?.media
   const still = useSyncExternalStore(subscribe, () => reduced.matches)
   const [failed, setFailed] = useState<string>()
-  const path = media?.type === 'Animated' ? (motion && !still ? media.path : media.posterPath) : null
+  const stillMove = !item && state.moves?.some((m) => m.id === id)
+  const path = stillMove
+    ? id + '.webp'
+    : media?.type === 'Animated'
+      ? motion && !still
+        ? media.path
+        : media.posterPath
+      : null
   const src = path?.replace(/^\/?media\//, '')
   return (
     <span className="picture">
       {src && failed !== src && /^[\w-]+(?:\.poster)?\.webp$/.test(src) ? (
-        <img src={'/media/' + src} alt={motion ? item.exercise.nameFa : ''} onError={() => setFailed(src)} />
+        <img
+          src={'/media/' + src}
+          alt={motion ? (item?.exercise.nameFa ?? '') : ''}
+          onError={() => setFailed(src)}
+        />
       ) : (
         <Icon name="Dumbbell" />
       )}

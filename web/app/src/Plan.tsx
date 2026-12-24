@@ -1,3 +1,4 @@
+import { ExtraList } from './Extras'
 import { useEffect, useRef, useState } from 'react'
 import type { BodyMuscle, DayMuscle, DayPlan, Exercise, SessionPreview, WarmupPlan } from './core/contract'
 import { s, label, fmt, assisted, loadLabel, reason, exerciseName, equipmentName, shown } from './labels'
@@ -467,6 +468,7 @@ function Today({ day }: { day: DayPlan }) {
           )}
         </section>
       )}
+      <ExtraList items={day.extras} />
       {adding && !current && (
         <Sheet title="عضلهٔ دیگر" close={() => setAdding(false)}>
           <Figure view="today" choose={choose} />

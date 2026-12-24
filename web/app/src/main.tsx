@@ -200,6 +200,7 @@ function Shell({
     localStorage.setItem('owner', 'signed-out')
     if (erase) {
       localStorage.removeItem('prefs')
+      localStorage.removeItem('extra-timer')
       // A blocked deletion is pending. It resumes when the last tab closes.
       await eraseLocal(() => notify('برای پایان پاک‌سازی، صفحه‌های دیگر برنامه را ببند.'))
     }

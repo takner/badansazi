@@ -1,3 +1,4 @@
+import { ExtraScreen } from './Extras'
 import { useState, useEffect, useMemo } from 'react'
 import type {
   ActiveSession,
@@ -566,6 +567,13 @@ export function Session({ a }: { a: ActiveSession }) {
     at && submit({ type: 'substitutes', sessionType: preview.type, slotOrder: at.slotOrder, swaps: {} })
   const skip = () => at && submit({ type: 'skipSlot', at })
   const work = a.records.filter((r) => !r.position.isWarmup && r.status === 'DONE')
+  // Kotlin supplies the ordered, filtered blocks. Never interrupt a warm-up,
+  // rest or pain decision. Only stretching follows the last work set.
+  const extra = a.extras?.find(
+    (item) => item.state === 'OPEN' && (at ? item.kind !== 'STRETCH' : item.kind === 'STRETCH'),
+  )
+  if (extra && !at?.isWarmup && !left && !a.awaitingPainDecision && (!at || !work.length))
+    return <ExtraScreen key={extra.id} item={extra} />
   const sets = <button onClick={() => set('sets')}>{s.session_history_btn}</button>
   const actions = (
     <div className="row actions">

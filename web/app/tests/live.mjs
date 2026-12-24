@@ -141,9 +141,15 @@ async function onboard(p, answer = 'no') {
   if (answer !== 'no') return
   await tap(p, s.load_both_hands)
   await tap(p, s.equip_save_changes)
-  await tap(p, s.onb_next)
+  await p.getByText(s.onb_style_title,{exact:true}).waitFor()
+  const legacy = await button(p,s.onb_next).isVisible()
+  if (legacy) {
+    await tap(p, s.onb_next)
+    await expect(p.getByText(s.onb_schedule_title)).toBeVisible()
+  } else await expect(p.getByText(s.onb_schedule_title)).toHaveCount(0)
   await tap(p, s.onb_finish)
   await p.locator('.start').waitFor()
+  return legacy
 }
 async function begin(p) {
   // Use a stack for the signed-in workout, so the edited load is the
@@ -842,10 +848,11 @@ test('touch navigation, system back, rotation, short keyboard viewport and a sus
     await expect(button(p,name)).toBeVisible()
   }
   await back(s.onb_disclaimer_accept)
-  await onboard(p)
+  const legacy = await onboard(p)
   await synced(p,host)
   await button(p,s.home_nav_settings).tap()
-  for (const name of [s.onb_profile_title,s.onb_style_title,s.settings_schedule_edit,s.settings_item_equipment_title,
+  await expect(button(p,s.settings_schedule_edit)).toHaveCount(legacy ? 1 : 0)
+  for (const name of [s.onb_profile_title,s.onb_style_title,...(legacy ? [s.settings_schedule_edit] : []),s.settings_item_equipment_title,
     s.settings_item_health_title,s.settings_item_backup_title]) {
     await button(p,name).tap()
     await back(w.logout)

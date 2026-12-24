@@ -561,3 +561,32 @@ test('flexible onboarding finishes after training style with no weekday prompt',
   await button(page,s.home_nav_settings).tap()
   await expect(button(page,s.settings_schedule_edit)).toHaveCount(0)
 })
+
+test('optional blocks resume a running clock, send explicit ease and skip independently',async({page})=>{
+  await start(page,'normal')
+  await page.evaluate(()=>{
+    const state=window.snapshot!()
+    state.moves=[{id:'single_leg_stand',kind:'BALANCE',nameFa:'ایستادن روی یک پا',muscles:[],tags:[]}]
+    const a = state.active!
+    a.records=[]
+    a.extras=[{id:'first',kind:'BALANCE',moveId:state.moves[0].id,sets:2,seconds:30,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:true},
+      {id:'second',kind:'SPEED',moveId:'demo',sets:3,seconds:null,reps:5,loadGrams:10000,step:1,state:'OPEN',perSide:false}]
+    window.stage!(state)
+    const second=structuredClone(state)
+    second.active!.extras[0].state='DONE'
+    const work=structuredClone(second)
+    work.active!.extras[1].state='SKIPPED'
+    window.scripted=[second,work]
+  })
+  await button(page,s.resume).tap()
+  await button(page,'شروع زمان').tap()
+  await page.goBack()
+  await button(page,s.resume).tap()
+  await expect(button(page,'از اول')).toBeDisabled()
+  await page.getByRole('switch',{name:'آسان بود'}).tap()
+  await button(page,'انجام شد').tap()
+  await expect(page.locator('.drill')).toContainText('۱۰ کیلو')
+  await button(page,'امروز نه').tap()
+  await expect(page.locator('.entry')).toBeVisible()
+  expect(await page.evaluate(()=>window.commands)).toEqual([{type:'finishExtra',id:'first',easy:true},{type:'skipExtra',id:'second'}])
+})

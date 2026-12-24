@@ -1,3 +1,4 @@
+import { ExtraSettings } from './Extras'
 import { useState, useEffect } from 'react'
 import { api, HttpError } from './api'
 import { notifications, schedule } from './browser'
@@ -138,6 +139,7 @@ export function Settings() {
           {prefs.notifications === 'DENIED' && <aside>{w.denied}</aside>}
           {prefs.notifications === 'UNSUPPORTED' && <aside>{w.unsupported}</aside>}
         </section>
+        <ExtraSettings />
         <section className="links">
           <h3 className="row">
             <Icon name="Today" />

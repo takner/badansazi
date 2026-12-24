@@ -1,3 +1,4 @@
+import { ExtraList } from './Extras'
 import { useState, useEffect } from 'react'
 import { Figure, names } from './Muscles'
 import type { BodyMuscle, Exercise, SessionSummary } from './core/contract'
@@ -271,6 +272,7 @@ export function Summary({ item: x, history }: { item: SessionSummary; history: b
             ))}
           </div>
         </section>
+        <ExtraList items={x.extras} />
         {!!x.painEvents.length && (
           <section className="danger">
             <h3>{s.summary_pain_section_title}</h3>
