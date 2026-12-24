@@ -51,7 +51,7 @@ function Shell({
     [status, announce] = useState('')
   const [stack, setStack] = useState<Page[]>(['root'])
   // Lists returned by Kotlin are valid only for the inputs that produced them.
-  const sessionBasis = JSON.stringify([state.screening, state.equipment])
+  const sessionBasis = JSON.stringify([state.screening, state.equipment, state.muscles.map((m) => m.level)])
   const [expiredLogin, setExpired] = useState(expired)
   useEffect(() => setExpired(expired), [expired])
   const locked = useRef(false)
@@ -176,7 +176,9 @@ function Shell({
         }
         announce(w.saved)
       }
-      publish(core.getState())
+      const updated = core.getState()
+      publish(updated)
+      if (command.type === 'planDay' && command.focus && updated.day?.focus !== command.focus) return
       return result
     } catch (e) {
       notify(
@@ -208,6 +210,25 @@ function Shell({
     }
     location.reload()
   }
+  const version = (
+    <aside className="version">
+      {w.syncLabels.SCHEMA_CONFLICT}
+      {sync.pending ? (
+        <small>{w.kept}</small>
+      ) : (
+        <button
+          disabled={busy}
+          onClick={() => {
+            if (locked.current || core.getState().sync.pending) return
+            if (waiting) applyUpdate(waiting)
+            else location.reload()
+          }}
+        >
+          {w.reopen}
+        </button>
+      )}
+    </aside>
+  )
   function render() {
     if (page === 'login')
       return (
@@ -224,6 +245,7 @@ function Shell({
       return (
         <main className="empty">
           <Icon name="Info" />
+          {version}
         </main>
       )
     if (!sync.ready)
@@ -238,7 +260,7 @@ function Shell({
     if (typeof page === 'object') {
       if ('edit' in page) return <Setup edit={page.edit} />
       if ('summary' in page) return <Summary item={page.summary} history={stack.at(-2) === 'history'} />
-      return <Detail id={page.exercise} />
+      return <Detail id={page.exercise} visit={page.visit} />
     }
     switch (page) {
       case 'settings':
@@ -279,6 +301,7 @@ function Shell({
         notify,
         error,
         left,
+        status,
         busy,
         signOut,
         change: (p) => {
@@ -314,25 +337,7 @@ function Shell({
             <button onClick={() => send({ type: 'takeOver' })}>{w.transfer}</button>
           </aside>
         )}
-        {mismatch && (
-          <aside className="version">
-            {w.syncLabels.SCHEMA_CONFLICT}
-            {sync.pending ? (
-              <small>{w.kept}</small>
-            ) : (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  if (locked.current || core.getState().sync.pending) return
-                  if (waiting) applyUpdate(waiting)
-                  else location.reload()
-                }}
-              >
-                {w.reopen}
-              </button>
-            )}
-          </aside>
-        )}
+        {sync.ready && mismatch && version}
         {sync.ready && ['OFFLINE', 'ERROR', 'TOO_LARGE'].includes(sync.status) && (
           <aside className="row">
             <Icon name="Info" />
@@ -373,7 +378,7 @@ function Shell({
             ))}
           </nav>
         )}
-        <span className={status ? 'saved' : 'sr'} role="status">
+        <span className="sr" role="status">
           {status}
         </span>
       </div>

@@ -1,3 +1,4 @@
+import { available } from './availability'
 import { ExtraList, HomeCard } from './Extras'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type {
@@ -89,7 +90,7 @@ export function Substitutes({
   close: () => void
 }) {
   const { state } = useApp()
-  const items = options.filter((e) => !e.careful)
+  const items = options.filter((e) => !e.careful && available(state, e.id))
   return (
     <Sheet title={fmt(s.sub_sheet_title_muscle, names[current.muscle])} close={close}>
       <b className="accent">{fmt(s.sub_sheet_current_label, current.nameFa)}</b>
@@ -200,12 +201,22 @@ function NewEquipment() {
 }
 
 export function Home() {
-  const {
-    state: { gate, day, active: a, sync, screening, equipment },
-    left,
-    go,
-  } = useApp()
-  const plan = !sync.otherDeviceActive && !a && gate.type === 'Open' ? day : null
+  const { state, left, go, send } = useApp()
+  const { gate, day, active: a, sync, screening, equipment, muscles } = state
+  const visible = !sync.otherDeviceActive && !a && gate.type === 'Open'
+  const stale =
+    visible &&
+    day &&
+    (day.muscles.some((group) =>
+      group.picked.some(
+        (id) =>
+          !available(state, id) ||
+          !muscles.some((m) => m.muscle === group.muscle && m.level && m.exerciseIds.includes(id)),
+      ),
+    ) ||
+      day.preview.slots.some((slot) => !available(state, slot.exercise.id)) ||
+      (day.preview.warmup && !available(state, day.preview.warmup.slot.exercise.id)))
+  const plan = visible && !stale ? day : null
   return (
     <>
       <main className="home">
@@ -218,7 +229,7 @@ export function Home() {
           !sync.otherDeviceActive &&
           a && (
             <section className="resume">
-              {a.currentSlot && <Picture id={a.currentSlot.exercise.id} />}
+              {a.target && a.currentSlot && <Picture id={a.currentSlot.exercise.id} />}
               <div className="row">
                 <h2 className="grow">
                   {a.resumeConfirmationRequired ? s.session_old_resume_title : s.home_resume_title}
@@ -226,7 +237,8 @@ export function Home() {
                 <span className="badge">{fmt(s.home_resume_sets_logged, a.doneWorkSets)}</span>
               </div>
               <p>
-                {label('session_type_' + a.preview.type)} · {a.currentSlot?.exercise.nameFa}
+                {label('session_type_' + a.preview.type)}
+                {a.target && a.currentSlot && ' · ' + a.currentSlot.exercise.nameFa}
               </p>
               {a.resumeConfirmationRequired && <p>{s.session_old_resume_body}</p>}
               {left > 0 && <b className="accent">{fmt(s.home_resume_timer_running, clock(left))}</b>}
@@ -237,6 +249,25 @@ export function Home() {
               <FinishButton title={s.home_finish_as_is} />
             </section>
           )
+        )}
+        {stale && day && (
+          <section>
+            <h2>برنامهٔ امروز</h2>
+            <p>با تغییر محدودیت‌ها یا اولویت‌ها، بعضی حرکت‌ها را باید عوض کنیم.</p>
+            <button
+              className="primary"
+              onClick={() =>
+                send({
+                  type: 'planDay',
+                  variant: day.variant,
+                  focus: day.focus === 'CUSTOM' ? undefined : day.focus,
+                  picks: null,
+                })
+              }
+            >
+              دیدن برنامهٔ تازه
+            </button>
+          </section>
         )}
         {plan ? <Today key={JSON.stringify([screening, equipment])} day={plan} /> : <NewEquipment />}
         {gate.type === 'Open' && !sync.otherDeviceActive && !a && plan?.advice !== 'REST_ADVISED' && (
@@ -326,6 +357,12 @@ const orderNotes = {
 function RecentVisits({ day }: { day: DayPlan }) {
   const { send, busy, go, state } = useApp()
   const [choose, setChoose] = useState(false)
+  const [rejected, reject] = useState<DayFocus>()
+  const options = (
+    day as DayPlan & {
+      focusOptions?: { focus: DayFocus; available: boolean; reason: Parameters<typeof reason>[0] | null }[]
+    }
+  ).focusOptions
   const format = new Intl.DateTimeFormat('sv-SE')
   const now = new Date()
   const dates = Array.from({ length: 7 }, (_, i) =>
@@ -334,26 +371,43 @@ function RecentVisits({ day }: { day: DayPlan }) {
   return (
     <>
       <div className="row visits">
-        <button className="bare grow focus" onClick={() => setChoose(true)}>
+        <button
+          className="bare grow focus"
+          onClick={() => {
+            reject(undefined)
+            setChoose(true)
+          }}
+        >
           امروز {focusNames[day.focus]} <Icon name="Next" />
         </button>
         {choose && (
           <Sheet title="تمرین امروز" close={() => setChoose(false)}>
             {(Object.keys(focusNames) as DayFocus[])
               .filter((k) => k !== 'CUSTOM')
-              .map((focus) => (
-                <button
-                  key={focus}
-                  aria-pressed={focus === day.focus}
-                  disabled={busy}
-                  onClick={async () => {
-                    if (await send({ type: 'planDay', variant: day.variant, focus, picks: null }))
-                      setChoose(false)
-                  }}
-                >
-                  {focusNames[focus]}
-                </button>
-              ))}
+              .map((focus) => {
+                const option = options?.find((o) => o.focus === focus)
+                const blocked = option?.available === false || rejected === focus
+                return (
+                  <div className="focus-choice" key={focus}>
+                    <button
+                      aria-pressed={focus === day.focus}
+                      disabled={busy || blocked}
+                      onClick={async () => {
+                        if (await send({ type: 'planDay', variant: day.variant, focus, picks: null }))
+                          setChoose(false)
+                        else reject(focus)
+                      }}
+                    >
+                      {focusNames[focus]}
+                    </button>
+                    {blocked && (
+                      <small>
+                        {option?.reason ? reason(option.reason, state) : 'این تمرین امروز در دسترس نیست.'}
+                      </small>
+                    )}
+                  </div>
+                )
+              })}
             {state.home?.moves.some((m) => m.state === 'OPEN') && (
               <button
                 className="soft"
@@ -404,7 +458,9 @@ function Today({ day }: { day: DayPlan }) {
   const [selected, choose] = useState<BodyMuscle>()
   const current = state.muscles.find((m) => m.muscle === selected)
   const included = (id: BodyMuscle) => day.muscles.some((m) => m.muscle === id && m.picked.length)
-  const available = current?.exerciseIds.find((id) => !day.muscles.some((m) => m.picked.includes(id)))
+  const candidate = current?.exerciseIds.find(
+    (id) => available(state, id) && !day.muscles.some((m) => m.picked.includes(id)),
+  )
   const hasExercises = state.muscles.some((m) => m.exerciseIds.length)
   const warm = day.preview.warmup
   const short = day.variant === 'SHORT'
@@ -464,7 +520,14 @@ function Today({ day }: { day: DayPlan }) {
             role="switch"
             aria-checked={short}
             disabled={busy}
-            onClick={() => send({ type: 'planDay', variant: short ? 'FULL' : 'SHORT', picks: null })}
+            onClick={() =>
+              send({
+                type: 'planDay',
+                variant: short ? 'FULL' : 'SHORT',
+                focus: day.focus === 'CUSTOM' ? undefined : day.focus,
+                picks: null,
+              })
+            }
           >
             تمرین کوتاه
             <i />
@@ -551,7 +614,10 @@ function Today({ day }: { day: DayPlan }) {
           )}
         </section>
       )}
-      <ExtraList planned items={day.extras} />
+      <ExtraList
+        planned
+        items={day.extras.filter((x) => !state.catalog[x.moveId] || available(state, x.moveId))}
+      />
       {adding && !current && (
         <Sheet title="عضلهٔ دیگر" close={() => setAdding(false)}>
           <Figure view="today" choose={choose} />
@@ -585,7 +651,7 @@ function Today({ day }: { day: DayPlan }) {
           }
           close={() => choose(undefined)}
           remove={included(current.muscle) ? () => update(current.muscle, null) : undefined}
-          add={!included(current.muscle) && available ? () => update(current.muscle, [available]) : undefined}
+          add={!included(current.muscle) && candidate ? () => update(current.muscle, [candidate]) : undefined}
         />
       )}
     </>
@@ -602,12 +668,12 @@ function Option({
 }) {
   const { state, go, busy } = useApp()
   const { exerciseId: id, helper, lastLoadGrams } = item
-  const { exercise: e } = state.catalog[id]
+  const e = state.catalog[id]?.exercise
   const timer = useRef<number>(undefined)
   const open = () => go({ exercise: id })
   const cancel = () => clearTimeout(timer.current)
   useEffect(() => cancel, [])
-  if (e.careful) return null
+  if (!available(state, id)) return null
   const part = item.parts?.[0] ?? e.parts?.[0]
   return (
     <div className="option">

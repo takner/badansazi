@@ -72,3 +72,5 @@
 
 .order-note { margin: 0 0 8px; }
 .visits .focus { text-align: start; color: var(--accent); font-size: inherit; }
+.focus-choice button { width: 100%; }
+.focus-choice small { margin: 4px 8px 0; }

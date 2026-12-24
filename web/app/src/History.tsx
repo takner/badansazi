@@ -1,10 +1,11 @@
+import { available, upcoming } from './availability'
 import { ExtraList } from './Extras'
 import { useState, useEffect } from 'react'
 import { Figure, names } from './Muscles'
 import type { BodyMuscle, Exercise, SessionSummary } from './core/contract'
 import { s, fmt, label, exerciseName, recordText, equipmentName, repsText, loadLabel, shown } from './labels'
 import { date, fa, minutes } from './input'
-import { Dock, Header, Icon, useApp } from './ui'
+import { Dock, Header, Icon, useApp, type Page } from './ui'
 import { w } from './web'
 import { Picture } from './Picture'
 
@@ -55,7 +56,7 @@ function Media({ exercise: e }: { exercise: Exercise }) {
   }
   return (
     <section className="media">
-      <Picture id={e.id} motion />
+      <Picture id={e.id} motion alt={e.nameFa} />
       <Cues exercise={e} />
       {!playing ? (
         <button className="soft chip" onClick={open}>
@@ -110,7 +111,7 @@ export function Catalog() {
       <Header title={w.catalog} />
       <main className="catalog">
         {Object.values(state.catalog)
-          .filter(({ exercise }) => !exercise.careful)
+          .filter(({ exercise }) => available(state, exercise.id))
           .map(({ exercise: e }) => (
             <button key={e.id} onClick={() => go({ exercise: e.id })}>
               <Picture id={e.id} />
@@ -125,17 +126,39 @@ export function Catalog() {
     </>
   )
 }
-export function Detail({ id }: { id: string }) {
+export function Detail({ id, visit }: { id: string; visit?: Extract<Page, { exercise: string }>['visit'] }) {
   const { state } = useApp()
   const item = state.catalog[id]
   if (!item) return <Header title={s.exercise_detail_not_found} />
-  const { exercise: e, media } = item
+  const a = state.active
+  const next = a && upcoming(a)
+  const current = a?.target && a.currentSlot
+  const permitted = !visit
+    ? available(state, id) && item.exercise
+    : state.gate.type === 'Open' &&
+      !state.sync.otherDeviceActive &&
+      a?.id === visit.id &&
+      (visit.source === 'next'
+        ? next && next !== 'blocked' && next.slotOrder === visit.slot && next.exercise
+        : current && current.order === visit.slot && current.exercise.id === id && item.exercise)
+  if (!permitted || permitted.id !== id || permitted.careful)
+    return (
+      <>
+        <Header title="راهنمای حرکت" />
+        <main className="empty">
+          <p>{visit?.source === 'next' ? w.nextBlocked : s.log_fail_exercise_unavailable}</p>
+        </main>
+      </>
+    )
+  const muscle = visit?.source === 'next' && next && next !== 'blocked' ? next.muscle : permitted.muscle
+  const e = permitted
+  const { media } = item
   const records = state.history
     .flatMap((x) => x.records)
     .filter((r) => r.exerciseId === id && !r.position.isWarmup && r.status !== 'SKIPPED')
   return (
     <>
-      <Header title={e.nameFa} sub={fmt(s.exercise_detail_muscle_rep, names[e.muscle], e.repMin, e.repMax)} />
+      <Header title={e.nameFa} sub={fmt(s.exercise_detail_muscle_rep, names[muscle], e.repMin, e.repMax)} />
       <main className="detail">
         <Media exercise={e} />
         {!!e.helpers?.length && (
@@ -330,11 +353,15 @@ export function Summary({ item: x, history }: { item: SessionSummary; history: b
           <h2>{s.summary_details_title}</h2>
           {[...new Set(x.records.map((r) => r.exerciseId))].map((id) => (
             <div className="stack" key={id}>
-              <button className="bare" onClick={() => go({ exercise: id })}>
-                <Picture id={id} />
-                <span className="grow">{exerciseName(state, id)}</span>
-                <Icon name="Next" />
-              </button>
+              {available(state, id) ? (
+                <button className="bare" onClick={() => go({ exercise: id })}>
+                  <Picture id={id} />
+                  <span className="grow">{exerciseName(state, id)}</span>
+                  <Icon name="Next" />
+                </button>
+              ) : (
+                <b>{exerciseName(state, id)}</b>
+              )}
               {x.records
                 .filter((r) => r.exerciseId === id)
                 .map((r) => (

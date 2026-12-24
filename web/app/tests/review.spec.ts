@@ -82,3 +82,137 @@ test('version conflict protects queued sets and offers a reload only when clear'
   await Promise.all([page.waitForEvent('framenavigated'), button(page, w.reopen).tap()])
   await expect(page.locator('.start')).toBeVisible()
 })
+
+test('rest and the open guide follow only the live next slot, even if the preview stays unchanged', async ({
+  page,
+}) => {
+  await open(page, 'resting')
+  await page.evaluate(() => {
+    const state = window.snapshot!(),
+      a = state.active!
+    a.preview.slots.push({
+      ...a.currentSlot!,
+      order: 1,
+      exercise: { ...a.currentSlot!.exercise, nameFa: 'حرکت قدیمی' },
+    })
+    const item = state.catalog.sample_0_1
+    item.media = {
+      type: 'Animated',
+      path: 'media/machine_shoulder_press.webp',
+      posterPath: 'media/machine_shoulder_press.poster.webp',
+      releaseReady: true,
+      sourceNote: '',
+    }
+    const exercise = { ...item.exercise, nameFa: 'حرکت بعدی مجاز', cuesFa: ['راهنمای تازه'] }
+    Object.assign(a, { next: { slotOrder: 1, exercise, muscle: exercise.muscle }, nextBlocked: false })
+    window.stage!(state)
+  })
+  await button(page, s.resume).tap()
+  await expect(page.locator('.upcoming')).toContainText('حرکت بعدی مجاز')
+  await expect(page.locator('.upcoming img')).toBeVisible()
+  await page.locator('.upcoming').tap()
+  await expect(page.locator('.cues')).toContainText('راهنمای تازه')
+  await expect(page.locator('.media img')).toBeVisible()
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    Object.assign(state.active!, { next: null, nextBlocked: true })
+    window.stage!(state)
+  })
+  await expect(page.getByText(w.nextBlocked)).toBeVisible()
+  await expect(page.locator('img,iframe,.cues,.media')).toHaveCount(0)
+  await button(page, s.preview_back).tap()
+  await expect(page.getByRole('timer')).toBeVisible()
+  await expect(page.getByText(w.nextBlocked)).toBeVisible()
+  await expect(page.locator('.upcoming')).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText('حرکت قدیمی')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    Object.assign(state.active!, { next: null, nextBlocked: false })
+    window.stage!(state)
+  })
+  await expect(page.getByText(w.nextBlocked)).toHaveCount(0)
+  await expect(page.locator('.upcoming')).toHaveCount(0)
+})
+
+test('pending picks, guide and muscle sheet lose access when the direct muscle turns off', async ({
+  page,
+}) => {
+  await open(page)
+  const disable = () =>
+    page.evaluate(() => {
+      const st = window.snapshot!()
+      st.muscles[0].level = 0
+      window.stage!(st)
+    })
+  await page.locator('.info').first().tap()
+  await expect(page.locator('.media')).toBeVisible()
+  await disable()
+  await expect(page.locator('.media')).toHaveCount(0)
+  await button(page, s.preview_back).tap()
+  await expect(page.locator('.option,.start')).toHaveCount(0)
+  await open(page)
+  await page.locator('.group h2').first().tap()
+  await expect(page.locator('.exercise-link').first()).toBeVisible()
+  await disable()
+  await expect(page.locator('.exercise-link,.option')).toHaveCount(0)
+})
+
+test('short focus stays selected or the picker stays open with the core explanation', async ({ page }) => {
+  await open(page)
+  await page.locator('.shorter').tap()
+  await page.locator('.visits .focus').tap()
+  await button(page, 'زانو و کمر').tap()
+  await expect(page.locator('.visits')).toContainText('امروز زانو و کمر')
+  await expect(page.locator('.shorter')).toHaveAttribute('aria-checked', 'true')
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    Object.assign(st.day!, {
+      focusOptions: [
+        {
+          focus: 'PUSH',
+          available: false,
+          reason: { code: 'NO_ALLOWED_SUBSTITUTE', args: [], careful: null },
+        },
+      ],
+    })
+    window.stage!(st)
+    window.scripted = [st]
+  })
+  await page.locator('.visits .focus').tap()
+  await expect(button(page, 'سینه، سرشانه و پشت‌بازو')).toBeDisabled()
+  await expect(page.locator('dialog')).toContainText(s.reason_no_allowed_substitute)
+  await page.locator('dialog button[aria-pressed=false]:enabled').first().tap()
+  await expect(page.locator('dialog')).toBeVisible()
+  await expect(page.locator('.visits .focus')).toContainText('زانو و کمر')
+})
+
+test('pain closes the optional blocks without leaving an empty heading', async ({ page }) => {
+  await open(page, 'pain')
+  await button(page, s.resume).tap()
+  await page.evaluate(() => {
+    const st = window.snapshot!(),
+      a = st.active!
+    a.position = null
+    a.currentSlot = null
+    a.awaitingPainDecision = false
+    a.extras = [
+      {
+        id: 'extra',
+        kind: 'STRETCH',
+        moveId: 'test',
+        state: 'OPEN',
+        sets: 1,
+        seconds: 20,
+        reps: null,
+        restSeconds: null,
+        step: 1,
+        perSide: false,
+        loadGrams: null,
+      },
+    ]
+    window.stage!(st)
+  })
+  await expect(page.getByText(w.painPause)).toHaveCount(1)
+  await expect(page.getByText(s.session_all_done_title)).toBeVisible()
+  await expect(page.locator('.drill,.extras,.posture')).toHaveCount(0)
+})

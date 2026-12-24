@@ -609,6 +609,7 @@ test('the catalog omits flagged moves even when an old record still references o
     const state = window.snapshot!()
     const id = state.active!.currentSlot!.exercise.id
     const item = state.catalog[id]
+    state.muscles.find(m=>m.muscle===item.exercise.muscle)!.exerciseIds.push(id,'another')
     state.catalog = {
       [id]: { ...item, exercise: Object.assign({}, item.exercise, { careful: 'LOADED_BACK', nameFa: 'حرکت قدیمی' }) },
       another: { ...item, exercise: { ...item.exercise, id: 'another', nameFa: 'حرکت دیگر' } },
