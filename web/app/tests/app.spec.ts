@@ -639,3 +639,39 @@ test('a posture action during rest keeps the same deadline', async ({page})=>{
   expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'finishExtra',id:'pause',easy:false})
   expect(await page.evaluate(()=>window.snapshot!().timer)).toEqual(before)
 })
+
+test('a stretch timer alerts once and skipping the remaining block takes one tap', async ({ page }) => {
+  await page.clock.install()
+  await start(page, 'normal')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    const active = state.active!
+    active.position = null
+    active.currentSlot = null
+    active.target = null
+    active.extras = ['one', 'two'].map(id => ({
+      id, kind: 'STRETCH', moveId: 'demo', state: 'OPEN', step: 1, sets: 2, perSide: false,
+      reps: null, seconds: 30, loadGrams: null, restSeconds: null,
+    }))
+    window.stage!(state)
+    const second = structuredClone(state)
+    second.active!.extras[0].state = 'SKIPPED'
+    const done = structuredClone(second)
+    done.active!.extras[1].state = 'SKIPPED'
+    window.scripted = [second, done]
+    Object.defineProperty(navigator, 'vibrate', {
+      value: () => { document.body.dataset.alerts = (document.body.dataset.alerts ?? '') + '!' },
+    })
+  })
+  await button(page, s.resume).tap()
+  await button(page, 'شروع زمان').tap()
+  await page.clock.fastForward(31000)
+  await expect(page.locator('body')).toHaveAttribute('data-alerts', '!')
+  await page.clock.fastForward(2000)
+  await expect(page.locator('body')).toHaveAttribute('data-alerts', '!')
+  await button(page, 'امروز نه').tap()
+  await expect(button(page, s.session_finish_and_summary)).toBeVisible()
+  expect(await page.evaluate(() => window.commands)).toEqual([
+    { type:'skipExtra', id:'one' }, { type:'skipExtra', id:'two' },
+  ])
+})
