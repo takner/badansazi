@@ -215,42 +215,32 @@ class RealRoomEndToEndTest {
             }
         }
 
-        // Wait for Onboarding Step 1 (Disclaimer)
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithTag("onb_disclaimer_checkbox").fetchSemanticsNodes().isNotEmpty()
+        fun awaitStep(step: OnboardingStep, counter: String, control: String) {
+            val header = hasTestTag("onb_step_counter") and hasText(counter, substring = true)
+            compose.waitUntil(5_000L) {
+                compose.onAllNodes(header).fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithTag(control).fetchSemanticsNodes().isNotEmpty() &&
+                    runBlocking { initialContainer.onboarding.state.first().currentStep == step }
+            }
+            compose.waitForIdle()
+            compose.onNode(header).assertIsDisplayed()
+            compose.onNodeWithTag(control).assertExists()
         }
+        fun continueStep() = compose.onNodeWithTag("onb_continue_button").assertIsDisplayed().assertIsEnabled().performClick()
+
+        awaitStep(OnboardingStep.DISCLAIMER, "۱ از ۶", "onb_disclaimer_checkbox")
         compose.onNodeWithTag("onb_disclaimer_checkbox").performClick()
-        compose.onNodeWithTag("onb_continue_button").performClick()
-
-        // Step 2: Profile (defaults are valid)
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۲ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("onb_continue_button").performClick()
-
-        // Step 3: Health — answer all health items "No"
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۳ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
+        continueStep()
+        awaitStep(OnboardingStep.PROFILE, "۲ از ۶", "onb_goal_PERFORMANCE")
+        continueStep()
+        awaitStep(OnboardingStep.HEALTH, "۳ از ۶", "health_questionnaire_form")
         answerNoAndContinue()
-
-        // Step 4: Equipment
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۴ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("onb_continue_button").performClick()
-
-        // Step 5: Training style (keep bodyweight & clusters enabled)
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۵ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("onb_continue_button").performClick()
-
-        // Step 6: Schedule -> Finish onboarding
-        compose.waitUntil(5_000L) {
-            compose.onAllNodesWithText("۶ از ۶", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("onb_continue_button").performClick()
+        awaitStep(OnboardingStep.EQUIPMENT, "۴ از ۶", "dumbbell_mode_both_hands")
+        continueStep()
+        awaitStep(OnboardingStep.TRAINING_STYLE, "۵ از ۶", "onb_style_bodyweight")
+        continueStep()
+        awaitStep(OnboardingStep.SCHEDULE, "۶ از ۶", "onb_reschedule_switch")
+        continueStep()
 
         // Home screen opens with Upper A next
         compose.waitUntil(5_000L) {
