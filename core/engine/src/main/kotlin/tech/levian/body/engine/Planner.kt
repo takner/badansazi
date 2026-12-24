@@ -81,6 +81,16 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         exercise.id in primary.substitutes || exercise.primaryMuscle == primary.primaryMuscle
     }
 
+    /** Resolve only explicitly saved assistance goals, independently of split choices. */
+    fun assistanceGoals(inputs: PlanInputs, ids: Set<String>): List<LiftSeries> {
+        val filters = openFilters(inputs) ?: return emptyList()
+        return ids.mapNotNull { id ->
+            val lift = byId[id]?.takeIf { it.equipmentType == ASSISTED_STATION && filters.exclude(it) == null }
+                ?: return@mapNotNull null
+            LiftSeries(id, requireNotNull(filters.equipment(lift)).id, lift.loadType)
+        }
+    }
+
     /** Slot 0 of each full session supplies comparable primary-lift strength series. */
     fun keyLifts(inputs: PlanInputs): List<LiftSeries> {
         val filters = openFilters(inputs) ?: return emptyList()

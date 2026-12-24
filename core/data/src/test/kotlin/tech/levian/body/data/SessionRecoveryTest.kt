@@ -1,5 +1,7 @@
 package tech.levian.body.data
 
+import tech.levian.body.engine.ASSISTED_STATION
+
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.take
@@ -268,12 +270,14 @@ class SessionRecoveryTest {
 
     @Test fun defaultButtonsReachWorkingWeightsForEveryLoadedStation() = runBlocking {
         val data = TrainingData.load(context.assets)
-        val defaults = defaultGear(context, data)
+        val defaults = defaultGear(context, data) + machineGear(context, data)
         gym.save(OnboardingAnswer.Gym(defaults, DumbbellEntryMode.PER_HAND))
         for (type in data.exercises.map { it.equipmentType }.distinct()) {
             val item = defaults.single { it.type == type }
             val target = when (type) {
                 "dumbbell" -> 25_000
+                "ez_bar" -> 30_000
+                ASSISTED_STATION -> 0
                 "leg_press_machine", "hack_squat_machine" -> 160_000
                 "barbell", "smith" -> 80_000
                 else -> 40_000

@@ -104,6 +104,12 @@ fun workTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, history: Lis
     val pattern = slot.clusterPattern
     require(if (pattern == null) clusterPart == null else clusterPart != null && clusterPart in pattern.indices)
     require(pendingLoad == null || (clusterPart != null && clusterPart > 0))
+    if (gear.type == ASSISTED_STATION) {
+        // This history-only API cannot authorize an increase or infer an absence.
+        val at = history.maxOfOrNull { it.endedAt } ?: java.time.Instant.parse("1970-01-01T00:00:00Z")
+        return progressionTarget(slot, setIndex, clusterPart, history, gear, at, false, pain,
+            pendingLoad = pendingLoad, activeRecords = activeRecords)
+    }
     val firstReps = if (clusterPart == null) slot.exercise.repMin else requireNotNull(pattern)[clusterPart]
     // The station may have lost its assistance attachment since this load was logged.
     fun availableLoad(grams: Int) =
@@ -137,4 +143,14 @@ internal fun rampTargets(exercise: Exercise, workGrams: Int?, gear: Equipment): 
         if (load == null || load >= workGrams) null else SetTarget(load, step.reps, null, Reason(ReasonCode.WARMUP))
     }
     return ramp.ifEmpty { listOf(light) }
+}
+
+const val ASSISTED_STATION = "assisted_pullup_machine"
+
+fun Equipment.validMachineRange(): Boolean = when (type) {
+    ASSISTED_STATION -> minGrams < 0 && maxGrams == 0 && stepGrams > 0 && minGrams % stepGrams == 0 &&
+        extraLoadsGrams.all { it in minGrams..0 }
+    "ez_bar" -> minGrams == EngineConfig.ezBarMinGrams && maxGrams == EngineConfig.ezBarMaxGrams &&
+        stepGrams == EngineConfig.ezBarStepGrams && extraLoadsGrams.isEmpty() && barWeightGrams == null
+    else -> true
 }

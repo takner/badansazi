@@ -77,4 +77,59 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   assert.equal(api.db.prepare('SELECT count(*) n FROM ActiveCursor').get().n, 0)
   assert.equal(api.db.prepare('SELECT count(*) n FROM SetLog').get().n,
     c.getState().history.flatMap(s => s.records).length)
+
+  const { newEquipment, equipment, muscles } = c.getState()
+  assert.equal(newEquipment.length, 17)
+  assert.ok(newEquipment.every(e => e.available))
+  assert.equal(equipment.length, 25)
+  const pending = { type: 'start', variant: 'FULL', confirmedSameDay: true,
+    picks: [{ muscle: 'LATS', exerciseIds: ['assisted_pull_up'] }] }
+  assert.ok(muscles.every(m => !m.exerciseIds.includes('assisted_pull_up')))
+  assert.equal((await c.dispatch(pending)).type, 'NoAllowedExercises')
+  const beforeConfirmation = await reopened.load()
+  const items = newEquipment.map(item => ({ ...item, available: item.type !== 'hip_thrust_machine' }))
+  const confirm = { type: 'confirmNewEquipment', items }
+  for (const invalid of [
+    { type: 'updateEquipment', item: items[0] },
+    { type: 'save', step: { type: 'Gym', items: [...equipment, ...items], dumbbellMode: 'PER_HAND' } },
+    { ...confirm, items: items.slice(1) },
+    { ...confirm, items: [...items.slice(0,-1), { ...items.at(-1), id: equipment[0].id }] },
+  ]) {
+    assert.equal((await c.dispatch(invalid)).cause, 'INVALID_INPUT')
+    assert.deepEqual(await reopened.load(), beforeConfirmation)
+  }
+  assert.equal((await c.dispatch(confirm)).type, 'Ok')
+  const after = await reopened.load()
+  assert.equal(after.outbox.length, beforeConfirmation.outbox.length + 1)
+  assert.equal(after.outbox.at(-1).changes.length, 17)
+  assert.ok(after.outbox.at(-1).changes.every(r => r.table === 'EquipmentRow'))
+  assert.equal(c.getState().newEquipment.length, 0)
+  assert.ok(c.getState().muscles.every(m => !m.exerciseIds.includes('machine_hip_thrust')))
+  assert.deepEqual(c.getState().equipment.filter(e => equipment.some(old => old.id === e.id)), equipment)
+  assert.equal((await c.dispatch(confirm)).cause, 'INVALID_INPUT')
+  assert.deepEqual(await reopened.load(), after)
+
+  assert.equal((await c.dispatch(pending)).type, 'Started')
+  while (c.getState().active.position) {
+    const command = entry(c)
+    assert.equal((await c.dispatch(command)).cause, 'INVALID_LOAD')
+    assert.equal((await c.dispatch({ ...command, loadGrams: -20000 })).type, 'Saved')
+    await c.dispatch({ type: 'skip' })
+  }
+  const last = c.getState().active.records.at(-1)
+  const edit = { type: 'editSet', setId: last.id, reps: [10], rating: 'OK', loadGrams: 15000 }
+  assert.equal((await c.dispatch(edit)).cause, 'INVALID_LOAD')
+  assert.equal((await c.dispatch({ ...edit, loadGrams: -15000 })).type, 'Saved')
+  assert.equal((await c.dispatch({ type: 'finish' })).summary.status, 'COMPLETED')
+  assert.equal((await c.dispatch({ type: 'sync' })).type, 'Ok')
+  assert.equal(api.db.prepare('SELECT loadGrams FROM SetLog WHERE id=?').get(last.id).loadGrams, -15000)
+  const download = (await api.http('/api/export', 'GET', undefined, cookie)).data
+  assert.equal(download.rows.find(r => r.table === 'SetLog' && r.row.id === last.id).row.loadGrams, -15000)
+  const peer = await createCore({ ...options, port: await indexedDBPort('upgraded-peer') })
+  t.after(() => peer.close())
+  assert.equal((await peer.dispatch({ type: 'sync' })).type, 'Ok')
+  assert.deepEqual(peer.getState().newEquipment, [])
+  assert.deepEqual(peer.getState().equipment, c.getState().equipment)
+  const sets = peer.getState().history.flatMap(s => s.records).filter(r => r.exerciseId === 'assisted_pull_up')
+  assert.deepEqual(sets.filter(r => !r.position.isWarmup).map(r => r.loadGrams), [-20000, -20000, -15000])
 })

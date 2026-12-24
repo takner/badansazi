@@ -18,9 +18,11 @@ fun loadEntry(loadType: String, count: Int, mode: String, grams: Int, fromDispla
     fun show(value: Int) = displayGramsForMode(value, type, count, pref)
     val stored = if (fromDisplay) storageGramsFromDisplay(grams, type, count, pref) else grams
     val gear = if (equipment != null) decode<Equipment>(equipment) else null
-    val high = gear != null && gear.maxGrams > 0 && stored > gear.maxGrams
+    val assistance = gear?.type == ASSISTED_STATION
+    val high = if (assistance) stored !in requireNotNull(gear).minGrams..0
+        else gear != null && gear.maxGrams > 0 && stored > gear.maxGrams
     val nearest = if (gear == null || gear.stepGrams <= 0 || high) null else
-        listOfNotNull(roundDown(gear, stored.toLong()), nextUp(gear, stored))
+        listOfNotNull(roundDown(gear, stored.toLong()), if (assistance) null else nextUp(gear, stored))
             .minByOrNull { kotlin.math.abs(it.toLong() - stored) }?.takeUnless { it == stored }
     return json("display" to show(stored), "stored" to stored, "high" to high, "nearest" to nearest?.let(::show))
 }
@@ -41,6 +43,34 @@ internal val training by lazy { TrainingData.load(Context().assets) }
 private class Browser(val db: GymDatabase, val clock: Clock) {
     val store = GymStore(db, training, clock, closedCache = mutableMapOf())
     val gym = GymRepositories(store)
+    private val machines = machineGear(Context(), training)
+
+    private fun missing(saved: List<Equipment>) = machines.filter { item -> saved.none { it.type == item.type } }
+
+    private fun validateEquipment(items: List<Equipment>, firstSetup: Boolean) {
+        val saved = store.gear()
+        for (item in items) {
+            if (machines.none { it.type == item.type }) continue
+            require(firstSetup || saved.any { it.id == item.id && it.type == item.type })
+            require(item.validMachineRange())
+        }
+    }
+
+    private suspend fun confirmMachines(items: List<Equipment>) {
+        store.transaction {
+            require(store.onboarding().gym != null)
+            val saved = store.gear()
+            val expected = missing(saved)
+            require(expected.isNotEmpty() && items.size == expected.size)
+            for (item in expected) {
+                val choice = items.single { it.type == item.type }
+                require(saved.none { it.id == choice.id } && choice == item.copy(available = choice.available))
+                store.dao.put(EquipmentRow(choice.id, choice.pack()))
+            }
+        }
+        gym.refreshGear()
+    }
+
     private var variant: SessionVariant? = null
     private var picks: List<DayPick>? = null
 
@@ -116,7 +146,9 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 "style" to step(user.style), "schedule" to step(user.schedule)),
             "screening" to health.wire(), "gate" to assessment.gate.wire(),
             "needsAssessment" to assessment.needsAssessment.wire(), "healthNotices" to assessment.notices.map { it.name }.toTypedArray(),
-            "equipment" to (if (user.gym == null && store.gear().isEmpty()) defaultGear(Context(), training) else store.gear()).wire(),
+            "equipment" to (if (user.gym == null && inputs.equipment.isEmpty())
+                defaultGear(Context(), training) + machines else inputs.equipment).wire(),
+            "newEquipment" to (if (user.gym != null) missing(inputs.equipment) else emptyList()).wire(),
             "catalog" to catalog, "muscles" to today.statuses.wire(), "day" to plan,
             "active" to session, "timer" to (session?.timer ?: "Idle".tag()),
             "history" to history, "summary" to history.firstOrNull())
@@ -134,12 +166,19 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "save" -> {
                 val step = JSON.parse<dynamic>(JSON.stringify(c.step))
                 step.type = "tech.levian.body.model.OnboardingAnswer." + step.type
-                gym.save(decode<OnboardingAnswer>(step))
+                val answer = decode<OnboardingAnswer>(step)
+                if (answer is OnboardingAnswer.Gym) validateEquipment(answer.items, store.onboarding().gym == null)
+                gym.save(answer)
             }
             "updateHealth" -> gym.update(decode<HealthAnswers>(c.answers))
             "setMovementLimits" -> gym.setMovementLimits(decode(c.tags), decode(c.fromSpecialist), c.noteFa)
             "confirmClearance" -> gym.confirmClearance(LocalDate.parse(c.date))
-            "updateEquipment" -> gym.update(decode<Equipment>(c.item))
+            "updateEquipment" -> {
+                val item = decode<Equipment>(c.item)
+                validateEquipment(listOf(item), false)
+                gym.update(item)
+            }
+            "confirmNewEquipment" -> confirmMachines(decode(c.items))
             "loadStep" -> return json("type" to "LoadStep", "grams" to gym.loadStep(c.equipmentId, decode(c.fromGrams), c.up))
             "setMuscleLevel" -> {
                 val muscle = decode<BodyMuscle>(c.muscle)

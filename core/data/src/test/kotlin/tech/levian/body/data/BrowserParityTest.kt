@@ -147,6 +147,28 @@ class BrowserParityTest {
                                 }
                             }
                             export("cluster.bsbak")
+                            sql.execSQL("SAVEPOINT assisted")
+                            val machine = machineGear(context, store.data).single { it.type == "assisted_pullup_machine" }
+                            store.dao.put(EquipmentRow(machine.id, machine.pack()))
+                            val lift = store.data.exercises.single { it.id == "assisted_pull_up" }
+                            val goal = GoalDraft(GoalDirection.GAIN, keyLifts = mapOf(lift.id to Span(-30000, -10000)))
+                            check(RoomGoals(store).save(goal, true) == SaveResult.SAVED)
+                            val assisted = PlannedSlot(0, lift, machine.id, 3, null, 90, null, Reason(ReasonCode.PLANNED), lift.muscle)
+                            val plan = SessionPreview(SessionType.UPPER_A, SessionVariant.FULL, listOf(assisted),
+                                emptyList(), emptyList(), 55..70)
+                            val at = "2026-03-19T10:00:00Z"
+                            val assistedId = store.dao.insert(Workout(startedAt = at, endedAt = at, type = plan.type,
+                                variant = plan.variant, status = SessionStatus.COMPLETED, plan = plan.pack(), plannedWorkSets = 3))
+                            repeat(3) { index ->
+                                val token = SetPosition(assistedId, 0, false, index, null).pack()
+                                store.dao.insert(SetLog(sessionId = assistedId, token = token, exerciseId = lift.id,
+                                    equipmentId = machine.id, loadType = lift.loadType, loadGrams = -20000, reps = "[10]",
+                                    rating = SetRating.OK, estimatedRir = 2, status = SetStatus.DONE, loggedAt = at))
+                                store.dao.put(LogReceipt(assistedId, token))
+                            }
+                            export("assisted.bsbak")
+                            sql.execSQL("ROLLBACK TO assisted")
+                            sql.execSQL("RELEASE assisted")
                             sql.execSQL("SAVEPOINT history")
                             val first = db.gym().completed().first()
                             val sets = db.gym().sets(first.id)

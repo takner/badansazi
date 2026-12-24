@@ -1,5 +1,5 @@
 import '../build/node_modules/fake-indexeddb/auto/index.mjs'
-import { createCore, indexedDBPort } from '../build/dist/core.mjs'
+import { createCore, indexedDBPort, loadEntry } from '../build/dist/core.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -186,6 +186,9 @@ test('fresh encrypted Android export resumes an imported 0.3 cluster', async () 
   assert.equal((await inspect(c,f)).type,'Valid')
   assert.equal((await restore(c)).type,'Restored')
   const saved = await port.load()
+  assert.equal(c.getState().newEquipment.length, 17)
+  assert.ok(saved.rows.filter(r => r.table === 'EquipmentRow').every(r =>
+    !c.getState().newEquipment.some(e => e.type === JSON.parse(r.row.item).type)))
   assert.equal(saved.rows.filter(r => r.table === 'MealEntry').length,120)
   assert.equal(saved.rows.filter(r => r.table === 'ReminderSent').length,0)
   assert.deepEqual(c.getState().active.pendingClusterReps,[2,2])
@@ -608,8 +611,8 @@ test('stale picks fail at start under every single and pair of movement limits a
     const ids = new Set([...muscles.flatMap(m => m.exerciseIds), ...day.muscles.flatMap(m => m.picked),
       ...day.muscles.flatMap(m => m.suggestions.map(s => s.exerciseId)), ...day.preview.slots.map(s => s.exercise.id)])
     for (const ex of forbidden) assert.ok(!ids.has(ex.id))
-    if (picks) {
-      assert.equal((await c.dispatch(begin(picks))).type, 'NoAllowedExercises')
+    for (const ex of forbidden) {
+      assert.equal((await c.dispatch(begin([pick(ex.muscle, ex.id)]))).type, 'NoAllowedExercises', ex.id)
       assert.equal(c.getState().active, null)
     }
   }
@@ -661,4 +664,70 @@ test('helper selection, live swaps, pain exclusions and stale pain picks all use
     await c.dispatch({ type: 'answerStillInPain', exerciseId: follow.exerciseId, yes: false })
     assert.equal((await c.dispatch(begin(stale))).type, repeated ? 'NoAllowedExercises' : 'Started')
   }
+})
+
+test('a new gym has the fixed EZ bars, both barbell stations and filtered elliptical warm-ups', async t => {
+  const c = await connect(await indexedDBPort('machines'), server().transport)
+  t.after(() => c.close())
+  assert.deepEqual(c.getState().newEquipment, [])
+  assert.equal(c.getState().equipment.length, 42)
+  await onboard(c)
+  const gear = type => c.getState().equipment.find(e => e.type === type)
+  const step = (type, fromGrams, up = true) => c.dispatch({ type: 'loadStep', equipmentId: gear(type).id, fromGrams, up })
+  const ez = gear('ez_bar')
+  assert.deepEqual([ez.minGrams, ez.stepGrams, ez.maxGrams, ez.barWeightGrams], [10000, 5000, 30000, null])
+  for (const g of [10000, 15000, 20000, 25000]) assert.equal((await step('ez_bar', g)).grams, g + 5000)
+  assert.equal((await step('ez_bar', 30000)).grams, null)
+  for (const [muscle, id] of [['UPPER_CHEST','incline_barbell_press'], ['FRONT_DELT','seated_barbell_shoulder_press']]) {
+    assert.equal((await c.dispatch(planDay([pick(muscle, id)]))).type, 'Ok')
+    const slot = c.getState().day.preview.slots[0]
+    assert.equal(slot.exercise.loadType, 'TOTAL')
+    assert.equal(slot.equipmentId, gear('barbell').id)
+    assert.equal((await step('barbell', 0)).grams, gear('barbell').barWeightGrams)
+  }
+  const elliptical = () => c.getState().day.preview.warmup.activities.includes('ELLIPTICAL')
+  assert.ok(elliptical())
+  await c.dispatch(limits(['DEEP_KNEE']))
+  assert.ok(!elliptical())
+  await c.dispatch(limits([]))
+  assert.ok(elliptical())
+  await c.dispatch({ type: 'updateEquipment', item: { ...gear('elliptical'), available: false } })
+  assert.ok(!elliptical())
+  const assistance = gear('assisted_pullup_machine')
+  const input = g => loadEntry('BODYWEIGHT', 1, 'PER_HAND', g, true, assistance)
+  assert.equal(input(-20001).nearest, -25000)
+  assert.equal(input(-1).nearest, -5000)
+  assert.equal(input(-20000).stored, -20000)
+  assert.ok(input(1).high)
+  assert.ok(input(assistance.minGrams - 1).high)
+  assert.equal((await step(assistance.type, -20000, false)).grams, -25000)
+  assert.equal((await step(assistance.type, -20000)).grams, -15000)
+  assert.equal((await step(assistance.type, 0)).grams, null)
+})
+
+test('signed goals and assisted sets survive encrypted Room export, browser import and sync', async t => {
+  const backend = server()
+  const port = await indexedDBPort('negative')
+  const c = await connect(port, backend.transport)
+  t.after(() => c.close())
+  await sync(c)
+  const file = readFileSync('../../core/data/build/parity/testDebugUnitTest/assisted.bsbak')
+  assert.equal((await inspect(c, file)).type, 'Valid')
+  assert.equal((await restore(c)).type, 'Restored')
+  async function verify(core, storage) {
+    const { history, newEquipment } = core.getState()
+    assert.equal(newEquipment.length, 16)
+    assert.ok(newEquipment.every(e => e.type !== 'assisted_pullup_machine'))
+    const work = history.flatMap(s => s.records).filter(r => r.exerciseId === 'assisted_pull_up')
+    assert.deepEqual(work.map(r => r.loadGrams), [-20000, -20000, -20000])
+    const goal = (await storage.load()).rows.find(r => r.table === 'GoalRow').row.goal
+    assert.deepEqual(JSON.parse(goal).keyLifts.assisted_pull_up, { start: -30000, target: -10000 })
+  }
+  await verify(c, port)
+  assert.equal((await sync(c)).type, 'Ok')
+  const other = await indexedDBPort('negative-copy')
+  const peer = await connect(other, backend.transport, 97)
+  t.after(() => peer.close())
+  assert.equal((await sync(peer)).type, 'Ok')
+  await verify(peer, other)
 })
