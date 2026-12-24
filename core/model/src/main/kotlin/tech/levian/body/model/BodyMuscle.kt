@@ -71,7 +71,7 @@ data class Move(val id: String, val nameFa: String, val kind: ExtraKind, val mus
 @Serializable
 data class Extra(val id: String, val kind: ExtraKind, val moveId: String, val sets: Int,
     val seconds: Int? = null, val reps: Int? = null, val perSide: Boolean = true, val loadGrams: Int? = null,
-    val step: Int = 1, val state: ExtraState = ExtraState.OPEN)
+    val step: Int = 1, val state: ExtraState = ExtraState.OPEN, val restSeconds: Int? = null)
 
 @Serializable
 data class HomeRound(val minutes: Int, val moves: List<Extra>, val daysSince: Int?)

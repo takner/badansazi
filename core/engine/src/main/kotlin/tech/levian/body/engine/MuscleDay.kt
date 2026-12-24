@@ -186,6 +186,18 @@ class MuscleDay(
                     group.all { distinctParts(m, byId.getValue(it), ex) } &&
                     ex.helpers.all { (projected[it] ?: 0) + Config.ordinarySets * Config.helperHalfSets <= cap }
             }
+            // Leave room for the direct arm places when an equivalent guided
+            // chest movement can avoid additional triceps work.
+            if (focus != DayFocus.FULL_UPPER && (m == BodyMuscle.UPPER_CHEST || m == BodyMuscle.CHEST)) {
+                val arms = statuses[BodyMuscle.TRICEPS.ordinal]
+                val reserve = placesByFocus.getValue(focus).count { it == arms.muscle } * cost
+                if ((projected[arms.muscle] ?: 0) + reserve >= arms.targetHalfSets) {
+                    val first = options.firstOrNull() ?: return null
+                    options.firstOrNull { it.parts == first.parts && arms.muscle !in it.helpers }?.let { return it }
+                }
+            }
+            if (needPosture && m == BodyMuscle.UPPER_BACK && !statuses[BodyMuscle.REAR_DELT.ordinal].ready)
+                options.firstOrNull { it.id in postureLifts }?.let { return it }
             if (needPosture && m == BodyMuscle.REAR_DELT && chosen.none { it.id in postureLifts })
                 options.firstOrNull { it.id in postureLifts }?.let { return it }
             if (m == BodyMuscle.KNEE_QUADS && group.isEmpty())
@@ -273,7 +285,7 @@ class MuscleDay(
         val byMuscle = lifts.groupBy { requireNotNull(it.second.muscle) }
         val sorted = byMuscle.keys.sortedWith(compareBy<BodyMuscle> {
             if (knee && it in legs) legOrder.indexOf(it) - legOrder.size else it.phase()
-        }.thenBy { if (it.phase() == 1) statuses[it.ordinal].level else 0 }
+        }.thenBy { if (it.phase() == 1 && statuses[it.ordinal].level == 1) 0 else 1 }
             .thenByDescending { byMuscle.getValue(it).any { lift -> lift.second.compound } })
             .flatMap { m -> byMuscle.getValue(m).sortedByDescending { it.second.compound } }.toMutableList()
         // The explicit knee-day sequence puts the curl between the two knee exercises.

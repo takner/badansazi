@@ -126,6 +126,7 @@ export interface Move {
   id: string; nameFa: string; kind: ExtraKind; muscles: BodyMuscle[]; tags: BioTag[]
 }
 export interface Extra {
+  restSeconds: number | null
   id: string; kind: ExtraKind; moveId: string; sets: number; seconds: number | null; reps: number | null
   perSide: boolean; loadGrams: number | null; step: 1 | 2 | 3; state: 'OPEN' | 'DONE' | 'SKIPPED'
 }

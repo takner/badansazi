@@ -51,7 +51,7 @@ class Extras(
             val load = roundDown(gear, (last.loadGrams ?: continue).toLong() / Config.speedDivisor) ?: continue
             if (load <= 0) continue
             return Extra(lift.id, ExtraKind.SPEED, lift.id, Config.speedSets, reps = Config.speedReps,
-                perSide = false, loadGrams = load)
+                perSide = false, loadGrams = load, restSeconds = Config.speedRestSeconds)
         }
         return null
     }
