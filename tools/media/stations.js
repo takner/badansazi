@@ -1,3 +1,5 @@
+import { accessories } from './mat.js';
+import { machine } from './machines.js';
 import { specialized } from './specialized.js';
 import { attachments } from './attachments.js';
 // Equipment is built in the athlete's world coordinates. All dimensions are metres.
@@ -131,7 +133,7 @@ function cable(g, config, handles) {
     );
   }
   block(stack, [sx + 0.09, 0.362, sz + 0.085], [0.04, 0.014, 0.027], c.trim);
-  const lead = link(g, 0.008, c.darkSteel),
+  const lead = config.split ? null : link(g, 0.008, c.darkSteel),
     lift = link(g, 0.007, c.darkSteel);
   const rope = config.rope ? [link(g, 0.014, c.rubber), link(g, 0.014, c.rubber)] : [];
   if (config.rope)
@@ -141,11 +143,66 @@ function cable(g, config, handles) {
       tube(handle, [0.036, 0, 0], [0.064, 0, 0], 0.026, c.rubber);
       handles[k] = handle;
     }
+  // One stack drives two shoulder-height outlets. The two leads stay
+  // outside the arms and head even when the elbows are almost straight.
+  const leads = [];
+  if (config.split) {
+    const span = config.split;
+    tube(g, [-span, y, z], [span, y, z], 0.034);
+    for (const [i, side] of [-1, 1].entries()) {
+      const wheel = v(side * span, y, z);
+      pulley(g, wheel.toArray(), axis);
+      const grip = group(g);
+      tube(grip, [-0.079, 0, 0], [0.079, 0, 0], 0.018, c.rubber);
+      handles[i] = grip;
+      const line = link(g, 0.009, c.darkSteel);
+      leads.push((p) => {
+        grip.position.copy(p.sides[i].grip);
+        const tip = grip.position.clone().add(v(side * 0.079, 0, 0));
+        line(wheel, tip);
+        return tip.distanceTo(wheel);
+      });
+    }
+  }
+  // Single stirrup with two taut sides, or a padded cuff around the working leg.
+  const stirrup = config.single ? group(g) : null;
+  const strap = config.cuff ? group(g) : null;
+  const fork = stirrup ? [link(g, 0.006, c.steel), link(g, 0.006, c.steel)] : [];
+  const handleAxis = config.vertical ? Y : config.cross ? Z : X;
+  if (stirrup) {
+    rod(
+      stirrup,
+      handleAxis.clone().multiplyScalar(-0.064),
+      handleAxis.clone().multiplyScalar(0.064),
+      0.016,
+      c.rubber
+    );
+    handles[1] = stirrup;
+  }
+  if (strap) {
+    const radius = config.cuff === 'knee' ? 0.068 : 0.044;
+    tube(strap, [0, -0.036, 0], [0, 0.036, 0], radius, c.pad);
+    tube(strap, [0, -0.009, 0], [0, 0.009, 0], radius + 0.004, c.steel);
+  }
   let rest;
   return (p) => {
     const [a, b] = p.sides.map((j) => j.grip);
     const mid = a.clone().lerp(b, 0.5);
     let end = config.sideHandle ? mid.clone().add(v(-0.074, 0, 0)) : mid;
+    if (stirrup) {
+      stirrup.position.copy(b);
+      const line = outlet.clone().sub(b);
+      const offset = line.addScaledVector(handleAxis, -line.dot(handleAxis)).normalize();
+      end = b.clone().addScaledVector(offset, 0.109);
+      fork.forEach((f, k) => f(b.clone().addScaledVector(handleAxis, k ? 0.064 : -0.064), end));
+    }
+    if (strap) {
+      const { knee, ankle } = p.sides[1];
+      const kneeBand = config.cuff === 'knee';
+      strap.position.copy(ankle).lerp(knee, kneeBand ? 1 : 0.15);
+      strap.quaternion.setFromUnitVectors(Y, knee.clone().sub(ankle).normalize());
+      end = strap.position.clone();
+    }
     if (config.rope) {
       const half = a.distanceTo(b) / 2;
       if (half >= config.rope) throw Error('Rope spread exceeds branch length');
@@ -161,12 +218,14 @@ function cable(g, config, handles) {
         if (Math.abs(grip.distanceTo(end) - config.rope) > 1e-6) throw Error('Rope length changed');
       });
     }
-    const length = end.distanceTo(outlet);
+    const length = leads.length
+      ? leads.reduce((sum, branch) => sum + branch(p), 0) / 2
+      : end.distanceTo(outlet);
     if (rest === undefined) rest = length;
     stack.position.y = (config.preload ?? 0.04) + length - rest;
     if (stack.position.y < -0.001 || 0.55 + stack.position.y >= entry.y)
       throw Error('Stack beyond guides');
-    lead(outlet, end);
+    if (!leads.length) lead(outlet, end);
     lift(v(sx, 0.55 + stack.position.y, sz), entry);
   };
 }
@@ -175,12 +234,29 @@ function roller(g, center, width, radius) {
   tube(g, [x - width / 2, y, z], [x + width / 2, y, z], radius, c.pad);
 }
 export function station(scene, spec) {
+  // Allow equipment-only corrections without editing approved pose files.
+  if (spec.station) spec = { ...spec, apparatus: { ...spec.apparatus, ...spec.station } };
   const cfg = spec.apparatus,
     fixed = group(scene),
     update = [];
   const axis = cfg.gripAxis === 'z' ? Z : cfg.gripAxis === 'y' ? Y : X,
     handles = [null, null];
+  if (spec.kind) accessories(fixed, spec);
+  if (cfg.post) {
+    const [x, z, height] = cfg.post;
+    base(fixed, x, z, 0.235, 0.245);
+    tube(fixed, [x, 0.065, z], [x, height, z], 0.032, c.steel);
+    tube(fixed, [x, height - 0.023, z], [x, height, z], 0.034, c.rubber);
+    tube(fixed, [x, 0.06, z], [x, 0.14, z], 0.046, c.darkSteel);
+  }
+  if (cfg.wall) {
+    const [x, z, width, depth, height = 1.74] = cfg.wall;
+    block(fixed, [x, height / 2, z], [width, height, depth], c.frame);
+    block(fixed, [x, 0.045, z], [width + 0.02, 0.09, depth + 0.02], c.darkSteel);
+  }
   if (cfg.bench) bench(fixed, cfg.bench);
+  if (cfg.machine)
+    update.push(machine(fixed, spec, handles, { base, hub, pad, tube, roller, link }));
   if (cfg.rack) rack(fixed, cfg.rack);
   for (const [a, b, r] of cfg.braces ?? []) tube(fixed, a, b, r);
   for (const [center, size, angle] of cfg.pads ?? []) pad(fixed, center, size, angle);
@@ -200,7 +276,15 @@ export function station(scene, spec) {
   if (cfg.load === 'bells') {
     for (const k of cfg.single ? [1] : [0, 1]) {
       handles[k] = bell(fixed, axis);
-      update.push((p) => handles[k].position.copy(p.sides[k].grip));
+      if (cfg.light) handles[k].scale.setScalar(0.78);
+      update.push((p) => {
+        const { grip, elbow } = p.sides[k];
+        handles[k].position.copy(grip);
+        if (cfg.rotateBell) {
+          const along = grip.clone().sub(elbow).cross(X).normalize();
+          handles[k].quaternion.setFromUnitVectors(Z, along);
+        }
+      });
     }
   }
   if (cfg.load === 'bar' || cfg.load === 'handle' || cfg.load === 'fixedBar') {
@@ -215,7 +299,15 @@ export function station(scene, spec) {
         cfg.load === 'fixedBar' ? c.darkSteel : c.steel
       );
     if (cfg.fixed) bar.position.set(...cfg.fixed);
-    else update.push((p) => bar.position.copy(p.sides[0].grip).lerp(p.sides[1].grip, 0.5));
+    else
+      update.push((p) => {
+        bar.position.copy(p.sides[0].grip).lerp(p.sides[1].grip, 0.5);
+        if (spec.trunk.spine)
+          bar.quaternion.setFromUnitVectors(
+            X,
+            p.sides[1].grip.clone().sub(p.sides[0].grip).normalize()
+          );
+      });
     handles.fill(bar);
   }
   if (cfg.load === 'parallel') {

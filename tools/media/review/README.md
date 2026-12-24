@@ -1,10 +1,10 @@
 # Form review
 
-On 2026-12-10 Claude, the AI project lead, approved the form of all 40 exercises after comparing the packaged animations frame by frame with the catalog cues. No certified trainer participated in that review. The leg-extension cable was then routed below the seat as requested.
+The lead approved the first 96 animations and posters on 2026-12-24. The final two await review. The previous approval on 2026-12-10 covered the motion of the first 40. The notes below describe that earlier review and some camera angles have since changed. The deadlift now extends the knees earlier to keep the bar clear of the shins. No certified trainer participated.
 
 The table records the original author’s observations. Open an exercise name for its eight-frame sheet. High confidence means the working joint, load and support are clear. Moderate confidence identifies a viewpoint or contact that was harder to see.
 
-The overview pairs each start with its turnaround, with eight exercises per sheet. [1–8](overview-01.png) · [9–16](overview-02.png) · [17–24](overview-03.png) · [25–32](overview-04.png) · [33–40](overview-05.png)
+The overview pairs each start with its turnaround, with eight exercises per sheet. [1–8](overview-01.png) · [9–16](overview-02.png) · [17–24](overview-03.png) · [25–32](overview-04.png) · [33–40](overview-05.png) · [41–48](overview-06.png) · [49–56](overview-07.png) · [57–64](overview-08.png) · [65–72](overview-09.png) · [73–80](overview-10.png) · [81–88](overview-11.png) · [89–96](overview-12.png) · [97–98](overview-13.png)
 
 | Exercise | Form confidence | Observation |
 | --- | --- | --- |
@@ -48,3 +48,73 @@ The overview pairs each start with its turnaround, with eight exercises per shee
 | [Cable Pull Through](cable_pull_through.png) | Moderate | The low pulley and hip hinge read clearly. The thighs partly hide the rope at the deepest point. |
 | [Standing Machine Calf Raise](standing_calf_raise.png) | High | The shoulder carriage rises with the heels. The heel excursion is small at phone size. |
 | [Seated Calf Raise](seated_calf_raise.png) | High | The thigh pad lifts while the forefeet stay on the block. The heel arc is compact. |
+
+## Additional form sheets
+
+- [pec_deck_fly](pec_deck_fly.png)
+- [straight_arm_pulldown](straight_arm_pulldown.png)
+- [dumbbell_overhead_triceps_extension](dumbbell_overhead_triceps_extension.png)
+- [bench_dumbbell_skull_crusher](bench_dumbbell_skull_crusher.png)
+- [rope_triceps_pushdown](rope_triceps_pushdown.png)
+- [barbell_curl](barbell_curl.png)
+- [incline_dumbbell_curl](incline_dumbbell_curl.png)
+- [hammer_curl](hammer_curl.png)
+- [dumbbell_romanian_deadlift](dumbbell_romanian_deadlift.png)
+- [cable_glute_kickback](cable_glute_kickback.png)
+- [leg_press_calf_raise](leg_press_calf_raise.png)
+- [smith_standing_calf_raise](smith_standing_calf_raise.png)
+- [incline_dumbbell_fly](incline_dumbbell_fly.png)
+- [low_to_high_cable_fly](low_to_high_cable_fly.png)
+- [dumbbell_front_raise](dumbbell_front_raise.png)
+- [cable_front_raise](cable_front_raise.png)
+- [cable_lateral_raise](cable_lateral_raise.png)
+- [chest_supported_rear_delt_raise](chest_supported_rear_delt_raise.png)
+- [seated_concentration_curl](seated_concentration_curl.png)
+- [incline_bench_preacher_curl](incline_bench_preacher_curl.png)
+- [high_cable_curl](high_cable_curl.png)
+- [standing_cable_crunch](standing_cable_crunch.png)
+- [seated_cable_crunch](seated_cable_crunch.png)
+- [cable_terminal_knee_extension](cable_terminal_knee_extension.png)
+- [dumbbell_good_morning](dumbbell_good_morning.png)
+- [standing_cable_woodchop](standing_cable_woodchop.png)
+- [dumbbell_side_bend](dumbbell_side_bend.png)
+- [standing_cable_hip_abduction](standing_cable_hip_abduction.png)
+- [dumbbell_shrug](dumbbell_shrug.png)
+- [barbell_shrug](barbell_shrug.png)
+- [cable_shrug](cable_shrug.png)
+- [seated_dumbbell_wrist_curl](seated_dumbbell_wrist_curl.png)
+- [seated_dumbbell_reverse_wrist_curl](seated_dumbbell_reverse_wrist_curl.png)
+- [barbell_reverse_curl](barbell_reverse_curl.png)
+
+## Fully equipped gym
+
+- [incline_barbell_press](incline_barbell_press.png)
+- [plate_incline_chest_press](plate_incline_chest_press.png)
+- [split_smith_incline_press](split_smith_incline_press.png)
+- [seated_barbell_shoulder_press](seated_barbell_shoulder_press.png)
+- [plate_loaded_shoulder_press](plate_loaded_shoulder_press.png)
+- [plate_loaded_chest_press](plate_loaded_chest_press.png)
+- [plate_loaded_lat_pulldown](plate_loaded_lat_pulldown.png)
+- [chest_supported_t_bar_row](chest_supported_t_bar_row.png)
+- [assisted_pull_up](assisted_pull_up.png)
+- [assisted_dip](assisted_dip.png)
+- [v_squat](v_squat.png)
+- [machine_hip_thrust](machine_hip_thrust.png)
+- [machine_hip_abduction](machine_hip_abduction.png)
+- [machine_preacher_curl](machine_preacher_curl.png)
+- [ez_bar_preacher_curl](ez_bar_preacher_curl.png)
+- [ez_bar_curl](ez_bar_curl.png)
+- [ez_bar_skull_crusher](ez_bar_skull_crusher.png)
+- [ez_bar_reverse_curl](ez_bar_reverse_curl.png)
+- [decline_bench_crunch](decline_bench_crunch.png)
+
+## Muscle part exercises
+
+- [high_to_low_cable_fly](high_to_low_cable_fly.png)
+- [cable_external_rotation](cable_external_rotation.png)
+- [incline_bench_y_raise](incline_bench_y_raise.png)
+
+## Supported calf raise and cable extension
+
+- [horizontal_cable_triceps_extension](horizontal_cable_triceps_extension.png)
+- [supported_dumbbell_calf_raise](supported_dumbbell_calf_raise.png)

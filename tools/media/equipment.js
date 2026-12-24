@@ -82,7 +82,7 @@ function dumbbells(scene, spec) {
   const a = anchor(-0.18),
     b = anchor(0.39);
   for (const [z, to] of [
-    [-0.48, a],
+    [-0.355, a],
     [0.42, b]
   ]) {
     foot(scene, 0, z, 0.49, 0.066);

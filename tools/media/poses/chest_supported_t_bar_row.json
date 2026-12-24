@@ -1,0 +1,48 @@
+{
+  "id": "chest_supported_t_bar_row",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "framesPerRep": 54,
+  "turn": 0.5,
+  "poster": 0.89,
+  "camera": {
+    "direction": [2.41, 1.35, -1.4],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.818, -0.09],
+    "pitch": [49, 49]
+  },
+  "arms": {
+    "mode": "reach",
+    "orbit": {
+      "pivot": [0.245, 0.207, -0.86],
+      "offset": [0, 0.342, 1.248],
+      "angle": [0, -16.6],
+      "axis": [1, 0, 0]
+    },
+    "pole": [0.64, 0.06, -1]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.224, 0.2, -0.63],
+      [0.224, 0.2, -0.63]
+    ],
+    "pole": [0.12, 0.15, 1],
+    "shoe": [0, 0],
+    "supportHeight": 0.108
+  },
+  "apparatus": {
+    "kind": "station",
+    "machine": "row",
+    "gripAxis": "z",
+    "bench": {
+      "pads": [[[0, 0.788, 0.127], [0.279, 0.685, 0.078], 49]],
+      "posts": []
+    }
+  }
+}

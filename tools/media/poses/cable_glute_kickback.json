@@ -1,0 +1,56 @@
+{
+  "id": "cable_glute_kickback",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.83, 0.85, -1.69],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.92, -0.098],
+    "pitch": [25, 25]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.199, 1.223, 0.688],
+      [0.199, 1.223, 0.688]
+    ],
+    "pole": [1, -1, 0],
+    "space": "world"
+  },
+  "legs": {
+    "mode": "fk",
+    "thigh": [14, -28],
+    "shin": [-18, -59],
+    "flare": [10, 10],
+    "lowerFlare": [2, 2],
+    "shoe": [0, 39],
+    "left": {
+      "mode": "feet",
+      "feet": [
+        [0.117, 0.092, 0],
+        [0.117, 0.092, 0]
+      ],
+      "pole": [0.08, 0, 1]
+    }
+  },
+  "apparatus": {
+    "kind": "station",
+    "cable": {
+      "outlet": [0.16, 0.13, 0.92],
+      "stack": [0.16, 1.19],
+      "height": 1.96,
+      "cuff": "ankle"
+    },
+    "braces": [
+      [[-0.29, 1.223, 0.688], [0.29, 1.223, 0.688], 0.02],
+      [[0.115, 1.223, 0.688], [0.115, 1.223, 0.92], 0.026]
+    ]
+  },
+  "framesPerRep": 60
+}

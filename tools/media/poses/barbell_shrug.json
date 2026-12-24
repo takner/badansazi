@@ -1,0 +1,40 @@
+{
+  "id": "barbell_shrug",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.55, 0.84, -2.3],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [10, 10],
+    "lower": [17, 17],
+    "flare": [10, 10],
+    "lowerFlare": [0, 0],
+    "shrug": 0.078
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bar",
+    "half": 0.72,
+    "plate": 0.126
+  },
+  "framesPerRep": 60
+}

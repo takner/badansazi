@@ -1,0 +1,66 @@
+{
+  "id": "standing_cable_hip_abduction",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.35, 0.75, -2.46],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.927, 0],
+    "pitch": [4, 4]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [4, 4],
+    "lower": [14, 14],
+    "flare": [28, 28],
+    "lowerFlare": [11, 11],
+    "left": {
+      "mode": "reach",
+      "grip": [
+        [0.615, 1.26, 0.12],
+        [0.615, 1.26, 0.12]
+      ],
+      "pole": [0, -1, 0],
+      "space": "world",
+      "vertical": true
+    }
+  },
+  "legs": {
+    "mode": "fk",
+    "thigh": [13, 13],
+    "shin": [6, 6],
+    "flare": [4, 41],
+    "lowerFlare": [4, 40],
+    "shoe": [0, 0],
+    "left": {
+      "mode": "feet",
+      "feet": [
+        [0.12, 0.092, -0.077],
+        [0.12, 0.092, -0.077]
+      ],
+      "pole": [0.08, 0, 1]
+    }
+  },
+  "apparatus": {
+    "kind": "station",
+    "cable": {
+      "outlet": [-0.63, 0.137, 0.12],
+      "stack": [-0.9, 0.12],
+      "height": 1.96,
+      "cuff": "ankle",
+      "axis": [0, 0, 1]
+    },
+    "braces": [
+      [[-0.615, 1.105, 0.12], [-0.615, 1.39, 0.12], 0.018],
+      [[-0.615, 1.105, 0.12], [-0.675, 1.105, 0.12], 0.015],
+      [[-0.615, 1.39, 0.12], [-0.675, 1.39, 0.12], 0.015]
+    ]
+  },
+  "framesPerRep": 60
+}

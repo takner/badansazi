@@ -1,0 +1,56 @@
+{
+  "id": "seated_concentration_curl",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [-1.14, 0.78, 2.45],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.56, 0],
+    "pitch": [51, 51]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [-10, -10],
+    "lower": [20, 131],
+    "flare": [3, 3],
+    "lowerFlare": [-24, -24],
+    "left": {
+      "mode": "reach",
+      "grip": [
+        [0.31, 0.592, 0.34],
+        [0.31, 0.592, 0.34]
+      ],
+      "pole": [1, 0, -0.4],
+      "space": "world"
+    }
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.386, 0.092, 0.371],
+      [0.386, 0.092, 0.371]
+    ],
+    "pole": [0.52, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bells",
+    "single": true,
+    "bench": {
+      "pads": [[[0, 0.422, -0.12], [0.36, 0.08, 0.7], 0]],
+      "posts": [
+        [0, 0.13, 0.39],
+        [0, -0.38, 0.39]
+      ]
+    },
+    "underhand": true
+  },
+  "framesPerRep": 60,
+  "poster": 0.62
+}

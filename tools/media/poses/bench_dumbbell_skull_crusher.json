@@ -1,0 +1,47 @@
+{
+  "id": "bench_dumbbell_skull_crusher",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.3, 0.97, 1.8],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.564, 0],
+    "pitch": [-90, -90]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [-178, -178],
+    "lower": [-172, -64],
+    "flare": [4, 4],
+    "lowerFlare": [0, 0]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.233, 0.092, 0.41],
+      [0.233, 0.092, 0.41]
+    ],
+    "pole": [0.13, 1, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bells",
+    "gripAxis": "z",
+    "bench": {
+      "pads": [[[0, 0.418, -0.31], [0.3, 0.084, 1.19], 0]],
+      "posts": [
+        [0, -0.72, 0.38],
+        [0, 0.14, 0.38]
+      ]
+    },
+    "rotateBell": true
+  },
+  "framesPerRep": 60,
+  "poster": 0.83
+}

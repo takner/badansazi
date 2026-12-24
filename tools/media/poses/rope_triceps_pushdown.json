@@ -1,0 +1,43 @@
+{
+  "id": "rope_triceps_pushdown",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.4, 0.8, -1.45],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [5, 5]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [5, 5],
+    "lower": [95, 10],
+    "flare": [7, 7],
+    "lowerFlare": [-19, 8]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "cable": {
+      "outlet": [0, 1.98, 0.7],
+      "stack": [0, 0.98],
+      "height": 2.08,
+      "rope": 0.35
+    }
+  },
+  "framesPerRep": 60,
+  "poster": 0.79
+}

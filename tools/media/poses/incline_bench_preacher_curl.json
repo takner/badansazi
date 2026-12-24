@@ -1,0 +1,63 @@
+{
+  "id": "incline_bench_preacher_curl",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [-1.56, 0.89, 2.11],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [22, 22]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [33, 33],
+    "lower": [43, 144],
+    "flare": [0, 0],
+    "lowerFlare": [0, 0],
+    "left": {
+      "mode": "fk",
+      "upper": [2, 2],
+      "lower": [12, 12],
+      "flare": [13, 13],
+      "lowerFlare": [0, 0]
+    }
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bells",
+    "single": true,
+    "bench": {
+      "pads": [
+        [[0.19, 1.047, 0.292], [0.261, 0.62, 0.077], -33],
+        [[0.19, 0.754, 0.651], [0.275, 0.077, 0.36], 0]
+      ],
+      "posts": [
+        [0.19, 0.56, 0.73],
+        [0.19, 0.77, 0.72]
+      ],
+      "braces": [
+        [
+          [0.19, 0.56, 0.68],
+          [0.19, 1.188, 0.153]
+        ]
+      ]
+    },
+    "underhand": true
+  },
+  "framesPerRep": 60,
+  "poster": 0.54
+}
