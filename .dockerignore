@@ -1,5 +1,5 @@
 **
-!core/data/schemas/tech.levian.body.data.GymDatabase/6.json
+!core/data/schemas/**
 !core/data/src/main/assets/media/**
 !core/data/src/main/assets/catalog.json
 !app/src/main/assets/licenses/Vazirmatn-OFL.txt

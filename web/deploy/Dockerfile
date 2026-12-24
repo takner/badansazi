@@ -2,7 +2,7 @@ FROM node:26.15.1-bookworm-slim AS build
 WORKDIR /work/web/server
 COPY web/server/package*.json ./
 RUN npm ci --ignore-scripts --no-fund --no-audit
-COPY core/data/schemas/tech.levian.body.data.GymDatabase/6.json /work/core/data/schemas/tech.levian.body.data.GymDatabase/6.json
+COPY core/data/schemas/ /work/core/data/schemas/
 COPY web/server/tsconfig.json web/server/schema.mjs ./
 COPY web/server/src/ src/
 RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
