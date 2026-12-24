@@ -1,6 +1,7 @@
 package tech.levian.body.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.Notification
 import android.content.Intent
@@ -39,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tech.levian.body.contract.AppContainer
+import tech.levian.body.data.ReminderDelivery
 import tech.levian.body.data.openGym
 import tech.levian.body.model.*
 import tech.levian.body.platform.MainActivity
@@ -744,6 +746,11 @@ class RealReminderEntryEndToEndTest {
         compose.onNodeWithTag("reminder_kind_MISSED").performScrollTo().performClick()
         compose.onNodeWithTag("reminders_save_button").performClick()
         compose.waitUntil(5000) { runBlocking { ReminderKind.MISSED in gym.reminders.settings.first().enabled } }
+
+        // Let the settings observer register the alarm before jumping the clock three days.
+        val alarms = Shadows.shadowOf(app.getSystemService(AlarmManager::class.java))
+        val nextCheck = runBlocking { requireNotNull((gym.reminders as ReminderDelivery).schedule().nextCheck) }
+        compose.waitUntil(5000) { alarms.scheduledAlarms.any { it.triggerAtMs == nextCheck.toEpochMilli() } }
 
         fun missAt(iso: String): Notification {
             app.now = Instant.parse(iso)
