@@ -158,8 +158,8 @@ class PrescriptionTest {
         val active = session().copy(type = SessionType.UPPER_B, status = SessionStatus.ACTIVE)
         assertEquals(SessionType.UPPER_A, nextSession(listOf(incomplete, active)))
         assertEquals(SessionType.UPPER_B, nextSession(listOf(incomplete, complete, active)))
-        for (type in SessionType.entries) {
-            assertEquals(SessionType.entries[(type.ordinal + 1) % 4], nextSession(listOf(complete.copy(type = type))))
+        for (type in splitCycle) {
+            assertEquals(splitCycle[(type.ordinal + 1) % 4], nextSession(listOf(complete.copy(type = type))))
         }
         assertEquals(SessionVariant.SHORT, defaultVariant(54))
         assertEquals(SessionVariant.FULL, defaultVariant(55))

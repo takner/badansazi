@@ -5,6 +5,21 @@ import tech.levian.body.model.SetRating
 
 /** Initial P1 prescription values. Rep ranges specific to an exercise live with its catalog row. */
 object EngineConfig {
+    val weeklyTargets = listOf(10, 8, 6, 4)
+    val needWeights = listOf(15, 3, 2, 1)
+    const val coverageDays = 7
+    const val coverageBonus = 10
+    const val volumeDays = 7
+    const val recoverySets = 2
+    const val recoveryDays = 2
+    const val quickRecoveryDays = 1
+    const val dayMuscles = 7
+    const val maxDayExercises = 8
+    const val suggestions = 3
+    const val minDirectOptions = 2
+    const val maxPicksPerMuscle = 2
+    const val directHalfSets = 2
+    const val helperHalfSets = 1
     val preMealMinutes = 90..180
     const val postMealMinutes = 120
     const val fastingGoalMinutes = 720

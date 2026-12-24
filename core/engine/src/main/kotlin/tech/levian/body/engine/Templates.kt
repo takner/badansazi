@@ -28,7 +28,7 @@ internal fun normalRest(id: String): Int = when (id) {
 fun nextSession(history: List<SessionSummary>): SessionType {
     val last = history.filter { it.status == SessionStatus.COMPLETED }
         .maxWithOrNull(compareBy(SessionSummary::endedAt, SessionSummary::id)) ?: return SessionType.UPPER_A
-    val cycle = SessionType.entries
+    val cycle = splitCycle
     return cycle[(last.type.ordinal + 1) % cycle.size]
 }
 

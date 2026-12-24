@@ -223,7 +223,7 @@ export async function createCore({
       publish()
       return staged.error ? failed(staged.error) : { type: 'Valid', info: staged.info }
     }
-    if (remote() && !['takeOver','substitutes','loadStep','preview'].includes(c.type))
+    if (remote() && !['takeOver','substitutes','loadStep','planDay'].includes(c.type))
       return failed('OTHER_DEVICE_ACTIVE')
     if (c.type === 'restore') {
       if (!preview) return failed('PREVIEW_REQUIRED')

@@ -28,7 +28,7 @@ under the test task's build directory from synthetic records.
 
 ## Wire and persistence
 
-The sync port sends schema 6 column objects, SQLite integer booleans, ISO UTC
+The sync port sends schema 7 column objects, SQLite integer booleans, ISO UTC
 timestamps and UUID transaction IDs. Single-column keys are strings. A compound
 key is the JSON string of its ordered primary-key values. `ActiveCursor` ownership
 comes from the last writing device, including an explicit takeover with unchanged

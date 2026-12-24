@@ -52,8 +52,8 @@ fun missedWeekProgress(
 ): MissedWeek {
     val planned = mutableMapOf<Muscle, Int>()
     repeat(required) { index ->
-        val type = completedTypes.getOrNull(index) ?: SessionType.entries[
-            (nextType.ordinal + index - completedTypes.size) % SessionType.entries.size]
+        val type = completedTypes.getOrNull(index) ?: splitCycle[
+            (nextType.ordinal + index - completedTypes.size) % splitCycle.size]
         for ((muscle, sets) in fullPlan(index, type)) {
             planned[muscle] = planned.getOrDefault(muscle, 0) + sets
         }

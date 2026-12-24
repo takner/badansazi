@@ -143,10 +143,23 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val style = profile().trainingStyle?.unpack<OnboardingAnswer.TrainingStyle>()
         return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack())
     }
+    // Older serialized plans predate body muscles. Enrich the read model without
+    // changing the saved load, equipment, order, token or unsent row.
+    private val byId = data.exercises.associateBy { it.id }
+    fun resolved(row: Workout): SessionPreview {
+        val saved = row.plan.unpack<SessionPreview>()
+        fun resolve(slot: PlannedSlot): PlannedSlot {
+            if (slot.exercise.muscle != null) return slot
+            val current = byId[slot.exercise.id] ?: return slot
+            return slot.copy(exercise = slot.exercise.copy(muscle = current.muscle, helpers = current.helpers))
+        }
+        return saved.copy(slots = saved.slots.map(::resolve), warmup = saved.warmup?.let { it.copy(slot = resolve(it.slot)) })
+    }
+
     fun summary(row: Workout) = execution(row, dao.sets(row.id), dao.pain(row.id))
 
     private fun execution(row: Workout, sets: List<SetLog>, pain: List<PainRow>): SessionSummary {
-        val plan = row.plan.unpack<SessionPreview>()
+        val plan = resolved(row)
         return SessionSummary(row.id, row.type, row.variant, row.status, Instant.parse(row.startedAt),
             Instant.parse(row.endedAt), row.plannedWorkSets, sets.map(SetLog::record),
             pain.map(PainRow::event), row.unfinishedCluster?.unpack(), plan.slots, plan.deload, plan.dropAnswers)
@@ -166,7 +179,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
 
     fun preview(variant: SessionVariant): SessionPreview? {
         val last = dao.lastCompleted()
-        val type = if (last == null) SessionType.UPPER_A else SessionType.entries[(last.ordinal + 1) % SessionType.entries.size]
+        val type = if (last == null) SessionType.UPPER_A else splitCycle[(last.ordinal + 1) % splitCycle.size]
         val inputs = inputs()
         val cycle = deload()
         val planInputs = if (cycle.active == null) inputs else inputs.copy(focus = emptySet())
@@ -206,7 +219,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val dates = visits.map { it.date }
         val countingDates = maxOf(week, since)..today
         val completed = dao.closedSince(maxOf(week, since).atStartOfDay(clock.zone).toInstant().toString()).filter { it.status == SessionStatus.COMPLETED && localDate(requireNotNull(it.endedAt)) in countingDates }
-        val next = dao.lastCompleted()?.let { SessionType.entries[(it.ordinal + 1) % SessionType.entries.size] } ?: SessionType.UPPER_A
+        val next = dao.lastCompleted()?.let { splitCycle[(it.ordinal + 1) % splitCycle.size] } ?: SessionType.UPPER_A
         val days = db.days()
         val moved = days.move(week.toString())?.takeIf { it.completedCount == completed.size }?.date?.let(LocalDate::parse)
         val past = days.pastSchedules().associate { LocalDate.parse(it.firstDay) to it.schedule.unpack<OnboardingAnswer.Schedule>() }
