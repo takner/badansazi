@@ -248,11 +248,7 @@ fun PhotoCameraScreen(
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(
                             when {
@@ -761,7 +757,6 @@ fun PhotoCameraScreen(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (active) colors.accentInk else colors.ink,
                                             fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
                                         )
                                     }
                                 }

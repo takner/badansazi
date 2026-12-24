@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import tech.levian.body.R
 import tech.levian.body.model.*
@@ -117,8 +116,6 @@ fun SessionPreviewScreen(
                     text = stringResource(R.string.preview_title, stringResource(preview.type.labelRes())),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(
@@ -129,8 +126,6 @@ fun SessionPreviewScreen(
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -312,7 +307,7 @@ fun SessionPreviewScreen(
                                             onClick = { onAnswerStillInPain(followUp.exerciseId, true) },
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 44.dp)
+                                                .heightIn(min = 48.dp)
                                                 .testTag("pain_followup_yes_${followUp.exerciseId}"),
                                             shape = RoundedCornerShape(12.dp),
                                             color = colors.bgElev,
@@ -330,7 +325,7 @@ fun SessionPreviewScreen(
                                             onClick = { onAnswerStillInPain(followUp.exerciseId, false) },
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 44.dp)
+                                                .heightIn(min = 48.dp)
                                                 .testTag("pain_followup_no_${followUp.exerciseId}"),
                                             shape = RoundedCornerShape(12.dp),
                                             color = colors.easyBg,
@@ -355,7 +350,7 @@ fun SessionPreviewScreen(
                                     Surface(
                                         onClick = { onReactivateManually(followUp.exerciseId) },
                                         modifier = Modifier
-                                            .heightIn(min = 44.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("pain_followup_reactivate_${followUp.exerciseId}"),
                                         shape = RoundedCornerShape(12.dp),
                                         color = colors.bgElev,
@@ -623,7 +618,7 @@ private fun VariantTab(
     Surface(
         onClick = onClick,
         modifier = modifier
-            .heightIn(min = 46.dp)
+            .heightIn(min = 48.dp)
             .testTag(tag),
         shape = RoundedCornerShape(12.dp),
         color = if (selected) colors.bgElev else colors.bgSubtle,
@@ -636,8 +631,6 @@ private fun VariantTab(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                 color = if (selected) colors.ink else colors.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -736,7 +729,7 @@ private fun PreviewSlotRow(
         Surface(
             onClick = onSwap,
             modifier = Modifier
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
                 .testTag("preview_swap_${slot.order}"),
             shape = RoundedCornerShape(12.dp),
             color = colors.bgSubtle,
@@ -757,7 +750,6 @@ private fun PreviewSlotRow(
                     text = stringResource(R.string.preview_machine_busy),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.ink,
-                    maxLines = 1,
                 )
             }
         }
