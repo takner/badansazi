@@ -72,7 +72,6 @@ export function Login({
       )}
       {cancel && <button onClick={cancel}>{s.cancel}</button>}
       <small>{w.privacy}</small>
-      <small>{w.limit}</small>
     </main>
   )
 }

@@ -51,3 +51,7 @@
 .home-tools { display: grid; gap: 4px; }
 .add { background: var(--surface); }
 .home > aside { font-size: var(--caption); padding: 9px 12px; }
+.home:not(:has(.day-heading)) { padding-top: 16px; }
+.resume .picture { width: 100%; height: clamp(110px, 23dvh, 220px); }
+.resume p { color: var(--ink); }
+.day-heading h1 { line-height: 1.35; text-wrap: balance; }

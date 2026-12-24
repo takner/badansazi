@@ -44,6 +44,7 @@ export function loadLabel(
   bar?: number | null,
 ) {
   if (assisted(exercise)) return 'کیلو کمک'
+  if (type === 'TOTAL' && exercise?.equipmentType === 'dumbbell') return s.load_single_dumbbell
   if (type === 'TOTAL' && exercise?.equipmentType === 'ez_bar') return 'وزن هالتر آماده'
   if (type === 'TOTAL' && bar) return fmt(s.load_total_with_bar, kg(bar))
   if (type === 'PER_HAND' && exercise?.implementCount === 1) return s.load_single_dumbbell
@@ -72,7 +73,7 @@ export function recordText(r: SetRecord, state: CoreState, last = false) {
   }
   const short = label('load_' + r.loadType + '_short')
   const meaning =
-    last && short && r.loadType !== 'PER_HAND'
+    last && short && r.loadType !== 'PER_HAND' && r.loadType !== 'TOTAL'
       ? short
       : loadLabel(
           state,

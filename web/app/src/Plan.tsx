@@ -57,7 +57,8 @@ export function FinishButton({ title }: { title: string }) {
 function Empty() {
   const { go } = useApp()
   return (
-    <section>
+    <section className="empty">
+      <Icon name="Dumbbell" />
       <h2>{s.preview_empty_title}</h2>
       <p>{s.preview_empty_body}</p>
       <button onClick={() => go('equipment')}>{s.home_open_equipment_btn}</button>
@@ -207,6 +208,7 @@ export function Home() {
           !sync.otherDeviceActive &&
           a && (
             <section className="resume">
+              {a.currentSlot && <Picture id={a.currentSlot.exercise.id} />}
               <div className="row">
                 <h2 className="grow">
                   {a.resumeConfirmationRequired ? s.session_old_resume_title : s.home_resume_title}

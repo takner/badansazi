@@ -210,11 +210,15 @@ function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => 
         <div className="grow">
           <h3>{item.nameFa}</h3>
           <small>
-            {item.stepGrams > 0
-              ? fmt(s.equip_step_summary, kg(item.stepGrams))
-              : item.available
-                ? s.equip_available
-                : s.equip_unavailable}
+            {item.type === 'assisted_pullup_machine'
+              ? 'کمک بیشتر، حرکت آسان‌تر'
+              : item.type === 'ez_bar'
+                ? kg(item.minGrams) + ' تا ' + kg(item.maxGrams) + ' کیلو'
+                : item.stepGrams > 0
+                  ? fmt(s.equip_step_summary, kg(item.stepGrams))
+                  : item.available
+                    ? s.equip_available
+                    : s.equip_unavailable}
             {item.barWeightGrams != null && ' · ' + fmt(s.equip_bar_summary, kg(item.barWeightGrams))}
           </small>
         </div>
@@ -266,6 +270,7 @@ function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => 
 }
 function Gym({ save, editing }: { save: Save; editing: boolean }) {
   const { state, send, back, busy } = useApp()
+  const [original] = useState(state.equipment)
   const [mode, setMode] = useState<DumbbellEntryMode>(state.onboarding.gym?.dumbbellMode ?? 'PER_HAND')
   const [items, set] = useState(
     state.equipment.length ? state.equipment : (state.onboarding.gym?.items ?? []),
@@ -285,7 +290,7 @@ function Gym({ save, editing }: { save: Save; editing: boolean }) {
     const step = { type: 'Gym' as const, items, dumbbellMode: mode }
     if (!fresh.length) return save(step)
     // Submit only edits alongside new stations so untouched rows stay intact.
-    const existing = items.filter((item) => !state.equipment.includes(item))
+    const existing = items.filter((item) => !original.includes(item))
     if (
       await send({
         type: 'confirmNewEquipment',
@@ -364,8 +369,15 @@ function Schedule({ save }: { save: Save }) {
       <label>
         {s.onb_schedule_time_label}
         <div className="time">
-          <b dir="ltr">{fa(time || '—')}</b>
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          <b aria-hidden="true" dir="ltr">
+            {fa(time || '—')}
+          </b>
+          <input
+            aria-label={s.onb_schedule_time_label}
+            type="time"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+          />
         </div>
       </label>
       <div className="row wrap">

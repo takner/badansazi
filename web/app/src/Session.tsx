@@ -115,7 +115,9 @@ function useLoadStep(
           setLoad(kg(conversion.nearest))
         }}
       >
-        {fmt(s.keypad_nearest_suggestion, kg(conversion.nearest))}
+        {assisted(exercise)
+          ? 'کمک پیشنهادی دستگاه · ' + kg(conversion.nearest) + ' کیلو کمک'
+          : fmt(s.keypad_nearest_suggestion, kg(conversion.nearest))}
       </button>
     ) : null
   async function step(up: boolean) {
@@ -249,10 +251,10 @@ function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
         </strong>
       </div>
       <progress max={timer.totalSeconds} value={left} aria-label={s.timer_rest_label} />
-      <div className="row">
+      <div className="row adjust-time">
         <button onClick={() => send({ type: 'adjust', seconds: -30 })}>{s.timer_minus_30}</button>
         <button onClick={() => send({ type: 'adjust', seconds: 30 })}>{s.timer_plus_30}</button>
-        <button className="soft grow" onClick={() => send({ type: 'skip' })}>
+        <button className="soft grow" aria-label={s.timer_skip} onClick={() => send({ type: 'skip' })}>
           {s.timer_skip}
         </button>
       </div>
@@ -419,7 +421,7 @@ function Entry({
           </div>
         ) : at.isWarmup ? (
           <b className="accent">
-            {fmt(s.session_set_warmup, at.setIndex + 1, warm?.ramp.length ?? slot.plannedSets)}
+            گرم‌کردن {fa(at.setIndex + 1)} از {fa(warm?.ramp.length ?? slot.plannedSets)}
           </b>
         ) : (
           <div className="row set-count">
@@ -453,7 +455,8 @@ function Entry({
                     ? fmt(s.drop_option_detail_no_load, option.sets, option.reps)
                     : fmt(
                         s.drop_option_detail,
-                        shown(state, e, option.loadGrams) + ' ' + s.unit_kg_short + ' ' + meaning,
+                        shown(state, e, option.loadGrams) +
+                          (assisted(e) ? ' کیلو کمک' : ' ' + s.unit_kg_short + ' ' + meaning),
                         option.sets,
                         option.reps,
                       )}
@@ -463,7 +466,7 @@ function Entry({
             <small>{s.drop_manual_hint}</small>
           </section>
         )}
-        {left > 0 && <small className="inset center">وزنه و تکرار ست بعد را می‌توانی تغییر بدهی.</small>}
+        {left > 0 && <small className="center next-hint">می‌توانی ست بعد را همین حالا تغییر بدهی.</small>}
         <div className="grid cols2 fields">
           {(['weight', 'reps'] as const).map((field) => {
             const weight = field === 'weight',
@@ -484,7 +487,7 @@ function Entry({
             return (
               <section key={field} className="stepper">
                 <b>
-                  {title}
+                  {weight && assisted(e) ? 'کمک دستگاه' : title}
                   {weight && !assisted(e) && ' (کیلوگرم)'}
                 </b>
                 <Numeric
@@ -604,7 +607,8 @@ export function Session({ a }: { a: ActiveSession }) {
       <progress aria-label={w.progress} max={a.plannedWorkSets || 1} value={a.doneWorkSets} />
       {!at || !slot ? (
         <>
-          <main>
+          <main className="empty">
+            <Icon name="Check" />
             <h2>{s.session_all_done_title}</h2>
             {s.session_all_done_body}
             {sets}

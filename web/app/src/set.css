@@ -26,8 +26,6 @@
   border-radius: 50%;
   background: var(--page);
 }
-.cardio { font-size: var(--caption); padding: 10px; }
-.cardio button { font-size: inherit; }
 .stage .picture, .media .picture { width: 100%; height: clamp(150px, 100dvh - 19rem - 292px, 320px); }
 .stage img, .media img { width: auto; max-height: 100%; border-radius: 16px; }
 .set-count { gap: 5px; }
@@ -89,7 +87,6 @@
   animation: beat .24s ease-out;
 }
 @keyframes beat { 50% { transform: scale(1.1); } }
-.timer strong { font-size: 2.5rem; }
 .timer button { padding-inline: 6px; }
 @media (max-height: 730px) {
   .stage .picture { height: 23dvh; }
@@ -99,10 +96,10 @@
 .help { color: var(--accent); }
 .timer { gap: 8px; padding-top: 12px; max-height: 65dvh; overflow-y: auto; }
 .timer > * { flex: none; }
-.timer strong { line-height: 1.2; font-variant-numeric: tabular-nums; }
+.timer strong { font-size: 2.5rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .timer progress { height: 6px; border-radius: 8px; overflow: hidden; margin-bottom: 4px; }
 .timer .row:last-child:not(:has(.soft)) button { background: none; font-size: var(--caption); }
-.cardio { flex-direction: row; background: var(--tint); padding: 12px; }
+.cardio { font-size: var(--caption); flex-direction: row; background: var(--tint); padding: 12px; }
 .cardio p { font-size: var(--caption); color: var(--accent); }
 .cardio button { background: transparent; padding: 0; }
 .swap { flex-direction: row; padding: 10px; gap: 8px; }
@@ -111,3 +108,15 @@
 .swap .primary { min-height: 48px; font-size: var(--body); }
 .entry:has(.cardio) .stage .picture, .shell:has(.timer) .stage .picture { height: clamp(142px, 100dvh - 22rem - 280px, 240px); }
 .entry:has(.cardio) { gap: 8px; }
+.adjust-time button { font-size: var(--caption); }
+.next-hint { color: var(--accent); }
+.shell:has(.timer) .entry { gap: 6px; }
+.shell:has(.timer) .stepper { padding: 8px; }
+.shell:has(.timer) .stepper .grid { margin-top: 4px; }
+.shell:has(.timer) .stage .picture { height: clamp(106px, 100dvh - 24rem - 230px, 260px); }
+.shell:has(.timer) .stage { padding-bottom: 6px; }
+.shell:has(.timer) .name { font-size: var(--title); }
+@media (max-height: 820px) {
+  .shell:has(.timer) .stepper input { font-size: 2rem; }
+  .timer { gap: 6px; }
+}
