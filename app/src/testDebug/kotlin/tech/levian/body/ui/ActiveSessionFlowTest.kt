@@ -198,6 +198,31 @@ class ActiveSessionFlowTest {
         compose.onNodeWithTag("session_skip_button").assertIsEnabled()
     }
 
+    @Test fun returningFromBackgroundReadsAFreshTargetWithoutADatabaseWrite() {
+        val base = fakeApp(FakeScenario.UPPER_A, fixedClock)
+        startAtFirstWorkSet(base)
+        val saved = runBlocking { base.session.active.first()!! }
+        var grams = 70000
+        val app = base.copy(session = object : SessionController by base.session {
+            override val active = kotlinx.coroutines.flow.flow {
+                emit(saved.copy(target = saved.target!!.copy(loadGrams = grams)))
+            }
+        })
+        lateinit var lifecycle: androidx.lifecycle.LifecycleRegistry
+        compose.setContent {
+            lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle as androidx.lifecycle.LifecycleRegistry
+            AppRoot(app, nowProvider = { fixedInstant })
+        }
+        compose.onNodeWithTag("home_resume_button").performClick()
+        compose.onNodeWithTag("weight_display").assertTextContains("۷۰", substring = true)
+        compose.runOnIdle { lifecycle.currentState = androidx.lifecycle.Lifecycle.State.STARTED }
+        compose.runOnIdle {
+            grams = 55000
+            lifecycle.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+        }
+        compose.onNodeWithTag("weight_display").assertTextContains("۵۵", substring = true)
+    }
+
     @Test fun newFirstSlotLogsAnOrdinarySetInOneTap() {
         val container = fakeApp(FakeScenario.UPPER_A, fixedClock)
         startAtFirstWorkSet(container)

@@ -256,7 +256,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val mode = if (slot.exercise.loadType == LoadType.BODYWEIGHT)
             activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams?.let(BodyweightMode::of) else null
         return progressionTarget(slot, at.setIndex, at.clusterPart, comparableHistory(slot.exercise.id), gear,
-            Instant.parse(dao.workout(cursor.sessionId).startedAt), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
+            clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
             inputs.pain[slot.exercise.id], plan.deload, cursor.pendingLoad, answer?.choice, mode, activeRecords)
     }
 

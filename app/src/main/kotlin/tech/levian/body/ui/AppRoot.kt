@@ -242,8 +242,10 @@ private fun AppRootContent(
 
     val gate by dependencies.health.gate.collectAsState(initial = null)
     val screening by dependencies.health.screening.collectAsState(initial = HealthScreening(HealthAnswers()))
-    val active by dependencies.session.active.collectAsState(initial = null)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val active by remember(dependencies.session, lifecycle) {
+        dependencies.session.active.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+    }.collectAsState(initial = null)
     val nextPreview by remember(dependencies.plan, lifecycle) {
         dependencies.plan.next.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
     }.collectAsState(initial = null)

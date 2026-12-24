@@ -148,6 +148,24 @@ class SessionRecoveryTest {
         assertEquals(6, session().target?.reps)
     }
 
+    @Test fun resumedTargetUsesTodaysAbsenceButNeverChangesAPendingLoad() = runBlocking {
+        resumeOldCluster(80000)
+        val afterGap = clock.instant().plus(Duration.ofDays(60))
+        reopenAt(afterGap)
+        assertEquals(80000, session().target?.loadGrams)
+        val second = position()
+        assertEquals(LogResult.Saved(second), gym.logClusterPart(second, 80000, 2))
+        gym.timer.skip()
+        val third = position()
+        assertEquals(LogResult.Saved(third), gym.finishCluster(third, 80000, 2, SetRating.OK))
+        gym.finish()
+        assertTrue(gym.start(SessionVariant.SHORT, emptyMap(), confirmedSameDay = true) is StartResult.Started)
+        warmup()
+        assertEquals(70000, session().target?.loadGrams)
+        reopenAt(afterGap.plus(Duration.ofDays(60)))
+        assertEquals(55000, session().target?.loadGrams)
+    }
+
     @Test fun homeObservesLastNightsGraceDeadlineWithoutADatabaseWrite() = runBlocking {
         gym.finish()
         gym.save(OnboardingAnswer.Schedule(setOf(DayOfWeek.MONDAY), LocalTime.of(22, 30), true))
