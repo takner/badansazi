@@ -171,7 +171,10 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         val exercise = byId[current.exercise.id] ?: return emptyList()
         current.targetMuscle?.let { target ->
             val occupied = plan.slots.map { it.exercise.id }.toSet()
-            return muscleOptions(target, catalog.filter { filters.exclude(it) == null }).filter { it.id !in occupied }
+            val siblings = plan.slots.filter { it.order != order && it.targetMuscle == target }
+            return muscleOptions(target, catalog.filter { filters.exclude(it) == null }).filter { option ->
+                option.id !in occupied && siblings.all { distinctParts(target, it.exercise, option) }
+            }
         }
         return alternatives(exercise, plan.slots.map { it.exercise.id }.toSet(), filters)
     }
