@@ -1,0 +1,44 @@
+{
+  "id": "v_squat",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "framesPerRep": 54,
+  "turn": 0.5,
+  "poster": 0.96,
+  "camera": {
+    "direction": [2.34, 0.92, 1.47],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 1.02, -0.12],
+    "pitch": [-21, -5],
+    "pivot": [0, 0.26, -1.38]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.245, 0.446, 0.183],
+      [0.245, 0.446, 0.183]
+    ],
+    "pole": [0.8, -1, -0.23],
+    "space": "trunk"
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.166, 0.267, 0.18],
+      [0.166, 0.267, 0.18]
+    ],
+    "pole": [0.12, 0.15, 1],
+    "shoe": [-13, -13],
+    "supportHeight": 0.175
+  },
+  "apparatus": {
+    "kind": "station",
+    "machine": "squat",
+    "pads": [[[0, 0.132, 0.225], [0.73, 0.094, 0.55], -13]]
+  }
+}

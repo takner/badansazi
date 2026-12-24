@@ -1,0 +1,56 @@
+{
+  "id": "ez_bar_preacher_curl",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "framesPerRep": 54,
+  "turn": 0.5,
+  "poster": 0.62,
+  "camera": {
+    "direction": [1.11, 1.22, 2.6],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.56, 0],
+    "pitch": [13, 13]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [35, 35],
+    "lower": [47, 145],
+    "flare": [0, 0],
+    "lowerFlare": [0, 0]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.256, 0.092, 0.373],
+      [0.256, 0.092, 0.373]
+    ],
+    "pole": [0.12, 0.15, 1],
+    "shoe": [0, 0]
+  },
+  "apparatus": {
+    "kind": "station",
+    "machine": "ez",
+    "underhand": true,
+    "bench": {
+      "pads": [
+        [[0, 0.421, 0], [0.31, 0.08, 0.307], 0],
+        [[0, 0.776, 0.211], [0.526, 0.414, 0.075], -35]
+      ],
+      "posts": [
+        [0, 0, 0.39],
+        [0, 0.259, 0.672]
+      ],
+      "braces": [
+        [
+          [0, 0.23, 0],
+          [0, 0.23, 0.259]
+        ]
+      ]
+    }
+  }
+}

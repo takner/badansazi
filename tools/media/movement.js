@@ -28,6 +28,18 @@ export function movement(spec, t) {
     sides: [],
     t
   };
+  // A rigid back support constrains the pelvis to an arc. For the hip
+  // thrust the anchor is behind the shoulder blades, for V squats below the sled.
+  if (spec.trunk.anchor) {
+    root.pelvis = v(...spec.trunk.anchor).sub(v(0, 0.404, -0.114).applyAxisAngle(X, root.pitch));
+  }
+  if (spec.trunk.pivot) {
+    const pivot = v(...spec.trunk.pivot);
+    root.pelvis
+      .sub(pivot)
+      .applyAxisAngle(X, root.pitch - rad(spec.trunk.pitch[0]))
+      .add(pivot);
+  }
   if (spec.trunk.spine) {
     const { curl, twist, tilt } = spec.trunk.spine;
     root.spine = new T.Quaternion().setFromEuler(
@@ -39,6 +51,19 @@ export function movement(spec, t) {
     );
   }
   root.shrug = (spec.arms.shrug ?? 0) * t;
+  // Keep the load over mid-foot. Lead with knee extension while the
+  // ascending bar passes the shins, then finish the hinge. Both endpoints
+  // are the original ones. The arms stay straight throughout.
+  if (spec.kneeClearance) {
+    const lift = 4 * t * (1 - t);
+    root.pelvis.y += spec.kneeClearance.rise * lift;
+    const curve = spec.kneeClearance.pitch;
+    const step = t * (curve.length - 1),
+      index = Math.min(curve.length - 2, Math.floor(step));
+    root.pitch = rad(T.MathUtils.lerp(curve[index], curve[index + 1], step - index));
+    const angle = spec.arms.upper.map((a) => a + spec.kneeClearance.arm * lift);
+    spec = { ...spec, arms: { ...spec.arms, upper: angle, lower: angle } };
+  }
   // A deadlift keeps straight arms and the bar over the mid-foot as the hips extend.
   if (spec.trunk.barZ !== undefined) {
     const arm = spec.arms;

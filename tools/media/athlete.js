@@ -66,7 +66,7 @@ function muscle(parent, outline, side, front, relief, color) {
   }
   surface(parent, points, indices, color);
 }
-function torso(root, tint, cuff) {
+function torso(root, tint, cuff, lateral) {
   loft(root, ribcage, c.skin);
   const pelvis = [
     [-0.108, 0.037, 0.047],
@@ -84,7 +84,7 @@ function torso(root, tint, cuff) {
       for (let i = 0; i <= 16; i++)
         for (let j = 0; j <= 32; j++) {
           const f = j / 32,
-            azimuth = 0.045 + 1.58 * f;
+            azimuth = 0.045 + (lateral ? 1.99 : 1.58) * f;
           const center = -0.019 + 0.019 * f,
             height = 0.077 * Math.sin(Math.PI * f) ** 0.38;
           const y = center + (i / 8 - 1) * height;
@@ -527,7 +527,12 @@ function flexForefoot(foot) {
 export function athlete(scene, spec) {
   const root = group(scene);
   const tint = Object.fromEntries(spec.targets.map((name, i) => [name, i ? c.helper : c.muscle]));
-  const surfaces = torso(root, tint, spec.apparatus.cable?.cuff);
+  const surfaces = torso(
+    root,
+    tint,
+    spec.apparatus.cable?.cuff,
+    spec.apparatus.machine === 'abduct'
+  );
   root.position.set(...spec.trunk.pelvis);
   root.rotation.x = rad(spec.trunk.pitch[0]);
   const curl = spec.trunk.pitch[0] === spec.trunk.pitch[1] ? null : spinalFlexion(surfaces);
@@ -607,7 +612,11 @@ export function athlete(scene, spec) {
         segment(thigh, hip, knee);
         segment(shin, knee, ankle);
         foot.position.copy(ankle);
-        foot.rotation.set(footPitch, rad((spec.legs.toeOut ?? 0) * side), 0, 'YXZ');
+        const yaw =
+          spec.apparatus.machine === 'abduct'
+            ? Math.atan2(knee.x - hip.x, knee.z - hip.z)
+            : rad((spec.legs.toeOut ?? 0) * side);
+        foot.rotation.set(footPitch, yaw, 0, 'YXZ');
         limbs[i].toeFlex?.(footPitch + (spec.apparatus.calfPlate ? rad(135) : 0));
         palm.position.copy(grip);
         if (side < 0 && spec.arms.left?.support) return;
@@ -618,6 +627,7 @@ export function athlete(scene, spec) {
         if (side < 0 && spec.arms.left?.vertical) axis = v(0, 1, 0);
         if (
           spec.apparatus.rotateBell ||
+          spec.apparatus.machine === 'ez' ||
           spec.apparatus.cable?.rope ||
           (spec.trunk.spine && kit.handles[i]) ||
           spec.apparatus.pecDeck ||

@@ -1,0 +1,42 @@
+{
+  "id": "machine_hip_thrust",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "framesPerRep": 54,
+  "turn": 0.5,
+  "poster": 0.63,
+  "camera": {
+    "direction": [2.6, 0.5, -1.65],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.197, -0.054],
+    "pitch": [-51, -88],
+    "anchor": [0, 0.415, -0.44]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.245, 0.083, 0.172],
+      [0.245, 0.083, 0.172]
+    ],
+    "pole": [0.25, 1, -0.4],
+    "space": "trunk"
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.168, 0.092, 0.444],
+      [0.168, 0.092, 0.444]
+    ],
+    "pole": [0.12, 0.15, 1],
+    "shoe": [0, 0]
+  },
+  "apparatus": {
+    "kind": "station",
+    "machine": "thrust"
+  }
+}

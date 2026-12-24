@@ -1,3 +1,4 @@
+import { machine } from './machines.js';
 import { specialized } from './specialized.js';
 import { attachments } from './attachments.js';
 // Equipment is built in the athlete's world coordinates. All dimensions are metres.
@@ -209,12 +210,16 @@ function roller(g, center, width, radius) {
   tube(g, [x - width / 2, y, z], [x + width / 2, y, z], radius, c.pad);
 }
 export function station(scene, spec) {
+  // Allow equipment-only corrections without editing approved pose files.
+  if (spec.station) spec = { ...spec, apparatus: { ...spec.apparatus, ...spec.station } };
   const cfg = spec.apparatus,
     fixed = group(scene),
     update = [];
   const axis = cfg.gripAxis === 'z' ? Z : cfg.gripAxis === 'y' ? Y : X,
     handles = [null, null];
   if (cfg.bench) bench(fixed, cfg.bench);
+  if (cfg.machine)
+    update.push(machine(fixed, spec, handles, { base, hub, pad, tube, roller, link }));
   if (cfg.rack) rack(fixed, cfg.rack);
   for (const [a, b, r] of cfg.braces ?? []) tube(fixed, a, b, r);
   for (const [center, size, angle] of cfg.pads ?? []) pad(fixed, center, size, angle);

@@ -1,0 +1,43 @@
+{
+  "id": "assisted_pull_up",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "framesPerRep": 54,
+  "turn": 0.5,
+  "poster": 0.91,
+  "camera": {
+    "direction": [1.58, 0.78, -2.6],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 1.18, 0],
+    "pitch": [-5, -5],
+    "path": [
+      [0, 1.18, 0],
+      [0, 1.675, 0]
+    ]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.306, 2.28, 0.038],
+      [0.306, 2.28, 0.038]
+    ],
+    "pole": [0.59, -1, -0.31],
+    "space": "world"
+  },
+  "legs": {
+    "mode": "fk",
+    "thigh": [0, 0],
+    "shin": [-92, -92],
+    "shoe": [91, 91]
+  },
+  "apparatus": {
+    "kind": "station",
+    "machine": "assist",
+    "gripAxis": "x"
+  }
+}

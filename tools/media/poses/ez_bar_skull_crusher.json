@@ -1,0 +1,45 @@
+{
+  "id": "ez_bar_skull_crusher",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "framesPerRep": 54,
+  "turn": 0.5,
+  "poster": 0.93,
+  "camera": {
+    "direction": [2.04, 1.1, 1.95],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.564, 0],
+    "pitch": [-90, -90]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [-179, -179],
+    "lower": [-172, -78],
+    "flare": [4, 4],
+    "lowerFlare": [0, 0]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.233, 0.092, 0.41],
+      [0.233, 0.092, 0.41]
+    ],
+    "pole": [0.13, 1, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "machine": "ez",
+    "bench": {
+      "pads": [[[0, 0.418, -0.31], [0.3, 0.084, 1.19], 0]],
+      "posts": [
+        [0, -0.72, 0.38],
+        [0, 0.14, 0.38]
+      ]
+    }
+  }
+}
