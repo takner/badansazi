@@ -1,0 +1,67 @@
+// Compiled only with --mode test. Drive the immutable fake through a real browser
+// transaction so tests can interrupt a save and reopen the same committed snapshot.
+import { demo } from '../src/core/demo'
+import type { Scenario } from '../src/core/fake'
+import type { Core, CoreState, Command, OnboardingStep } from '../src/core/contract'
+
+declare global {
+  interface Window {
+    commands: Command[]
+    delaySave?: number
+    failSave?: boolean
+    stage?: (s: CoreState) => void
+    snapshot?: () => CoreState
+    scripted?: CoreState[]
+  }
+}
+export async function fixture(): Promise<Core> {
+  const params = new URLSearchParams(location.search)
+  const fake = await demo((params.get('scene') as Scenario) ?? 'home')
+  let state = fake.getState()
+  const listeners = new Set<(s: CoreState) => void>()
+  function publish(next: CoreState) {
+    state = next
+    listeners.forEach((fn) => fn(state))
+  }
+  window.stage = publish
+  window.snapshot = () => structuredClone(state)
+  window.commands = []
+  return {
+    subscribe(listener) {
+      listeners.add(listener)
+      listener(state)
+      return () => listeners.delete(listener)
+    },
+    getState: () => state,
+    async dispatch(c) {
+      if (c.type === 'sync' || c.type === 'refresh') return { type: 'Ok' }
+      if (c.type !== 'inspect') window.commands.push(c)
+      if (c.type === 'logSet' && window.failSave) throw new DOMException('', 'QuotaExceededError')
+      const scripted = window.scripted?.shift()
+      if (scripted) {
+        publish(scripted)
+        if (c.type === 'finish') return { type: 'Finished', summary: scripted.summary }
+        if ('at' in c) return { type: 'Saved', position: c.at }
+        return { type: 'Ok' }
+      }
+      const before = fake.getState()
+      const r = await fake.dispatch(c)
+      let next = fake.getState()
+      if (c.type === 'save') {
+        const steps: Record<typeof c.step.type, OnboardingStep> = {
+          Disclaimer: 'PROFILE',
+          Profile: 'HEALTH',
+          Health: 'EQUIPMENT',
+          Gym: 'TRAINING_STYLE',
+          TrainingStyle: 'SCHEDULE',
+          Schedule: 'COMPLETE',
+        }
+        next = { ...state, onboarding: { ...state.onboarding, currentStep: steps[c.step.type] } }
+      } else if (next === before) return r
+      publish(next)
+      if (c.type === 'logSet' && window.delaySave)
+        await new Promise((resolve) => setTimeout(resolve, window.delaySave))
+      return r
+    },
+  }
+}

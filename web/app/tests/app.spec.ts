@@ -1,0 +1,509 @@
+import { expect, test, type Page } from '@playwright/test'
+import { join } from 'node:path'
+import { homedir } from 'node:os'
+import type { Scenario } from '../src/core/fake'
+import s from '../src/generated/strings'
+import { w } from '../src/web'
+
+const shot = async (page: Page, name: string) => {
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({
+    path: join(process.env.SHOTS ?? join(homedir(), '.cache/badansazi/shots-web'), name + '.png'),
+  })
+}
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+async function start(page: Page, scene: Scenario) {
+  await page.goto('/?scene=' + scene)
+  await expect(page.locator('.shell')).toBeVisible()
+}
+async function session(page: Page, scene: Scenario = 'normal') {
+  await start(page, scene)
+  await button(page, s.resume).click()
+}
+const scenes: Record<Scenario, string> = {
+  new: s.onb_disclaimer_title,
+  redFlags: s.gate_blocked_title,
+  needsLimits: s.gate_specialist_title,
+  home: s.home_start_preview,
+  warmup: s.session_warmup_done,
+  normal: s.rating_ok,
+  cluster: s.session_cluster_last_hint,
+  resting: s.timer_skip,
+  pain: s.session_awaiting_pain_title,
+  unavailable: s.log_fail_exercise_unavailable,
+  otherDevice: w.transfer,
+  offline: w.syncLabels.OFFLINE,
+  loginExpired: w.expired,
+  neverSynced: w.first,
+}
+for (const [theme, scale] of [
+  ['light', 100],
+  ['dark', 100],
+  ['light', 130],
+  ['dark', 130],
+] as const) {
+  test('all fake states ' + theme + ' ' + scale, async ({ page }) => {
+    test.setTimeout(90000)
+    await page.emulateMedia({ colorScheme: theme })
+    for (const scene of Object.keys(scenes) as Scenario[]) {
+      await start(page, scene)
+      await page.evaluate((v) => (document.documentElement.style.fontSize = v + '%'), scale)
+      if ((await button(page, s.resume).count()) && scene !== 'otherDevice')
+        await button(page, s.resume).click()
+      await expect(
+        page.getByText(scenes[scene], { exact: scene !== 'loginExpired' && scene !== 'normal' }).first(),
+      ).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+      expect(await page.evaluate(() => document.documentElement.hasAttribute('data-dark'))).toBe(
+        theme === 'dark',
+      )
+      expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
+      if (scene === 'normal') {
+        for (const title of [s.rating_easy, s.rating_ok, s.rating_hard]) {
+          const target = button(page, title)
+          await expect(target).toBeInViewport({ ratio: 1 })
+          expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(56)
+        }
+        for (const name of [s.session_weight_header, s.session_reps_header]) {
+          const field = page.getByRole('textbox', { name })
+          await expect(field).toBeInViewport({ ratio: 1 })
+        }
+      }
+      if (['normal', 'cluster', 'warmup'].includes(scene))
+        await expect(page.locator('footer button').first()).toBeEnabled()
+      await shot(page, scene + '-' + theme + '-' + scale)
+    }
+  })
+}
+test('one tap, delayed Saved, reload, offline restart and finish', async ({ page, context }) => {
+  await start(page, 'home')
+  await button(page, s.home_start_preview).tap()
+  await expect(button(page, s.preview_start_session)).toBeVisible()
+  await shot(page, 'preview')
+  await button(page, s.preview_start_session).tap()
+  await button(page, s.session_warmup_done).tap()
+  await expect(button(page, s.rating_ok)).toBeEnabled()
+  const input = page.getByRole('textbox', { name: s.session_weight_header })
+  await expect(input).toHaveAttribute('inputmode', 'decimal')
+  await input.fill('۱۲٫٥')
+  await page.getByRole('textbox', { name: s.session_reps_header }).fill('٨')
+  await page.evaluate(() => {
+    window.delaySave = 800
+  })
+  const ok = button(page, s.rating_ok)
+  await expect(ok).toBeEnabled()
+  const before = Date.now()
+  await ok.dblclick()
+  await expect(page.getByRole('timer')).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText('')
+  await expect(page.getByRole('timer')).toBeVisible()
+  expect(Date.now() - before).toBeLessThan(3000)
+  expect(await page.evaluate(() => window.commands.filter((c) => c.type === 'logSet'))).toMatchObject([
+    { rating: 'OK', loadGrams: 12500, reps: 8 },
+  ])
+  const endsAt = await page.evaluate(() => window.snapshot!().timer)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await context.setOffline(true)
+  await page.reload()
+  await button(page, s.resume).click()
+  await expect(page.getByRole('timer')).toBeVisible()
+  expect(await page.evaluate(() => window.snapshot!().timer)).toEqual(endsAt)
+  await button(page, s.timer_edit_last).click()
+  await shot(page, 'edit')
+  await button(page, s.keypad_close).click()
+  await button(page, s.timer_skip).click()
+  await button(page, s.session_finish_btn).click()
+  await button(page, s.finish_session_confirm).click()
+  await expect(page.getByText(s.summary_title)).toBeVisible()
+  await shot(page, 'summary')
+  await button(page, s.summary_back_home).click()
+  await button(page, s.home_nav_history).click()
+  await shot(page, 'history')
+  expect(await page.evaluate(async () => !!(await caches.match('/api/me')))).toBe(false)
+  expect(await page.evaluate(async () => !!(await caches.match('/media/manifest.json')))).toBe(true)
+  expect(await page.evaluate(async () => !!(await caches.match('/catalog.json')))).toBe(true)
+})
+test('standard bars, keyboard, labels, save error and retry', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 656 })
+  await session(page)
+  await page.evaluate(() => {
+    window.failSave = true
+  })
+  await expect(button(page, s.rating_ok)).toBeEnabled()
+  await shot(page, 'short')
+  for (const el of [
+    page.locator('.name'),
+    ...['وزنه', 'تکرار'].map((name) => page.getByRole('textbox', { name })),
+    ...[s.rating_easy, s.rating_ok, s.rating_hard].map((k) => button(page, k)),
+  ]) {
+    await expect(el).toBeInViewport({ ratio: 1 })
+  }
+  await button(page, s.cd_increase_reps).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: s.session_reps_header })).toHaveValue('۸')
+  await expect(button(page, s.rating_easy)).toBeEnabled()
+  await button(page, s.rating_easy).press('Enter')
+  await expect(page.getByRole('alert')).toContainText(s.backup_fail_no_space)
+  await expect(page.getByRole('timer')).toHaveCount(0)
+  await page.evaluate(() => {
+    window.failSave = false
+  })
+  await button(page, s.rating_easy).click()
+  await expect(page.getByRole('timer')).toBeVisible()
+})
+test('health wizard, forms and gate', async ({ page }) => {
+  await start(page, 'new')
+  await page.getByRole('checkbox').check()
+  await button(page, s.onb_disclaimer_accept).click()
+  await expect(page.getByText(s.onb_profile_title)).toBeVisible()
+  await shot(page, 'profile')
+  await button(page, s.onb_next).click()
+  await expect(page.getByText(s.onb_health_title)).toBeVisible()
+  await shot(page, 'health')
+  await expect(page.getByRole('group')).toHaveCount(20)
+  await button(page, s.health_mark_remaining_no).first().click()
+  await button(page, s.health_mark_remaining_no).click()
+  for (const k of [s.health_q_current_pain, s.health_q_related_surgery])
+    await page.getByRole('group', { name: k }).getByText(s.health_answer_unknown).click()
+  await button(page, s.onb_health_save_continue).click()
+  await expect(page.getByText(s.home_gate_closed_desc)).toBeVisible()
+  await expect(button(page, s.preview_start_session)).toHaveCount(0)
+})
+test('pain never submits a rating, filtered and unavailable paths', async ({ page }) => {
+  await session(page)
+  await button(page, s.pain_button).click()
+  await shot(page, 'pain-sheet')
+  await button(page, s.pain_sheet_submit).click()
+  await expect(page.getByText(s.sub_sheet_empty)).toBeVisible()
+  expect(await page.evaluate(() => window.commands.map((c) => c.type))).toEqual(['reportPain'])
+  await button(page, s.keypad_close).click()
+  await button(page, s.session_skip_slot_after_pain).click()
+  await expect(button(page, s.rating_hard)).toBeVisible()
+})
+test('settings, equipment and specialist', async ({ page }) => {
+  await start(page, 'home')
+  await button(page, s.home_nav_equipment).click()
+  await shot(page, 'equipment')
+  await button(page, s.preview_back).click()
+  await button(page, s.home_nav_health).click()
+  await shot(page, 'limits')
+  await button(page, s.preview_back).click()
+  await button(page, s.home_nav_settings).click()
+  await shot(page, 'settings')
+  await button(page, s.settings_theme_dark).click()
+  await expect(page.locator('html')).toHaveAttribute('data-dark', '')
+  await button(page, s.settings_item_backup_title).click()
+  await shot(page, 'backup')
+})
+test('verified video is inert before tap, isolated after tap, offline fallback', async ({
+  page,
+  context,
+}) => {
+  const external: string[] = []
+  page.on('request', (req) => {
+    if (!req.url().startsWith('http://127.0.0.1:4173/')) external.push(req.url())
+  })
+  await context.route('https://**', (route) => route.fulfill({ contentType: 'text/html', body: '<p></p>' }))
+  await session(page)
+  await page.evaluate(async () => {
+    const e = (await (await fetch('/catalog.json')).json()).exercises[0]
+    const state = window.snapshot!(),
+      item = state.catalog.demo
+    item.exercise.youtube = { type: 'Verified', videoId: e.youtubeVideoId }
+    item.media = { type: 'Animated', path: '/media/' + e.id + '.webp', releaseReady: true, sourceNote: '' }
+    window.stage!(state)
+  })
+  await page.locator('.compact .bare').click()
+  await expect(button(page, s.session_youtube_btn)).toBeVisible()
+  await page.locator('main img').evaluate(async (image) => {
+    await (image as HTMLImageElement).decode()
+  })
+  await shot(page, 'exercise')
+  expect(external).toEqual([])
+  await button(page, s.session_youtube_btn).click()
+  await expect.poll(() => external.length).toBe(1)
+  expect(new URL(external[0]).hostname).toBe('www.youtube-nocookie.com')
+  await expect(page.locator('iframe')).toHaveAttribute('sandbox', /allow-scripts/)
+  await expect(page.locator('iframe')).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+  await expect(page.getByRole('link', { name: s.youtube_open_external })).toBeVisible()
+  await context.setOffline(true)
+  await expect(page.getByText(s.youtube_iframe_offline_body)).toBeVisible()
+})
+test('a real worker waits throughout active session', async ({ page, request }) => {
+  await session(page)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await request.get('/version')
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.ready).update()
+  })
+  await expect
+    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
+    .toBe(true)
+  await expect(page.getByText(w.apply, { exact: false })).toHaveCount(0)
+  await button(page, s.session_finish_btn).click()
+  await button(page, s.finish_session_confirm).click()
+  await Promise.all([page.waitForEvent('load'), page.getByText(w.apply, { exact: false }).click()])
+  await expect
+    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
+    .toBe(false)
+})
+
+test('first login, offline warning, expired login and pending sign-out warning', async ({ page }) => {
+  let logged = false
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ status: logged ? 200 : 401, json: { authenticated: logged } }),
+  )
+  await page.route('**/api/login', (route) => {
+    logged = true
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/?scene=offline')
+  await expect(button(page, w.login)).toBeVisible()
+  await shot(page, 'login')
+  await page.getByLabel(w.password).fill('fixture-password')
+  await button(page, w.login).click()
+  await button(page, s.home_nav_settings).click()
+  for (const action of [w.logout, w.erase]) {
+    await button(page, action).click()
+    await expect(page.getByRole('dialog')).toContainText(w.unsent)
+    if (action === w.erase) await expect(page.getByLabel(w.password)).toHaveAttribute('required', '')
+    await button(page, s.keypad_close).click()
+  }
+  logged = false
+  await page.reload()
+  await expect(page.getByText(w.expired, { exact: false })).toBeVisible()
+  await button(page, s.resume).click()
+  await expect(button(page, s.rating_easy)).toBeEnabled()
+})
+test('import stays local, download and explicit confirmation required', async ({ page }) => {
+  const calls: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/api/')) calls.push(new URL(req.url()).pathname)
+  })
+  await page.route('**/api/export', (route) => route.fulfill({ json: { rows: [] } }))
+  await start(page, 'home')
+  await button(page, s.home_nav_settings).click()
+  await button(page, s.settings_item_backup_title).click()
+  await page
+    .getByLabel(s.backup_pick_file_button)
+    .setInputFiles({
+      name: 'demo.bsbak',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from('fixture'),
+    })
+  await page.getByLabel(s.backup_restore_password_label).fill('fixture')
+  await button(page, s.backup_inspect_button).click()
+  await expect(page.getByText(w.skipped, { exact: false })).toBeVisible()
+  await expect(button(page, s.backup_confirm_restore_button)).toBeDisabled()
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, w.export).click()])
+  expect(await download.failure()).toBeNull()
+  await page.getByRole('checkbox').check()
+  await button(page, s.backup_confirm_restore_button).click()
+  await expect(page.getByText(s.backup_restore_success_title, { exact: false })).toBeVisible()
+  expect(calls).toEqual(['/api/me', '/api/export'])
+})
+test('blocked IndexedDB prevents pretend saves', async ({ page }) => {
+  await page.addInitScript(() => {
+    indexedDB.open = () => {
+      throw new DOMException('', 'SecurityError')
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toHaveText(w.storage)
+  await expect(page.locator('.shell')).toHaveCount(0)
+})
+test('exercise animation is cached and decodes offline', async ({ page, context }) => {
+  await start(page, 'home')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await context.setOffline(true)
+  await page.reload()
+  await button(page, w.catalog).click()
+  expect(
+    await page.evaluate(async () => {
+      const manifest = await (await fetch('/media/manifest.json')).json()
+      for (const item of manifest) {
+        const img = new Image()
+        img.src = '/media/' + item.file
+        await img.decode()
+      }
+      return manifest.length
+    }),
+  ).toBeGreaterThan(0)
+})
+test('timer derives remaining seconds from wall clock on resume, then arms ratings', async ({ page }) => {
+  await session(page, 'resting')
+  await expect(page.getByRole('timer')).toBeVisible()
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    if (state.timer.type === 'Running') state.timer.endsAt = new Date(Date.now() + 1250).toISOString()
+    window.stage!(state)
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.getByRole('timer')).toHaveText(/۰۰:[۰][۱۲]/)
+  await expect(button(page, s.rating_ok)).toBeDisabled()
+  await expect(button(page, s.rating_ok)).toBeEnabled()
+})
+test('skip, swap, adjustment and undo send typed commands', async ({ page }) => {
+  await session(page, 'resting')
+  await button(page, s.timer_plus_30).click()
+  await button(page, s.timer_minus_30).click()
+  await button(page, s.timer_undo_last).click()
+  await button(page, s.session_swap_btn).click()
+  await expect(page.getByText(s.sub_sheet_empty)).toBeVisible()
+  await button(page, s.keypad_close).click()
+  await button(page, s.session_skip_btn).click()
+  await button(page, s.skip_slot_confirm_yes).click()
+  await expect
+    .poll(() => page.evaluate(() => window.commands.map((c) => c.type)))
+    .toEqual(['adjust', 'adjust', 'undo', 'substitutes', 'skipSlot'])
+})
+test('complete imported cluster only rates the final part', async ({ page }) => {
+  await session(page, 'cluster')
+  await expect(page.getByRole('textbox', { name: s.session_weight_header })).toHaveAttribute('readonly', '')
+  await button(page, s.rating_easy).click()
+  expect(await page.evaluate(() => window.commands.map((x) => x.type))).toEqual(['finishCluster'])
+})
+test('takeover requires an explicit command', async ({ page }) => {
+  await start(page, 'otherDevice')
+  await expect(button(page, s.resume)).toHaveCount(0)
+  await button(page, w.transfer).click()
+  await expect(button(page, s.resume)).toBeVisible()
+  expect(await page.evaluate(() => window.commands.map((x) => x.type))).toEqual(['takeOver'])
+})
+
+test('three work sets and completed summary offline with scripted snapshots', async ({ page, context }) => {
+  await start(page, 'home')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await context.setOffline(true)
+  await button(page, s.home_start_preview).click()
+  await button(page, s.preview_start_session).click()
+  await button(page, s.session_warmup_done).click()
+  await expect(button(page, s.rating_ok)).toBeEnabled()
+  await page.evaluate(() => {
+    const normal = window.snapshot!()
+    function position(index: number) {
+      const state = structuredClone(normal)
+      state.active!.position!.setIndex = index
+      state.active!.doneWorkSets = index
+      return state
+    }
+    function rest(index: number) {
+      const state = position(index)
+      state.timer = {
+        type: 'Running',
+        kind: 'REST',
+        startedAt: new Date().toISOString(),
+        endsAt: new Date(Date.now() + 60000).toISOString(),
+        totalSeconds: 60,
+      }
+      return state
+    }
+    const done = position(3)
+    done.active!.position = null
+    done.active!.currentSlot = null
+    done.active!.hasUnfinishedWork = false
+    const summary = structuredClone(done)
+    summary.active = null
+    summary.summary!.status = 'COMPLETED'
+    summary.summary!.doneWorkSets = 3
+    summary.summary!.workReps = 21
+    summary.summary!.records = [0, 1, 2].map((i) => {
+      const record = structuredClone(normal.summary!.records[0])
+      record.id = i + 1
+      record.position.setIndex = i
+      return record
+    })
+    window.scripted = [rest(1), position(1), rest(2), position(2), done, summary]
+  })
+  for (const rating of [s.rating_easy, s.rating_ok]) {
+    await button(page, rating).tap()
+    await button(page, s.timer_skip).tap()
+  }
+  await button(page, s.rating_hard).tap()
+  await button(page, s.session_finish_and_summary).tap()
+  await expect(page.getByText(s.summary_status_completed)).toBeVisible()
+  expect(
+    await page.evaluate(() => window.commands.flatMap((c) => (c.type === 'logSet' ? [c.at.setIndex] : []))),
+  ).toEqual([0, 1, 2])
+  await shot(page, 'completed')
+})
+test('push permission is requested only from a tap and only the deadline is scheduled', async ({ page }) => {
+  const writes: string[] = []
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, 'requestPermission', {
+      value: async () => {
+        localStorage.setItem('asked', 'yes')
+        return 'granted'
+      },
+    })
+    Object.defineProperty(PushManager.prototype, 'getSubscription', {
+      value: async () => ({
+        endpoint: 'https://example.invalid',
+        toJSON: () => ({ endpoint: 'https://example.invalid' }),
+        unsubscribe: async () => true,
+      }),
+    })
+  })
+  await page.route('**/api/me', (route) => route.fulfill({ json: { vapidPublicKey: 'fixture' } }))
+  await page.route('**/api/push/subscription', (route) => {
+    writes.push(route.request().method())
+    return route.fulfill({ json: {} })
+  })
+  await page.route('**/api/timer', (route) => {
+    const req = route.request()
+    writes.push(req.method() + ' ' + Object.keys(req.postDataJSON() ?? {}).join(','))
+    return route.fulfill({ json: {} })
+  })
+  await start(page, 'resting')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await button(page, s.home_nav_settings).click()
+  expect(await page.evaluate(() => localStorage.getItem('asked'))).toBeNull()
+  await page.getByRole('switch', { name: w.notifications }).click()
+  await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt'])
+  await button(page, s.preview_back).click()
+  await button(page, s.resume).click()
+  await button(page, s.timer_skip).click()
+  await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt', 'DELETE '])
+})
+
+test('onboarding resumes from the provided step and saves schedule', async ({ page }) => {
+  await start(page, 'home')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.onboarding.currentStep = 'EQUIPMENT'
+    window.stage!(state)
+  })
+  await button(page, s.equip_edit_steps).click()
+  await shot(page, 'equipment-edit')
+  await button(page, s.equip_save_changes).click()
+  await expect(page.getByText(s.onb_style_title)).toBeVisible()
+  await shot(page, 'style')
+  await button(page, s.onb_next).click()
+  await expect(page.getByText(s.onb_schedule_title)).toBeVisible()
+  await shot(page, 'schedule')
+  await button(page, s.settings_schedule_done).click()
+  await expect(button(page, s.home_start_preview)).toBeVisible()
+  expect(
+    await page.evaluate(() => window.commands.flatMap((c) => (c.type === 'save' ? [c.step.type] : []))),
+  ).toEqual(['Gym', 'TrainingStyle', 'Schedule'])
+})
+test('edit sends signed grams and reps, without logging a new set', async ({ page }) => {
+  await session(page, 'resting')
+  await button(page, s.timer_edit_last).click()
+  await page.getByRole('dialog').getByRole('textbox', { name: s.session_weight_header }).fill('٦٫۲۵')
+  await page.getByRole('dialog').getByRole('textbox', { name: s.session_reps_header }).fill('۹')
+  await button(page, s.edit_set_save).click()
+  expect(await page.evaluate(() => window.commands)).toMatchObject([
+    { type: 'editSet', loadGrams: 6250, reps: [9], setId: 1 },
+  ])
+})

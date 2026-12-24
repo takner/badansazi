@@ -1,0 +1,115 @@
+import type { CoreState, Exercise, LoadType, Reason, Result, SetRecord } from './core/contract'
+import s from './generated/strings'
+import { fa, kg } from './input'
+import { w } from './web'
+export { s }
+export function fmt(pattern: string, ...args: (number | string)[]) {
+  return pattern.replace(/%(\d+)\$s/g, (_, i) =>
+    typeof args[i - 1] === 'number' ? fa(args[i - 1]) : String(args[i - 1]),
+  )
+}
+export function label(key: string) {
+  return s[key.toLowerCase() as keyof typeof s]
+}
+export const exerciseName = (state: CoreState, id: string) => state.catalog[id]?.exercise.nameFa ?? id
+export const equipmentName = (state: CoreState, id: string) =>
+  state.equipment.find((e) => e.id === id || e.type === id)?.nameFa ?? id
+export function loadLabel(type: LoadType, g: number | null, exercise?: Exercise, bar?: number | null) {
+  if (type === 'TOTAL' && bar) return fmt(s.load_total_with_bar, kg(bar))
+  if (type === 'PER_HAND' && exercise?.implementCount === 1) return s.load_single_dumbbell
+  if (type === 'BODYWEIGHT' && g) return g < 0 ? s.load_bodyweight_assist : s.load_bodyweight_extra
+  return label('load_' + type)
+}
+export const repsText = (reps: number[]) => fa(reps.join('+'))
+export function recordText(r: SetRecord, state: CoreState, last = false) {
+  if (r.status !== 'DONE')
+    return r.status === 'SKIPPED_PAIN' ? s.summary_set_chip_pain : s.summary_set_chip_skipped
+  const load = r.loadGrams === null ? '' : kg(r.loadGrams) + ' ' + s.unit_kg_short
+  const short = label('load_' + r.loadType + '_short')
+  const meaning =
+    last && short
+      ? short
+      : loadLabel(
+          r.loadType,
+          r.loadGrams,
+          state.catalog[r.exerciseId]?.exercise,
+          state.equipment.find((e) => e.id === r.equipmentId)?.barWeightGrams,
+        )
+  const rating = r.rating ? label('rating_' + r.rating) : ''
+  return last
+    ? fmt(s.session_last_record, load + ' ' + meaning, repsText(r.reps), rating)
+    : fmt(
+        r.position.isWarmup ? s.summary_set_chip_warmup : s.summary_set_chip_done,
+        load,
+        meaning,
+        repsText(r.reps),
+        rating,
+      )
+}
+export function reason(r: Reason, state: CoreState) {
+  const base = label('reason_' + r.code)
+  const days = r.args.find((a) => a.type === 'Days')?.count
+  const steps = r.args.find((a) => a.type === 'Steps')?.count
+  const percent = r.args.find((a) => a.type === 'Percent')?.value
+  const reps = r.args.find((a) => a.type === 'Reps')?.count
+  const cycle = r.args.find((a) => a.type === 'Cycle')?.cause
+  const tag = r.args.find((a) => a.type === 'Limit')?.tag
+  switch (r.code) {
+    case 'SUBSTITUTED':
+      return fmt(base, exerciseName(state, r.args.find((a) => a.type === 'ExerciseId')?.id ?? ''))
+    case 'MISSING_EQUIPMENT':
+      return fmt(base, equipmentName(state, r.args.find((a) => a.type === 'EquipmentType')?.id ?? ''))
+    case 'MOVEMENT_LIMIT':
+      return fmt(base, tag ? label('biotag_' + tag) : '')
+    case 'LARGE_STEP':
+      if (reps != null) return fmt(s.reason_large_step_reps, reps)
+      break
+    case 'ABSENCE_RETURN':
+      if (days != null && percent != null) return fmt(s.reason_absence_return_percent, days, percent)
+      if (days != null && steps != null) return fmt(s.reason_absence_return_steps, days, steps)
+      break
+    case 'BODYWEIGHT_MINIMUM':
+      if (days != null) return fmt(s.reason_bodyweight_minimum_days, days)
+      break
+    case 'DELOAD':
+      if (cycle) return cycle === 'TRAINING_WEEKS' ? s.reason_deload_weeks : s.reason_deload_fatigue
+      break
+    case 'LIGHTER_CHOSEN':
+      if (r.args.some((a) => a.type === 'FewerRepsAllowed')) return base + ' ' + s.reason_fewer_reps_suffix
+  }
+  return base
+}
+export function failure(result: Result) {
+  switch (result.type) {
+    case 'Failed':
+      return (
+        label('log_fail_' + result.cause) ??
+        label('backup_fail_' + result.cause) ??
+        (
+          {
+            OTHER_DEVICE_ACTIVE: w.other,
+            INITIAL_SYNC_REQUIRED: w.first,
+            CONFIRM_EXPORT_REQUIRED: w.replace,
+            INVALID_INPUT: s.save_result_invalid,
+            STALE_OFFER: s.choice_failed,
+            SYNC_FAILED: w.syncLabels.ERROR,
+          } as Record<string, string>
+        )[result.cause] ??
+        w.storage
+      )
+    case 'SaveFailed':
+      return s.start_fail_save
+    case 'AlreadyLogged':
+      return s.log_already_logged
+    case 'StalePosition':
+      return s.log_stale_position
+    case 'GateClosed':
+      return s.start_fail_gate_closed
+    case 'InvalidSwap':
+      return s.start_fail_invalid_swap
+    case 'NoAllowedExercises':
+      return s.start_fail_no_exercises
+    case 'OnboardingIncomplete':
+      return s.start_fail_onboarding
+  }
+}
