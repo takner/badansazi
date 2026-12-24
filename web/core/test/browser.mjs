@@ -51,7 +51,7 @@ async function setup(c) {
   assert.equal(c.getState().gate.type, 'Open')
   assert.equal(c.getState().onboarding.schedule.effectiveFrom, '2026-03-21')
   assert.equal(new Intl.DateTimeFormat('fa-IR-u-ca-persian', {timeZone:zone}).format(Date.parse(now())), '۱۴۰۵/۱/۱')
-  assert.equal((await c.dispatch({ type:'start', variant:'SHORT', swaps:{}, confirmedSameDay:false })).type,'Started')
+  assert.equal((await c.dispatch({ type:'start', variant:'SHORT', picks:null, confirmedSameDay:false })).type,'Started')
 }
 
 function entry(c) {
@@ -305,10 +305,14 @@ test('browser catalog returns the bundled media records and locally verified fil
   const { catalog } = c.getState()
   const base = '../../core/data/src/main/assets/'
   const manifest = JSON.parse(readFileSync(base + 'media/manifest.json'))
-  assert.equal(Object.values(catalog).filter(x => x.media.type === 'Animated').length, manifest.length)
+  assert.equal(Object.values(catalog).filter(x => x.media.type === 'Animated').length, manifest.filter(r => r.posterFile).length)
   for (const record of manifest) {
     const { exercise, media } = catalog[record.exerciseId]
     assert.equal(exercise.id, record.exerciseId)
+    if (!record.posterFile) { assert.equal(media.type, "Placeholder"); continue }
+    assert.equal(media.posterPath, "media/" + record.posterFile)
+    const poster = await crypto.subtle.digest("SHA-256", readFileSync(base + media.posterPath))
+    assert.equal(Buffer.from(poster).toString("hex"), record.posterSha256)
     assert.equal(media.path, 'media/' + record.file)
     assert.equal(media.sourceNote, record.licenseNote)
     assert.equal(media.releaseReady, record.releaseReady)
@@ -466,7 +470,7 @@ for (const first of ['clearance','answers']) test('concurrent '+first+' cannot c
   for (const c of first === 'clearance' ? [a,b,a] : [b,a,b]) assert.equal((await sync(c)).type,'Ok')
   for (const c of [a,b]) {
     assert.equal(c.getState().gate.type,'Blocked')
-    assert.equal((await c.dispatch({type:'start',variant:'FULL',swaps:{},confirmedSameDay:true})).type,'GateClosed')
+    assert.equal((await c.dispatch({type:'start',variant:'FULL',picks:null,confirmedSameDay:true})).type,'GateClosed')
     await c.close()
   }
 })

@@ -16,8 +16,10 @@ internal object BundledMedia {
         for (i in 0 until records.length()) {
             val row = records.getJSONObject(i)
             val file = row.getString("file")
+            val poster = row.optString("posterFile")
+            if (poster !in files || !row.optString("posterSha256").matches(Regex("[a-f0-9]{64}"))) continue
             if (file in files) put(row.getString("exerciseId"), ExerciseMedia.Animated(
-                "media/$file", row.getString("licenseNote"), row.getBoolean("releaseReady")
+                "media/$file", row.getString("licenseNote"), row.getBoolean("releaseReady"), "media/$poster"
             ))
         }
     }
