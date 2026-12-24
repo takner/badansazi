@@ -169,7 +169,7 @@ export function Toggle({
         {title}
         {desc && <small>{desc}</small>}
       </span>
-      <b>{on ? s.onb_style_on : s.onb_style_off}</b>
+      <i aria-hidden="true" />
     </button>
   )
 }

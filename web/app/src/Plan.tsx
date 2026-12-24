@@ -173,9 +173,17 @@ function Preparation({ plan: p }: { plan: SessionPreview }) {
   )
 }
 
+function NewEquipment() {
+  const {state, go} = useApp()
+  if (!state.newEquipment?.length) return null
+  return <button className="new-equipment" onClick={() => go('equipment')}>
+    <Icon name="Dumbbell" /><span className="grow">دستگاه‌های تازه به فهرست اضافه شد</span><Icon name="Next" />
+  </button>
+}
+
 export function Home() {
   const {
-    state: { gate, day, active: a, sync },
+    state: { gate, day, active: a, sync, screening, equipment },
     left,
     go,
   } = useApp()
@@ -211,7 +219,7 @@ export function Home() {
             </section>
           )
         )}
-        {plan && <Today day={plan} />}
+        {plan ? <Today key={JSON.stringify([screening, equipment])} day={plan} /> : <NewEquipment />}
         <div className="home-tools">
           <button className="bare" onClick={() => go('health')}>
             <Icon name="HeartPulse" />
@@ -329,6 +337,7 @@ function Today({ day }: { day: DayPlan }) {
         <Headline days={day.daysSinceSession} />
         <Figure view="today" choose={choose} />
       </div>
+      <NewEquipment />
       {tip && (
         <div className="row tip">
           <button
