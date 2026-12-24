@@ -734,6 +734,8 @@ test('signed goals and assisted sets survive encrypted Room export, browser impo
   const existing = [{ ...equipment.find(e => e.type === 'barbell'), barWeightGrams: 15000 }]
   const items = newEquipment.map(e => e.type === 'biceps_machine' ? { ...e, stepGrams: 2500 } : e)
   const submit = { type: 'confirmNewEquipment', items, existing, dumbbellMode: 'BOTH_HANDS' }
+  assert.equal((await peer.dispatch(submit)).cause, 'OTHER_DEVICE_ACTIVE')
+  assert.equal((await peer.dispatch({ type: 'takeOver' })).type, 'Ok')
   const snapshot = await other.load()
   const invalid = items.map(e => e.type === 'ez_bar' ? { ...e, stepGrams: 2500 } : e)
   assert.equal((await peer.dispatch({ ...submit, items: invalid })).cause, 'INVALID_INPUT')
