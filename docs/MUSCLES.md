@@ -535,6 +535,39 @@ Simulation, additional: no careful and no home move is ever in a gym day, for al
 hold for every day, also after random manual picks from a fixed seed list. With 4 visits a week the four types appear once each.
 If the 90% goal for level 1 cannot be reached with these places, use the spare places first, then report the numbers.
 
+## Posture moves between sets
+
+Owner's idea, 2026-12-24: moves against a rounded upper back and a head that comes forward at the computer, between sets, if that is sound.
+It is, under the rules below. Exercise improves these angles, with low to moderate certainty and over weeks
+([review 1](https://pubmed.ncbi.nlm.nih.gov/30107937/), [review 2](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10832142/)). Stretching the working muscle between its
+own sets lowered the work done ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC6926438)), so a posture move never touches the muscles of the moment.
+
+`ExtraKind` gains `POSTURE`. No weight, 20 to 30 seconds:
+
+| id | Persian name | amount | not in the rests of, or right before | tags |
+|---|---|---|---|---|
+| chin_tuck | چانه عقب، گردن بلند | 8, holding 3 s | shrugs | AXIAL |
+| scapular_squeeze | جمع‌کردن دو کتف | 8, holding 3 s | any press, pull, shoulder or trap work | |
+| wall_slide | سُر دادن دست‌ها روی دیوار | 8 slow | any press, pull, shoulder or trap work | OVERHEAD |
+| seated_thoracic_extension | بازکردن بالای پشت روی پشتی نیمکت | 6 slow | any press, pull, abs or lower back work | AXIAL |
+| post_chest_stretch | as above | 1 x 20 s each side | any press, fly or front raise | as above |
+
+1. At most three moves in a visit, each in at most two rests, one per rest. Never in the rests of the first two exercises, of a warm-up or a speed set.
+   In practice they sit between arm, abs and knee sets.
+2. Only in a rest of 60 seconds or more, and it ends at least 20 seconds before the next set. The rest never gets longer for it.
+3. Every visit has one for the neck and one for the upper back, if limits allow. The one unused the longest comes first.
+4. The engine chooses at the moment of the rest, from the exercise just done and the next one, so swaps and changed picks stay right.
+5. Same hard filters as all moves. AXIAL is the cautious choice, so that the NECK and LOWER_BACK limits take the neck and back moves away.
+6. The real strength for posture comes from work that is in the plan already: face pulls, rows, Y raises, outward rotation. `PULL` and
+   `SHOULDERS_ARMS` each contain at least one of face_pull, incline_bench_y_raise and cable_external_rotation.
+7. `chin_tuck` and `wall_slide` are also in the group loosen of the home round. Every home round has one of them.
+8. The app never says that the owner has a hump or a bad posture, and never promises a correction. It says «برای گردن و شانه‌ای
+   که پای کامپیوتر جلو می‌آید».
+
+Contract: the active session gains `restMove: Extra | null`. `finishExtra`, `skipExtra` and `setExtras` work for it.
+Screen: a small strip under the rest timer with the still picture, the amount and «انجام شد». The timer stays the largest thing.
+Pictures: four new stills, same rules as the other moves.
+
 ## Contract additions (TypeScript names, Kotlin is the source)
 
 ```ts
