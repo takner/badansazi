@@ -160,7 +160,9 @@ class Extras(
             record.position.slotOrder < Config.protectedLifts) return null
         val last = catalog[record.exerciseId] ?: return null
         if (filters.exclude(last) != null || filters.exclude(next) != null) return null
-        val key = "rest-${active.id}-${record.position.slotOrder}-${record.position.setIndex}-"
+        // Undo can reuse a position. Only the set that started this timer
+        // can authorize a confirmation after the offer has expired.
+        val key = "rest-${active.id}-set-${record.id}-"
         val reserved = current.firstOrNull { it.id.startsWith(key) }
         if (reserved != null && reserved.state != ExtraState.OPEN) return null
         val used = current.filter { it.kind == ExtraKind.POSTURE && it != reserved }.groupingBy { it.moveId }.eachCount()

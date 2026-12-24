@@ -21,7 +21,9 @@ export function collisions(entries, incoming, last, latest) {
     const session = row?.sessionId ?? row?.afterSessionId ?? receipt?.[0] ?? extra?.[0] ??
       (table === 'DeloadResponse' ? Number(key) : null)
     const parent = workout(session)
-    if (!id && session === parent) return change
+    const rest = extra && /^rest-\d+-set-(\d+)-/.exec(extra[1])
+    const setId = rest && idFor('SetLog', Number(rest[1]))
+    if (!id && session === parent && (!rest || String(setId) === rest[1])) return change
     // Session IDs also occur inside serialized SetPosition values.
     function positions(text) {
       return text && JSON.stringify(JSON.parse(text, (k,v) => k === 'sessionId' ? workout(v) : v))
@@ -40,7 +42,8 @@ export function collisions(entries, incoming, last, latest) {
     }
     if (receipt) nextKey = JSON.stringify([parent,positions(receipt[1])])
     if (extra) {
-      const slot = extra[1].replace(new RegExp('^(rest-)?' + session + '-'), (_,prefix) => (prefix ?? '') + parent + '-')
+      const slot = rest ? extra[1].replace(rest[0], 'rest-' + parent + '-set-' + setId + '-')
+        : extra[1].replace(new RegExp('^(rest-)?' + session + '-'), (_,prefix) => (prefix ?? '') + parent + '-')
       nextKey = JSON.stringify([parent,slot])
       if (next) {
         next.slot = slot
