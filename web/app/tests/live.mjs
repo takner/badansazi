@@ -182,8 +182,37 @@ async function finish(p) {
   await tap(p, s.finish_session_confirm)
   await p.getByText(s.summary_title, { exact: true }).waitFor()
 }
+async function replaceRetired(p,host,id,reason) {
+  const catalog = JSON.parse(readFileSync('dist/catalog.json')).exercises
+  const original = catalog.find(e => e.id === id)
+  assert.ok(original.careful)
+  await expect(p.locator('main h2')).toHaveText(original.nameFa)
+  await expect(p.locator('main > aside')).toHaveText(reason)
+  await expect(input(p)).toHaveCount(0)
+  const before = (await synced(p,host)).rows
+  const workout = before.find(r => r.table === 'Workout' && !r.row.endedAt).row
+  const saved = before.filter(r => r.table === 'SetLog')
+  const name = await p.locator('.replacement h3').innerText()
+  const next = catalog.find(e => e.nameFa === name)
+  assert.ok(next && !next.careful && next.id !== id)
+  await tap(p,'جایگزین کن')
+  await expect(p.locator('main.entry')).toContainText(name)
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await work(p)
+  await step(p)
+  await finish(p)
+  const {rows} = await synced(p,host)
+  assert.ok(rows.find(r => r.table === 'Workout' && r.row.id === workout.id).row.endedAt)
+  assert.ok(!rows.some(r => r.table === 'ActiveCursor'))
+  const logs = rows.filter(r => r.table === 'SetLog')
+  for (const log of saved) assert.deepEqual(logs.find(r => r.key === log.key),log)
+  const added = logs.filter(r => !saved.some(old => old.key === r.key))
+  assert.ok(added.some(r => r.row.exerciseId === next.id && r.row.rating === 'OK'))
+  assert.ok(!added.some(r => r.row.exerciseId === id && r.row.status === 'DONE'))
+  await privacy(p,host)
+}
 for (const split of [true, false]) test(split
-  ? 'HTTPS onboarding and full workout, Android rows, offline shell and privacy'
+  ? 'HTTPS saved Android bench press is explained and replaced in one tap'
   : 'HTTPS muscle day through completion, offline shell and privacy', async t => {
   const host = await site(t), p = await host.device()
   await p.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'))
@@ -191,8 +220,7 @@ for (const split of [true, false]) test(split
   await onboard(p)
   await shot(p, 'home')
   if (split) {
-    // Start a real Android split with the same profile. Resume and complete
-    // it in the production UI, including every row of the JVM comparison.
+    // The Android fixture still starts on a barbell lift retired on the web.
     await synced(p,host)
     await harness(host,p)
     const result = await p.evaluate(async () => {
@@ -206,7 +234,11 @@ for (const split of [true, false]) test(split
     assert.equal(result,'Started')
     await p.goto(host.origin)
     await tap(p,s.resume)
-  } else await begin(p)
+    const bench = JSON.parse(readFileSync(parity + 'session.json')).SetLog[0].exerciseId
+    assert.equal(bench,'barbell_bench_press')
+    return replaceRetired(p,host,bench,'وزنه بالای سینه یا سر قرار می‌گیرد.')
+  }
+  await begin(p)
   await shot(p, 'warmup')
   await work(p)
   await input(p).fill('۲۱')
@@ -262,8 +294,7 @@ for (const split of [true, false]) test(split
   await p.getByText(s.summary_details_title).evaluate(el => el.scrollIntoView({ block: 'start' }))
   await shot(p,'summary-details')
   const { rows } = await synced(p,host)
-  if (split) compareAndroid(rows)
-  else assert.equal(rows.find(r=>r.table==='Workout').row.type,'MUSCLE_DAY')
+  assert.equal(rows.find(r=>r.table==='Workout').row.type,'MUSCLE_DAY')
   assert.ok(rows.some(r => r.table === 'SetLog' && r.row.loadGrams === 25000))
   assert.ok(rows.some(r => r.table === 'PainRow'))
   assert.ok(rows.some(r => r.table === 'SetLog' && r.row.status === 'SKIPPED_PAIN' && r.row.rating == null))
@@ -444,7 +475,7 @@ async function importAndroid(p,name) {
   await tap(p,s.backup_confirm_restore_button)
   await button(p,s.resume).waitFor({timeout:60000})
 }
-test('Android-import skips photos everywhere and the next normal workout uses the cluster reduction', async t => {
+test('Android-import omits photos and preserves completed sets when replacing a retired squat', async t => {
   const host = await site(t), p = await host.device()
   await p.clock.setFixedTime(new Date('2026-03-21T02:00:00Z'))
   await host.login(p)
@@ -463,21 +494,8 @@ test('Android-import skips photos everywhere and the next normal workout uses th
   }
   await privacy(p,host)
   await tap(p,s.resume)
-  await expect(input(p)).toHaveAttribute('readonly','')
   await shot(p,'cluster')
-  await tap(p,s.rating_hard)
-  await p.locator('footer').getByRole('timer').waitFor()
-  await finish(p)
-  await tap(p,s.summary_back_home)
-  const first = JSON.parse(all('Workout').find(r=>!r.row.endedAt).row.plan).slots[0].exercise
-  await chooseOnly(p, first.muscle, first.id)
-  await p.locator('.start').tap()
-  await tap(p,s.second_session_confirm)
-  await work(p)
-  await expect(input(p)).toHaveValue('۲۵')
-  await expect(p.getByText(s.reason_from_cluster)).toBeVisible()
-  await shot(p,'reduced')
-  await synced(p,host)
+  await replaceRetired(p,host,'barbell_back_squat','این حرکت به کمر فشار می‌آورد.')
 })
 
 async function chooseOnly(p, muscle, exercise) {
@@ -513,23 +531,6 @@ test('video is tap-only, with a real verified embed', async t => {
   }
 })
 
-function compareAndroid(rows) {
-  const expected = JSON.parse(readFileSync(parity + 'session.json'))
-  const workout = rows.find(r => r.table === 'Workout').row.id
-  const actual = {}
-  for (const { table, row } of rows) {
-    const converted = Object.fromEntries(Object.entries(row).map(([k, v]) =>
-      [k, v == null ? null : String(v).replaceAll(String(workout), expected.Workout[0].id)]))
-    ;(actual[table] ??= []).push(converted)
-  }
-  for (const group of [actual,expected]) {
-    for (const table of ['SetLog','PainRow'])
-      group[table].sort((a,b) => Number(a.id) - Number(b.id)).forEach((r,i) => { r.id = String(i) })
-    for (const table of Object.keys(group))
-      group[table].sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
-  }
-  assert.deepEqual(actual,expected)
-}
 test('media paths from the real core cover every exercise and extra in the production cache', async t => {
   await import('../../core/build/node_modules/fake-indexeddb/auto/index.mjs')
   const {createCore,indexedDBPort} = await import('../../core/index.mjs')

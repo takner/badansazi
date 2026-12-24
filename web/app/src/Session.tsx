@@ -554,6 +554,44 @@ function Entry({
     </>
   )
 }
+// Let the engine choose the first permitted replacement for a retired lift.
+// The swap itself is revalidated against the saved position when tapped.
+function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
+  const { send, busy } = useApp()
+  const [choice, setChoice] = useState<Exercise | null>()
+  useEffect(() => {
+    let mounted = true
+    void send({ type: 'substitutes', sessionType: a.preview.type, slotOrder: at.slotOrder, swaps: {} }).then(
+      (result) => {
+        if (mounted && result?.type === 'Substitutes')
+          setChoice(result.exercises.find((e) => !e.careful) ?? null)
+      },
+    )
+    return () => {
+      mounted = false
+    }
+  }, [a.id, a.preview.type, at.slotOrder])
+  if (!choice) return choice === null ? <p>{s.sub_sheet_empty}</p> : null
+  return (
+    <section className="replacement">
+      <div className="row">
+        <Picture id={choice.id} />
+        <div className="grow">
+          <small>پیشنهاد جایگزین</small>
+          <h3>{choice.nameFa}</h3>
+        </div>
+      </div>
+      <button
+        className="primary"
+        disabled={busy}
+        onClick={() => send({ type: 'swap', at, exerciseId: choice.id })}
+      >
+        <Icon name="Swap" /> جایگزین کن
+      </button>
+    </section>
+  )
+}
+
 export function Session({ a }: { a: ActiveSession }) {
   const { state, send, home, left, prefs, go } = useApp()
   const [panel, set] = useState<Panel>(null)
@@ -644,10 +682,9 @@ export function Session({ a }: { a: ActiveSession }) {
         <main>
           <h2>{slot.exercise.nameFa}</h2>
           <aside>
-            {slot.exercise.careful
-              ? caution[slot.exercise.careful] + ' یک جایگزین انتخاب کن یا از این حرکت بگذر.'
-              : s.log_fail_exercise_unavailable}
+            {slot.exercise.careful ? caution[slot.exercise.careful] : s.log_fail_exercise_unavailable}
           </aside>
+          {slot.exercise.careful && <Replacement a={a} at={at} key={slot.order} />}
           {actions}
           <FinishButton title={s.session_finish_btn} />
         </main>
