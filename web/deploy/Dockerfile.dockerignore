@@ -1,0 +1,15 @@
+**
+!core/data/schemas/tech.levian.body.data.GymDatabase/6.json
+!web/server/package*.json
+!web/server/tsconfig.json
+!web/server/schema.mjs
+!web/server/src/**
+!web/server/placeholder/**
+!web/app/**
+!web/core/**
+web/app/dist
+**/node_modules
+**/.env*
+**/.gradle
+**/.git
+**/*.sqlite*
