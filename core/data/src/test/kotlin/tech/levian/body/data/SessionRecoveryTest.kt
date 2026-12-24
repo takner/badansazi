@@ -70,7 +70,7 @@ class SessionRecoveryTest {
         return current
     }
 
-    @Test fun upgradeResumesInTheMiddleOfAnOldCluster() = runBlocking {
+    private suspend fun resumeOldCluster(grams: Int = 40000) {
         warmup()
         val at = position()
         val store = GymStore(db, TrainingData.load(context.assets), clock)
@@ -82,10 +82,48 @@ class SessionRecoveryTest {
                 clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20, restSeconds = 150)
             store.dao.update(row.copy(plan = plan.copy(slots = listOf(old) + plan.slots.drop(1)).pack()))
             store.dao.update(store.dao.cursor()!!.copy(position = at.copy(clusterPart = 1).pack(),
-                pendingLoad = 40000, pendingReps = listOf(2).pack()))
+                pendingLoad = grams, pendingReps = listOf(2).pack()))
         }
         db.close()
         open()
+    }
+
+    private fun interruptedCluster(action: suspend (SetPosition) -> Unit) = runBlocking {
+        resumeOldCluster()
+        part()
+        val at = position()
+        val partial = PartialCluster(at, session().currentSlot!!.exercise.id, 40000, listOf(2, 2))
+        action(at)
+        db.close()
+        open()
+        val summary = requireNotNull(gym.finish())
+        assertEquals(partial, summary.unfinishedCluster)
+        assertEquals(0, summary.doneWorkSets)
+        assertTrue(summary.records.all { it.rating == null })
+        assertEquals(summary, gym.sessions.first().single())
+    }
+
+    @Test fun painAndSubsequentSkipKeepTheInterruptedCluster() = interruptedCluster { at ->
+        gym.reportPain(at, BodyArea.WRIST, null)
+        assertEquals(BodyArea.WRIST, session().painEvents.single().area)
+        assertTrue(session().records.filterNot { it.position.isWarmup }.all { it.status == SetStatus.SKIPPED_PAIN })
+        val decision = position()
+        assertEquals(LogResult.Saved(decision), gym.skipSlot(decision))
+    }
+
+    @Test fun swapPreservesTheOutgoingCluster() = interruptedCluster { at ->
+        val replacement = gym.substitutes(SessionType.UPPER_A, at.slotOrder).first()
+        assertEquals(LogResult.Saved(at), gym.swap(at, replacement.id))
+    }
+
+    @Test fun skipKeepsTheInterruptedCluster() = interruptedCluster { at ->
+        assertEquals(LogResult.Saved(at), gym.skipSlot(at))
+    }
+
+    @Test fun directFinishKeepsTheInterruptedCluster() = interruptedCluster { }
+
+    @Test fun upgradeResumesInTheMiddleOfAnOldCluster() = runBlocking {
+        resumeOldCluster()
         gym.setMovementLimits(setOf(BioTag.HIGH_BRACING), false, null)
         assertNull(session().target)
         assertEquals(LogResult.Failed(LogFailure.EXERCISE_UNAVAILABLE), gym.logClusterPart(position(), 40000, 2))

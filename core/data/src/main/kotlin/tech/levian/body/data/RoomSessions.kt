@@ -200,6 +200,18 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
     }
     override suspend fun deleteSet(setId: Long) = changeSet(setId) { dao.deleteSet(it.id); null }
 
+    // Capture the outgoing exercise before a swap changes the saved plan.
+    private fun ActiveCursor.partial(plan: SessionPreview): String? = pendingReps?.let {
+        val point = requireNotNull(position).unpack<SetPosition>()
+        val slot = plan.slots.single { it.order == point.slotOrder }
+        PartialCluster(point, slot.exercise.id, requireNotNull(pendingLoad), it.unpack()).pack()
+    }
+
+    private fun savePartial(cursor: ActiveCursor, plan: SessionPreview) {
+        val partial = cursor.partial(plan) ?: return
+        dao.update(dao.workout(cursor.sessionId).copy(unfinishedCluster = partial))
+    }
+
     private fun skipRemaining(at: SetPosition, slot: PlannedSlot, status: SetStatus, now: Instant) {
         val start = if (at.isWarmup) 0 else at.setIndex
         for (index in start until slot.plannedSets) {
@@ -220,13 +232,14 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             dao.insert(PainRow(sessionId = at.sessionId, token = at.pack(), exerciseId = slot.exercise.id,
                 area = area, noteFa = noteFa, createdAt = now.toString()))
             store.changePain(slot.exercise.id) { it.report(now) }
+            savePartial(cursor, plan)
             skipRemaining(at, slot, SetStatus.SKIPPED_PAIN, now)
             dao.update(ActiveCursor(sessionId = at.sessionId, position = at.copy(revision = at.revision + 1).pack(), awaitingPain = true))
         }
         store.planner.substitutes(plan, at.slotOrder, store.inputs())
     }
 
-    override suspend fun swap(at: SetPosition, exerciseId: String) = atPosition(at) { _, plan, _ ->
+    override suspend fun swap(at: SetPosition, exerciseId: String) = atPosition(at) { cursor, plan, _ ->
         val inputs = store.inputs()
         val allowed = store.planner.replacement(plan, at.slotOrder, exerciseId, inputs)
             ?: return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
@@ -238,11 +251,14 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             at.setIndex >= replacement.plannedSets -> plan.nextSlot(at)
             else -> at.copy(revision = at.revision + 1, clusterPart = replacement.clusterPattern?.let { 0 })
         }
-        dao.update(dao.workout(at.sessionId).copy(plan = changed.pack(), plannedWorkSets = changed.slots.sumOf { it.plannedSets }))
+        val workout = dao.workout(at.sessionId)
+        dao.update(workout.copy(plan = changed.pack(), plannedWorkSets = changed.slots.sumOf { it.plannedSets },
+            unfinishedCluster = cursor.partial(plan) ?: workout.unfinishedCluster))
         dao.update(ActiveCursor(sessionId = at.sessionId, position = point?.pack()))
         LogResult.Saved(at)
     }
     override suspend fun skipSlot(at: SetPosition) = atPosition(at) { cursor, plan, slot ->
+        savePartial(cursor, plan)
         if (!cursor.awaitingPain) skipRemaining(at, slot, SetStatus.SKIPPED, clock.instant())
         dao.update(ActiveCursor(sessionId = at.sessionId, position = plan.nextSlot(at)?.pack()))
         LogResult.Saved(at)
@@ -254,14 +270,9 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val plan = workout.plan.unpack<SessionPreview>()
         val done = dao.sets(workout.id).map(SetLog::record).filter { !it.position.isWarmup && it.status == SetStatus.DONE }
         done.map { it.exerciseId }.distinct().forEach { id -> store.changePain(id, PainState::finishReturn) }
-        val partial = cursor.pendingReps?.let {
-            val point = requireNotNull(cursor.position).unpack<SetPosition>()
-            PartialCluster(point, plan.slots.single { slot -> slot.order == point.slotOrder }.exercise.id,
-                requireNotNull(cursor.pendingLoad), it.unpack())
-        }
         val closed = workout.copy(endedAt = clock.instant().toString(),
             status = if (done.size * 2 >= workout.plannedWorkSets) SessionStatus.COMPLETED else SessionStatus.INCOMPLETE,
-            unfinishedCluster = partial?.pack())
+            unfinishedCluster = cursor.partial(plan) ?: workout.unfinishedCluster)
         dao.update(closed)
         dao.clearCursor()
         store.summary(closed)
