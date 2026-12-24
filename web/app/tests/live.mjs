@@ -65,7 +65,10 @@ async function site(t) {
     app.server.emit('close')
   }
   await start()
+  const profiles = new Set()
   t.after(async () => {
+    // Chrome can still write to a persistent profile while the test directory is removed.
+    for (const context of profiles) await context.close()
     if (server.listening) await stop()
     rmSync(work, { recursive: true, force: true })
     assert.deepEqual(errors, [])
@@ -77,7 +80,10 @@ async function site(t) {
     const context = profile
       ? await chromium.launchPersistentContext(join(work, profile), { ...launch, ...options, offline })
       : await browser.newContext(options)
-    t.after(async () => { if (context.pages().length) await context.close() })
+    if (profile) {
+      profiles.add(context)
+      context.on('close', () => profiles.delete(context))
+    } else t.after(async () => { if (context.pages().length) await context.close() })
     context.on('request', r => requests.push({ url: r.url(), body: r.postDataBuffer() }))
     const page = context.pages()[0] ?? await context.newPage()
     page.setDefaultTimeout(8000)
