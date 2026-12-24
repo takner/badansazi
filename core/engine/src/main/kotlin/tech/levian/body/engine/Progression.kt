@@ -78,9 +78,20 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     val restoreCycle = latestExecution?.session?.deload != null && (bodyweightMode == null ||
         lastRegular?.at(setIndex)?.loadGrams?.let(bodyweightMode::matches) == true)
     val performances = if (mode == null || restoreCycle) executions else executions.mapNotNull { it.inMode(mode) }.sortedWith(recentFirst)
+    val active = activeRecords.filter { it.isWorkingSetOf(slot) && it.reps.size == (pattern?.size ?: 1) &&
+        (mode == null || it.loadGrams?.let(mode::matches) == true) }.sortedBy { it.loggedAt }
+    val closedAt = performances.firstOrNull { it.work.isNotEmpty() }?.lastWorkAt
+    val current = active.lastOrNull()?.takeIf { closedAt == null || it.loggedAt >= closedAt }
+    val days = (current?.loggedAt ?: closedAt)?.let { Duration.between(it, now).toDays() }
+    val absence = EngineConfig.absenceDrops.firstOrNull { days != null && days >= it.first }
+    // After the first set back, carry its load through the rest of the visit.
+    // Neither repeat the reduction nor jump back to a pre-break progression.
+    val resumed = current != null && (listOfNotNull(closedAt) + active.map { it.loggedAt }).zipWithNext().any { (a, b) ->
+        Duration.between(a, b).toDays() >= EngineConfig.absenceDrops.minOf { it.first }
+    }
     fun calibration(): SetTarget {
         val seed = clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload)
-        val previous = activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams
+        val previous = active.lastOrNull()?.loadGrams
         if (previous != null && seed.allowsCarryOver(previous) && pain?.status != PainStatus.RETURNING &&
             (mode == null || mode.matches(previous)) &&
             (lift.loadType != LoadType.BODYWEIGHT || previous >= 0 || roundDown(gear, -1) != null))
@@ -88,22 +99,18 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         return seed ?: target(null, min, ReasonCode.FIRST_LOG)
     }
     if (assistance) {
-        val active = activeRecords.filter { it.isWorkingSetOf(slot) }
         val last = latestExecution?.work.orEmpty()
         val hard = (last + active).filter { it.rating == SetRating.HARD }.mapNotNull { it.loadGrams }.minOrNull()
         val actual = last.mapNotNull { it.loadGrams }.minOrNull()
-        val days = latestExecution?.let { Duration.between(it.lastWorkAt, now).toDays() }
-        val absence = EngineConfig.absenceDrops.firstOrNull { days != null && days >= it.first }
         val returning = pain?.status == PainStatus.RETURNING || latestExecution?.painful == true
         val drop = maxOf(if (returning) EngineConfig.painReturnDropPercent else 0,
             if (deload != null) EngineConfig.deloadDropPercent else 0, absence?.second ?: 0)
-        val current = active.mapNotNull { it.loadGrams }.minOrNull()
-        val base = listOfNotNull(actual, current).minOrNull() ?: return target(null, min, ReasonCode.FIRST_LOG)
+        val base = listOfNotNull(actual, active.mapNotNull { it.loadGrams }.minOrNull()).minOrNull() ?: return target(null, min, ReasonCode.FIRST_LOG)
         val held = roundDown(gear, minOf(0, base).toLong()) ?: return target(null, min, ReasonCode.FIRST_LOG)
         // Apply reductions once to the last execution. Also respect any easier manual
         // setting this session and give at least one more step after a hard set.
         if (drop > 0 || hard != null) {
-            val reduced = actual?.let { reducedLoad(gear, lift.loadType, it, drop) }
+            val reduced = (if (absence != null && current != null) base else actual)?.let { reducedLoad(gear, lift.loadType, it, drop) }
             val easier = hard?.let { roundDown(gear, it.toLong() - 1) }
             val load = listOfNotNull(held, reduced, easier).min()
             val bottom = roundDown(gear, load.toLong() - 1) == null
@@ -116,12 +123,10 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             }
         }
         val today = now.atZone(zone).toLocalDate()
-        if (latestExecution == null || latestExecution.lastWorkAt.atZone(zone).toLocalDate() >= today ||
+        if (resumed || latestExecution == null || latestExecution.lastWorkAt.atZone(zone).toLocalDate() >= today ||
             latestExecution.session.deload != null || actual != held || !latestExecution.sameLoad(held))
             return target(held, min, ReasonCode.HOLD_LOAD)
     }
-    val latest = performances.firstOrNull { it.work.isNotEmpty() } ?: return calibration()
-    val actual = latest.at(setIndex)?.loadGrams
     fun atBodyweightMinimum(load: Int?) = lift.loadType == LoadType.BODYWEIGHT && load != null &&
         roundDown(gear, load.toLong() - 1) == null
     fun reductionTarget(load: Int?, code: ReasonCode, vararg args: ReasonArg): SetTarget {
@@ -129,6 +134,22 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         return SetTarget(load, min, pattern, reason)
     }
     fun reduced(grams: Int, percent: Int) = reducedLoad(gear, lift.loadType, grams, percent)
+    fun afterAbsence(from: Int): SetTarget {
+        val percent = requireNotNull(absence).second
+        val load = reduced(from, percent)
+        val amount = if (lift.loadType == LoadType.BODYWEIGHT)
+            ReasonArg.Steps(percent / EngineConfig.bodyweightDropPercentPerStep) else ReasonArg.Percent(percent)
+        return target(load, min, if (atBodyweightMinimum(load)) ReasonCode.BODYWEIGHT_MINIMUM else ReasonCode.ABSENCE_RETURN,
+            ReasonArg.Days(requireNotNull(days)), amount)
+    }
+    val currentLoad = current?.loadGrams
+    if (currentLoad != null) {
+        if (absence != null) return afterAbsence(currentLoad)
+        if (resumed && pain?.status != PainStatus.RETURNING && deload == null)
+            return target(roundDown(gear, currentLoad.toLong()), min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
+    }
+    val latest = performances.firstOrNull { it.work.isNotEmpty() } ?: return calibration()
+    val actual = latest.at(setIndex)?.loadGrams
     if (pain?.status == PainStatus.RETURNING) {
         val load = actual?.let { reduced(it, EngineConfig.painReturnDropPercent) }
         return reductionTarget(load, if (load == null || load == actual || atBodyweightMinimum(load))
@@ -155,18 +176,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             else actual?.let { last -> load?.let { roundDown(gear, minOf(it, last).toLong()) } }
         return reductionTarget(safeLoad, ReasonCode.DELOAD, ReasonArg.Cycle(deload))
     }
-    val days = Duration.between(latest.lastWorkAt, now).toDays()
-    val tier = EngineConfig.absenceDrops.firstOrNull { days >= it.first }
-    if (tier != null) {
-        val from = if (allowIncrease || actual == null) grams else minOf(grams, actual)
-        val load = reduced(from, tier.second)
-        if (lift.loadType == LoadType.BODYWEIGHT) {
-            val code = if (atBodyweightMinimum(load)) ReasonCode.BODYWEIGHT_MINIMUM
-                else ReasonCode.ABSENCE_RETURN
-            return target(load, min, code, ReasonArg.Days(days), ReasonArg.Steps(tier.second / EngineConfig.bodyweightDropPercentPerStep))
-        }
-        return target(load, min, ReasonCode.ABSENCE_RETURN, ReasonArg.Days(days), ReasonArg.Percent(tier.second))
-    }
+    if (absence != null) return afterAbsence(if (allowIncrease || actual == null) grams else minOf(grams, actual))
     if (latest.session.deload != null) {
         if (!allowIncrease) return target(actual?.let { roundDown(gear, it.toLong()) }, min, ReasonCode.ASSESSMENT_HOLD)
         return target(held, min, ReasonCode.RESUME_LOAD)

@@ -24,6 +24,10 @@ function needsExport(rows) {
   return false
 }
 
+const clearCursor = {table:'ActiveCursor',key:'1',row:null}
+const live = row => row?.status === 'ACTIVE' && row.endedAt == null
+const parentKey = sessionId => identity({table:'Workout',key:String(sessionId)})
+
 class TooLarge extends Error {}
 // Reserve the envelope, UUID, ISO time, maximum cursor and device ID.
 // Only imports can span transactions. Persist all chunks in the same IDB commit.
@@ -75,6 +79,16 @@ export async function createCore({
     throw new RangeError('deviceNumber')
   const core = browserStore(sql, raw, meta.deviceNumber, zone, now)
   const rows = rowStore(raw, core.tables)
+  // A pre-upgrade snapshot can itself contain a dangling cursor. Never
+  // render it, even offline or before SQLite checks foreign keys.
+  const saved = loaded.rows.find(c => c.table === 'ActiveCursor')
+  if (saved && !loaded.rows.some(c => c.table === 'Workout' && c.row.id === saved.row.sessionId && live(c.row))) {
+    loaded.rows = loaded.rows.filter(c => c !== saved)
+    const [repair] = transactions([clearCursor], false, now(), Math.max(meta.revision, loaded.outbox.at(-1)?.index ?? 0))
+    meta = {...meta, revision:meta.revision+1, owner:null}
+    await port.commit({changes:[clearCursor],meta,append:repair})
+    loaded.outbox.push(repair)
+  }
   raw.run('BEGIN')
   rows.apply(loaded.rows)
   raw.run('COMMIT')
@@ -161,7 +175,7 @@ export async function createCore({
 
   // SQLite is private to this queue. Pre-render inside the transaction, publish
   // only on IDB completion, and discard all changes on exception or abort.
-  async function atomic(action, sync, activeOnly = false) {
+  async function atomic(action, sync, activeOnly = false, command = null) {
     const last = core.lastId()
     raw.run('BEGIN')
     let saving = false
@@ -173,6 +187,13 @@ export async function createCore({
       if (!sync && changes.some(c => c.table === 'AnswerRow') && !changes.some(c => c.table === 'ScreeningRow')) {
         const screening = committed.get(identity({ table:'ScreeningRow', key:'1' }))
         if (screening) changes.push(screening)
+      }
+      // A positive answer is an event even though NEEDS_CHECK is unchanged.
+      // Reassert the existing row so other replicas can see it in the log.
+      if (command?.type === 'answerStillInPain' && command.yes === true && result.type === 'Ok' &&
+          !state.active?.painEvents.some(p => p.exerciseId === command.exerciseId)) {
+        const pain = committed.get(identity({table:'ExercisePain',key:command.exerciseId}))
+        if (pain?.row.status === 'NEEDS_CHECK') changes.push(pain)
       }
       // A second report may have the same timestamp and already be suspended.
       for (const {table,row} of changes) if (!sync && table === 'PainRow' && row &&
@@ -271,7 +292,7 @@ export async function createCore({
     if (c.type === 'takeOver') return remote() ? atomic(() => ({ type: 'TakeOver' })) : ok
     const activeOnly = !!state.active && ['logWarmup', 'logSet', 'finishCluster', 'logClusterPart',
       'skip', 'adjust', 'editSet', 'undo', 'deleteSet', 'skipSlot', 'swap', 'answerDrop'].includes(c.type)
-    return atomic(() => core.dispatch(c), null, activeOnly)
+    return atomic(() => core.dispatch(c), null, activeOnly, c)
   }
 
   function painEvents(exercise, view) {
@@ -293,9 +314,14 @@ export async function createCore({
     let owner = reset ? null : meta.owner
     let foreignCursor = false
     let serverSession = reset ? null : meta.serverSession ?? null
+    const blocked = new Set()
     const affected = new Set()
     const incoming = new Set()
     for (const { table, key, row, deviceId } of changes) {
+      // A clearance predating an unseen affirmative answer loses, even if
+      // both refer to exactly the same PainRow. A later informed no is valid.
+      if (deviceId !== meta.deviceId && table === 'ExercisePain' &&
+          ['NEEDS_CHECK','SUSPENDED'].includes(row?.status)) blocked.add(key)
       if (deviceId !== meta.deviceId && row) incoming.add(identity({table,key}))
       latest.set(identity({ table, key }), { table, key, row })
       if (table === 'ActiveCursor') {
@@ -388,7 +414,9 @@ export async function createCore({
           const report = mapped.some(x=>x.table==='PainRow' && x.row?.exerciseId===c.key)
           const changed = basis.has(c.key) ? JSON.stringify(events)!==JSON.stringify(basis.get(c.key))
             : latest.has(id)
-          if (!report && (changed || rejectFinish)) {
+          const clearance = ['RETURNING','ACTIVE'].includes(c.row.status)
+          const conflict = clearance ? blocked.has(c.key) : prior?.row?.status === 'SUSPENDED'
+          if (!report && (changed || rejectFinish || conflict)) {
             latest.set(id,prior ?? {...c,row:null})
             continue
           }
@@ -445,6 +473,39 @@ export async function createCore({
         for (const change of closing) latest.set(identity(change), change)
         batch.append = transactions(closing, false, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))[0]
         pending.push(batch.append)
+      }
+      // Replay cursor ownership across each upload boundary. Older queues
+      // sometimes retained an offline start but lost its finish tombstone.
+      // Put it back inside the offending write, before the server validates it.
+      let pointed = serverSession
+      const parents = new Map()
+      for (let i = 0; i < pending.length; i++) {
+        const entry = pending[i]
+        for (const c of entry.changes) {
+          if (c.table === 'ActiveCursor') pointed = c.row?.sessionId ?? null
+          if (c.table === 'Workout') parents.set(c.key,c.row)
+        }
+        if (pointed == null || (entry.group && entry.group === pending[i+1]?.group)) continue
+        const key = String(pointed)
+        if (parents.has(key) && !live(parents.get(key))) {
+          pending[i] = {...entry,changes:[...entry.changes,clearCursor]}
+          if (entry === batch.append) batch.append = pending[i]
+          else replace.push(pending[i])
+          pointed = null
+          latest.set(identity(clearCursor),clearCursor)
+          batch.meta.owner = null
+        }
+      }
+      // A bad cursor may already be on the server, with no local finish
+      // to amend. Journal a standalone repair even on a pull-only sync.
+      const get = id => (latest.get(id) ?? committed.get(id))?.row
+      const cursorRow = get(identity(clearCursor))
+      if (cursorRow && !live(get(parentKey(cursorRow.sessionId)))) {
+        const [repair] = transactions([clearCursor],false,now(),Math.max(meta.revision,pending.at(-1)?.index ?? 0))
+        pending.push(repair)
+        replace.push(repair)
+        latest.set(identity(clearCursor),clearCursor)
+        batch.meta.owner = null
       }
       const before = committed
       const updates = [...latest].filter(([id, change]) =>
