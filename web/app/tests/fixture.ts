@@ -53,17 +53,16 @@ export async function fixture(): Promise<Core> {
       const r = await fake.dispatch(c)
       let next = fake.getState()
       if (c.type === 'save') {
-        const steps: Record<typeof c.step.type | 'Schedule', OnboardingStep | 'SCHEDULE'> = {
+        const steps: Record<typeof c.step.type, OnboardingStep> = {
           Disclaimer: 'PROFILE',
           Profile: 'HEALTH',
           Health: 'EQUIPMENT',
           Gym: 'TRAINING_STYLE',
-          TrainingStyle: 'schedule' in state.onboarding ? 'SCHEDULE' : 'COMPLETE',
-          Schedule: 'COMPLETE',
+          TrainingStyle: 'COMPLETE',
         }
         next = {
           ...state,
-          onboarding: { ...state.onboarding, currentStep: steps[c.step.type] as OnboardingStep },
+          onboarding: { ...state.onboarding, currentStep: steps[c.step.type] },
         }
       } else if (next === before) return r
       publish(present(next))

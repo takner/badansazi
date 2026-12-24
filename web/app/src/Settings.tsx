@@ -82,7 +82,7 @@ export function Settings() {
     prefs,
     change,
     send,
-    state: { sync, onboarding },
+    state: { sync },
     notify,
     signOut,
   } = useApp()
@@ -147,9 +147,6 @@ export function Settings() {
           </h3>
           <button onClick={() => go({ edit: 'PROFILE' })}>{s.onb_profile_title}</button>
           <button onClick={() => go({ edit: 'TRAINING_STYLE' })}>{s.onb_style_title}</button>
-          {'schedule' in onboarding && (
-            <button onClick={() => go({ edit: 'SCHEDULE' })}>{s.settings_schedule_edit}</button>
-          )}
         </section>
         <section className="links">
           <h3 className="row">

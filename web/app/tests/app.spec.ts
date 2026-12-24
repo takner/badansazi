@@ -485,7 +485,7 @@ test('push permission is requested only from a tap and only the deadline is sche
   await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt', 'DELETE '])
 })
 
-test('legacy onboarding resumes from the provided step and saves schedule', async ({ page }) => {
+test('resuming onboarding preserves legacy data without asking for a schedule', async ({ page }) => {
   await start(page, 'home')
   await page.evaluate(() => {
     const state = window.snapshot!()
@@ -498,14 +498,15 @@ test('legacy onboarding resumes from the provided step and saves schedule', asyn
   await button(page, s.equip_save_changes).click()
   await expect(page.getByText(s.onb_style_title)).toBeVisible()
   await shot(page, 'style')
-  await button(page, s.onb_next).click()
-  await expect(page.getByText(s.onb_schedule_title)).toBeVisible()
-  await shot(page, 'schedule')
-  await button(page, s.settings_schedule_done).click()
+  await button(page, s.onb_finish).click()
+  await expect(page.getByText('روزها و ساعت معمول تمرین')).toHaveCount(0)
+  expect(await page.evaluate(() => window.snapshot!().onboarding)).toMatchObject({
+    schedule: { days:['SATURDAY'], time:'12:00', canReschedule:true },
+  })
   await expect(page.locator('.start')).toBeVisible()
   expect(
     await page.evaluate(() => window.commands.flatMap((c) => (c.type === 'save' ? [c.step.type] : []))),
-  ).toEqual(['Gym', 'TrainingStyle', 'Schedule'])
+  ).toEqual(['Gym', 'TrainingStyle'])
 })
 test('edit sends signed grams and reps, without logging a new set', async ({ page }) => {
   await session(page, 'resting')
@@ -559,7 +560,7 @@ test('flexible onboarding finishes after training style with no weekday prompt',
   await expect(page.locator('.start')).toBeVisible()
   expect(await page.evaluate(()=>window.commands.map(c=>c.type==='save'?c.step.type:c.type))).toEqual(['TrainingStyle'])
   await button(page,s.home_nav_settings).tap()
-  await expect(button(page,s.settings_schedule_edit)).toHaveCount(0)
+  await expect(button(page,'ویرایش برنامهٔ هفتگی')).toHaveCount(0)
 })
 
 test('optional blocks resume a running clock, send explicit ease and skip independently',async({page})=>{

@@ -16,18 +16,8 @@ import { Gate, Notices, Questionnaire } from './Health'
 import { Picture } from './Picture'
 import { w } from './web'
 
-// Older engine bundles still require the last step to complete onboarding.
-// Only expose it when that engine explicitly supplies a schedule field.
-type LegacySchedule = {
-  type: 'Schedule'
-  days: string[]
-  time: string
-  canReschedule: boolean
-  effectiveFrom: null
-}
-type Save = (step: OnboardingAnswer | LegacySchedule) => void
-const standardSteps: OnboardingStep[] = ['DISCLAIMER', 'PROFILE', 'HEALTH', 'EQUIPMENT', 'TRAINING_STYLE']
-const days = ['SATURDAY', 'SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY']
+type Save = (step: OnboardingAnswer) => void
+const steps: OnboardingStep[] = ['DISCLAIMER', 'PROFILE', 'HEALTH', 'EQUIPMENT', 'TRAINING_STYLE']
 function Profile({ save, editing }: { save: Save; editing: boolean }) {
   const {
     state: {
@@ -349,70 +339,13 @@ function Gym({ save, editing }: { save: Save; editing: boolean }) {
     </>
   )
 }
-function Schedule({ save }: { save: Save }) {
-  const { schedule } = useApp().state.onboarding as { schedule?: LegacySchedule }
-  const [selected, set] = useState<string[]>(
-    schedule?.days ?? ['SATURDAY', 'MONDAY', 'WEDNESDAY', 'THURSDAY'],
-  )
-  const [time, setTime] = useState(schedule?.time.slice(0, 5) ?? '18:00'),
-    [canReschedule, toggle] = useState(schedule?.canReschedule ?? true)
-  return (
-    <>
-      <b>روزهای تمرین · {fa(selected.length)} روز</b>
-      <div className="grid cols4">
-        {days.map((d) => (
-          <button
-            key={d}
-            aria-pressed={selected.includes(d)}
-            onClick={() => set(selected.includes(d) ? selected.filter((day) => day !== d) : [...selected, d])}
-          >
-            {label('day_' + d.slice(0, 3))}
-          </button>
-        ))}
-      </div>
-      <label>
-        {s.onb_schedule_time_label}
-        <div className="time">
-          <b aria-hidden="true" dir="ltr">
-            {fa(time || '—')}
-          </b>
-          <input
-            aria-label={s.onb_schedule_time_label}
-            type="time"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-          />
-        </div>
-      </label>
-      <div className="row wrap">
-        {['08:00', '12:00', '17:00', '18:00', '20:00'].map((t) => (
-          <button key={t} aria-pressed={time === t} onClick={() => setTime(t)}>
-            {fa(t)}
-          </button>
-        ))}
-      </div>
-      <Toggle title={s.onb_schedule_reschedule} on={canReschedule} toggle={() => toggle(!canReschedule)} />
-      <Dock>
-        <button
-          className="primary"
-          disabled={!selected.length || !time}
-          onClick={() => save({ type: 'Schedule', days: selected, time, canReschedule, effectiveFrom: null })}
-        >
-          {schedule ? s.settings_schedule_done : s.onb_finish}
-        </button>
-      </Dock>
-    </>
-  )
-}
-export function Setup({ edit }: { edit?: OnboardingStep | 'SCHEDULE' }) {
+export function Setup({ edit }: { edit?: OnboardingStep }) {
   const {
     state: { onboarding: o, gate, screening, equipment, newEquipment },
     send,
     go,
     back,
   } = useApp()
-  const legacy = 'schedule' in o
-  const steps: string[] = legacy ? [...standardSteps, 'SCHEDULE'] : standardSteps
   const [index, set] = useState(steps.indexOf(edit ?? o.currentStep))
   const [checked, accept] = useState(!!o.disclaimer),
     [bodyweight, toggle] = useState(o.style?.bodyweight ?? true)
@@ -421,9 +354,8 @@ export function Setup({ edit }: { edit?: OnboardingStep | 'SCHEDULE' }) {
   const title = edit === 'EQUIPMENT' ? s.equip_screen_title : label('onb_' + name + '_title')
   const blocked = !edit && index > 2 && gate.type !== 'Open'
   useBack('onboarding', !edit && index > 0 && !blocked, () => set(index - 1))
-  async function save(answer: OnboardingAnswer | LegacySchedule) {
-    if (answer.type === 'Schedule' && !legacy) return
-    if (!(await send({ type: 'save', step: answer as OnboardingAnswer }))) return
+  async function save(answer: OnboardingAnswer) {
+    if (!(await send({ type: 'save', step: answer }))) return
     if (edit) back()
     else if (index < steps.length - 1) set(index + 1)
   }
@@ -525,12 +457,11 @@ export function Setup({ edit }: { edit?: OnboardingStep | 'SCHEDULE' }) {
                         className="primary"
                         onClick={() => save({ type: 'TrainingStyle', bodyweight, clusters: false })}
                       >
-                        {edit ? 'ذخیرهٔ تغییرات' : legacy ? s.onb_next : s.onb_finish}
+                        {edit ? 'ذخیرهٔ تغییرات' : s.onb_finish}
                       </button>
                     </Dock>
                   </>
                 )}
-                {step === 'SCHEDULE' && <Schedule save={save} />}
               </>
             )}
           </>
