@@ -48,7 +48,7 @@ test('short day, dismissed tip and honest empty or blocked states', async ({ pag
   await expect(page.locator('.tip')).toHaveCount(0)
   await page.evaluate(() => {
     const state = window.snapshot!()
-    state.muscles[0].blocked = { code: 'NO_ALLOWED_SUBSTITUTE', args: [] }
+    state.muscles[0].blocked = { careful:null, code: 'NO_ALLOWED_SUBSTITUTE', args: [] }
     state.muscles[0].exerciseIds = []
     state.day!.muscles = [{ ...state.day!.muscles[0], suggestions: [], picked: [] }]
     state.day!.preview.slots = []
@@ -157,4 +157,37 @@ test('flexible day shows training days, focus, muscle parts and the off switch',
   await expect(page.locator('.parts')).toContainText('۴٫۵ ست')
   await page.locator('dialog .off').tap()
   expect(await page.evaluate(()=>window.commands.at(-1))).toMatchObject({type:'setMuscleLevel',level:0})
+})
+
+test('switch day focus and show the reason for exercise order', async ({page})=>{
+  await home(page)
+  await page.locator('.visits .focus').tap()
+  await page.getByRole('button',{name:'سرشانه و بازو',exact:true}).tap()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'planDay',variant:'FULL',picks:null,focus:'SHOULDERS_ARMS'})
+  await expect(page.locator('.order-note').first()).toHaveText('بعد از عضلات بزرگ‌تر')
+})
+
+test('home moves stay out of gym picks and have their own journal entry',async({page})=>{
+  await home(page)
+  await page.evaluate(()=>{
+    const state=window.snapshot!()
+    state.moves=[{id:'mat',kind:'HOME',nameFa:'حرکت خانه',muscles:[],tags:[],cuesFa:[],careful:null}]
+    const block={id:'round-1',kind:'HOME',moveId:'mat',sets:1,seconds:20,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:false} as const
+    state.home={minutes:12,daysSince:null,moves:[block]}
+    window.stage!(state)
+    const done=structuredClone(state)
+    done.home!.moves[0].state='DONE'
+    done.homeHistory=[{date:'2026-12-12',moves:done.home!.moves}]
+    window.scripted=[done]
+  })
+  await expect(page.locator('.pick').filter({hasText:'حرکت خانه'})).toHaveCount(0)
+  await page.locator('.home-round').tap()
+  await expect(page.locator('.drill')).toContainText('حرکت خانه')
+  await page.getByRole('switch',{name:'راحت بود'}).tap()
+  await page.getByRole('button',{name:'انجام شد'}).tap()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'finishExtra',id:'round-1',easy:true})
+  await page.getByRole('button',{name:'برگشت به امروز'}).tap()
+  await page.locator('nav button').nth(2).tap()
+  await page.locator('.journal details summary').tap()
+  await expect(page.locator('.journal details')).toContainText('حرکت خانه')
 })

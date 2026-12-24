@@ -1,6 +1,14 @@
-import { ExtraList } from './Extras'
-import { useEffect, useRef, useState } from 'react'
-import type { BodyMuscle, DayMuscle, DayPlan, Exercise, SessionPreview, WarmupPlan } from './core/contract'
+import { ExtraList, HomeCard } from './Extras'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import type {
+  BodyMuscle,
+  DayFocus,
+  DayMuscle,
+  DayPlan,
+  Exercise,
+  SessionPreview,
+  WarmupPlan,
+} from './core/contract'
 import { s, label, fmt, assisted, loadLabel, reason, exerciseName, equipmentName, shown } from './labels'
 import { clock, fa } from './input'
 import { Dock, Icon, Sheet, useApp } from './ui'
@@ -230,6 +238,9 @@ export function Home() {
           )
         )}
         {plan ? <Today key={JSON.stringify([screening, equipment])} day={plan} /> : <NewEquipment />}
+        {gate.type === 'Open' && !sync.otherDeviceActive && !a && plan?.advice !== 'REST_ADVISED' && (
+          <HomeCard />
+        )}
         <div className="home-tools">
           <button className="bare" onClick={() => go('health')}>
             <Icon name="HeartPulse" />
@@ -291,7 +302,24 @@ function Headline({ days }: { days: number | null }) {
     </h1>
   )
 }
+const focusNames: Record<DayFocus, string> = {
+  FULL_UPPER: 'بالاتنهٔ کامل',
+  PUSH: 'سینه، سرشانه و پشت‌بازو',
+  PULL: 'پشت، سرشانهٔ پشت و جلوبازو',
+  SHOULDERS_ARMS: 'سرشانه و بازو',
+  KNEE_AND_BACK: 'زانو و کمر',
+  CUSTOM: 'انتخاب خودت',
+}
+const orderNotes = {
+  FIRST_WHILE_FRESH: 'اول تمرین که هنوز انرژی داری',
+  AFTER_PRESSES: 'بعد از حرکت‌های پرسی',
+  AFTER_PULLS: 'بعد از حرکت‌های کشیدنی',
+  SMALL_AFTER_BIG: 'بعد از عضلات بزرگ‌تر',
+  TRUNK_LAST: 'در پایان تمرین، تا میان‌تنه خسته نشود',
+}
 function RecentVisits({ day }: { day: DayPlan }) {
+  const { state, send, busy } = useApp()
+  const [choose, setChoose] = useState(false)
   if (!day.trainedDays) return null
   const format = new Intl.DateTimeFormat('sv-SE')
   const now = new Date()
@@ -301,7 +329,32 @@ function RecentVisits({ day }: { day: DayPlan }) {
   return (
     <>
       <div className="row visits">
-        <b className="grow">{day.focus === 'KNEE_AND_BACK' ? 'امروز زانو و کمر' : 'امروز بالاتنه'}</b>
+        {state.homeHistory ? (
+          <button className="bare grow focus" onClick={() => setChoose(true)}>
+            امروز {focusNames[day.focus]} <Icon name="Next" />
+          </button>
+        ) : (
+          <b className="grow">{day.focus === 'KNEE_AND_BACK' ? 'امروز زانو و کمر' : 'امروز بالاتنه'}</b>
+        )}
+        {choose && (
+          <Sheet title="تمرین امروز" close={() => setChoose(false)}>
+            {(Object.keys(focusNames) as DayFocus[])
+              .filter((k) => k !== 'CUSTOM')
+              .map((focus) => (
+                <button
+                  key={focus}
+                  aria-pressed={focus === day.focus}
+                  disabled={busy}
+                  onClick={async () => {
+                    if (await send({ type: 'planDay', variant: day.variant, focus, picks: null }))
+                      setChoose(false)
+                  }}
+                >
+                  {focusNames[focus]}
+                </button>
+              ))}
+          </Sheet>
+        )}
         <small>۷ روز اخیر</small>
         <span
           className="marks"
@@ -354,6 +407,26 @@ function Today({ day }: { day: DayPlan }) {
       // Dismiss for this visit if browser storage is full.
     }
   }
+  // Keep the first exercise photos above the dock when a saved gym
+  // already needs attention. The one-time tip follows that first group.
+  const deferTip = !!state.newEquipment?.length && day.muscles.length > 0
+  const priorityTip = tip && (
+    <div className="row tip">
+      <button
+        className="bare grow"
+        onClick={() => {
+          dismiss()
+          go('muscles')
+        }}
+      >
+        <Icon name="Sliders" />
+        اولویت‌ها را در «عضلات» تنظیم کن
+      </button>
+      <button className="bare" aria-label="بستن راهنما" onClick={dismiss}>
+        <Icon name="Close" />
+      </button>
+    </div>
+  )
   return (
     <>
       <div className="day-heading">
@@ -380,24 +453,9 @@ function Today({ day }: { day: DayPlan }) {
         <RecentVisits day={day} />
         <Figure view="today" choose={choose} />
       </div>
+      {day.advice === 'REST_ADVISED' && <HomeCard />}
       <NewEquipment />
-      {tip && (
-        <div className="row tip">
-          <button
-            className="bare grow"
-            onClick={() => {
-              dismiss()
-              go('muscles')
-            }}
-          >
-            <Icon name="Sliders" />
-            اولویت‌ها را در «عضلات» تنظیم کن
-          </button>
-          <button className="bare" aria-label="بستن راهنما" onClick={dismiss}>
-            <Icon name="Close" />
-          </button>
-        </div>
-      )}
+      {!deferTip && priorityTip}
       <Preparation plan={day.preview} />
       {!hasExercises ? (
         <Empty />
@@ -411,42 +469,46 @@ function Today({ day }: { day: DayPlan }) {
           </button>
         ))
       )}
-      {day.muscles.map((m) => {
+      {day.muscles.map((m, index) => {
         const status = state.muscles.find((x) => x.muscle === m.muscle)
         return (
-          <div key={m.muscle} className="group">
-            <div className="row">
-              <button className="bare grow" onClick={() => choose(m.muscle)}>
-                <Level level={status?.level ?? m.level} />
-                <h2>{names[m.muscle]}</h2>
-              </button>
-              <small>
-                {ago(m.daysSince)}
-                {status && !status.ready && ' · در حال استراحت'}
-              </small>
-            </div>
-            {status?.blocked ? (
-              <aside>{reason(status.blocked, state)}</aside>
-            ) : (
-              <div className="options">
-                {m.suggestions.map((item) => (
-                  <Option
-                    key={item.exerciseId}
-                    item={item}
-                    picked={m.picked.includes(item.exerciseId)}
-                    toggle={() =>
-                      update(
-                        m.muscle,
-                        m.picked.includes(item.exerciseId)
-                          ? m.picked.filter((id) => id !== item.exerciseId)
-                          : [...m.picked, item.exerciseId],
-                      )
-                    }
-                  />
-                ))}
+          <Fragment key={m.muscle}>
+            <div className="group">
+              <div className="row">
+                <button className="bare grow" onClick={() => choose(m.muscle)}>
+                  <Level level={status?.level ?? m.level} />
+                  <h2>{names[m.muscle]}</h2>
+                </button>
+                <small>
+                  {ago(m.daysSince)}
+                  {status && !status.ready && ' · در حال استراحت'}
+                </small>
               </div>
-            )}
-          </div>
+              {m.why && <small className="order-note">{orderNotes[m.why]}</small>}
+              {status?.blocked ? (
+                <aside>{reason(status.blocked, state)}</aside>
+              ) : (
+                <div className="options">
+                  {m.suggestions.map((item) => (
+                    <Option
+                      key={item.exerciseId}
+                      item={item}
+                      picked={m.picked.includes(item.exerciseId)}
+                      toggle={() =>
+                        update(
+                          m.muscle,
+                          m.picked.includes(item.exerciseId)
+                            ? m.picked.filter((id) => id !== item.exerciseId)
+                            : [...m.picked, item.exerciseId],
+                        )
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+            {deferTip && index === 0 && priorityTip}
+          </Fragment>
         )
       })}
       {hasExercises && (
