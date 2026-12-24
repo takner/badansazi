@@ -1,6 +1,4 @@
 [data-tone="1"] { --tone: var(--gold); }
-[data-tone="2"] { --tone: #ffd16b; }
-[data-tone="3"] { --tone: #ffedc4; }
 [data-tone="4"] { --tone: var(--surface); }
 .level, .priorities button, i[data-tone] {
   background: var(--tone);
@@ -83,3 +81,11 @@ i[data-tone] { width: 14px; height: 14px; }
 .picture > svg { width: 32px; height: 32px; color: var(--stroke); }
 .picture img { width: 100%; height: 100%; min-height: 0; }
 .exercise-link .picture, section.row > .picture { flex: none; width: 72px; height: 72px; background: var(--page); border-radius: 12px; }
+[data-tone="2"] { --tone: #ffca57; }
+[data-tone="3"] { --tone: #ffecc4; }
+[data-dark] [data-tone="1"] { --tone: #ffbc21; }
+[data-dark] [data-tone="2"] { --tone: #ce871f; }
+[data-dark] [data-tone="3"] { --tone: #855d39; }
+[data-dark] [data-tone="3"]:not(path) { color: #fff; border-color: #cc9a63; }
+[data-dark] .figure path:is([data-tone="1"],[data-tone="2"]) { stroke: #49340e; }
+[data-dark] .figure path[data-tone="3"] { stroke: #dab184; }

@@ -217,3 +217,9 @@ nav [aria-current] span { background: var(--gold); color: var(--gold-ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.return { flex: none; width: 48px; justify-content: center; }
+.return svg { width: 23px; height: 23px; }
+header > div { flex: 1; }
+header h1, header h2, h1, h2, h3 { overflow-wrap: normal; text-wrap: balance; }
+header h1 { font-size: 1.125rem; }
+button { overflow-wrap: normal; }

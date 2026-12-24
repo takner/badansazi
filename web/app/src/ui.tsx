@@ -71,9 +71,8 @@ export function Header({ title, sub }: { title: string; sub?: string }) {
   const { back } = useApp()
   return (
     <header>
-      <button className="chip" onClick={back}>
+      <button className="bare return" aria-label={s.preview_back} onClick={back}>
         <Icon name="ArrowForwardRtl" />
-        {s.preview_back}
       </button>
       <div>
         <h1>{title}</h1>

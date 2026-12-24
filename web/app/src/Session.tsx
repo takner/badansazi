@@ -283,7 +283,7 @@ function Log({
                 : s.session_cluster_last_hint
               : finished
                 ? s.timer_finished_banner
-                : 'برای ثبت ست، سختی‌اش را انتخاب کن'}
+                : 'این ست چطور بود؟'}
       </small>
       {at.isWarmup || more ? (
         <button className="primary" disabled={disabled} onClick={() => log()}>

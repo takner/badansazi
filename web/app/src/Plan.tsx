@@ -13,6 +13,7 @@ export function cardio(plan: WarmupPlan) {
   const names = {
     TREADMILL_WALK: s.warmup_activity_treadmill,
     STATIONARY_BIKE: s.warmup_activity_bike,
+    ELLIPTICAL: "الپتیکال",
     STANDING_MARCH: s.warmup_activity_march,
   }
   return plan.activities.length

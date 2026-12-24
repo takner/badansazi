@@ -15,6 +15,6 @@ export async function eraseLocal() {
     const request = indexedDB.deleteDatabase('training')
     request.onsuccess = () => resolve()
     request.onerror = () => reject(request.error)
-    request.onblocked = () => reject(new Error('Storage in use'))
+    request.onblocked = () => reject(new DOMException('Storage in use', 'InvalidStateError'))
   })
 }

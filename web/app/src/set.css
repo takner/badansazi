@@ -1,6 +1,6 @@
 .shell .sessionBar { padding-block: 4px; font-size: var(--body); }
 .current-muscle { display: inline-block; }
-.current-muscle::before { content: "· "; color: var(--muted); }
+.current-muscle { display: block; color: var(--muted); font-size: var(--caption); font-weight: 500; }
 .sessionBar .bare { margin-inline-start: -8px; justify-content: center; }
 .sessionBar .bare svg { width: 24px; height: 24px; }
 .sessionBar .chip { background: transparent; color: var(--pain); font-size: var(--caption); }
@@ -71,7 +71,6 @@
   font-size: 1rem;
   border-radius: 16px;
 }
-.ratings .OK:enabled { background: var(--gold); color: var(--gold-ink); }
 .effort { flex-shrink: 0; display: flex; align-items: end; gap: 2px; direction: ltr; }
 .effort i { height: 7px; width: 4px; border-radius: 2px; background: currentColor; }
 .effort i:nth-child(2) { height: 12px; }

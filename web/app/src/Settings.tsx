@@ -7,6 +7,7 @@ import { Choices, Header, Sheet, Toggle, useApp } from './ui'
 import { w } from './web'
 
 export function httpMessage(error: unknown) {
+  if (error instanceof DOMException && error.name === 'InvalidStateError') return 'پاک کردن هنوز تمام نشده. صفحه‌های دیگر برنامه را ببند و دوباره تلاش کن.'
   if (error instanceof HttpError) {
     switch (error.status) {
       case 401:
