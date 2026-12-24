@@ -730,6 +730,7 @@ export function Session({ a }: { a: ActiveSession }) {
               ? 'دیگر پیشنهادش نمی‌کنیم چون ' + caution[slot.exercise.careful]
               : s.log_fail_exercise_unavailable}
           </aside>
+          {upcoming(a) === 'blocked' && <small className="next-hint">{w.nextBlocked}</small>}
           {slot.exercise.careful && <Replacement a={a} at={at} key={slot.order} />}
           {actions}
           <FinishButton title={s.session_finish_btn} />

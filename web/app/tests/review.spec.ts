@@ -216,3 +216,19 @@ test('pain closes the optional blocks without leaving an empty heading', async (
   await expect(page.getByText(s.session_all_done_title)).toBeVisible()
   await expect(page.locator('.drill,.extras,.posture')).toHaveCount(0)
 })
+
+test('reopening an old tab installs the new shell before navigating', async ({ page, request }) => {
+  await open(page)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+    const st = window.snapshot!()
+    st.sync.status = 'SCHEMA_CONFLICT'
+    window.stage!(st)
+  })
+  await request.get('/version')
+  await Promise.all([page.waitForEvent('load'), button(page, w.reopen).tap()])
+  await expect(page.locator('.start')).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
+    .toBe(false)
+})

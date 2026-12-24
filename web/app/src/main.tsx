@@ -7,6 +7,7 @@ import { openCore, eraseLocal } from './core'
 import { api, HttpError } from './api'
 import {
   applyUpdate,
+  reopenApp,
   preferences,
   unlock,
   useTimer,
@@ -210,6 +211,7 @@ function Shell({
     }
     location.reload()
   }
+  const [reopening, setReopening] = useState(false)
   const version = (
     <aside className="version">
       {w.syncLabels.SCHEMA_CONFLICT}
@@ -217,11 +219,16 @@ function Shell({
         <small>{w.kept}</small>
       ) : (
         <button
-          disabled={busy}
-          onClick={() => {
-            if (locked.current || core.getState().sync.pending) return
-            if (waiting) applyUpdate(waiting)
-            else location.reload()
+          disabled={busy || reopening}
+          onClick={async () => {
+            setReopening(true)
+            try {
+              await reopenApp(() => !locked.current && !core.getState().sync.pending)
+            } catch {
+              notify(w.cache)
+            } finally {
+              setReopening(false)
+            }
           }}
         >
           {w.reopen}

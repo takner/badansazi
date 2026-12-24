@@ -40,9 +40,37 @@ export function useWorker(notify: (message: string) => void) {
   }, [notify])
   return waiting
 }
-export function applyUpdate(worker: ServiceWorker) {
-  navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
+export function applyUpdate(worker: ServiceWorker, canReload = () => true) {
+  navigator.serviceWorker.addEventListener(
+    'controllerchange',
+    () => {
+      if (canReload()) location.reload()
+    },
+    { once: true },
+  )
   worker.postMessage('apply')
+}
+
+// A cache-first worker can serve the old shell again on a plain reload.
+// The outbox may also change while the replacement worker is installing.
+export async function reopenApp(canReload: () => boolean) {
+  if (!canReload()) return
+  const reg = await navigator.serviceWorker?.getRegistration()
+  if (reg?.active && !reg.waiting && !reg.installing) await reg.update()
+  const installing = reg?.installing
+  if (installing && installing.state === 'installing') {
+    await new Promise<void>((resolve) => {
+      function changed() {
+        if (installing!.state === 'installing') return
+        installing!.removeEventListener('statechange', changed)
+        resolve()
+      }
+      installing.addEventListener('statechange', changed)
+    })
+  }
+  if (!canReload()) return
+  if (reg?.waiting) applyUpdate(reg.waiting, canReload)
+  else location.reload()
 }
 
 export async function notifications(on: boolean): Promise<Prefs['notifications']> {
