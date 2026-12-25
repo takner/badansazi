@@ -333,6 +333,8 @@ test('every exercise, poster, move and body figure decodes offline', async ({ pa
         files.push('/media/' + item.file, '/media/' + item.posterFile)
       }
       for (const { id } of moves) files.push('/media/moves/' + id + '.webp')
+      const stills = await (await fetch('/media/moves/manifest.json')).json()
+      for (const { file } of stills) files.push('/media/moves/' + file)
       if (!moves.length || exercises.length !== manifest.length) throw Error('Incomplete catalog')
       for (const src of files) {
         const img = new Image()

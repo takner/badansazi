@@ -7,12 +7,22 @@ function subscribe(fn: () => void) {
   reduced.addEventListener('change', fn)
   return () => reduced.removeEventListener('change', fn)
 }
-export function Picture({ id, motion = false, alt }: { id: string; motion?: boolean; alt?: string }) {
+export function Picture({
+  id,
+  motion = false,
+  alt,
+  picture,
+}: {
+  id: string
+  motion?: boolean
+  alt?: string
+  picture?: string
+}) {
   const { state } = useApp()
   const item = state.catalog[id]
   const still = useSyncExternalStore(subscribe, () => reduced.matches)
   const [failed, setFailed] = useState<string>()
-  const src = picturePath(state, id, motion && !still)
+  const src = picturePath(state, id, motion && !still, picture)
   return (
     <span className="picture">
       {src && failed !== src ? (

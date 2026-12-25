@@ -524,3 +524,70 @@ test('a dropped restore is explained until dismissed without attempting another 
   await expect(page.getByText(w.restoreDropped)).toHaveCount(0)
   expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'dismissRestoreNotice' }])
 })
+
+test('the supplied picture follows a move through Today, home, history and the rest strip', async ({
+  page,
+}) => {
+  await open(page)
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    // The picture is deliberately independent of both the name and the step.
+    const move = {
+      id: 'step',
+      kind: 'HOME',
+      moveId: 'plank',
+      picture: 'side_plank',
+      step: 2,
+      state: 'OPEN',
+      perSide: false,
+      sets: 1,
+      reps: null,
+      seconds: 20,
+      restSeconds: null,
+      loadGrams: null,
+    } as const
+    st.moves = [
+      { id: 'plank', kind: 'HOME', nameFa: 'پلانک', muscles: [], tags: [], cuesFa: [], careful: null },
+    ]
+    st.home = { moves: [move], minutes: 2, daysSince: null }
+    st.homeHistory = [{ date: '2026-12-19', moves: [{ ...move, state: 'DONE' }] }]
+    st.day!.extras = [{ ...move, kind: 'BALANCE' }]
+    window.stage!(st)
+  })
+  const check = async (parent: string) => {
+    const img = page.locator(parent + ' img').first()
+    await expect(img).toHaveAttribute('src', '/media/moves/side_plank.webp')
+    await img.evaluate((node) => (node as HTMLImageElement).decode())
+  }
+  await check('.home-round')
+  await page.locator('.extras summary').tap()
+  await check('.extras')
+  await page.locator('.home-round').tap()
+  await check('.drill')
+  await button(page, s.preview_back).tap()
+  await button(page, s.home_nav_history).tap()
+  await page.locator('.journal details summary').first().tap()
+  await check('.journal details')
+  await open(page, 'resting')
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    st.active!.restMove = {
+      id: 'pause',
+      moveId: 'chin_tuck',
+      picture: 'side_plank',
+      confirmOnly: false,
+      kind: 'POSTURE',
+      step: 1,
+      state: 'OPEN',
+      perSide: false,
+      sets: 1,
+      reps: 8,
+      seconds: 3,
+      restSeconds: null,
+      loadGrams: null,
+    }
+    window.stage!(st)
+  })
+  await button(page, s.resume).tap()
+  await check('.posture')
+})

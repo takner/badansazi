@@ -599,6 +599,13 @@ test('media paths from the real core cover every exercise and extra in the produ
       assert.ok(readFileSync('dist' + src).length > 0)
     }
   }
+  for (const {file} of JSON.parse(readFileSync('dist/media/moves/manifest.json'))) {
+    const picture = file.replace(/\.webp$/, '')
+    const path = picturePath(state,'plank',false,picture)
+    assert.equal(path,'/media/moves/' + file)
+    assert.ok(cached.includes(path),picture)
+  }
+  assert.equal(picturePath(state,'plank',false,'../other'),null)
   for (const {id} of exercises)
     assert.notEqual(picturePath(state,id,true),picturePath(state,id,false),id)
 })
