@@ -7,10 +7,16 @@ export function collisions(entries, incoming, last, latest) {
   const idFor = (table, id) => ids.get(identity({table, key:String(id)})) ?? id
   const workout = id => idFor('Workout', id)
   for (const entry of entries) for (const key of entry.created ?? []) {
+    const [table, value] = JSON.parse(key)
+    if (table === 'PainRow' && Number(value) < 0) continue
     if (incoming.has(key)) {
       if (!Number.isSafeInteger(++last)) throw new RangeError('ID overflow')
       ids.set(key, last)
     }
+  }
+  for (const [key,id] of ids) {
+    const [table,value] = JSON.parse(key)
+    if (table === 'SetLog') ids.set(identity({table:'PainRow',key:String(-value)}),-id)
   }
   function remap(change) {
     if (!ids.size) return change
