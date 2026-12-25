@@ -1407,3 +1407,32 @@ test('third review deleted set stays deleted across login reset',async t=>{
   await a.dispatch({type:'loginSync'});await sync(b)
   for(const c of [a,b]) assert.deepEqual(c.getState().active.records.filter(r=>!r.position.isWarmup).map(r=>r.loadGrams),[30000])
 })
+
+test('third review corrections cannot move the end of an expired visit',async t=>{
+  let time=Date.parse(now())
+  const api=server()
+  const open=i=>createCore({port:indexedDBPort('corrections-'+i),transport:api.transport,
+    autoSync:false,deviceNumber:i,zone,now:()=>new Date(time).toISOString()})
+  const a=await open(1), b=await open(2)
+  t.after(()=>a.close()); t.after(()=>b.close())
+  await onboard(a); await a.dispatch(begin(press))
+  time+=11*3600000
+  const replacement=(await a.dispatch(substitutes)).exercises[0].id
+  assert.equal((await a.dispatch({type:'swap',at:a.getState().active.position,exerciseId:replacement})).type,'Saved')
+  await sync(a); await sync(b)
+  time+=11*3600000
+  await b.dispatch({type:'refresh'})
+  assert.equal(b.getState().active.expired,false)
+  await warm(a)
+  time+=3600000
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  const last=time, setId=a.getState().active.records.at(-1).id
+  await sync(a)
+  time+=13*3600000
+  await sync(b)
+  assert.equal(b.getState().active.expired,true)
+  assert.equal((await b.dispatch({type:'editSet',setId,loadGrams:20000,reps:[8],rating:'OK'})).type,'Saved')
+  assert.equal((await b.dispatch({type:'deleteSet',setId})).type,'Saved')
+  await sync(b);await sync(a)
+  assert.equal(Date.parse((await a.dispatch({type:'finish'})).summary.endedAt),last)
+})

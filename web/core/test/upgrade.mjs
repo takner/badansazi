@@ -236,3 +236,19 @@ test('2ae90e3 interrupted after pulling a competing finish drains both offline h
   assert.equal(sets.length,count)
   assert.equal(new Set(sets.map(c=>c.row.sessionId)).size,2)
 })
+
+test('a 2ae90e3 split already idle for twelve hours can only close at its last entry',async t=>{
+  const old=await import(pathToFileURL(resolve(process.env.RELEASE_ROOT,'web/core/build/dist/core.mjs')))
+  const name='legacy-expired'
+  const transport=async()=>({status:200,data:{cursor:0,changes:[],applied:[]}})
+  const prior=await old.createCore({port:old.indexedDBPort(name),transport,now,zone,autoSync:false})
+  await onboard(prior,true)
+  await prior.dispatch({type:'start',variant:'SHORT',swaps:{},confirmedSameDay:true})
+  await prior.close()
+  const late=()=>new Date(Date.parse(now())+12*3600000).toISOString()
+  const c=await createCore({port:indexedDBPort(name),transport,now:late,zone,autoSync:false})
+  t.after(()=>c.close())
+  assert.equal(c.getState().active.expired,true)
+  assert.equal((await c.dispatch({type:'skipSlot',at:c.getState().active.position})).cause,'VISIT_EXPIRED')
+  assert.equal(Date.parse((await c.dispatch({type:'finish'})).summary.endedAt),Date.parse(now()))
+})
