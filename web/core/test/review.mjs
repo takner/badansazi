@@ -5,7 +5,8 @@ import { answers, entry, now, onboard, zone } from './training.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { migrate, atomic } from '../../server/dist/database.js'
 import { sync } from '../../server/dist/sync.js'
-import { readFileSync } from 'node:fs'
+import { gzipSync, gunzipSync } from 'node:zlib'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -69,7 +70,7 @@ test('race reset: an offline confirmation cannot silently lose the restored sets
   assert.equal((await confirm(a)).type,'Restored')
   await flush(a,b)
   await inspect(a,fixture('v7'))
-  await confirm(a); await flush(a,b)
+  assert.equal((await confirm(a)).type,'Restored'); await flush(a,b)
   await inspect(b,parity('cluster'))
   b.offline=true
   assert.equal((await confirm(b)).cause,'NEEDS_CONNECTION')
@@ -82,25 +83,40 @@ test('race reset: an offline confirmation cannot silently lose the restored sets
   assert.equal((await confirm(b)).type,'Restored')
   await open(c)
   for(const d of [a,b,c]) {
-    await act(d,'loginSync')
+    assert.equal((await act(d,'loginSync')).type,'Ok')
     assert.equal((await d.port.load()).rows.filter(r=>r.table==='SetLog').length,36)
   }
   assert.equal(count('SetLog'),36)
 })
 
-for(const name of ['restorepain','orphan']) test(name+' after interrupted legacy pull',{skip:!release},async t=>{
-  const {a,b,upgrade,count} = await setup(t,true)
-  await onboard(a.core,true); await flush(a,b)
-  if(name==='restorepain') {
-    await inspect(a,fixture('v6'))
-    assert.equal((await act(a,'restore',{confirmed:true,exportDownloaded:true})).type,'Restored')
-    await start(b); await work(b); await act(b,'finish')
-    await act(b,'updateHealth',{answers:{...answers,currentPain:'YES'}})
-  } else for(const d of [a,b]) { await start(d); await work(d) }
-  await flush(b)
-  a.interrupt=true
-  assert.equal((await act(a,'sync')).type,'Failed')
-  a.interrupt=false
+// Store only synthetic old-client input for CI. Regenerate both snapshots
+// with RELEASE_ROOT and CAPTURE_QUEUES set against the unmodified release.
+for(const name of ['restorepain','orphan']) test(name+' after interrupted legacy pull',async t=>{
+  const {a,b,db,upgrade,count} = await setup(t,!!release)
+  const file=new URL('./'+name+'.json.gz',import.meta.url)
+  if(release) {
+    const writes=[]
+    a.after=b.after=req=>{if(req.transactions.length) writes.push(req)}
+    await onboard(a.core,true); await flush(a,b)
+    if(name==='restorepain') {
+      await inspect(a,fixture('v6'))
+      assert.equal((await act(a,'restore',{confirmed:true,exportDownloaded:true})).type,'Restored')
+      await start(b); await work(b); await act(b,'finish')
+      await act(b,'updateHealth',{answers:{...answers,currentPain:'YES'}})
+    } else for(const d of [a,b]) { await start(d); await work(d) }
+    await flush(b)
+    a.interrupt=true
+    assert.equal((await act(a,'sync')).type,'Failed')
+    a.interrupt=false
+    if(process.env.CAPTURE_QUEUES) writeFileSync(file,gzipSync(JSON.stringify({
+      writes,devices:await Promise.all([a.port.load(),b.port.load()])
+    })))
+  } else {
+    const saved=JSON.parse(gunzipSync(readFileSync(file)))
+    for(const req of saved.writes) atomic(db,()=>sync(db,{...req,schema:7},'review'))
+    for(const [i,{meta,rows,outbox}] of saved.devices.entries())
+      await [a,b][i].port.commit({changes:rows,meta:{...meta,revision:1},replace:outbox})
+  }
   await upgrade(); await flush(a,b)
   assert.equal(a.core.getState().restoreDropped,name==='restorepain')
   if(name==='restorepain') {
@@ -142,7 +158,7 @@ for(const mode of ['pain','late','late2']) test('twin '+mode,async t=>{
   for(const d of [a,b]) {tick(d,24);await act(d,'refresh')}
   if(mode==='pain') for(const d of [a,b]) assert.equal((await pain(d,set.id)).type,'Saved')
   if(mode==='late2') await flush(a,b)
-  await act(b,'finish'); await flush(b,a,b,a)
+  assert.equal((await act(b,'finish')).type,'Finished'); await flush(b,a,b,a)
   if(mode==='pain') {
     assert.equal(count('PainRow'),1)
     assert.equal(count("ExercisePain WHERE status='SUSPENDED'"),0)
