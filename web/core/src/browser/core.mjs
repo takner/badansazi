@@ -14,10 +14,12 @@ const failed = cause => ({ type: 'Failed', cause })
 const variants = pictures.filter(p => p.minStep).sort((a,b) => b.minStep-a.minStep)
 function picture(block) {
   const variant = variants.find(p => p.moveId === block.moveId && block.step >= p.minStep)
-  return variant?.file.replace(/\.webp$/, '') ?? block.moveId
+  const picture = variant?.file.replace(/\.webp$/, '') ?? block.moveId
+  const pictureEasier = block.kind === 'BALANCE' && block.step > 1 && !variant
+  return {...block,picture,pictureEasier}
 }
 const publicValue = value => JSON.parse(JSON.stringify(value), (key, v) =>
-  v?.moveId && v.kind && v.step ? {...v,picture:picture(v)} :
+  v?.moveId && v.kind && v.step ? picture(v) :
   v?.code && Array.isArray(v.args) ? { ...v, careful: v.args.find(a => a.type === "Caution")?.careful ?? null } :
   key === 'missedWeek' || key === 'missedTrainingDate' || key === 'fullSetsByMuscle' ? undefined :
   key === 'type' && typeof v === 'string' && v.startsWith('tech.levian.body.model.') ? v.split('.').pop() : v)
@@ -325,7 +327,7 @@ export async function createCore({
       })
     }
     if (c.type === 'takeOver') return remote() ? atomic(() => ({ type: 'TakeOver' })) : ok
-    const activeOnly = !!state.active && ['logWarmup', 'logSet', 'finishCluster', 'logClusterPart',
+    const activeOnly = !!state.active && c.rating !== 'PAIN' && ['logWarmup', 'logSet', 'finishCluster', 'logClusterPart',
       'skip', 'adjust', 'editSet', 'undo', 'deleteSet', 'skipSlot', 'swap', 'answerDrop'].includes(c.type)
     return atomic(() => core.dispatch(c), null, activeOnly, c)
   }

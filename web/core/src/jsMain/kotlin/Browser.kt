@@ -30,8 +30,23 @@ fun loadEntry(loadType: String, count: Int, mode: String, grams: Int, fromDispla
 private inline fun <reified T> T.wire(): dynamic = JSON.parse<dynamic>(pack())
 private inline fun <reified T> decode(value: dynamic): T = JSON.stringify(value).unpack()
 private fun String.tag() = json("type" to this)
+// Pain is an event, never an effort rating or an RIR estimate. Match it to
+// the original set for display without destroying the completed work.
+private fun showPain(view: dynamic, records: List<SetRecord>, events: List<PainEvent>) {
+    if (events.isEmpty()) return
+    val positions = events.map { it.position }.toSet()
+    records.forEachIndexed { index, set ->
+        if (set.status == SetStatus.DONE && set.position in positions) {
+            view.records[index].correctedRating = "PAIN"
+            view.records[index].rating = null
+            view.records[index].estimatedRir = null
+        }
+    }
+}
+
 private fun SessionSummary.summary(rows: List<ExtraRow>): dynamic {
     val result = wire()
+    showPain(result, records, painEvents)
     result.extras = rows.map { it.detail.unpack<Extra>() }.wire()
     result.doneWorkSets = doneWorkSets
     result.workReps = workReps
@@ -203,6 +218,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val active = gym.active.first()
         val session = active?.wire()
         if (active != null) {
+            showPain(session, active.records, active.painEvents)
             val expires = lastEntry(active, rows).plus(EngineConfig.resumeConfirmationAfter)
             session.expiresAt = expires.toString()
             session.expired = clock.instant() >= expires
@@ -276,6 +292,28 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "catalog" to catalog, "muscles" to today.statuses.wire(), "day" to plan,
             "active" to session, "timer" to (session?.timer ?: "Idle".tag()),
             "history" to history, "summary" to history.firstOrNull())
+    }
+
+    private suspend fun correctPain(id: Long, area: BodyArea, note: String?): LogResult {
+        val log = store.dao.record(id) ?: return LogResult.Failed(LogFailure.UNKNOWN_SET)
+        val set = log.record()
+        if (set.status != SetStatus.DONE || set.position.isWarmup) return LogResult.Failed(LogFailure.WRONG_ACTION)
+        val active = gym.active.first()
+        if (active?.id == log.sessionId) {
+            val expires = lastEntry(active, store.dao.extras()).plus(EngineConfig.resumeConfirmationAfter)
+            if (clock.instant() < expires) return LogResult.Failed(LogFailure.WRONG_ACTION)
+        }
+        // Use the set's time for recurrence and expiry. Repeated submissions
+        // of this correction are one event, not a second pain episode.
+        store.transaction {
+            if (store.dao.pain(log.sessionId).none { it.token == log.token }) {
+                store.dao.insert(PainRow(sessionId = log.sessionId, token = log.token, exerciseId = log.exerciseId,
+                    area = area, noteFa = note, createdAt = log.loggedAt))
+                store.changePain(log.exerciseId) { it.report(set.loggedAt) }
+            }
+        }
+        closeExtras(log.sessionId)
+        return LogResult.Saved(set.position)
     }
 
     suspend fun dispatch(c: dynamic): dynamic {
@@ -364,7 +402,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             }
             "finishCluster" -> gym.finishCluster(position(), grams(), reps(), rating())
             "undo" -> gym.undo(position())
-            "editSet" -> gym.editSet(setId(), grams(), decode(c.reps), rating())
+            "editSet" -> if (c.rating == "PAIN")
+                correctPain(setId(), if (c.area == null) BodyArea.OTHER else decode(c.area),
+                    if (c.noteFa == null) null else decode(c.noteFa))
+            else gym.editSet(setId(), grams(), decode(c.reps), rating())
             "deleteSet" -> gym.deleteSet(setId())
             "swap" -> gym.swap(position(), c.exerciseId)
             "reportPain" -> {

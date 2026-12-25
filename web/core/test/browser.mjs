@@ -1538,7 +1538,7 @@ for(const closed of [true,false]) test('late pain correction in '+(closed?'close
   if(closed) await c.dispatch({type:'finish'})
   time+=86400000
   await c.dispatch({type:'refresh'})
-  const correct={type:'editSet',setId:set.id,rating:'PAIN',area:'SHOULDER',noteFa:null}
+  const correct={type:'editSet',setId:set.id,rating:'PAIN',...(closed?{area:'SHOULDER',noteFa:null}:{})}
   for(let i=0;i<2;i++) assert.equal((await c.dispatch(correct)).type,'Saved')
   if(!closed) {
     assert.equal(c.getState().active.expired,true)
@@ -1549,8 +1549,12 @@ for(const closed of [true,false]) test('late pain correction in '+(closed?'close
   for(const d of [c,peer]) {
     const visit=d.getState().history[0]
     assert.equal(visit.painEvents.length,1)
-    assert.equal(visit.painEvents[0].area,'SHOULDER')
+    assert.equal(visit.painEvents[0].area,closed?'SHOULDER':'OTHER')
     assert.equal(visit.records.at(-1).loadGrams,set.loadGrams)
+    assert.equal(visit.records.at(-1).correctedRating,'PAIN')
+    assert.equal(visit.records.at(-1).rating,null)
+    assert.equal(visit.records.at(-1).estimatedRir,null)
+    assert.equal(Date.parse(visit.painEvents[0].createdAt),Date.parse(set.loggedAt))
     assert.ok(d.getState().day.preview.painFollowUps.some(p=>p.exerciseId===set.exerciseId))
     assert.equal((await d.dispatch(begin(press))).type,'NoAllowedExercises')
   }

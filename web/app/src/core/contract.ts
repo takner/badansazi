@@ -127,6 +127,7 @@ export interface Move {
 }
 export interface Extra {
   picture?: string
+  pictureEasier?: boolean
   restSeconds: number | null
   id: string; kind: ExtraKind; moveId: string; sets: number; seconds: number | null; reps: number | null
   perSide: boolean; loadGrams: number | null; step: 1 | 2 | 3; state: 'OPEN' | 'DONE' | 'SKIPPED'
@@ -342,6 +343,7 @@ export interface SetRecord {
   loadGrams: number | null
   reps: number[]
   rating: SetRating | null
+  correctedRating?: 'PAIN'
   estimatedRir: number | null
   status: SetStatus
   loggedAt: string
@@ -476,6 +478,7 @@ export type Command =
   | { type: 'answerDrop'; at: SetPosition; question: DropQuestion; choice: DropChoice }
   | { type: 'undo' | 'skipSlot'; at: SetPosition }
   | { type: 'editSet'; setId: number; loadGrams: number; reps: number[]; rating: SetRating }
+  | { type: 'editSet'; setId: number; rating: 'PAIN'; area?: BodyArea; noteFa?: string | null; loadGrams?: number; reps?: number[] }
   | { type: 'deleteSet'; setId: number }
   | { type: 'reportPain'; at: SetPosition; area: BodyArea; noteFa: string | null }
   | { type: 'swap'; at: SetPosition; exerciseId: string }
