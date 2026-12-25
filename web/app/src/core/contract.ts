@@ -493,7 +493,7 @@ export type Command =
   | { type: 'restore'; confirmed: boolean; exportedRevision: string | null }
 
 export type Failure = LogFailure | BackupFailure | 'OTHER_DEVICE_ACTIVE' | 'INITIAL_SYNC_REQUIRED'
-  | 'NEEDS_CONNECTION' | 'PAIN_UNCONFIRMED' | 'VISIT_EXPIRED' | 'CONFIRM_EXPORT_REQUIRED' | 'EXPORT_OUTDATED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
+  | 'NEEDS_CONNECTION' | 'PAIN_UNCONFIRMED' | 'PAIN_ALREADY_SAVED' | 'VISIT_EXPIRED' | 'CONFIRM_EXPORT_REQUIRED' | 'EXPORT_OUTDATED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
 export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure; stopped?: boolean }
   | { type: 'Ok' }
   | { type: 'LoadStep'; grams: number | null }

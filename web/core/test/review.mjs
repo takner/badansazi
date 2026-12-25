@@ -956,7 +956,7 @@ for (const prior of [false,true]) test('pending pain blocks home display and a s
   }
 })
 
-for (const cut of ['request','reply','read','background']) test('late pain edit after lost '+cut,async t=>{
+for (const cut of ['request','reply','read','background']) test('late pain keeps the first accepted details after lost '+cut,async t=>{
   const {a,b,first,open,db,count} = await closedPress(t)
   const {id,exerciseId} = first
   cutHistory(a,cut)
@@ -969,17 +969,21 @@ for (const cut of ['request','reply','read','background']) test('late pain edit 
   assert.deepEqual(await markPain(a,id,'ELBOW','first'),{type:'Failed',cause:'PAIN_UNCONFIRMED',stopped:false})
   a.offline = false
   if (cut==='background') await flush(a)
-  const retry = ()=>markPain(a,id,'LOWER_BACK','second')
-  assert.equal((await retry()).type,'Saved')
+  const [area,note] = cut==='request' ? ['LOWER_BACK','second'] : ['ELBOW','first']
+  const retry = await markPain(a,id,'LOWER_BACK','second')
+  if (cut==='request') assert.equal(retry.type,'Saved')
+  else assert.equal(retry.cause,'PAIN_ALREADY_SAVED')
   const read = ()=>db.prepare('SELECT * FROM PainRow').get()
-  assert.equal(read().area,'LOWER_BACK')
-  assert.equal(read().noteFa,'second')
-  assert.equal(read().id,-id)
-  assert.equal(read().createdAt,first.loggedAt)
-  assert.equal((await retry()).type,'Saved')
-  assert.equal(count('changes WHERE "table"=\'PainRow\''),cut==='request'?1:2)
-  assert.equal((await markPain(a,id,'LOWER_BACK',null)).type,'Saved')
-  assert.equal(read().noteFa,null)
+  const original = read()
+  assert.equal(original.area,area)
+  assert.equal(original.noteFa,note)
+  assert.equal(original.id,-id)
+  assert.equal(original.createdAt,first.loggedAt)
+  assert.equal((await markPain(a,id,area,note)).type,'Saved')
+  for (const [other,text] of [[area,null],[area,'changed'],['KNEE',note]])
+    assert.equal((await markPain(a,id,other,text)).cause,'PAIN_ALREADY_SAVED')
+  assert.deepEqual(read(),original)
+  assert.equal(count("changes WHERE \"table\"='PainRow'"),1)
   assert.equal(count('PainRow'),1)
   assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
   assert.equal(count("ExercisePain WHERE status='RETURNING'"),1)
@@ -988,8 +992,8 @@ for (const cut of ['request','reply','read','background']) test('late pain edit 
     await open(d)
     const events = d.core.getState().history[0].painEvents
     assert.equal(events.length,1)
-    assert.equal(events[0].area,'LOWER_BACK')
-    assert.equal(events[0].noteFa,null)
+    assert.equal(events[0].area,area)
+    assert.equal(events[0].noteFa,note)
   }
 })
 
@@ -1031,19 +1035,17 @@ test('deleting a pending set clears its marker but retains the lift caution',asy
   assert.equal(count('PainRow'),0)
 })
 
-test('a competing edit before readback cannot confirm different pain details',async t=>{
+test('a competing retry before readback cannot change the accepted pain details',async t=>{
   const {a,b,first,db,count} = await closedPress(t)
-  assert.equal((await pain(a,first.id)).type,'Saved')
+  let peer
   a.after = async req=>{
     if (req.transactions.some(x=>x.changes.some(c=>c.table==='PainRow')))
-      assert.equal((await markPain(b,first.id,'ELBOW','peer')).type,'Saved')
+      peer = await markPain(b,first.id,'ELBOW','peer')
   }
-  const edit = ()=>markPain(a,first.id,'ELBOW','mine')
-  assert.equal((await edit()).cause,'PAIN_UNCONFIRMED')
-  assert.equal(db.prepare('SELECT noteFa FROM PainRow').get().noteFa,'peer')
-  a.after = null
-  assert.equal((await edit()).type,'Saved')
+  assert.equal((await markPain(a,first.id,'ELBOW','mine')).type,'Saved')
+  assert.equal(peer.cause,'PAIN_ALREADY_SAVED')
   assert.equal(db.prepare('SELECT noteFa FROM PainRow').get().noteFa,'mine')
+  assert.equal(count("changes WHERE \"table\"='PainRow'"),1)
   assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
 })
 
@@ -1065,19 +1067,31 @@ test('offline deletion in an expired visit removes an acknowledged stop marker i
   assert.deepEqual((await b.port.load()).meta.painStops,{})
 })
 
-for (const cut of ['request','reply','read']) test('interrupted edit needs exact confirmation after lost '+cut,async t=>{
-  const {a,first,open,count} = await closedPress(t)
-  assert.equal((await pain(a,first.id)).type,'Saved')
-  cutHistory(a,cut)
-  const edit = ()=>markPain(a,first.id,'ELBOW','replacement')
-  assert.equal((await edit()).cause,'PAIN_UNCONFIRMED')
-  assert.equal(count("PainRow WHERE area='ELBOW'"),cut==='request'?0:1)
+for (const cut of ['request','reply','read']) test('stored knee pain survives a retry with lost '+cut,async t=>{
+  const {a,first,open,db,count} = await closedPress(t)
+  const quad = a.core.getState().home.moves.find(m=>m.moveId==='quad_set')
+  assert.ok(quad)
+  assert.equal((await markPain(a,first.id,'KNEE','first')).type,'Saved')
+  const original = db.prepare('SELECT * FROM PainRow').get()
+  let reads = 0
+  a.before = req=>{
+    assert.equal(req.transactions.length,0)
+    if (++reads>1 || cut==='request') throw Error('lost read')
+  }
+  a.after = ()=>{ if (cut==='reply') throw Error('lost reply') }
+  const retry = ()=>markPain(a,first.id,'ELBOW','replacement')
+  assert.equal((await retry()).cause,cut==='read'?'PAIN_ALREADY_SAVED':'PAIN_UNCONFIRMED')
+  assert.equal(reads,1)
+  a.offline = true
   await open(a)
+  assert.ok(!a.core.getState().home?.moves.some(m=>m.moveId==='quad_set'))
+  assert.equal((await act(a,'finishExtra',{id:quad.id,easy:true})).type,'Failed')
   a.offline = false
   a.before = a.after = null
-  assert.equal((await edit()).type,'Saved')
-  assert.equal(a.core.getState().history[0].painEvents[0].noteFa,'replacement')
-  assert.equal(count('changes WHERE "table"=\'PainRow\''),2)
+  assert.equal((await retry()).cause,'PAIN_ALREADY_SAVED')
+  assert.deepEqual(db.prepare('SELECT * FROM PainRow').get(),original)
+  assert.deepEqual((await a.port.load()).rows.find(c=>c.table==='PainRow').row,{...original})
+  assert.equal(count("changes WHERE \"table\"='PainRow'"),1)
   assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
 })
 

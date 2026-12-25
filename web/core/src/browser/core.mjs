@@ -729,6 +729,7 @@ export async function createCore({
   // in private SQLite, discard the simulation, then read the accepted log.
   async function online(c, request) {
     const late = correcting.has(request)
+    let existingReport = false
     const unavailable = failed(late ? 'PAIN_UNCONFIRMED' : 'NEEDS_CONNECTION')
     if ((await synchronize()).type !== 'Ok') return unavailable
     const result = await serialize(async () => {
@@ -755,7 +756,11 @@ export async function createCore({
           .filter(c => c.table !== 'ActiveCursor' || !c.row)
       } catch { return failed('INVALID_INPUT') }
       finally { raw.run('ROLLBACK'); core.resetId(last); core.invalidate() }
-      if (!changes.length) return result
+      if (!changes.length) {
+        // For a retry the mandatory pull is already the exact readback.
+        existingReport = late && result.type === 'Saved'
+        return result
+      }
       const id = crypto.randomUUID()
       try {
         const response = await transport({schema:7,deviceId:meta.deviceId,cursor:meta.cursor,guarded:true,
@@ -770,13 +775,14 @@ export async function createCore({
       } catch { return unavailable }
     })
     if (late && result.type === 'Failed') return unavailable
-    if (result.type !== 'Failed' && (await synchronize()).type !== 'Ok') return unavailable
+    if (!existingReport && result.type !== 'Failed' && (await synchronize()).type !== 'Ok') return unavailable
     if (late) {
       // The guarded write may have been superseded before the confirming read.
       const saved = committed.get(identity({table:'PainRow',key:String(-request.setId)}))?.row
       if (saved?.sessionId !== request.visit || saved.exerciseId !== request.exerciseId ||
-          saved.createdAt !== request.loggedAt || saved.area !== (c.area ?? 'OTHER') ||
-          saved.noteFa !== (c.noteFa ?? null)) return unavailable
+          saved.createdAt !== request.loggedAt) return unavailable
+      if (saved.area !== (c.area ?? 'OTHER') || saved.noteFa !== (c.noteFa ?? null))
+        return failed('PAIN_ALREADY_SAVED')
     }
     return result
   }

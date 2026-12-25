@@ -319,9 +319,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val existing = db.confirmed.pain(log.sessionId).firstOrNull { it.event().matches(set) }
         if (existing != null) {
             if (existing.id != -id || existing.exerciseId != log.exerciseId) return LogResult.Failed(LogFailure.WRONG_ACTION)
-            if (!precaution && (existing.area != area || existing.noteFa != note)) {
-                db.execSQL("UPDATE PainRow SET area=?, noteFa=? WHERE id=?", arrayOf(area, note, existing.id))
-            }
+            // Read-only retry. The adapter checks both fields against the pulled row.
             return LogResult.Saved(set.position)
         }
         // The local stop owns recurrence. Attaching the history later must
