@@ -64,6 +64,7 @@ class BundledMediaTest {
 
             val stills = assets.open("media/moves/manifest.json").bufferedReader().use { JSONArray(it.readText()) }
             val moveIds = mutableSetOf<String>()
+            assertEquals(37, stills.length())
             for (i in 0 until stills.length()) {
                 val row = stills.getJSONObject(i)
                 val id = row.getString("moveId")

@@ -49,6 +49,34 @@ class MuscleDayTest {
             records, emptyList(), plannedSlots = slots)
     }
 
+    @Test fun reducedWorkingLoadCannotReboundWithinVisit() {
+        for (id in listOf("machine_chest_press", "assisted_pull_up")) {
+            val ex = catalog.getValue(id)
+            val slot = engine().select(full, listOf(DayPick(requireNotNull(ex.muscle), listOf(id))))!!.slots.single()
+            val gear = fullGym.single { it.id == slot.equipmentId }
+            val start = if (id == "assisted_pull_up") -20000 else 50000
+            val last = session(0, listOf(slot))
+            val history = listOf(last.copy(records = last.records.map { it.copy(loadGrams = start) }))
+            for (cause in listOf("absence","pain","deload")) for (rating in SetRating.entries) {
+                val day = if (cause == "absence") 30 else 2
+                val active = mutableListOf<SetRecord>()
+                fun load() = progressionTarget(slot, active.size, null, history, gear, time(day), true,
+                    pain = PainState(PainStatus.RETURNING).takeIf { cause == "pain" },
+                    deload = DeloadCause.TRAINING_WEEKS.takeIf { cause == "deload" }, activeRecords = active)!!.loadGrams!!
+                val limit = load()
+                assertTrue(limit < start)
+                val work = session(day, listOf(slot)).records
+                for (manual in listOf(limit, limit - 5000, start)) {
+                    active.clear()
+                    active += work[0].copy(loadGrams = manual, rating = rating)
+                    assertTrue("$id $cause $rating second", load() <= minOf(limit, manual))
+                    active += work[1].copy(loadGrams = start, rating = SetRating.EASY)
+                    assertTrue("$id $cause $rating third", load() <= minOf(limit, manual))
+                }
+            }
+        }
+    }
+
     @Test fun openVisitAbsenceUsesLastComparableWork() {
         for ((id, expected) in listOf("assisted_pull_up" to -40000, "machine_chest_press" to 15000)) {
             val slot = engine().select(full, listOf(DayPick(requireNotNull(catalog.getValue(id).muscle), listOf(id))))!!.slots.single()
@@ -346,7 +374,11 @@ class MuscleDayTest {
             fun visible(vararg records: SetRecord) = policy.visible(block, active.copy(records = records.toList()), catalog)
             assertFalse(visible())
             assertFalse(visible(ramp.copy(exerciseId = different.exercise.id)))
-            assertTrue(visible(ramp))
+            assertFalse(visible(ramp)) // Cursor is on another lift.
+            val first = active.copy(position = work.position)
+            assertFalse(policy.visible(block, first.copy(position = ramp.position, records = listOf(ramp)), catalog))
+            assertTrue(policy.visible(block, first.copy(records = listOf(ramp)), catalog))
+            assertFalse(policy.visible(block, first.copy(position = work.position.copy(setIndex = 1)), catalog))
             assertFalse(visible(ramp, work))
             assertFalse(visible(ramp, work.copy(status = SetStatus.SKIPPED)))
             assertEquals(15000, block.loadGrams)

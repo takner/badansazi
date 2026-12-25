@@ -1340,3 +1340,70 @@ test('open legacy visit reads the current stretch dose and keeps its identity th
   assert.equal(stretch().state,'DONE')
   assert.equal(stretch().perSide,false)
 })
+
+test('third review visit expires at twelve hours even on the other device',async t=>{
+  let time=Date.parse(now())
+  const api=server()
+  const open=async i=>createCore({port:indexedDBPort('expiry-'+i),transport:api.transport,autoSync:false,
+    deviceNumber:i,zone,now:()=>new Date(time).toISOString()})
+  const a=await open(1), b=await open(2)
+  t.after(()=>a.close()); t.after(()=>b.close())
+  await onboard(a); await a.dispatch(begin(press))
+  time+=11*3600000
+  await warm(a)
+  await a.dispatch(entry(a))
+  const last=time
+  await sync(a); await sync(b)
+  const at=a.getState().active.position
+  const set=a.getState().active.records.at(-1)
+  time+=12*3600000-1
+  await a.dispatch({type:'refresh'})
+  assert.equal(a.getState().active.expired,false)
+  time++
+  for(const type of ['logSet','logWarmup','finishExtra','skipExtra','swap','skipSlot','skip','adjust','undo',
+    'answerDrop','logClusterPart','finishCluster','reportPain'])
+    assert.equal((await a.dispatch({type,at})).cause,'VISIT_EXPIRED',type)
+  assert.equal(a.getState().active.expired,true)
+  assert.equal((await a.dispatch({type:'editSet',setId:set.id,loadGrams:25000,reps:[7],rating:'OK'})).type,'Saved')
+  await sync(a);await sync(b)
+  time+=86400000
+  assert.equal(b.getState().active.expired,true)
+  const finished=await b.dispatch({type:'finish'})
+  assert.equal(Date.parse(finished.summary.endedAt),last)
+  await sync(b);await sync(a)
+  assert.equal(a.getState().active,null)
+  assert.equal(a.getState().history[0].records.at(-1).loadGrams,25000)
+})
+
+test('third review pictures follow the step and reach home history',async t=>{
+  let day=0
+  const c=await createCore({port:indexedDBPort('level-picture'),transport:server().transport,autoSync:false,zone,
+    now:()=>new Date(Date.parse(now())+86400000*day).toISOString()})
+  t.after(()=>c.close())
+  await onboard(c)
+  const checked=new Set()
+  for(;day<21;day++) {
+    await c.dispatch({type:'refresh'})
+    for(const block of c.getState().home.moves) {
+      const plank=['plank','side_plank'].includes(block.moveId)
+      const picture=block.moveId+(plank && block.step>1?'_2':'')
+      assert.equal(block.picture,picture)
+      if(plank) checked.add(block.moveId+block.step)
+      assert.equal((await c.dispatch({type:'finishExtra',id:block.id,easy:true})).type,'Ok')
+      assert.ok(c.getState().homeHistory.some(h=>h.moves.some(m=>m.id===block.id&&m.picture===picture)))
+    }
+  }
+  assert.equal(checked.size,6)
+})
+
+test('third review deleted set stays deleted across login reset',async t=>{
+  const [a,b]=await devices(t,'deleted-reset')
+  await a.dispatch(begin(press)); await warm(a);await a.dispatch(entry(a))
+  const original=a.getState().active.records.at(-1)
+  await takeover(a,b)
+  assert.equal((await a.dispatch({type:'editSet',setId:original.id,loadGrams:25000,reps:[9],rating:'OK'})).type,'Saved')
+  assert.equal((await b.dispatch({type:'undo',at:b.getState().active.undoPosition})).type,'Saved')
+  await b.dispatch({...entry(b),loadGrams:30000});await sync(b)
+  await a.dispatch({type:'loginSync'});await sync(b)
+  for(const c of [a,b]) assert.deepEqual(c.getState().active.records.filter(r=>!r.position.isWarmup).map(r=>r.loadGrams),[30000])
+})
