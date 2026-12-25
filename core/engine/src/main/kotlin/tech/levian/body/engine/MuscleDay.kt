@@ -22,12 +22,12 @@ internal fun distinctParts(m: BodyMuscle, a: Exercise, b: Exercise): Boolean {
 val legs = legOrder.toSet()
 enum class DayAdvice { NONE, SMALLER_DAY, REST_ADVISED, WEEK_FULL }
 fun Exercise.forMuscleDay(): Exercise {
-    val (range, _) = Config.prescription(this)
+    val range = Config.dayReps(this)
     return copy(repMin = range.first, repMax = range.last)
 }
 internal fun daySlot(order: Int, target: BodyMuscle, exercise: Exercise, filters: Filters, reason: Reason) =
     PlannedSlot(order, exercise.forMuscleDay(), requireNotNull(filters.equipment(exercise)).id, Config.ordinarySets, null,
-        Config.prescription(exercise).second, null, reason, target)
+        Config.workRestSeconds(null), null, reason, target)
 
 data class DaySelection(val muscles: List<DayMuscle>, val slots: List<PlannedSlot>, val followUps: List<PainFollowUp>,
     val advice: DayAdvice, val focus: DayFocus)
@@ -35,7 +35,7 @@ data class DaySelection(val muscles: List<DayMuscle>, val slots: List<PlannedSlo
 private val quick = setOf(BodyMuscle.UPPER_ABS, BodyMuscle.LOWER_ABS, BodyMuscle.OBLIQUES,
     BodyMuscle.CALVES, BodyMuscle.FOREARMS)
 
-private fun Exercise.credit(counts: MutableMap<BodyMuscle, Int>, sets: Int) {
+internal fun Exercise.credit(counts: MutableMap<BodyMuscle, Int>, sets: Int) {
     fun add(m: BodyMuscle, half: Int) { counts[m] = (counts[m] ?: 0) + sets * half }
     add(requireNotNull(muscle), Config.directHalfSets)
     helpers.forEach { add(it, Config.helperHalfSets) }
@@ -45,6 +45,7 @@ private fun Exercise.credit(counts: MutableMap<BodyMuscle, Int>, sets: Int) {
 class MuscleDay(
     private val catalog: List<Exercise>, rules: HealthRules, inputs: PlanInputs,
     private val history: List<SessionSummary>, levels: Map<BodyMuscle, Int>, private val now: Instant, private val zone: ZoneId,
+    private val preferredLifts: Map<MusclePart, String> = emptyMap(),
 ) {
     private val off = inputs.disabledMuscles + BodyMuscle.entries.filter { (levels[it] ?: it.defaultLevel) == 0 }
     private val filters = Filters(inputs.copy(web = true, disabledMuscles = off), rules.assess(inputs.screening))
@@ -68,7 +69,6 @@ class MuscleDay(
     private val nextObliques: Boolean
     private val lastTypes: Map<DayFocus, Int>
     private val turn: MusclePart
-    private val places: Int
 
     init {
         val direct = mutableMapOf<BodyMuscle, MutableMap<Int, Int>>()
@@ -114,11 +114,6 @@ class MuscleDay(
         }
         trainedDays = visits.keys.filter { it < Config.volumeDays }.sortedDescending().map { date.minusDays(it.toLong()).toString() }
         daysInRow = (1..visits.size).takeWhile { it in visits }.size
-        places = when {
-            daysInRow >= Config.restAfter -> Config.shortSlots
-            daysInRow >= Config.shrinkAfter -> Config.smallerSlots
-            else -> Config.dayMuscles
-        }
         val worked = visits.mapValues { (_, ids) -> ids.map { requireNotNull(byId.getValue(it).muscle) } }
         val types = worked.mapValues { trainedFocus(it.value) }
         lastTypes = circle.mapNotNull { f -> types.filterValues { it == f }.keys.minOrNull()?.let { f to it } }.toMap()
@@ -198,6 +193,9 @@ class MuscleDay(
         if (count >= fixed.size) return fixed
         val keep = fixed.indices.sortedWith(compareBy<Int> { it != 0 }
             .thenBy { fixed.indexOf(fixed[it]) != it }
+            // Protect the top priorities in a normal visit. Rotate
+            // the remaining places among the other eligible muscles.
+            .thenBy { (LATS in fixed && UPPER_CHEST in fixed || trainedDays.size < Config.upperVisits) && statuses[fixed[it].ordinal].level != 1 }
             .thenBy { statuses[fixed[it].ordinal].let { s ->
                 s.weekHalfSets >= s.targetHalfSets && s.parts.none { p -> p.blocked == null && partAge(p.part) >= Config.coverageDays }
             } }
@@ -228,14 +226,19 @@ class MuscleDay(
         return minOf(count, limit)
     }
 
-    private fun suggested(focus: DayFocus, count: Int): List<DayPick> {
+    private fun suggested(focus: DayFocus, count: Int, prioritize: Boolean, automatic: Boolean): List<DayPick> {
         val projected = volume.toMutableMap()
         val chosen = mutableListOf<Exercise>()
         val picks = mutableMapOf<BodyMuscle, List<String>>()
         val knee = focus == DayFocus.KNEE_AND_BACK
         val available = budget(count, knee)
         val template = turns(focus)
-        val fixed = placesFor(template, available)
+        // On an automatic visit a due priority muscle can borrow a place
+        // from another split. An explicit focus keeps its own exercise pool.
+        val pool = if (prioritize && automatic) (template + BodyMuscle.entries.filter { it !in legs }).distinct()
+            else template.distinct()
+        val priorities = pool.filter { statuses[it.ordinal].level in 1..2 }
+        val fixed = if (prioritize) pool else placesFor(template, available)
         val cap = Config.maxWeeklyMuscleSets * Config.directHalfSets
         val cost = Config.ordinarySets * Config.directHalfSets
         val help = Config.ordinarySets * Config.helperHalfSets
@@ -253,38 +256,51 @@ class MuscleDay(
                     group.all { distinctParts(m, byId.getValue(it), ex) } &&
                     ex.helpers.all { (projected[it] ?: 0) + help <= cap }
             }
-            fun part(p: MusclePart) = options.firstOrNull { p in it.parts }
-            if (m == UPPER_CHEST && group.isNotEmpty()) {
-                if (chosen.any { it.id == "pec_deck_fly" }) return null
-                return options.firstOrNull { !it.compound } ?: options.firstOrNull()
+            // Prefer a variant only after recovery, eligibility, distinctness and
+            // weekly volume checks. Keep the scheduled part and movement order.
+            fun preferred(base: Exercise?): Exercise? {
+                if (base == null) return null
+                val part = s.parts.firstOrNull { it.part in base.parts }?.part ?: return base
+                val id = preferredLifts[part] ?: return base
+                return options.firstOrNull { it.id == id && part in it.parts &&
+                    (m !in bigLifts || it.compound == base.compound) } ?: base
             }
-            if (m == CHEST) {
-                // The mid-chest turn can use the supported fly only in place two.
-                if (chosen.size == 1 && UPPER_CHEST in picks &&
-                    partAge(MusclePart.CHEST_MID) >= partAge(MusclePart.CHEST_LOWER))
-                    options.firstOrNull { it.id == "pec_deck_fly" }?.let { return it }
-                if (chosen.any { it.muscle == UPPER_CHEST && it.compound } &&
-                    partAge(MusclePart.CHEST_LOWER) >= partAge(MusclePart.CHEST_MID))
-                    part(MusclePart.CHEST_LOWER)?.let { return it }
-                return options.firstOrNull { it.compound } ?: if (UPPER_CHEST in picks) part(MusclePart.CHEST_LOWER) else null
+            fun part(p: MusclePart) = options.firstOrNull { p in it.parts && it.id == preferredLifts[p] }
+                ?: options.firstOrNull { p in it.parts }
+            fun standard(): Exercise? {
+                if (m == UPPER_CHEST && group.isNotEmpty()) {
+                    if (chosen.any { it.id == "pec_deck_fly" }) return null
+                    return options.firstOrNull { !it.compound } ?: options.firstOrNull()
+                }
+                if (m == CHEST) {
+                    // The mid-chest turn can use the supported fly only in place two.
+                    if (chosen.size == 1 && UPPER_CHEST in picks &&
+                        partAge(MusclePart.CHEST_MID) >= partAge(MusclePart.CHEST_LOWER))
+                        options.firstOrNull { it.id == "pec_deck_fly" }?.let { return it }
+                    if (chosen.any { it.muscle == UPPER_CHEST && it.compound } &&
+                        partAge(MusclePart.CHEST_LOWER) >= partAge(MusclePart.CHEST_MID))
+                        part(MusclePart.CHEST_LOWER)?.let { return it }
+                    return options.firstOrNull { it.compound } ?: if (UPPER_CHEST in picks) part(MusclePart.CHEST_LOWER) else null
+                }
+                if (m == FOREARMS) return part(turn)
+                if (m == INNER_ARM && planned(BICEPS) && BICEPS !in picks &&
+                    (projected[BICEPS] ?: 0) + cost <= cap &&
+                    (projected[BICEPS] ?: 0) + cost + help > cap) return null
+                if (m == FRONT_DELT && UPPER_CHEST in picks && planned(TRICEPS) &&
+                    (projected[TRICEPS] ?: 0) + cost * fixed.count { it == TRICEPS } + help > cap)
+                    options.firstOrNull { !it.compound }?.let { return it }
+                if (m == TRICEPS || m == INNER_ARM || m == CALVES)
+                    return options.maxByOrNull { ex -> ex.parts.filter { it.parent == m }.maxOf(::partAge) }
+                if (m == KNEE_QUADS && group.isEmpty()) part(MusclePart.RECTUS_FEMORIS)?.let { return it }
+                if (m == REAR_DELT && group.isEmpty())
+                    (options.firstOrNull { it.id == "face_pull" } ?: options.firstOrNull { it.id in postureLifts })?.let { return it }
+                if (m in bigLifts && group.isEmpty()) {
+                    options.firstOrNull { it.compound }?.let { return it }
+                    if (m == UPPER_CHEST || m == UPPER_BACK) return null
+                }
+                return options.firstOrNull()
             }
-            if (m == FOREARMS) return part(turn)
-            if (m == INNER_ARM && planned(BICEPS) && BICEPS !in picks &&
-                (projected[BICEPS] ?: 0) + cost <= cap &&
-                (projected[BICEPS] ?: 0) + cost + help > cap) return null
-            if (m == FRONT_DELT && UPPER_CHEST in picks && planned(TRICEPS) &&
-                (projected[TRICEPS] ?: 0) + cost * fixed.count { it == TRICEPS } + help > cap)
-                options.firstOrNull { !it.compound }?.let { return it }
-            if (m == TRICEPS || m == INNER_ARM || m == CALVES)
-                return options.maxByOrNull { ex -> ex.parts.filter { it.parent == m }.maxOf(::partAge) }
-            if (m == KNEE_QUADS && group.isEmpty()) part(MusclePart.RECTUS_FEMORIS)?.let { return it }
-            if (m == REAR_DELT && group.isEmpty())
-                (options.firstOrNull { it.id == "face_pull" } ?: options.firstOrNull { it.id in postureLifts })?.let { return it }
-            if (m in bigLifts && group.isEmpty()) {
-                options.firstOrNull { it.compound }?.let { return it }
-                if (m == UPPER_CHEST || m == UPPER_BACK) return null
-            }
-            return options.firstOrNull()
+            return preferred(standard())
         }
         fun add(m: BodyMuscle) {
             val ex = option(m) ?: return
@@ -293,17 +309,42 @@ class MuscleDay(
             ex.credit(projected, Config.ordinarySets)
         }
         // Even on short days, use a freed opening for a ready press or pull before isolations.
-        if (!knee && room()) {
-            template.firstOrNull { option(it)?.compound == true }?.let { add(it) }
+        if (!knee && room()) template.firstOrNull { option(it)?.compound == true }?.let(::add)
+        if (prioritize) {
+            if (knee) for (m in listOf(QUADS, KNEE_QUADS, HAMSTRINGS)) if (room()) add(m)
+            fun missing(m: BodyMuscle) = statuses[m.ordinal].targetHalfSets - (projected[m] ?: 0)
+            fun oldest(m: BodyMuscle) = statuses[m.ordinal].parts.filter { it.blocked == null }
+                .maxOfOrNull { partAge(it.part) } ?: 0
+            while (room()) {
+                // Half credit can fill a weekly target without ever working a
+                // specific part. Break ties between overdue parts by their age.
+                val next = priorities.filter {
+                    val due = if (it in picks) it == KNEE_QUADS && missing(it) >= cost / 2
+                        else missing(it) > 0 || oldest(it) >= Config.coverageDays
+                    due && option(it) != null
+                }.minWithOrNull(compareBy<BodyMuscle> { statuses[it.ordinal].level }
+                    .thenByDescending { oldest(it).takeIf { age -> age >= Config.coverageDays } ?: 0 }
+                    .thenByDescending { missing(it) }
+                    .thenByDescending { oldest(it) }) ?: break
+                add(next)
+            }
+            // Rotate spare places, including muscles outside the day's split
+            // when recovery leaves no exercise in the template.
+            while (room()) {
+                val next = pool.filter { it !in picks && option(it) != null }
+                    .maxWithOrNull(compareBy<BodyMuscle> { oldest(it) }
+                        .thenBy { it in template }.thenBy { missing(it) }) ?: break
+                add(next)
+            }
+        } else {
+            val pending = fixed.toMutableList()
+            // Settle this spare before choosing the chest turn. A mid-chest fly cannot slide to third.
+            if (focus == DayFocus.SHOULDERS_ARMS && available == Config.dayMuscles &&
+                pending.any { (it == REAR_DELT || it == INNER_ARM) && option(it) == null } && option(UPPER_CHEST) != null)
+                pending.add(1, UPPER_CHEST)
+            chosen.firstOrNull()?.muscle?.let { pending.remove(it) }
+            for (muscle in pending) if (room()) add(muscle)
         }
-        val pending = fixed.toMutableList()
-        // Settle this spare before choosing the chest turn. A mid-chest fly cannot slide to third.
-        if (focus == DayFocus.SHOULDERS_ARMS && available == Config.dayMuscles &&
-            pending.any { (it == REAR_DELT || it == INNER_ARM) && option(it) == null } && option(UPPER_CHEST) != null)
-            pending.add(1, UPPER_CHEST)
-        chosen.firstOrNull()?.muscle?.let { pending.remove(it) }
-        for (muscle in pending) if (room()) add(muscle)
-        val pool = template.toSet()
         fun deficit(m: BodyMuscle): Double {
             val s = statuses[m.ordinal]
             if (s.level <= 2 && s.parts.any { it.blocked == null && partAge(it.part) >= Config.coverageDays } && m !in picks)
@@ -344,10 +385,11 @@ class MuscleDay(
     }
 
     /** Other stale picks reject the entire request. An explicit empty list stays empty. */
-    fun select(variant: SessionVariant, picks: List<DayPick>?, focus: DayFocus? = null): DaySelection? {
+    fun select(variant: SessionVariant, picks: List<DayPick>?, focus: DayFocus? = null,
+        capacity: Int? = null): DaySelection? {
         if (filters.health.gate != TrainingGate.Open) return null
         val short = variant == SessionVariant.SHORT
-        val count = if (short) Config.shortSlots else places
+        val count = if (short || daysInRow >= Config.restAfter) Config.shortSlots else capacity ?: Config.visitLifts
         val order = rotation()
         val requested = focus?.takeUnless { it == DayFocus.CUSTOM }
         val candidates = if (requested != null) listOf(requested) else buildList {
@@ -358,7 +400,8 @@ class MuscleDay(
         }.distinct()
         var focusOfDay = if (picks == null && requested != null) requested else DayFocus.CUSTOM
         val chosen = picks?.let(::enabled) ?: candidates.firstNotNullOfOrNull { type ->
-            val proposed = suggested(type, if (type == DayFocus.KNEE_AND_BACK) maxOf(count, Config.smallerSlots) else count)
+            val proposed = suggested(type, if (type == DayFocus.KNEE_AND_BACK) maxOf(count, Config.smallerSlots) else count,
+                prioritize = capacity == null && !short && daysInRow < Config.restAfter, automatic = requested == null)
             if (type == DayFocus.KNEE_AND_BACK &&
                 proposed.filter { it.muscle in legs }.sumOf { it.exerciseIds.size } < Config.kneeExercises) return@firstNotNullOfOrNull null
             if (proposed.isEmpty() && type != focus) return@firstNotNullOfOrNull null
@@ -421,7 +464,6 @@ class MuscleDay(
         val advice = when {
             daysInRow >= Config.restAfter -> DayAdvice.REST_ADVISED
             picks == null && slots.size < Config.shortSlots -> DayAdvice.WEEK_FULL
-            daysInRow >= Config.shrinkAfter -> DayAdvice.SMALLER_DAY
             else -> DayAdvice.NONE
         }
         return DaySelection(ordered, slots, followUps, advice, focusOfDay)

@@ -1,4 +1,6 @@
 import { Refusal, SaveButton, useCommand } from './SaveButton'
+import { partNames } from './Muscles'
+import type { MusclePart, Weekday } from './core/contract'
 import { ExtraSettings } from './Extras'
 import { useState, useEffect, useRef } from 'react'
 import { api, HttpError } from './api'
@@ -79,12 +81,17 @@ export function Login({
     </main>
   )
 }
+const weekdays: Record<Weekday, string> = {
+  SATURDAY: 'شنبه', SUNDAY: 'یکشنبه', MONDAY: 'دوشنبه', TUESDAY: 'سه‌شنبه',
+  WEDNESDAY: 'چهارشنبه', THURSDAY: 'پنجشنبه', FRIDAY: 'جمعه',
+}
+
 export function Settings() {
   const {
     go,
     prefs,
     change,
-    state: { sync },
+    state: { sync, freeDay, preferredLifts = {}, catalog },
     notify,
     signOut,
   } = useApp()
@@ -145,6 +152,31 @@ export function Settings() {
           {prefs.notifications === 'DENIED' && <aside>{w.denied}</aside>}
           {prefs.notifications === 'UNSUPPORTED' && <aside>{w.unsupported}</aside>}
         </section>
+        <section>
+          <h3>روز استراحت هفتگی</h3>
+          <small>در این روز هم می‌توانی تمرین کنی.</small>
+          <div className="grid cols2">
+            {(Object.keys(weekdays) as Weekday[]).map(day => (
+              <SaveButton key={day} aria-pressed={freeDay === day} command={{ type: 'setFreeDay', day }}>
+                {weekdays[day]}
+              </SaveButton>
+            ))}
+            <SaveButton aria-pressed={freeDay == null} command={{ type: 'setFreeDay', day: null }}>بدون روز ثابت</SaveButton>
+          </div>
+        </section>
+        {!!Object.keys(preferredLifts).length && (
+          <section>
+            <h2>حرکت‌های دلخواه</h2>
+            {(Object.keys(preferredLifts) as MusclePart[]).map(part => (
+              <div className="row" key={part}>
+                <div className="grow">{partNames[part]}
+                  <small>{catalog[preferredLifts[part]!]?.exercise.nameFa}</small>
+                </div>
+                <SaveButton command={{ type: 'clearPreference', part }}>لغو انتخاب</SaveButton>
+              </div>
+            ))}
+          </section>
+        )}
         <ExtraSettings />
         <section className="links">
           <h3 className="row">

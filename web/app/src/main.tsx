@@ -131,6 +131,20 @@ function Shell({
     [core],
   )
   const refresh = useCallback(() => background('refresh'), [background])
+  useEffect(() => {
+    if (!state.freeDay) return
+    let id: number
+    function midnight() {
+      const next = new Date()
+      next.setHours(24, 0, 0, 0)
+      id = window.setTimeout(() => {
+        refresh()
+        midnight()
+      }, Math.max(1, next.getTime() - Date.now()))
+    }
+    midnight()
+    return () => clearTimeout(id)
+  }, [state.freeDay, refresh])
   const syncNow = useCallback(() => background('sync'), [background])
   useEffect(() => {
     function visible() {

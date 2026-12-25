@@ -140,7 +140,11 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
                 val load = if (start != null && latestExecution == null && pattern == null && seed == null && !reducedVisit)
                     followingLoad(gear, active.last(), previous, allowIncrease && lift.loadType != LoadType.BODYWEIGHT)
                 else previous
-                return target(load, min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
+                // Calibration may carry an actual entry across a settings change.
+                // A smaller valid setting is safe even under a visit ceiling.
+                val available = if (start == null) load else roundDown(gear, load.toLong())
+                    ?.takeUnless { lift.loadType == LoadType.MACHINE_STACK && it == 0 }
+                return target(available, min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
             }
             return seed ?: firstLog()
         }

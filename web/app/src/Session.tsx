@@ -554,6 +554,11 @@ function Entry({
             </button>
           )
         )}
+        {a.canPrefer && (
+          <SaveButton command={{ type: 'preferSwap', at, exerciseId: e.id }}>
+            از این به بعد همین حرکت
+          </SaveButton>
+        )}
         {actions}
         <div className="reason">
           {last ? (
@@ -699,7 +704,7 @@ export function Session({ a, stopped, draft }: {
   const { position: at, currentSlot: slot, target, preview } = a
   const e = slot?.exercise
   const close = () => set(null)
-  const alternatives = at && (
+  const alternatives = (fromSkip = false) => at && (
     <SaveButton
       className={a.awaitingPainDecision ? 'primary' : 'soft'}
       command={{ type: 'substitutes', sessionType: preview.type, slotOrder: at.slotOrder, swaps: {} }}
@@ -707,7 +712,7 @@ export function Session({ a, stopped, draft }: {
         if (result.type === 'Substitutes') set(result.exercises)
       }}
     >
-      {a.awaitingPainDecision ? s.session_choose_substitute : (
+      {fromSkip ? 'با حرکت دیگری انجام دادم' : a.awaitingPainDecision ? s.session_choose_substitute : (
         <>
           <Icon name="Swap" />
           {!target && e?.careful ? 'گزینه‌های دیگر' : s.session_swap_btn}
@@ -728,7 +733,7 @@ export function Session({ a, stopped, draft }: {
   const sets = <button onClick={() => set('sets')}>{s.session_history_btn}</button>
   const actions = (
     <div className="row actions">
-      {alternatives}
+      {alternatives()}
       <button onClick={() => set('skip')}>{s.session_skip_btn}</button>
       {target && sets}
       {target && !at?.isWarmup && prefs.notifications !== 'ON' && (
@@ -792,7 +797,7 @@ export function Session({ a, stopped, draft }: {
             <h2>{s.session_awaiting_pain_title}</h2>
             {s.session_awaiting_pain_body}
           </section>
-          {alternatives}
+          {alternatives()}
           <SaveButton command={{ type: 'skipSlot', at }}>{s.session_skip_slot_after_pain}</SaveButton>
           <FinishButton title={s.session_finish_btn} />
         </main>
@@ -833,6 +838,7 @@ export function Session({ a, stopped, draft }: {
       {panel === 'skip' && e && at && (
         <Sheet title={s.skip_slot_confirm_title} close={close}>
           <p>{fmt(s.skip_slot_confirm_body, e.nameFa)}</p>
+          {alternatives(true)}
           <SaveButton className="primary" command={{ type: 'skipSlot', at }} done={close}>
             {s.skip_slot_confirm_yes}
           </SaveButton>

@@ -570,7 +570,12 @@ function Today({ day }: { day: DayPlan }) {
             <i />
           </SaveButton>
         </div>
-        <Headline days={day.daysSinceSession} />
+        {day.isFreeDay ? (
+          <>
+            <h1>امروز روز استراحت توست</h1>
+            <small>اگر دوست داری، می‌توانی تمرین کنی.</small>
+          </>
+        ) : <Headline days={day.daysSinceSession} />}
         <RecentVisits day={day} />
         <Figure view="today" choose={choose} />
       </div>
@@ -638,6 +643,7 @@ function Today({ day }: { day: DayPlan }) {
           عضلهٔ دیگر
         </button>
       )}
+      {!!day.preview.slots.length && <small>زمان برنامه با استراحت مناسب حساب شده است. بین ست‌ها بسته به سختی ست، آسان ۶۰، مناسب ۹۰ و سنگین ۱۲۰ ثانیه استراحت داری.</small>}
       {warm && (
         <section>
           <h3>
@@ -713,6 +719,7 @@ function Option({
   useEffect(() => cancel, [])
   if (!available(state, id)) return null
   const part = item.parts?.[0] ?? e.parts?.[0]
+  const sets = picked && state.day?.preview.slots.find(slot => slot.exercise.id === id)?.plannedSets
   return (
     <div className="option">
       <SaveButton
@@ -732,6 +739,7 @@ function Option({
         <span className="tick">{picked && <Icon name="Check" />}</span>
         <Picture id={id} />
         <span>{e.nameFa}</span>
+        {sets && <small>{fa(sets)} ست</small>}
         {part && <small>بیشتر روی {partNames[part]}</small>}
         {helper && <small>عضلهٔ کمکی</small>}
         {load != null && (

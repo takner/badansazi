@@ -71,9 +71,18 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
 
     private fun missing(saved: List<Equipment>) = machines.filter { item -> saved.none { it.type == item.type } }
 
+    private fun validateStep(item: Equipment, original: Equipment) {
+        if (original.stepGrams == item.stepGrams) return
+        require(original.stepGrams > 0 && item.stepGrams > 0 &&
+            item.stepGrams.toLong() <= item.maxGrams.toLong() - item.minGrams && item.validMachineRange())
+    }
+
     private fun validateEquipment(items: List<Equipment>, firstSetup: Boolean) {
         val saved = store.gear()
+        val defaults = defaultGear(Context(), training) + machines
         for (item in items) {
+            val original = saved.find { it.id == item.id } ?: defaults.find { it.type == item.type }
+            if (original != null) validateStep(item, original)
             if (machines.none { it.type == item.type }) continue
             require(firstSetup || saved.any { it.id == item.id && it.type == item.type })
             require(item.validMachineRange())
@@ -88,13 +97,14 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             require(expected.isNotEmpty() && items.size == expected.size)
             require(existing.distinctBy { it.id }.size == existing.size)
             for (item in existing) {
-                require(saved.any { it.id == item.id && it.type == item.type } && item.validMachineRange())
+                validateStep(item, saved.single { it.id == item.id && it.type == item.type })
+                require(item.validMachineRange())
                 store.dao.put(EquipmentRow(item.id, item.pack()))
             }
             for (item in expected) {
                 val choice = items.single { it.type == item.type }
                 require(saved.none { it.id == choice.id } && choice.validMachineRange())
-                require(if (item.stepGrams == 0) choice.stepGrams == 0 else choice.stepGrams > 0)
+                validateStep(choice, item)
                 require(choice == item.copy(available = choice.available, stepGrams = choice.stepGrams))
                 store.dao.put(EquipmentRow(choice.id, choice.pack()))
             }
@@ -109,7 +119,8 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
 
     private fun decision(inputs: PlanInputs, closed: List<SessionSummary>) =
         MuscleDay(training.exercises, training.healthRules, inputs, closed,
-            store.dao.priorities().associate { it.muscle to it.level }, clock.instant(), clock.zone)
+            store.dao.priorities().associate { it.muscle to it.level }, clock.instant(), clock.zone,
+            store.visitPreferences().preferredLifts)
 
     private fun preview(variant: SessionVariant, inputs: PlanInputs, selected: DaySelection): SessionPreview {
         val cycle = store.deload()
@@ -238,7 +249,8 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 store.history() else closed
             val policy = extras(store.inputs(), past, rows, active.id)
             val blocks = policy.prescribed(active, rows)
-            if (blocks.isNotEmpty()) session.preview.durationMinutes = active.preview.estimatedMinutes(blocks).toString()
+            if (active.preview.type == SessionType.MUSCLE_DAY)
+                session.preview.durationMinutes = active.preview.estimatedMinutes(blocks, active.records).toString()
             session.extras = blocks.filter { policy.visible(it, active, byId) }.wire()
             val reserved = if (session.expired == true) null else rest(active, rows, completing = true)
             val offer = reserved?.let { rest(active, rows) }
@@ -246,6 +258,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             if (reserved != null) session.restMove.confirmOnly = offer == null
             session.restOfferUntil = offer?.let { restOfferUntil(it, active.timer as TimerState.Running).toString() }
             session.currentSlot = active.currentSlot.wire()
+            val swapped = active.swapParts()
+            session.canPrefer = swapped.isNotEmpty() && store.visitPreferences().let { prefs ->
+                swapped.any { prefs.preferredLifts[it] != active.currentSlot?.exercise?.id }
+            }
             val next = active.position?.let { at -> active.preview.slots.firstOrNull { it.order > at.slotOrder } }
             val allowed = next?.takeIf { store.planner.canPerform(it, store.inputs()) }
             session.nextBlocked = next != null && allowed == null
@@ -270,6 +286,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val assessment = training.healthRules.assess(health)
         val inputs = store.inputs()
         val today = decision(inputs, closed)
+        val preferences = store.visitPreferences()
         val mode = variant ?: user.profile?.let { defaultVariant(it.durationMinutes) } ?: SessionVariant.FULL
         picks = picks?.let(today::enabled)
         val selected = if (store.step() != OnboardingStep.COMPLETE) null else
@@ -277,13 +294,14 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val plan = selected?.let {
             val base = preview(mode, inputs, it)
             val blocks = extras(inputs, closed, rows).plan(base)
-            val preview = base.copy(durationMinutes = base.estimatedMinutes(blocks))
+            val preview = base.fitVisit(blocks, today.statuses)
             val options = DayFocus.entries.filter { type -> type != DayFocus.CUSTOM }.map { type ->
                 val available = today.select(mode, null, type)?.slots?.isNotEmpty() == true
                 val reason = if (available) null else Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
                 json("focus" to type.name, "available" to available, "reason" to reason.wire())
             }.toTypedArray()
-            json("focusOptions" to options, "trainedDays" to today.trainedDays.wire(), "daysInRow" to today.daysInRow,
+            json("isFreeDay" to (preferences.freeDay == LocalDate.now(clock).dayOfWeek),
+                "focusOptions" to options, "trainedDays" to today.trainedDays.wire(), "daysInRow" to today.daysInRow,
                 "advice" to it.advice.name, "focus" to it.focus.name,
                 "extras" to blocks.wire(), "variant" to mode.name, "daysSinceSession" to today.daysSinceSession,
                 "lastSessionAt" to today.lastSessionAt?.toString(),
@@ -292,6 +310,8 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         }
         fun step(answer: OnboardingAnswer?) = answer.wire()
         return json(
+            "freeDay" to preferences.freeDay?.name,
+            "preferredLifts" to preferences.preferredLifts.wire(),
             "onboarding" to json("currentStep" to store.step().name, "disclaimer" to step(user.disclaimer),
                 "profile" to step(user.profile), "health" to step(user.health), "gym" to step(user.gym),
                 "style" to step(user.style)),
@@ -353,7 +373,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 val answer = decode<OnboardingAnswer>(step)
                 require(answer !is OnboardingAnswer.Schedule)
                 if (answer is OnboardingAnswer.Gym) validateEquipment(answer.items, store.onboarding().gym == null)
+                val prefs = if (answer is OnboardingAnswer.TrainingStyle) store.visitPreferences() else null
                 gym.save(answer)
+                if (prefs != null && prefs != VisitPreferences()) store.transaction { store.savePreferences(prefs) }
+                Unit
             }
             "updateHealth" -> gym.update(decode<HealthAnswers>(c.answers))
             "setMovementLimits" -> gym.setMovementLimits(decode(c.tags), decode(c.fromSpecialist), c.noteFa)
@@ -372,6 +395,25 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "setExtras" -> store.transaction {
                 val kind = ExtraKind.valueOf(c.kind)
                 store.dao.put(ExtraRow(0, kind.name, decode<Boolean>(c.on).toString(), false, clock.instant().toString()))
+            }
+            "setFreeDay" -> store.transaction {
+                val day = if (c.day == null) null else DayOfWeek.valueOf(c.day as String)
+                store.savePreferences(store.visitPreferences().copy(freeDay = day))
+            }
+            "preferSwap" -> {
+                val active = requireNotNull(gym.active.first())
+                val slot = requireNotNull(active.currentSlot)
+                val parts = active.swapParts()
+                require(parts.isNotEmpty() && active.position == position() && slot.exercise.id == c.exerciseId)
+                require(store.planner.canPerform(slot, store.inputs()))
+                store.transaction {
+                    val prefs = store.visitPreferences()
+                    store.savePreferences(prefs.copy(preferredLifts = prefs.preferredLifts + parts.associateWith { slot.exercise.id }))
+                }
+            }
+            "clearPreference" -> store.transaction {
+                val prefs = store.visitPreferences()
+                store.savePreferences(prefs.copy(preferredLifts = prefs.preferredLifts - decode<MusclePart>(c.part)))
             }
             "setMuscleLevel" -> {
                 val muscle = decode<BodyMuscle>(c.muscle)
@@ -403,10 +445,11 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 val mode = decode<SessionVariant>(c.variant)
                 val requested = decode<List<DayPick>?>(c.picks)
                 val closed = store.history()
-                decision(inputs, closed).select(mode, requested, focus)?.let {
+                val today = decision(inputs, closed)
+                today.select(mode, requested, focus)?.let {
                     val base = preview(mode, inputs, it)
                     val blocks = extras(inputs, closed, store.dao.extras()).plan(base)
-                    base.copy(durationMinutes = base.estimatedMinutes(blocks))
+                    base.fitVisit(blocks, today.statuses)
                 }
             }
             "logWarmup" -> gym.logWarmup(position(), grams(), reps())
