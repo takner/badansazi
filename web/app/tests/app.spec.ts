@@ -29,6 +29,7 @@ const scenes: Record<Scenario, string> = {
   normal: s.rating_ok,
   cluster: s.session_cluster_last_hint,
   resting: s.timer_skip,
+  expired: w.closeVisit,
   pain: s.session_awaiting_pain_title,
   unavailable: s.log_fail_exercise_unavailable,
   otherDevice: w.transfer,
@@ -332,6 +333,8 @@ test('every exercise, poster, move and body figure decodes offline', async ({ pa
         files.push('/media/' + item.file, '/media/' + item.posterFile)
       }
       for (const { id } of moves) files.push('/media/moves/' + id + '.webp')
+      const stills = await (await fetch('/media/moves/manifest.json')).json()
+      for (const { file } of stills) files.push('/media/moves/' + file)
       if (!moves.length || exercises.length !== manifest.length) throw Error('Incomplete catalog')
       for (const src of files) {
         const img = new Image()

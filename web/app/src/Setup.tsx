@@ -444,11 +444,11 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
                         <Icon name="Dumbbell" />
                         ست‌های تمرین
                       </h2>
-                      <p>{s.home_style_simple_3sets}</p>
+                      <p>برای هر حرکت اصلی، تعداد ست‌ها را در برنامهٔ امروز می‌بینی.</p>
                     </section>
                     <Toggle
                       title={s.onb_style_bw_title}
-                      desc={s.onb_style_bw_desc}
+                      desc="مثل بارفیکس با کمک دستگاه. اگر خاموشش کنی، حرکت‌های با وزن بدن از برنامهٔ باشگاه کنار می‌روند."
                       on={bodyweight}
                       toggle={() => toggle(!bodyweight)}
                     />

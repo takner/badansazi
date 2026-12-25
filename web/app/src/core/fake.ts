@@ -1,7 +1,7 @@
 import type { ActiveSession, BodyMuscle, MuscleLevel, MuscleStatus, Core, CoreState, Equipment, Exercise, HealthAnswers, SessionPreview, SetPosition, SetRecord } from './contract'
 
 export type Scenario = 'new' | 'redFlags' | 'needsLimits' | 'home' | 'warmup' | 'normal' | 'cluster'
-  | 'resting' | 'pain' | 'unavailable' | 'otherDevice' | 'offline' | 'loginExpired' | 'neverSynced'
+  | 'expired' | 'resting' | 'pain' | 'unavailable' | 'otherDevice' | 'offline' | 'loginExpired' | 'neverSynced'
 
 // Screen fixtures only. No prescriptions, validation or catalog data.
 export function snapshot(scene: Scenario): CoreState {
@@ -24,8 +24,8 @@ export function snapshot(scene: Scenario): CoreState {
     clusterPart: pattern ? 1 : null, revision: 0 }
   const record: SetRecord = { id: 1, position, exerciseId: 'demo', equipmentId: 'test', loadType: 'TOTAL',
     loadGrams: 5500, reps: [7], rating: 'OK', estimatedRir: null, status: 'DONE', loggedAt: now }
-  const rest = scene === 'resting'
-  const active: ActiveSession = { restMove: null, extras: [], id: 2, startedAt: now, preview, position: rest ? { ...position, setIndex: 1 } : position,
+  const rest = scene === 'resting' || scene === 'expired'
+  const active: ActiveSession = { expired: scene === 'expired', restMove: null, extras: [], id: 2, startedAt: now, preview, position: rest ? { ...position, setIndex: 1 } : position,
     target: scene === 'unavailable' || scene === 'pain' ? null : target, records: rest ? [record] : [],
     painEvents: scene === 'pain' ? [{ position, exerciseId: 'demo', area: 'WRIST', noteFa: null, createdAt: now }] : [],
     pendingClusterReps: pattern ? [3] : [], undoPosition: rest ? position : null, awaitingPainDecision: scene === 'pain',
@@ -117,6 +117,7 @@ export function createFake(scene: Scenario = 'home'): Core & { show(scene: Scena
     subscribe(fn) { listeners.add(fn); fn(state); return () => listeners.delete(fn) },
     async dispatch(c) {
       switch (c.type) {
+        case 'dismissRestoreNotice': publish({ ...state, restoreDropped: false }); break
         case 'start': publish(snapshot('warmup')); return { type: 'Started', sessionId: 2 }
         case 'finish': publish(snapshot('home')); return { type: 'Finished', summary: state.summary }
         case 'reportPain': publish(snapshot('pain')); return { type: 'Substitutes', exercises: [] }

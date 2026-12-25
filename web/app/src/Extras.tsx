@@ -46,7 +46,7 @@ function ExtraRow({ item, count }: { item: Extra; count: number }) {
   const name = useMove(item)
   return (
     <div className="row">
-      <Picture id={item.moveId} />
+      <Picture id={item.moveId} picture={item.picture} />
       <span className="grow">{name}</span>
       <small>{count > 1 ? fa(count) + ' بار' : count ? 'انجام شد' : titles[item.kind]}</small>
     </div>
@@ -132,7 +132,7 @@ export function HomeCard() {
   if (!home || !next) return null
   return (
     <button className="home-round row" onClick={() => go('homeRound')}>
-      <Picture id={next.moveId} />
+      <Picture id={next.moveId} picture={next.picture} />
       <span className="grow">
         تمرین خانه، {fa(home.minutes)} دقیقه
         <small>روی زیرانداز در خانه</small>
@@ -187,7 +187,7 @@ export function Posture({ item }: { item: NonNullable<ActiveSession['restMove']>
   }, [item.confirmOnly])
   return (
     <div ref={strip} className="posture row">
-      {!item.confirmOnly && <Picture id={item.moveId} />}
+      {!item.confirmOnly && <Picture id={item.moveId} picture={item.picture} />}
       <span className="grow">
         {name}
         <small>{item.confirmOnly ? 'انجامش دادی؟' : amount(item)}</small>
@@ -252,7 +252,7 @@ export function ExtraScreen({
       <Header title={titles[item.kind]} sub={sub} />
       <main className="drill">
         <section>
-          <Picture id={item.moveId} motion />
+          <Picture id={item.moveId} picture={item.picture} motion />
           <h1>{name}</h1>
           <b>
             {item.sets > 1 && fa(item.sets) + ' نوبت · '}
@@ -260,7 +260,9 @@ export function ExtraScreen({
             {item.loadGrams != null && ' · ' + kg(item.loadGrams) + ' کیلو'}
           </b>
           {atHome && item.step === 1 && item.moveId === 'plank' && <p>زانوها را روی زیرانداز بگذار.</p>}
-          {atHome && item.step === 1 && item.moveId === 'side_plank' && <p>زانوی پایینی روی زیرانداز باشد.</p>}
+          {atHome && item.step === 1 && item.moveId === 'side_plank' && (
+            <p>زانوی پایینی روی زیرانداز باشد.</p>
+          )}
           {atHome && !move?.cuesFa?.length && <p>نفس را حبس نکن. اگر درد داشتی، ادامه نده.</p>}
           {move?.cuesFa?.map((c) => (
             <small key={c}>{c}</small>

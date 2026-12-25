@@ -126,6 +126,7 @@ export interface Move {
   id: string; nameFa: string; kind: ExtraKind; muscles: BodyMuscle[]; tags: BioTag[]
 }
 export interface Extra {
+  picture?: string
   restSeconds: number | null
   id: string; kind: ExtraKind; moveId: string; sets: number; seconds: number | null; reps: number | null
   perSide: boolean; loadGrams: number | null; step: 1 | 2 | 3; state: 'OPEN' | 'DONE' | 'SKIPPED'
@@ -347,6 +348,7 @@ export interface SetRecord {
 }
 
 export interface ActiveSession {
+  expired: boolean
   restMove: (Extra & { confirmOnly: boolean }) | null
   extras: Extra[]
   id: number
@@ -411,6 +413,7 @@ export interface SyncStatus {
   otherDeviceActive: boolean
 }
 export interface CoreState {
+  restoreDropped?: boolean
   restoreRevision: string
   restoreNeedsExport: boolean
   home: HomeRound | null
@@ -479,10 +482,11 @@ export type Command =
   | { type: 'adjust'; seconds: number }
   | { type: 'skip' | 'finish' | 'takeOver' | 'sync' | 'loginSync' | 'refresh' | 'cancelImport' }
   | { type: 'inspect'; file: ArrayBuffer; password: string }
+  | { type: 'dismissRestoreNotice' }
   | { type: 'restore'; confirmed: boolean; exportedRevision: string | null }
 
 export type Failure = LogFailure | BackupFailure | 'OTHER_DEVICE_ACTIVE' | 'INITIAL_SYNC_REQUIRED'
-  | 'CONFIRM_EXPORT_REQUIRED' | 'EXPORT_OUTDATED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
+  | 'VISIT_EXPIRED' | 'CONFIRM_EXPORT_REQUIRED' | 'EXPORT_OUTDATED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
 export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure }
   | { type: 'Ok' }
   | { type: 'LoadStep'; grams: number | null }

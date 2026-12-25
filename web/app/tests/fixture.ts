@@ -10,6 +10,7 @@ declare global {
     commands: Command[]
     delaySave?: number
     failSave?: boolean
+    expireOnSave?: boolean
     stage?: (s: CoreState) => void
     snapshot?: () => CoreState
     scripted?: CoreState[]
@@ -39,6 +40,7 @@ export async function fixture(): Promise<Core> {
     async dispatch(c) {
       if (c.type === 'sync' || c.type === 'refresh') return { type: 'Ok' }
       if (c.type !== 'inspect') window.commands.push(c)
+      if (c.type === 'logSet' && window.expireOnSave) return { type: 'Failed', cause: 'VISIT_EXPIRED' }
       if (c.type === 'logSet' && window.failSave) throw new DOMException('', 'QuotaExceededError')
       if (c.type === 'substitutes' && window.alternatives)
         return { type: 'Substitutes', exercises: window.alternatives.map((id) => state.catalog[id].exercise) }

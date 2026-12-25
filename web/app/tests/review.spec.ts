@@ -469,3 +469,155 @@ test('a file from an older server or a different snapshot never enables restore'
     await expect(button(page, s.backup_confirm_restore_button)).toBeDisabled()
   }
 })
+
+test('an expired visit only offers saved sets and a direct return to Today', async ({ page }) => {
+  await open(page, 'expired')
+  await page.reload()
+  await expect(button(page, w.closeVisit)).toBeVisible()
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    st.active!.startedAt = '2026-12-20T12:00:00Z'
+    window.stage!(st)
+  })
+  await expect(page.getByText('تمرین یکشنبه باز مانده بود.')).toBeVisible()
+  await expect(page.locator('.resume,.entry,.posture,[role=timer],.drill')).toHaveCount(0)
+  await button(page, w.checkSets).tap()
+  await button(page, s.edit_btn).tap()
+  await page.getByRole('textbox', { name: s.session_weight_header }).fill('۶')
+  await page.evaluate(() => {
+    window.scripted = [window.snapshot!()]
+  })
+  await button(page, s.edit_set_save).tap()
+  await expect(page.getByText(s.edit_list_title)).toBeVisible()
+  await page.goBack()
+  await button(page, w.closeVisit).tap()
+  await expect(page.locator('.start')).toBeVisible()
+  await expect(page.getByText(s.summary_title)).toHaveCount(0)
+  expect(await page.evaluate(() => window.commands)).toEqual([
+    expect.objectContaining({ type: 'editSet', loadGrams: 6000 }),
+    { type: 'finish' },
+  ])
+})
+
+test('expiry in a command or a rest notification leaves no path back to lifting', async ({ page }) => {
+  await open(page, 'normal')
+  await button(page, s.resume).tap()
+  await page.evaluate(() => (window.expireOnSave = true))
+  await button(page, s.rating_ok).tap()
+  await expect(button(page, w.closeVisit)).toBeVisible()
+  await expect(page.locator('.entry,.resume,[role=alert]')).toHaveCount(0)
+  await button(page, s.home_nav_settings).tap()
+  await page.evaluate(() =>
+    navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: 'open-rest' })),
+  )
+  await expect(button(page, w.closeVisit)).toBeVisible()
+  await expect(button(page, w.checkSets)).toHaveCount(0)
+})
+
+test('a dropped restore is explained until dismissed without attempting another restore', async ({
+  page,
+}) => {
+  await open(page)
+  await page.evaluate(() => window.stage!({ ...window.snapshot!(), restoreDropped: true }))
+  await expect(page.getByText(w.restoreDropped)).toBeVisible()
+  await button(page, 'بستن پیام').tap()
+  await expect(page.getByText(w.restoreDropped)).toHaveCount(0)
+  expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'dismissRestoreNotice' }])
+})
+
+test('the supplied picture follows a move through Today, home, history and the rest strip', async ({
+  page,
+}) => {
+  await open(page)
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    // The picture is deliberately independent of both the name and the step.
+    const move = {
+      id: 'step',
+      kind: 'HOME',
+      moveId: 'plank',
+      picture: 'side_plank',
+      step: 2,
+      state: 'OPEN',
+      perSide: false,
+      sets: 1,
+      reps: null,
+      seconds: 20,
+      restSeconds: null,
+      loadGrams: null,
+    } as const
+    st.moves = [
+      { id: 'plank', kind: 'HOME', nameFa: 'پلانک', muscles: [], tags: [], cuesFa: [], careful: null },
+    ]
+    st.home = { moves: [move], minutes: 2, daysSince: null }
+    st.homeHistory = [{ date: '2026-12-19', moves: [{ ...move, state: 'DONE' }] }]
+    st.day!.extras = [{ ...move, kind: 'BALANCE' }]
+    window.stage!(st)
+  })
+  const check = async (parent: string) => {
+    const img = page.locator(parent + ' img').first()
+    await expect(img).toHaveAttribute('src', '/media/moves/side_plank.webp')
+    await img.evaluate((node) => (node as HTMLImageElement).decode())
+  }
+  await check('.home-round')
+  await page.locator('.extras summary').tap()
+  await check('.extras')
+  await page.locator('.home-round').tap()
+  await check('.drill')
+  await button(page, s.preview_back).tap()
+  await button(page, s.home_nav_history).tap()
+  await page.locator('.journal details summary').first().tap()
+  await check('.journal details')
+  await open(page, 'resting')
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    st.active!.restMove = {
+      id: 'pause',
+      moveId: 'chin_tuck',
+      picture: 'side_plank',
+      confirmOnly: false,
+      kind: 'POSTURE',
+      step: 1,
+      state: 'OPEN',
+      perSide: false,
+      sets: 1,
+      reps: 8,
+      seconds: 3,
+      restSeconds: null,
+      loadGrams: null,
+    }
+    window.stage!(st)
+  })
+  await button(page, s.resume).tap()
+  await check('.posture')
+})
+
+test('an expired visit on another device closes without a takeover', async ({ page }) => {
+  await open(page, 'expired')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.sync.otherDeviceActive = true
+    window.stage!(state)
+  })
+  await expect(button(page, w.transfer)).toHaveCount(0)
+  await button(page, w.closeVisit).tap()
+  await expect(page.locator('.start')).toBeVisible()
+  expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'finish' }])
+})
+
+test('a stalled local open offers a retry without erasing saved training', async ({ page }) => {
+  await open(page, 'home')
+  await page.locator('.start').tap()
+  await expect(button(page, s.session_warmup_done)).toBeVisible()
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('stalled')) return
+    sessionStorage.setItem('stalled', 'yes')
+    indexedDB.open = () => new EventTarget() as IDBOpenDBRequest
+  })
+  await page.clock.install()
+  await page.reload()
+  await expect(page.getByText(w.loading)).toBeVisible()
+  await page.clock.fastForward(8100)
+  await button(page, w.retry).tap()
+  await expect(button(page, s.resume)).toBeVisible()
+})
