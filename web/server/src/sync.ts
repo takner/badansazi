@@ -25,18 +25,18 @@ export function restoreRevision(db: DB) {
 }
 
 function page(db: DB, cursor: number, requester?: string) {
-  const rows = db.prepare(`SELECT seq, c.tx, "table", key, row, deviceId FROM changes c
+  const rows = db.prepare(`SELECT seq, c.tx, "table", key, row, painSet, deviceId FROM changes c
     JOIN transactions t ON c.tx=t.id WHERE seq>? ORDER BY seq`)
   const changes = []
   let bytes = 0
   let previous: unknown
-  for (const { seq, tx, table, key, row, deviceId } of rows.iterate(cursor)) {
+  for (const { seq, tx, table, key, row, painSet, deviceId } of rows.iterate(cursor)) {
     // Stop only between transactions so a pull never exposes half an action.
     if (tx !== previous && (changes.length >= 256 || bytes >= 512 * 1024)) {
       return { cursor, more: true, changes }
     }
     const receipt = requester === deviceId && tx !== previous ? { receipt: tx } : {}
-    changes.push({ seq, table, key, ...receipt, row: row === null ? null : JSON.parse(String(row)), deviceId })
+    changes.push({ seq, table, key, ...receipt, ...(painSet == null ? {} : {painSet}), row: row === null ? null : JSON.parse(String(row)), deviceId })
     bytes += Buffer.byteLength(String(row)) + Buffer.byteLength(String(key))
     previous = tx
     cursor = Number(seq)
@@ -80,7 +80,7 @@ export function sync(db: DB, input: Fields, session: string) {
   if (input.guarded && transactions.length && cursor !== last)
     return { applied: [], rebase: true, ...page(db, cursor, input.guarded ? device : undefined) }
   const begin = db.prepare('INSERT INTO transactions VALUES(?,?,?) ON CONFLICT(id) DO NOTHING')
-  const log = db.prepare('INSERT INTO changes(tx,"table",key,row) VALUES(?,?,?,?)')
+  const log = db.prepare('INSERT INTO changes(tx,"table",key,row,painSet) VALUES(?,?,?,?,?)')
   const upsert = db.prepare('INSERT OR REPLACE INTO heads VALUES(?,?,?)')
   const remove = db.prepare('DELETE FROM heads WHERE "table"=? AND key=?')
   const lastSet = db.prepare(`SELECT row IS NULL AS deleted FROM changes
@@ -101,12 +101,15 @@ export function sync(db: DB, input: Fields, session: string) {
       check(table)
       const key = string(item.key, 2048)
       const row = encode(table, key, item.row)
+      const { painSet } = item
+      if (painSet !== undefined) check(name === 'ExercisePain' && row !== null &&
+        typeof painSet === 'number' && Number.isSafeInteger(painSet) && painSet > 0)
       if (Object.hasOwn(item, 'insert')) check(item.insert === true && name === 'SetLog' && row !== null)
       if (!fresh) continue
       // The log is authoritative, including earlier changes in this batch.
       // A delayed edit is acknowledged without resurrecting an undone set.
       if (!restore && name === 'SetLog' && row !== null && item.insert !== true && lastSet.get(key)?.deleted) continue
-      const { lastInsertRowid } = log.run(tx, name, key, row)
+      const { lastInsertRowid } = log.run(tx, name, key, row, painSet ?? null)
       if (row === null) remove.run(name, key)
       else upsert.run(name, key, lastInsertRowid)
     }
