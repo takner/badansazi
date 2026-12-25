@@ -1,4 +1,4 @@
-import { SaveButton } from './SaveButton'
+import { SaveButton, useCommand } from './SaveButton'
 import { available } from './availability'
 import { ExtraList, HomeCard } from './Extras'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -305,13 +305,17 @@ function picks(day: DayPlan) {
   return day.muscles.map(({ muscle, picked }) => ({ muscle, exerciseIds: picked }))
 }
 function Start({ day }: { day: DayPlan }) {
-  const { send, go, busy } = useApp()
+  const { go } = useApp()
+  const { submit, busy, note } = useCommand()
   const [confirm, setConfirm] = useState(false)
   const chosen = picks(day).filter((m) => m.exerciseIds.length)
   const sets = day.preview.slots.reduce((sum, slot) => sum + slot.plannedSets, 0)
   async function start(confirmedSameDay: boolean) {
-    const r = await send({ type: 'start', confirmedSameDay, variant: day.variant, picks: chosen })
-    if (r?.type === 'ConfirmSameDay') setConfirm(true)
+    const r = await submit(
+      { type: 'start', confirmedSameDay, variant: day.variant, picks: chosen },
+      undefined,
+      () => setConfirm(true),
+    )
     if (r?.type === 'Started' || r?.type === 'AlreadyActive') go('active')
   }
   return (
@@ -328,11 +332,13 @@ function Start({ day }: { day: DayPlan }) {
             ' · ' + fa(day.preview.durationMinutes.replace('..', ' تا ')) + ' دقیقه'}
         </span>
       </button>
+      {!confirm && note}
       {confirm && (
         <Sheet title={s.second_session_question} close={() => setConfirm(false)}>
           <button className="primary" onClick={() => start(true)}>
             {s.second_session_confirm}
           </button>
+          {note}
         </Sheet>
       )}
     </Dock>

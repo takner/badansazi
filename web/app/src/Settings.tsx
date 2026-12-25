@@ -292,13 +292,16 @@ export function Backup() {
                 </label>
               )}
               <SaveButton
+                key={String(outdated)}
                 className="primary"
                 disabled={
                   working || pending || outdated || unverified || (needsExport && !current?.confirmed)
                 }
                 command={{ type: 'restore', confirmed: true, exportedRevision: current?.revision ?? null }}
+                refused={(cause) => {
+                  if (cause === 'EXPORT_OUTDATED') setFile('outdated')
+                }}
                 done={(r) => {
-                  if (r.type === 'Failed' && r.cause === 'EXPORT_OUTDATED') setFile('outdated')
                   if (r?.type === 'Restored') {
                     home()
                     notify(s.backup_restore_success_title)
@@ -327,7 +330,6 @@ export function Backup() {
                 } catch {
                   notify(s.backup_fail_file_unavailable)
                 } finally {
-                  form.reset()
                   setWorking(false)
                 }
               }}

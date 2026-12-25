@@ -334,8 +334,9 @@ function Entry({
   slot,
   target,
   actions,
+  reportingPain,
   edit,
-}: { actions: React.ReactNode; edit: (r: SetRecord) => void } & EntryProps) {
+}: { actions: React.ReactNode; reportingPain: boolean; edit: (r: SetRecord) => void } & EntryProps) {
   const { state, go, send, left } = useApp()
   const e = slot.exercise,
     gear = state.equipment.find((item) => item.id === slot.equipmentId),
@@ -557,7 +558,9 @@ function Entry({
         </div>
         <FinishButton title={s.session_finish_btn} />
       </main>
-      {left > 0 ? <Rest a={a} edit={edit} /> : <Log at={at} slot={slot} loadGrams={loadGrams} reps={reps} />}
+      {!reportingPain && (left > 0
+        ? <Rest a={a} edit={edit} />
+        : <Log at={at} slot={slot} loadGrams={loadGrams} reps={reps} />)}
     </>
   )
 }
@@ -779,6 +782,7 @@ export function Session({ a }: { a: ActiveSession }) {
           at={at}
           target={target}
           actions={actions}
+          reportingPain={panel === 'pain'}
           edit={set}
         />
       )}
@@ -787,7 +791,8 @@ export function Session({ a }: { a: ActiveSession }) {
         <Pain
           exercise={e.nameFa}
           close={close}
-          submit={(area, note) => submit({ type: 'reportPain', at, area, noteFa: note.trim() || null })}
+          at={at}
+          choose={set}
         />
       )}
       {panel === 'skip' && e && (

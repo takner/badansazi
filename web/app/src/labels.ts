@@ -147,6 +147,8 @@ export function failure(result: Result) {
         label('backup_fail_' + result.cause) ??
         (
           {
+            NEEDS_CONNECTION: w.connection,
+            VISIT_EXPIRED: 'زمان این جلسه تمام شده است. فقط می‌توانی ست‌های ثبت‌شده را اصلاح کنی یا جلسه را ببندی.',
             OTHER_DEVICE_ACTIVE: w.other,
             INITIAL_SYNC_REQUIRED: w.first,
             CONFIRM_EXPORT_REQUIRED: w.replace,

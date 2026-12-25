@@ -1,65 +1,72 @@
-import { useRef, useState, useLayoutEffect } from 'react'
-import type { Command, Result } from './core/contract'
-import { useApp } from './ui'
+import { useRef, useState, useLayoutEffect, type ComponentProps } from 'react'
+import type { Command, Failure } from './core/contract'
+import { useApp, type Success } from './ui'
 import { w } from './web'
 
-type Write = Extract<Command, { type: 'restore' | 'editSet' | 'deleteSet' }> | { type: 'finish' | 'takeOver' }
+export function Refusal({ message }: { message: string }) {
+  const note = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (message) note.current?.scrollIntoView({ block: 'nearest' })
+  }, [message])
+  return message ? (
+    <small ref={note} role="alert" className="connection-note">
+      {message}
+    </small>
+  ) : null
+}
 
-// Keep the failure next to the exact action, even inside a modal. A retry is
-// always explicit, with the current field values and the latest revision.
+// A form owns its error. Background sync cannot clear it or report success
+// for the command the owner still needs to retry.
+export function useCommand() {
+  const { send, busy } = useApp()
+  const [message, report] = useState('')
+  function submit(command: Command, refused?: (cause?: Failure) => void, confirm?: () => void) {
+    report('')
+    return send(command, (reason, cause) => {
+      report(reason)
+      refused?.(cause)
+    }, confirm)
+  }
+  return { submit, busy, report, note: <Refusal message={message} /> }
+}
+
 export function SaveButton({
   command,
   closed,
   done,
+  refused,
   children,
-  className,
   disabled,
-}: {
-  command: Write | null
+  ...props
+}: Omit<ComponentProps<'button'>, 'onClick'> & {
+  command: Command | null
   closed?: boolean
-  done?: (result: Result) => void
-  children: string
-  className?: string
-  disabled?: boolean
+  done?: (result: Success) => void
+  refused?: (cause?: Failure) => void
 }) {
-  const { send, busy, state } = useApp()
+  const { state } = useApp()
+  const { submit, busy, report, note } = useCommand()
   const [waiting, setWaiting] = useState(false)
-  const [retry, setRetry] = useState(false)
-  const note = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    if (retry) note.current?.scrollIntoView({ block: 'nearest' })
-  }, [retry])
-  async function submit() {
+  async function save() {
     if (!command || busy || waiting) return
     if ((command.type === 'restore' || closed || state.sync.otherDeviceActive) && !navigator.onLine) {
-      setRetry(true)
+      report(w.connection)
       return
     }
     setWaiting(true)
-    setRetry(false)
     try {
-      const result = await send(command)
-      if (result?.type === 'Failed' && result.cause === 'NEEDS_CONNECTION') setRetry(true)
-      else if (result) done?.(result)
+      const result = await submit(command, refused)
+      if (result) done?.(result)
     } finally {
       setWaiting(false)
     }
   }
   return (
     <>
-      <button
-        className={className}
-        disabled={disabled || !command || busy || waiting}
-        aria-busy={waiting}
-        onClick={submit}
-      >
+      <button {...props} disabled={disabled || !command || busy || waiting} aria-busy={waiting} onClick={save}>
         {waiting ? 'در حال انجام…' : children}
       </button>
-      {retry && (
-        <small ref={note} role="status" className="connection-note">
-          {w.connection}
-        </small>
-      )}
+      {note}
     </>
   )
 }

@@ -3,14 +3,14 @@
 import { pictures } from './pictures'
 import { demo } from '../src/core/demo'
 import type { Scenario } from '../src/core/fake'
-import type { Core, CoreState, Command, OnboardingStep } from '../src/core/contract'
+import type { Core, CoreState, Command, Failure, OnboardingStep } from '../src/core/contract'
 
 declare global {
   interface Window {
     commands: Command[]
     delaySave?: number
     failSave?: boolean
-    nextFailure?: 'NEEDS_CONNECTION' | 'EXPORT_OUTDATED'
+    nextFailure?: Failure | 'throw'
     completeWrite?: () => void
     holdWrite?: boolean
     expireOnSave?: boolean
@@ -51,6 +51,7 @@ export async function fixture(): Promise<Core> {
       if (window.nextFailure) {
         const cause = window.nextFailure
         window.nextFailure = undefined
+        if (cause === 'throw') throw new Error('Synthetic refusal')
         return { type: 'Failed', cause }
       }
       if (c.type === 'logSet' && window.expireOnSave) return { type: 'Failed', cause: 'VISIT_EXPIRED' }

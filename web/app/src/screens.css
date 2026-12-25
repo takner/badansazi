@@ -131,3 +131,11 @@ details.extras .row { margin-top: 12px; }
 .records .record:has(.late-pain) { padding-block: 2px; }
 .late-pain { padding-inline-start: 10px; border-inline-start: 1px solid var(--stroke); border-radius: 0; white-space: nowrap; }
 .grid .connection-note { grid-column: 1 / -1; grid-row: 2; }
+
+.connection-note, dialog .connection-note[role=alert] {
+  padding: 8px 12px;
+  border-radius: var(--inset);
+  background: var(--alert);
+  color: var(--pain);
+  line-height: 1.5;
+}

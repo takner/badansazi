@@ -3,7 +3,7 @@ import { HomeRoundScreen } from './Extras'
 import { useBack } from './back'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { Command, Core, Result } from './core/contract'
+import type { Core } from './core/contract'
 import { openCore, eraseLocal } from './core'
 import { api, HttpError } from './api'
 import {
@@ -19,7 +19,7 @@ import {
 } from './browser'
 import { s, failure } from './labels'
 import { w } from './web'
-import { Context, Icon, type Page } from './ui'
+import { Context, Icon, type Page, type UI } from './ui'
 import { Login, Settings, Backup } from './Settings'
 import { Setup } from './Setup'
 import { Health } from './Health'
@@ -169,10 +169,9 @@ function Shell({
     refresh,
     notify,
   )
-  async function send(command: Command): Promise<Result | undefined> {
-    if (locked.current) return
-    if (command.type === 'sync') {
-      syncNow()
+  const send: UI['send'] = async (command, refuse = notify, confirmSameDay) => {
+    if (locked.current) {
+      refuse(w.retry)
       return
     }
     locked.current = true
@@ -181,44 +180,49 @@ function Shell({
     announce('')
     try {
       const result = await core.dispatch(command)
-      if (result.type === 'Failed' && result.cause === 'VISIT_EXPIRED') {
-        rejectVisit(active?.id)
-        publish(core.getState())
-        home()
-        return
-      }
-      if (result.type === 'Failed' && result.cause === 'NEEDS_CONNECTION') {
-        publish(core.getState())
-        return result
-      }
-      // Backup must also revoke the local confirmation when a write races the tap.
-      if (command.type === 'restore' && result.type === 'Failed' && result.cause === 'EXPORT_OUTDATED') {
-        publish(core.getState())
-        return result
-      }
-      const message = failure(result)
-      if (message) {
-        publish(core.getState())
-        notify(
-          command.type === 'planDay' && result.type === 'Failed' && result.cause === 'INVALID_INPUT'
-            ? 'این انتخاب جا نشد. اول یکی از حرکت‌ها را بردار.'
-            : message,
-        )
-        return
+      const updated = core.getState()
+      publish(updated)
+      switch (result.type) {
+        case 'Failed':
+          if (result.cause === 'VISIT_EXPIRED') rejectVisit(active?.id)
+          refuse(
+            command.type === 'planDay' && result.cause === 'INVALID_INPUT'
+              ? 'این انتخاب جا نشد. اول یکی از حرکت‌ها را بردار.'
+              : failure(result) ?? w.storage,
+            result.cause,
+          )
+          return
+        case 'ConfirmSameDay':
+          confirmSameDay?.()
+          return
+        case 'Ok':
+        case 'Saved':
+        case 'Started':
+        case 'AlreadyActive':
+        case 'Finished':
+        case 'Valid':
+        case 'Restored':
+        case 'Substitutes':
+        case 'LoadStep':
+          break
+        default:
+          refuse(failure(result) ?? w.storage)
+          return
       }
       if (['logSet', 'logWarmup', 'logClusterPart', 'finishCluster'].includes(command.type)) {
         if (result.type !== 'Saved') {
-          notify(s.log_fail_save_failed)
+          refuse(s.log_fail_save_failed)
           return
         }
         announce(w.saved)
       }
-      const updated = core.getState()
-      publish(updated)
-      if (command.type === 'planDay' && command.focus && updated.day?.focus !== command.focus) return
+      if (command.type === 'planDay' && command.focus && updated.day?.focus !== command.focus) {
+        refuse(s.choice_failed)
+        return
+      }
       return result
     } catch (e) {
-      notify(
+      refuse(
         e instanceof DOMException && e.name === 'QuotaExceededError' ? s.backup_fail_no_space : w.storage,
       )
     } finally {

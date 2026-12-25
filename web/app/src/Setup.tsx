@@ -430,7 +430,8 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
                     <Questionnaire
                       key={JSON.stringify(screening.answers)}
                       initial={screening.answers}
-                      save={(answers) => save({ type: 'Health', answers })}
+                      onboarding
+                      done={() => set(index + 1)}
                     />
                   </>
                 )}
