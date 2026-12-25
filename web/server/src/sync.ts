@@ -65,7 +65,13 @@ export function sync(db: DB, input: Fields, session: string) {
       return { applied: [id], cursor, changes: [], more: false }
     }
     check(string(restore.revision) === restoreRevision(db) && cursor === last, 409, 'restore_outdated')
-    if (!transactions.length) return { applied: [], cursor, changes: [], more: false }
+    // The probe can overtake the final POST after a reload. Make a negative
+    // answer final under the same lock, so reopening the old rows is safe.
+    if (!transactions.length) {
+      db.prepare('INSERT OR IGNORE INTO cancelled_restore VALUES(?)').run(id.toLowerCase())
+      return { applied: [], cursor, changes: [], more: false }
+    }
+    check(!db.prepare('SELECT 1 FROM cancelled_restore WHERE id=?').get(id.toLowerCase()), 409, 'restore_outdated')
     check((input.upload ? object(input.upload) : object(transactions[0])).id === id)
   }
   check(cursor <= last, 409, 'reset_cursor')

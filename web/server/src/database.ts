@@ -55,7 +55,9 @@ const migrations = [
     payload TEXT NOT NULL, PRIMARY KEY (session, part)
   ) STRICT;`,
   // 004. No changes to existing log entries, heads or staged uploads.
-  views(true)
+  views(true),
+  // 005. Negative restore receipts are operational, like incomplete uploads.
+  `CREATE TABLE cancelled_restore (id TEXT PRIMARY KEY) STRICT;`
 ]
 
 export function atomic<T>(db: DB, operation: () => T): T {

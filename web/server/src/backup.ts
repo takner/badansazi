@@ -26,8 +26,8 @@ function prune(path: string, retain: number) {
 }
 
 function verify(db: DB) {
-  // Version 2 and 3 snapshots have the same three data tables.
-  if (![2, 3, version].includes(Number(db.prepare('PRAGMA user_version').get()!.user_version)) ||
+  // Version 2 through 4 snapshots have the same three data tables.
+  if (![2, 3, 4, version].includes(Number(db.prepare('PRAGMA user_version').get()!.user_version)) ||
       db.prepare('PRAGMA integrity_check').get()!.integrity_check !== 'ok' ||
       db.prepare('PRAGMA foreign_key_check').get()) throw Error('Invalid snapshot')
 }
@@ -38,7 +38,7 @@ function copy(db: DB, source: string) {
   db.prepare('ATTACH DATABASE ? AS source').run(source)
   try {
     atomic(db, () => {
-      db.exec(`DELETE FROM main.sessions;
+      db.exec(`DELETE FROM main.sessions; DELETE FROM main.cancelled_restore;
         DELETE FROM main.heads; DELETE FROM main.changes; DELETE FROM main.transactions;
         INSERT INTO main.transactions SELECT * FROM source.transactions;
         INSERT INTO main.changes SELECT * FROM source.changes;
@@ -81,6 +81,6 @@ export function restore(db: DB, dir: string, file: string) {
 // Called inside the authenticated erase transaction. Never acknowledge a
 // deletion while any published or interrupted snapshot remains.
 export function erase(db: DB, dir: string) {
-  db.exec('DELETE FROM sessions; DELETE FROM heads; DELETE FROM changes; DELETE FROM transactions')
+  db.exec('DELETE FROM sessions; DELETE FROM cancelled_restore; DELETE FROM heads; DELETE FROM changes; DELETE FROM transactions')
   prune(folder(dir), 0)
 }
