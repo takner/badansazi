@@ -487,7 +487,7 @@ for (const answer of ['yes','unknown']) test('red flag on first visit remains bl
   await shot(p,'blocked-' + answer)
 })
 
-async function importAndroid(p,name) {
+async function importAndroid(p,name,interrupted = false) {
   // Resume tests and benchmarks run at the synthetic archive's creation time.
   await p.clock.setFixedTime(new Date('2026-03-21T02:00:00Z'))
   await tap(p,s.onb_restore_backup)
@@ -503,7 +503,7 @@ async function importAndroid(p,name) {
     await confirm.check()
   }
   await tap(p,s.backup_confirm_restore_button)
-  await button(p,s.resume).waitFor({timeout:60000})
+  if (!interrupted) await button(p,s.resume).waitFor({timeout:60000})
 }
 test('Android-import omits photos and preserves completed sets when replacing a retired squat', async t => {
   const host = await site(t), p = await host.device()
@@ -674,7 +674,7 @@ test('Room matrix for each answer, condition, red flag and movement limit in Chr
   t.diagnostic(cases.length+' Android cases')
 })
 
-test('large Android import interrupted mid-upload and resumed with stable transaction IDs',async t => {
+test('large Android import interrupted mid-upload changes nothing until it is confirmed again online',async t => {
   const host = await site(t), p = await host.device()
   await host.login(p)
   let count = 0, interrupted
@@ -692,20 +692,22 @@ test('large Android import interrupted mid-upload and resumed with stable transa
     }
     return route.continue()
   })
-  await importAndroid(p,'history')
-  await expect.poll(() => count,{timeout:30000}).toBe(2)
   const before = await local(p)
+  await importAndroid(p,'history',true)
+  await expect(p.getByText(w.connection)).toBeVisible({timeout:30000})
+  assert.equal(count,2)
+  const after = await local(p)
+  assert.equal(after.outbox.length,0)
+  assert.deepEqual(after.rows,before.rows)
   assert.equal(host.rows().length,0)
-  assert.equal(before.outbox[1].id,interrupted)
   await host.stop()
   await host.start()
-  assert.equal(before.rows.filter(r => r.table === 'Workout').length,300)
-  await p.reload()
-  await button(p,s.resume).waitFor({timeout:30000})
   await online(p)
+  await p.reload()
+  await importAndroid(p,'history')
   const result = await synced(p,host)
-  assert.equal(result.rows.length,before.rows.length)
-  assert.equal(host.db.prepare('SELECT count(*) n FROM transactions WHERE id=?').get(interrupted).n,1)
+  assert.equal(result.rows.filter(r => r.table === 'Workout').length,300)
+  assert.equal(host.db.prepare('SELECT count(*) n FROM transactions WHERE id=?').get(interrupted).n,0)
   assert.ok(sizes.every(size => size <= 4 * 1024 * 1024))
   t.diagnostic(JSON.stringify({rows:result.rows.length,sizes}))
   await privacy(p,host)
@@ -1455,6 +1457,7 @@ for (const closed of [false,true]) test(closed ? 'closed visit needs a connected
     await synced(p,host)
     assert.equal(host.rows().filter(r=>r.table==='PainRow').length,0)
     await tap(p,'ثبت درد')
+    await expect(p.getByRole('dialog')).toHaveCount(0,{timeout:20000})
     await synced(p,host)
     await p.context().setOffline(true)
   } else await expect(p.getByText(w.connection)).toHaveCount(0)
