@@ -101,12 +101,9 @@ class Extras(
                 work.isEmpty() && at.setIndex == 0
             ExtraKind.SPEED -> {
                 val warm = active.preview.warmup ?: return false
-                val records = active.records.filter { it.position.slotOrder == warm.slot.order }
-                records.none { !it.position.isWarmup } && work.none { it.exerciseId == extra.moveId } &&
-                    warm.ramp.indices.all { index -> records.any {
-                        it.position.isWarmup && it.position.setIndex == index && it.status == SetStatus.DONE &&
-                            it.exerciseId == extra.moveId && it.equipmentId == warm.slot.equipmentId
-                    } }
+                at != null && !at.isWarmup && at.setIndex == 0 && at.slotOrder == warm.slot.order &&
+                    active.currentSlot?.exercise?.id == extra.moveId && warm.ramp.isNotEmpty() &&
+                    work.none { it.exerciseId == extra.moveId }
             }
             ExtraKind.STRETCH -> at == null && moves.any { move -> move.id == extra.moveId &&
                 work.any { catalog[it.exerciseId]?.muscle in move.muscles } }

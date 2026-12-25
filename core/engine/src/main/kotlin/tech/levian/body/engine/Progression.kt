@@ -59,8 +59,10 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     if (pain?.status in setOf(PainStatus.SUSPENDED, PainStatus.NEEDS_CHECK) || (!allowIncrease && pattern != null)) return null
     require(setIndex in 0 until slot.plannedSets)
     val min = if (pattern == null) lift.repMin else pattern[requireNotNull(clusterPart)]
+    var loadCeiling: Int? = null
+    fun capped(load: Int?) = load?.let { minOf(it, loadCeiling ?: it) }
     fun target(load: Int?, reps: Int, code: ReasonCode, vararg args: ReasonArg) =
-        SetTarget(load, reps, pattern, Reason(code, args.toList()))
+        SetTarget(capped(load), reps, pattern, Reason(code, args.toList()))
     val assistance = gear.type == ASSISTED_STATION
     if (assistance && (!gear.validMachineRange() || pattern != null || pendingLoad != null)) return null
     if (pendingLoad != null) return target(pendingLoad, min, ReasonCode.CLUSTER_IN_PROGRESS)
@@ -84,10 +86,17 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     val current = active.lastOrNull()?.takeIf { closedAt == null || it.loggedAt >= closedAt }
     val days = (current?.loggedAt ?: closedAt)?.let { Duration.between(it, now).toDays() }
     val absence = EngineConfig.absenceDrops.firstOrNull { days != null && days >= it.first }
-    // After the first set back, carry its load through the rest of the visit.
-    // Neither repeat the reduction nor jump back to a pre-break progression.
-    val resumed = current != null && (listOfNotNull(closedAt) + active.map { it.loggedAt }).zipWithNext().any { (a, b) ->
-        Duration.between(a, b).toDays() >= EngineConfig.absenceDrops.minOf { it.first }
+    // Reconstruct the first prescription at the time of the return. A
+    // harder manual load cannot cancel it. Signed assistance uses the same
+    // ordering: smaller numbers mean more help.
+    val first = active.firstOrNull()
+    val resumed = first != null && closedAt != null && Duration.between(closedAt, first.loggedAt).toDays() >=
+        EngineConfig.absenceDrops.minOf { it.first }
+    if (first != null && (resumed || pain?.status == PainStatus.RETURNING || deload != null || latestExecution?.painful == true)) {
+        val initial = progressionTarget(slot, 0, clusterPart, history, gear, first.loggedAt, allowIncrease,
+            pain, deload, bodyweightMode = bodyweightMode, zone = zone)
+        val bound = listOfNotNull(initial?.loadGrams, active.mapNotNull { it.loadGrams }.minOrNull()).minOrNull()
+        loadCeiling = bound?.let { roundDown(gear, it.toLong()) }
     }
     fun calibration(): SetTarget {
         val seed = clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload)
@@ -131,7 +140,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         roundDown(gear, load.toLong() - 1) == null
     fun reductionTarget(load: Int?, code: ReasonCode, vararg args: ReasonArg): SetTarget {
         val reason = Reason(code, args.toList() + listOfNotNull(ReasonArg.FewerRepsAllowed.takeIf { atBodyweightMinimum(load) }))
-        return SetTarget(load, min, pattern, reason)
+        return SetTarget(capped(load), min, pattern, reason)
     }
     fun reduced(grams: Int, percent: Int) = reducedLoad(gear, lift.loadType, grams, percent)
     fun afterAbsence(from: Int): SetTarget {

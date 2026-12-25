@@ -110,10 +110,13 @@ export async function createCore({
   let timer
   function scheduleExpiry(snapshot) {
     clearTimeout(timer)
-    if (snapshot.timer.type !== 'Running') return
+    if (snapshot.active?.expired) return
+    const rest = snapshot.timer.type === 'Running' ? snapshot.active?.restOfferUntil ?? snapshot.timer.endsAt : null
+    const deadline = rest ?? snapshot.active?.expiresAt
+    if (!deadline) return
     // Countdown and feedback belong to the shell. Refresh the repository's
     // finished/undo state when the persisted deadline passes.
-    const remaining = Date.parse(snapshot.active?.restOfferUntil ?? snapshot.timer.endsAt) - Date.parse(now())
+    const remaining = Date.parse(deadline) - Date.parse(now())
     if (remaining >= 0) {
       timer = setTimeout(() => { if (!closed) void serialize(() => local({ type: 'refresh' })) },
         Math.min(remaining + 1, 2147483647))
@@ -271,6 +274,9 @@ export async function createCore({
     }
   }
 
+  const continuation = new Set(['logWarmup','logSet','logClusterPart','finishCluster','undo','reportPain',
+    'finishExtra','skipExtra','swap','skipSlot','adjust','skip','answerDrop','takeOver'])
+  const expired = () => state.active && Date.parse(now()) >= Date.parse(state.active.expiresAt)
   async function local(c) {
     if (c.type === 'dismissRestoreNotice') {
       const next = {...meta, restoreDropped:false, revision:meta.revision+1}
@@ -295,7 +301,9 @@ export async function createCore({
     }
     if (c.type === 'restore' && state.restoreNeedsExport &&
         (outbox.length || meta.reset || c.exportedRevision !== state.restoreRevision)) return failed('EXPORT_OUTDATED')
-    if (remote() && !['takeOver','substitutes','loadStep','planDay'].includes(c.type))
+    if (expired() && !state.active.expired) publish(publicValue(await core.state(false)))
+    if (state.active?.expired && continuation.has(c.type)) return failed('VISIT_EXPIRED')
+    if (remote() && !(state.active?.expired && c.type === 'finish') && !['takeOver','substitutes','loadStep','planDay'].includes(c.type))
       return failed('OTHER_DEVICE_ACTIVE')
     if (c.type === 'restore') {
       if (!preview) return failed('PREVIEW_REQUIRED')
@@ -645,8 +653,8 @@ export async function createCore({
         pull = false
       } while ((pull || outbox.length) && !closed)
       // The tab may have slept past a deadline while the server had no changes.
-      if (state.timer.type === 'Running' &&
-          Date.parse(state.active?.restOfferUntil ?? state.timer.endsAt) <= Date.parse(now()))
+      if (expired() || (state.timer.type === 'Running' &&
+          Date.parse(state.active?.restOfferUntil ?? state.timer.endsAt) <= Date.parse(now())))
         await serialize(() => local({type:'refresh'}))
       status = 'SYNCED'
       return ok

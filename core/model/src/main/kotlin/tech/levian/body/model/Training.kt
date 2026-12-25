@@ -67,6 +67,10 @@ data class SessionPreview(
     val missedWeek: MissedWeek? = null,
     /** Full prescription at start, before shortening or swapping; older workouts have no snapshot. */
     val fullSetsByMuscle: Map<Muscle, Int>? = null,
+    // Web actions without their own log (e.g. a swap).
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val lastEntryAt: String? = null,
 )
 
 /** daysUntilFriday counts both today and Friday, as does WeekStatus.daysLeft. */
