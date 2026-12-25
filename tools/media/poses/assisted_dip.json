@@ -1,0 +1,43 @@
+{
+  "id": "assisted_dip",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "framesPerRep": 54,
+  "turn": 0.5,
+  "poster": 0.91,
+  "camera": {
+    "direction": [2.6, 0.61, 0.79],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 1.445, 0],
+    "pitch": [12, 12],
+    "path": [
+      [0, 1.445, 0],
+      [0, 1.245, 0]
+    ]
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.285, 1.33, 0.035],
+      [0.285, 1.33, 0.035]
+    ],
+    "pole": [0.51, -0.1, -1],
+    "space": "world"
+  },
+  "legs": {
+    "mode": "fk",
+    "thigh": [0, 0],
+    "shin": [-92, -92],
+    "shoe": [91, 91]
+  },
+  "apparatus": {
+    "kind": "station",
+    "machine": "dip",
+    "gripAxis": "z"
+  }
+}

@@ -42,6 +42,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients
       .matchAll({ type: 'window' })
-      .then((tabs) => tabs[0]?.focus() ?? self.clients.openWindow('/')),
+      .then((tabs) => {
+        if (!tabs.length) return self.clients.openWindow('/')
+        tabs[0].postMessage('open-rest')
+        return tabs[0].focus()
+      }),
   )
 })

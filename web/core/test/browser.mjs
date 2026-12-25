@@ -1,22 +1,22 @@
 import '../build/node_modules/fake-indexeddb/auto/index.mjs'
-import { createCore, indexedDBPort } from '../build/dist/core.mjs'
+import { createCore, indexedDBPort, loadEntry } from '../build/dist/core.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const now = () => '2026-03-20T20:30:01.123Z'
-const zone = 'Asia/Tehran'
+import { now, zone, answers, onboard, entry } from './training.mjs'
+import { snapshot } from './snapshot.mjs'
 const connect = (port, transport, deviceNumber = 42) => createCore({ port, transport, autoSync: false, now, zone, deviceNumber })
 const sync = c => c.dispatch({ type: 'sync' })
 const file = n => readFileSync('../../core/data/src/test/resources/fixtures/' + n + '.bsbak')
 const inspect = (c, file, password = 'synthetic-fixture') => c.dispatch({ type: 'inspect', file, password })
-const restore = c => c.dispatch({ type: 'restore', confirmed: true, exportDownloaded: true })
+const restore = c => c.dispatch({ type: 'restore', confirmed: true, exportedRevision: c.getState().restoreRevision })
 
 // Simulate ordered, paginated, idempotent HTTP responses. No network access.
 function server() {
   const log = [], ids = new Set()
   const transport = async ({ cursor, transactions, deviceId, schema }) => {
-    assert.equal(schema, 6)
+    assert.equal(schema, 7)
     const applied = []
     for (const { id, changes } of transactions) {
       if (!ids.has(id)) {
@@ -32,31 +32,9 @@ function server() {
   return { transport, log }
 }
 
-const answers = {
-  conditions: Object.fromEntries('LOWER_BACK NECK SHOULDER KNEE WRIST_ELBOW HIGH_BP HERNIA PREGNANCY KIDNEY DIABETES GLUCOSE_LOWERING_MED EATING_DISORDER'.split(' ').map(k => [k,'NO'])),
-  redFlags: Object.fromEntries('EXERTIONAL_CHEST_PAIN EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS BREATHLESSNESS_WITH_LIGHT_ACTIVITY HEART_DISEASE_WITHOUT_CLEARANCE ADVISED_AGAINST_EXERCISE RECENT_SURGERY_WITHOUT_CLEARANCE'.split(' ').map(k => [k,'NO'])),
-  relatedSurgery: 'NO', currentPain: 'NO',
-}
 async function setup(c) {
-  assert.equal((await sync(c)).type, 'Ok')
-  for (const step of [
-    { type:'Disclaimer', acceptedAt: now() },
-    { type:'Profile', goal:'PERFORMANCE', ageYears:31, durationMinutes:60, experience:'BEGINNER' },
-    { type:'Health', answers },
-    { type:'Gym', items:c.getState().equipment, dumbbellMode:'PER_HAND' },
-    { type:'TrainingStyle', bodyweight:true, clusters:false },
-    { type:'Schedule', days:['SATURDAY'], time:'12:00', canReschedule:true },
-  ]) assert.equal((await c.dispatch({ type:'save', step })).type, 'Ok', step.type)
-  assert.equal(c.getState().onboarding.currentStep, 'COMPLETE')
-  assert.equal(c.getState().gate.type, 'Open')
-  assert.equal(c.getState().onboarding.schedule.effectiveFrom, '2026-03-21')
-  assert.equal(new Intl.DateTimeFormat('fa-IR-u-ca-persian', {timeZone:zone}).format(Date.parse(now())), '۱۴۰۵/۱/۱')
-  assert.equal((await c.dispatch({ type:'start', variant:'SHORT', swaps:{}, confirmedSameDay:false })).type,'Started')
-}
-
-function entry(c) {
-  const at = c.getState().active.position
-  return { type: at.isWarmup ? 'logWarmup' : 'logSet', at, loadGrams: 20000, reps: 8, rating: 'OK' }
+  await onboard(c)
+  assert.equal((await c.dispatch({ type:'start', variant:'SHORT', picks:null, confirmedSameDay:false })).type,'Started')
 }
 
 test('fresh offline, 401, 409, paged pull, lost push response and retry', async () => {
@@ -87,7 +65,8 @@ test('fresh offline, 401, 409, paged pull, lost push response and retry', async 
   assert.equal((await sync(c)).type,'Ok')
   assert.equal(c.getState().sync.pending, 0)
   assert.equal(log.filter(x => x.table === 'SetLog').length,1)
-  assert.equal(log.filter(x => x.table === 'ProfileRow').length,5)
+  assert.equal(log.filter(x => x.table === 'ProfileRow').length,4)
+  assert.ok(log.filter(x => x.table === 'ProfileRow').every(x => x.row.schedule === null))
   await c.close()
 })
 
@@ -169,16 +148,16 @@ test('foreign active device blocks writes, takeover preserves offline sets', asy
   await b.close()
 })
 
-test('import schemas 1–6, skip photos, wrong password and damaged archive preserve rows', async () => {
+test('import schemas 1–7, skip photos, wrong password and damaged archive preserve rows', async () => {
   const port = await indexedDBPort('import')
   const c = await connect(port,server().transport)
-  await setup(c)
+  await setup(c); await sync(c)
   const original = await port.load()
-  for (const name of ['v1','v2','v3','v4','v4-photo','v5','v6','shipped-v01','shipped-v02']) {
+  for (const name of ['v1','v2','v3','v4','v4-photo','v5','v6','v7','shipped-v01','shipped-v02']) {
     const result = await inspect(c,file(name))
     assert.equal(result.type,'Valid',name)
     assert.equal(result.info.photoCount,['shipped-v02','v4-photo'].includes(name) ? 1 : 0)
-    assert.equal((await c.dispatch({type:'restore',confirmed:true,exportDownloaded:false})).cause,'CONFIRM_EXPORT_REQUIRED')
+    assert.equal((await c.dispatch({type:'restore',confirmed:true})).cause,'EXPORT_OUTDATED')
   }
   const f = file('shipped-v02')
   assert.equal((await inspect(c,f,'wrong')).cause,'WRONG_PASSWORD')
@@ -209,6 +188,9 @@ test('fresh encrypted Android export resumes an imported 0.3 cluster', async () 
   assert.equal((await inspect(c,f)).type,'Valid')
   assert.equal((await restore(c)).type,'Restored')
   const saved = await port.load()
+  assert.equal(c.getState().newEquipment.length, 17)
+  assert.ok(saved.rows.filter(r => r.table === 'EquipmentRow').every(r =>
+    !c.getState().newEquipment.some(e => e.type === JSON.parse(r.row.item).type)))
   assert.equal(saved.rows.filter(r => r.table === 'MealEntry').length,120)
   assert.equal(saved.rows.filter(r => r.table === 'ReminderSent').length,0)
   assert.deepEqual(c.getState().active.pendingClusterReps,[2,2])
@@ -295,6 +277,7 @@ test('concurrent offline starts preserve the displaced workout as history', asyn
   assert.ok(a.getState().sync.otherDeviceActive)
   assert.equal((await sync(b)).type, 'Ok')
   assert.equal(b.getState().history.find(s => s.id === id).records.length, 1)
+  assert.ok(b.getState().history.find(s => s.id === id).extras.every(e => e.state !== "OPEN"))
   assert.equal(b.getState().active.records.length, 1)
   await a.close()
   await b.close()
@@ -305,10 +288,14 @@ test('browser catalog returns the bundled media records and locally verified fil
   const { catalog } = c.getState()
   const base = '../../core/data/src/main/assets/'
   const manifest = JSON.parse(readFileSync(base + 'media/manifest.json'))
-  assert.equal(Object.values(catalog).filter(x => x.media.type === 'Animated').length, manifest.length)
+  assert.equal(Object.values(catalog).filter(x => x.media.type === 'Animated').length, manifest.filter(r => r.posterFile).length)
   for (const record of manifest) {
     const { exercise, media } = catalog[record.exerciseId]
     assert.equal(exercise.id, record.exerciseId)
+    if (!record.posterFile) { assert.equal(media.type, "Placeholder"); continue }
+    assert.equal(media.posterPath, "media/" + record.posterFile)
+    const poster = await crypto.subtle.digest("SHA-256", readFileSync(base + media.posterPath))
+    assert.equal(Buffer.from(poster).toString("hex"), record.posterSha256)
     assert.equal(media.path, 'media/' + record.file)
     assert.equal(media.sourceNote, record.licenseNote)
     assert.equal(media.releaseReady, record.releaseReady)
@@ -466,7 +453,7 @@ for (const first of ['clearance','answers']) test('concurrent '+first+' cannot c
   for (const c of first === 'clearance' ? [a,b,a] : [b,a,b]) assert.equal((await sync(c)).type,'Ok')
   for (const c of [a,b]) {
     assert.equal(c.getState().gate.type,'Blocked')
-    assert.equal((await c.dispatch({type:'start',variant:'FULL',swaps:{},confirmedSameDay:true})).type,'GateClosed')
+    assert.equal((await c.dispatch({type:'start',variant:'FULL',picks:null,confirmedSameDay:true})).type,'GateClosed')
     await c.close()
   }
 })
@@ -511,11 +498,17 @@ test('a timezone change during a live tab affects the next local calendar decisi
     process.env.TZ = 'Asia/Tehran'
     const c = await createCore({port:indexedDBPort('new-zone'),autoSync:false,now,transport})
     await setup(c)
+    while (c.getState().active.position.isWarmup) {
+      await c.dispatch(entry(c))
+      await c.dispatch({ type: 'skip' })
+    }
+    await c.dispatch(entry(c))
     await c.dispatch({type:'finish'})
+    assert.deepEqual(c.getState().day.trainedDays, ['2026-03-21'])
     process.env.TZ = 'America/Los_Angeles'
     await c.dispatch({type:'refresh'})
-    await c.dispatch({type:'save',step:{type:'Schedule',days:['MONDAY'],time:'12:00',canReschedule:true}})
-    assert.equal(c.getState().onboarding.schedule.effectiveFrom,'2026-03-20')
+    assert.deepEqual(c.getState().day.trainedDays, ['2026-03-20'])
+    assert.equal((await c.dispatch({type:'save',step:{type:'Schedule',days:['MONDAY'],time:'12:00',canReschedule:true}})).cause, 'INVALID_INPUT')
     await c.close()
   } finally {
     if (prior === undefined) delete process.env.TZ
@@ -551,4 +544,1495 @@ test('a lost acknowledgement followed by a takeover edit must not replay the ori
   assert.deepEqual(a.getState().active.records,b.getState().active.records)
   await a.close()
   await b.close()
+})
+
+const planDay = (picks, variant = 'FULL') => ({ type: 'planDay', variant, picks })
+const begin = (picks, confirmedSameDay = true) => ({ type: 'start', variant: 'FULL', picks, confirmedSameDay })
+const pick = (muscle, ...exerciseIds) => ({ muscle, exerciseIds })
+const limits = tags => ({ type: 'setMovementLimits', tags, fromSpecialist: false, noteFa: null })
+const substitutes = { type: 'substitutes', sessionType: 'MUSCLE_DAY', slotOrder: 0, swaps: {} }
+
+test('priorities are sparse, durable, synced and reset. Manual picks drive both preview and start', async t => {
+  const { transport } = server()
+  const port = await indexedDBPort('priority')
+  const c = await connect(port, transport)
+  t.after(() => c.close())
+  assert.equal(c.getState().muscles.length, 21)
+  assert.equal(c.getState().day, null)
+  await onboard(c)
+  const defaults = c.getState().muscles
+  assert.equal(c.getState().day.preview.slots.length, 8)
+  assert.equal(c.getState().day.preview.type, 'MUSCLE_DAY')
+  assert.equal(Object.keys(c.getState().catalog).length, 98)
+  const level = level => c.dispatch({ type: 'setMuscleLevel', muscle: 'LATS', level })
+  assert.equal((await level(5)).cause, 'INVALID_INPUT')
+  assert.equal((await level(1)).type, 'Ok')
+  const priorities = async () => (await port.load()).rows.filter(r => r.table === 'MusclePriority')
+  assert.deepEqual(await priorities(), [{ table: 'MusclePriority', key: 'LATS', row: { muscle: 'LATS', level: 1 } }])
+  await sync(c)
+  const peer = await connect(await indexedDBPort('peer-priority'), transport, 73)
+  t.after(() => peer.close())
+  await sync(peer)
+  assert.deepEqual(peer.getState().muscles, c.getState().muscles)
+  await level(3)
+  assert.deepEqual(await priorities(), [])
+  await level(4)
+  await c.dispatch({ type: 'resetMuscleLevels' })
+  await sync(c)
+  await sync(peer)
+  assert.deepEqual(peer.getState().muscles, defaults)
+  assert.deepEqual(await priorities(), [])
+  await c.dispatch(planDay(null, 'SHORT'))
+  assert.equal(c.getState().day.preview.slots.length, 3)
+  const minutes = () => c.getState().day.preview.durationMinutes.split('..').map(Number)
+  const short = minutes()
+  assert.ok(short[0] > 0 && short[1] > short[0])
+  const choices = defaults.slice(0, 10).map(s => pick(s.muscle, s.exerciseIds[0]))
+  await c.dispatch(planDay(choices))
+  assert.equal(c.getState().day.preview.slots.reduce((n, s) => n + s.plannedSets, 0), 30)
+  const duration = minutes()
+  assert.ok(duration[0] > short[0] && duration[1] > short[1])
+  await c.dispatch({ type:'setExtras', kind:'STRETCH', on:false })
+  assert.ok(minutes()[0] < duration[0])
+  await c.dispatch({ type:'setExtras', kind:'STRETCH', on:true })
+  assert.deepEqual(minutes(), duration)
+  for (const invalid of [[...choices, pick('LOWER_BACK','back_extension_45')], [choices[0], choices[0]],
+    [pick('LATS','lat_pulldown','lat_pulldown')], [pick('CHEST','lat_pulldown')],
+    [pick('CHEST','pec_deck_fly','machine_chest_press')], [pick('LATS','one_arm_dumbbell_row','lat_pulldown','pull_up')]]) {
+    assert.equal((await c.dispatch(planDay(invalid))).cause, 'INVALID_INPUT')
+    assert.equal((await c.dispatch(begin(invalid))).type, 'NoAllowedExercises')
+    assert.equal(c.getState().active, null)
+  }
+  const picks = [pick('TRAPS','dumbbell_shrug'), pick('CHEST','high_to_low_cable_fly','machine_chest_press')]
+  await c.dispatch(planDay(picks))
+  const { slots } = c.getState().day.preview
+  assert.deepEqual(slots.map(s => s.exercise.id), ['machine_chest_press','high_to_low_cable_fly','dumbbell_shrug'])
+  assert.equal((await c.dispatch(begin(picks))).type, 'Started')
+  assert.deepEqual(c.getState().active.preview.slots, slots)
+  await c.dispatch({ type: 'finish' })
+  assert.equal((await c.dispatch(begin(null, false))).type, 'ConfirmSameDay')
+})
+
+test('stale picks fail at start under every single and pair of movement limits and every missing station', async t => {
+  const c = await connect(await indexedDBPort('stale'), server().transport)
+  t.after(() => c.close())
+  await onboard(c)
+  const catalog = Object.values(c.getState().catalog).map(x => x.exercise)
+  const tags = [...new Set([...catalog.flatMap(e => e.tags), 'FLOOR_CONTACT'])]
+  const check = async (banned, change) => {
+    const forbidden = catalog.filter(banned)
+    const stale = forbidden.find(e => !e.careful)
+    const picks = stale && [pick(stale.muscle, stale.id)]
+    if (picks) assert.equal((await c.dispatch(planDay(picks))).type, 'Ok')
+    assert.equal((await c.dispatch(change)).type, 'Ok')
+    const { day, muscles } = c.getState()
+    const ids = new Set([...muscles.flatMap(m => m.exerciseIds), ...day.muscles.flatMap(m => m.picked),
+      ...day.muscles.flatMap(m => m.suggestions.map(s => s.exerciseId)), ...day.preview.slots.map(s => s.exercise.id)])
+    for (const ex of forbidden) assert.ok(!ids.has(ex.id))
+    for (const ex of forbidden) {
+      assert.equal((await c.dispatch(begin([pick(ex.muscle, ex.id)]))).type, 'NoAllowedExercises', ex.id)
+      assert.equal(c.getState().active, null)
+    }
+  }
+  await check(ex => ex.careful !== null, limits([]))
+  for (const [i, tag] of tags.entries()) {
+    for (const combination of [[tag], ...tags.slice(i + 1).map(other => [tag, other])]) {
+      await check(ex => ex.tags.some(x => combination.includes(x)), limits(combination))
+      await c.dispatch(limits([]))
+    }
+  }
+  for (const item of c.getState().equipment) {
+    await check(ex => ex.requiredEquipmentTypes.includes(item.type), { type: 'updateEquipment', item: { ...item, available: false } })
+    await c.dispatch({ type: 'updateEquipment', item })
+  }
+  await check(ex => ex.loadType === 'BODYWEIGHT', { type: 'save', step: { type: 'TrainingStyle', bodyweight: false, clusters: false } })
+  const pending = [pick('UPPER_CHEST', 'incline_dumbbell_press')]
+  await c.dispatch(planDay(pending))
+  await c.dispatch({ type: 'updateHealth', answers: { ...answers, currentPain: 'UNKNOWN' } })
+  assert.equal(c.getState().day, null)
+  assert.ok(c.getState().muscles.every(s => !s.exerciseIds.length && s.blocked))
+  assert.equal((await c.dispatch(begin(pending))).type, 'GateClosed')
+})
+
+test('helper selection, live swaps, pain exclusions and stale pain picks all use current eligibility', async t => {
+  const c = await connect(await indexedDBPort('swap-health'), server().transport)
+  t.after(() => c.close())
+  await onboard(c)
+  await c.dispatch(limits(['SPINAL_FLEXION']))
+  const helper = [pick('UPPER_ABS','pallof_press')]
+  await c.dispatch(planDay(helper))
+  assert.equal(c.getState().day.muscles.find(m => m.muscle === 'UPPER_ABS').suggestions[0].helper, true)
+  assert.equal((await c.dispatch(begin(helper))).type, 'Started')
+  await c.dispatch(limits([]))
+  assert.ok((await c.dispatch(substitutes)).exercises.every(e => e.muscle === 'UPPER_ABS'))
+  const swap = exerciseId => c.dispatch({ type: 'swap', at: c.getState().active.position, exerciseId })
+  await c.dispatch(limits(['SPINAL_FLEXION']))
+  assert.equal((await swap('standing_cable_crunch')).cause, 'SUBSTITUTE_UNAVAILABLE')
+  await c.dispatch(limits([]))
+  assert.equal((await swap('standing_cable_crunch')).type, 'Saved')
+  const stale = [pick('UPPER_ABS','standing_cable_crunch')]
+  for (const repeated of [false, true]) {
+    const alternatives = await c.dispatch({ type: 'reportPain', at: c.getState().active.position, area: 'OTHER', noteFa: null })
+    assert.ok(alternatives.exercises.length > 0)
+    assert.ok(alternatives.exercises.every(e => e.id !== 'standing_cable_crunch'))
+    assert.equal((await swap('standing_cable_crunch')).cause, 'SUBSTITUTE_UNAVAILABLE')
+    await c.dispatch({ type: 'finish' })
+    assert.equal((await c.dispatch(begin(stale))).type, 'NoAllowedExercises')
+    const follow = c.getState().day.preview.painFollowUps.find(f => f.exerciseId === 'standing_cable_crunch')
+    assert.equal(follow.kind, repeated ? 'DISCUSS_REPEATED_PAIN_WITH_CLINICIAN' : 'ASK_IF_STILL_IN_PAIN')
+    await c.dispatch({ type: 'answerStillInPain', exerciseId: follow.exerciseId, yes: false })
+    assert.equal((await c.dispatch(begin(stale))).type, repeated ? 'NoAllowedExercises' : 'Started')
+  }
+})
+
+test('a new gym has the fixed EZ bars, both barbell stations and filtered elliptical warm-ups', async t => {
+  const c = await connect(await indexedDBPort('machines'), server().transport)
+  t.after(() => c.close())
+  assert.deepEqual(c.getState().newEquipment, [])
+  assert.equal(c.getState().equipment.length, 42)
+  await onboard(c)
+  const gear = type => c.getState().equipment.find(e => e.type === type)
+  const step = (type, fromGrams, up = true) => c.dispatch({ type: 'loadStep', equipmentId: gear(type).id, fromGrams, up })
+  const ez = gear('ez_bar')
+  assert.deepEqual([ez.minGrams, ez.stepGrams, ez.maxGrams, ez.barWeightGrams], [10000, 5000, 30000, null])
+  for (const g of [10000, 15000, 20000, 25000]) assert.equal((await step('ez_bar', g)).grams, g + 5000)
+  assert.equal((await step('ez_bar', 30000)).grams, null)
+  for (const [muscle, id] of [['UPPER_CHEST','incline_barbell_press'], ['FRONT_DELT','seated_barbell_shoulder_press']]) {
+    const { exercise } = c.getState().catalog[id]
+    assert.equal(exercise.careful, 'BAR_OVER_BODY')
+    assert.equal((await c.dispatch(planDay([pick(muscle, id)]))).cause, 'INVALID_INPUT')
+    assert.equal(exercise.loadType, 'TOTAL')
+    assert.equal(exercise.equipmentType, gear('barbell').type)
+    assert.equal((await step('barbell', 0)).grams, gear('barbell').barWeightGrams)
+  }
+  const elliptical = () => c.getState().day.preview.warmup.activities.includes('ELLIPTICAL')
+  assert.ok(elliptical())
+  await c.dispatch(limits(['DEEP_KNEE']))
+  assert.ok(!elliptical())
+  await c.dispatch(limits([]))
+  assert.ok(elliptical())
+  await c.dispatch({ type: 'updateEquipment', item: { ...gear('elliptical'), available: false } })
+  assert.ok(!elliptical())
+  const assistance = gear('assisted_pullup_machine')
+  const input = g => loadEntry('BODYWEIGHT', 1, 'PER_HAND', g, true, assistance)
+  assert.equal(input(-20001).nearest, -25000)
+  assert.equal(input(-1).nearest, -5000)
+  assert.equal(input(-20000).stored, -20000)
+  assert.ok(input(1).high)
+  assert.ok(input(assistance.minGrams - 1).high)
+  assert.equal((await step(assistance.type, -20000, false)).grams, -25000)
+  assert.equal((await step(assistance.type, -20000)).grams, -15000)
+  assert.equal((await step(assistance.type, 0)).grams, null)
+})
+
+test('signed goals and assisted sets survive encrypted Room export, browser import and sync', async t => {
+  const backend = server()
+  const port = await indexedDBPort('negative')
+  const c = await connect(port, backend.transport)
+  t.after(() => c.close())
+  await sync(c)
+  const file = readFileSync('../../core/data/build/parity/testDebugUnitTest/assisted.bsbak')
+  assert.equal((await inspect(c, file)).type, 'Valid')
+  assert.equal((await restore(c)).type, 'Restored')
+  async function verify(core, storage) {
+    const { history, newEquipment } = core.getState()
+    assert.equal(newEquipment.length, 16)
+    assert.ok(newEquipment.every(e => e.type !== 'assisted_pullup_machine'))
+    const work = history.flatMap(s => s.records).filter(r => r.exerciseId === 'assisted_pull_up')
+    assert.deepEqual(work.map(r => r.loadGrams), [-20000, -20000, -20000])
+    const goal = (await storage.load()).rows.find(r => r.table === 'GoalRow').row.goal
+    assert.deepEqual(JSON.parse(goal).keyLifts.assisted_pull_up, { start: -30000, target: -10000 })
+  }
+  await verify(c, port)
+  assert.equal((await sync(c)).type, 'Ok')
+  const other = await indexedDBPort('negative-copy')
+  const peer = await connect(other, backend.transport, 97)
+  t.after(() => peer.close())
+  assert.equal((await sync(peer)).type, 'Ok')
+  await verify(peer, other)
+  const { equipment, newEquipment } = peer.getState()
+  const existing = [{ ...equipment.find(e => e.type === 'barbell'), barWeightGrams: 15000 }]
+  const items = newEquipment.map(e => e.type === 'biceps_machine' ? { ...e, stepGrams: 2500 } : e)
+  const submit = { type: 'confirmNewEquipment', items, existing, dumbbellMode: 'BOTH_HANDS' }
+  assert.equal((await peer.dispatch(submit)).cause, 'OTHER_DEVICE_ACTIVE')
+  assert.equal((await peer.dispatch({ type: 'takeOver' })).type, 'Ok')
+  const snapshot = await other.load()
+  const invalid = items.map(e => e.type === 'ez_bar' ? { ...e, stepGrams: 2500 } : e)
+  assert.equal((await peer.dispatch({ ...submit, items: invalid })).cause, 'INVALID_INPUT')
+  assert.deepEqual(await other.load(), snapshot)
+  assert.equal((await peer.dispatch(submit)).type, 'Ok')
+  assert.equal((await other.load()).outbox.length, snapshot.outbox.length + 1)
+  assert.equal(peer.getState().onboarding.gym.dumbbellMode, 'BOTH_HANDS')
+  const gear = type => peer.getState().equipment.find(e => e.type === type)
+  assert.equal(gear('barbell').barWeightGrams, 15000)
+  assert.equal(gear('biceps_machine').stepGrams, 2500)
+  assert.equal(gear('assisted_pullup_machine').minGrams, -120000)
+  assert.deepEqual(peer.getState().newEquipment, [])
+})
+
+test('open extras survive restart, recheck safety, and stay outside every strength measure', async t => {
+  const name = 'extra-isolation'
+  const { transport } = server()
+  let day = 0
+  const clock = () => new Date(Date.parse(now()) + day * 86400000).toISOString()
+  let port, c
+  async function reopen() {
+    if (c) await c.close()
+    port = await indexedDBPort(name)
+    c = await createCore({ port, transport, now: clock, zone, autoSync: false, deviceNumber: 81 })
+  }
+  await reopen()
+  t.after(() => c.close())
+  await onboard(c)
+  assert.equal(c.getState().moves.length, 36)
+  const id = 'machine_chest_press'
+  const picks = [pick('CHEST', id)]
+  const kind = (blocks, type) => blocks.find(e => e.kind === type)
+  const active = () => c.getState().active
+  const speed = () => kind(active().extras, 'SPEED')
+  const plan = () => c.getState().day
+  const profile = () => c.getState().muscles.find(m => m.muscle === 'CHEST')
+  const log = async () => {
+    assert.equal((await c.dispatch({...entry(c), loadGrams: 35000, reps: 10})).type, 'Saved')
+    await c.dispatch({ type: 'skip' })
+  }
+  for (day = 0; day < 4; day += 2) {
+    assert.equal((await c.dispatch(begin(picks))).type, 'Started')
+    assert.equal(speed(), undefined)
+    while (active().position) await log()
+    assert.equal((await c.dispatch({ type:'finish' })).summary.status,'COMPLETED')
+  }
+  await c.dispatch(planDay(picks))
+  assert.equal(kind(plan().extras, 'SPEED').loadGrams, 15000)
+  await c.dispatch(limits(['HIGH_BRACING']))
+  assert.equal((await c.dispatch(begin(picks))).type, 'Started')
+  assert.equal(speed(), undefined)
+  await c.dispatch({type:'finish'})
+  await c.dispatch(limits([]))
+  await c.dispatch(begin([pick('UPPER_CHEST','incline_dumbbell_press'),...picks]))
+  assert.equal(active().currentSlot.exercise.id,'incline_dumbbell_press')
+  await c.dispatch({type:'skipSlot',at:active().position})
+  assert.equal(active().currentSlot.exercise.id,id)
+  assert.equal(speed(),undefined)
+  assert.equal((await c.dispatch(finishBlock(active().id+'-1'))).cause,'INVALID_INPUT')
+  await c.dispatch({type:'finish'})
+  await c.dispatch(begin(picks))
+  await warm(c)
+  const swappedSpeed = speed().id
+  const swap = exerciseId => c.dispatch({type:'swap',at:active().position,exerciseId})
+  const replacement = (await c.dispatch(substitutes)).exercises[0].id
+  assert.equal((await swap(replacement)).type,'Saved')
+  assert.equal((await c.dispatch(finishBlock(swappedSpeed))).cause,'INVALID_INPUT')
+  assert.equal((await swap(id)).type,'Saved')
+  assert.equal((await c.dispatch(finishBlock(swappedSpeed))).cause,'INVALID_INPUT')
+  await c.dispatch({type:'finish'})
+  await c.dispatch(begin(picks))
+  const staleSpeed = active().id + '-1'
+  await c.dispatch({type:"skipSlot",at:active().position})
+  assert.equal((await c.dispatch(finishBlock(staleSpeed))).cause,'INVALID_INPUT')
+  assert.equal(speed(),undefined)
+  await c.dispatch({type:"finish"})
+  await c.dispatch(begin(picks))
+  await c.dispatch(planDay(picks))
+  assert.deepEqual(plan().extras.map(b => b.kind), ['BALANCE','SPEED','STRETCH'])
+  while (active().position.isWarmup) await log()
+  const before = active().extras
+  assert.deepEqual(before.map(b => b.kind), ['BALANCE','SPEED'])
+  await reopen()
+  assert.deepEqual(active().extras, before)
+  const block = speed()
+  const finish = { type: 'finishExtra', id: block.id, easy: false }
+  await c.dispatch(limits(['HIGH_BRACING','SHOULDER_EXTENSION']))
+  await reopen()
+  assert.deepEqual(active().extras.map(b => b.kind), ['BALANCE'])
+  assert.equal((await c.dispatch(finish)).cause, 'INVALID_INPUT')
+  await c.dispatch(limits([]))
+  await c.dispatch({type:'updateHealth', answers:{...answers, currentPain:'UNKNOWN'}})
+  await reopen()
+  assert.deepEqual(active().extras, [])
+  await c.dispatch({type:'updateHealth', answers})
+  await c.dispatch({ type:'setExtras', kind:'STRETCH', on:false })
+  await reopen()
+  assert.equal(c.getState().extrasEnabled.STRETCH, false)
+  assert.ok(!kind(active().extras,'STRETCH'))
+  while (active().position.isWarmup) await log()
+  const load = active().target
+  const records = active().records
+  const prior = profile()
+  const priorRows = (await port.load()).rows.filter(r => r.table !== 'ExtraRow')
+  assert.equal((await c.dispatch(finish)).type, 'Ok')
+  assert.equal((await c.dispatch(finish)).cause, 'INVALID_INPUT')
+  await reopen()
+  assert.equal(speed().state, 'DONE')
+  assert.deepEqual(active().target, load)
+  assert.deepEqual(active().records, records)
+  assert.equal(active().doneWorkSets, 0)
+  assert.deepEqual((await port.load()).rows.filter(r => r.table !== 'ExtraRow'), priorRows)
+  const summary = (await c.dispatch({type:'finish'})).summary
+  assert.equal(summary.doneWorkSets, 0)
+  assert.equal(summary.workReps, 0)
+  assert.deepEqual(summary.records, records)
+  assert.deepEqual(profile(), prior) // Includes volume, parts, recovery and dates.
+  assert.equal(plan().daysSinceSession, 2)
+  await c.dispatch(planDay(picks))
+  assert.equal(plan().muscles[0].suggestions.find(e => e.exerciseId === id).lastLoadGrams, 35000)
+  await c.dispatch(begin(picks))
+  assert.equal(speed(), undefined)
+  while (active().position.isWarmup) await log()
+  assert.deepEqual(active().target, load)
+  const balance = kind(active().extras, 'BALANCE')
+  assert.equal((await c.dispatch({type:'skipExtra',id:balance.id})).type,'Ok')
+  assert.equal(kind(active().extras, 'BALANCE').state, 'SKIPPED')
+})
+
+test('daily home round is independent, resumable and synchronized, with fresh gate checks', async t => {
+  const { transport } = server()
+  const open = async () => connect(await indexedDBPort('daily-home'), transport)
+  let c = await open()
+  t.after(() => c.close())
+  assert.equal(c.getState().home, null)
+  await onboard(c)
+  const { home, muscles, day } = c.getState()
+  assert.equal(home.minutes, 12)
+  assert.equal(home.moves.length, 6)
+  assert.ok(home.moves.every(x => x.kind === 'HOME' && !x.loadGrams))
+  const [first, second, third] = home.moves
+  const answer = { type:'finishExtra', id:first.id, easy:true }
+  assert.equal((await c.dispatch(answer)).type, 'Ok')
+  assert.equal((await c.dispatch(answer)).cause, 'INVALID_INPUT')
+  assert.equal((await c.dispatch({ type:'skipExtra', id:second.id })).type, 'Ok')
+  await c.close()
+  c = await open()
+  assert.deepEqual(c.getState().home.moves.slice(0,3).map(x => x.state), ['DONE','SKIPPED','OPEN'])
+  assert.equal(c.getState().home.daysSince, 0)
+  assert.deepEqual(c.getState().day, day)
+  assert.deepEqual(c.getState().muscles, muscles)
+  assert.deepEqual(c.getState().history, [])
+  assert.equal(c.getState().active, null)
+  await c.dispatch({ type:'setExtras', kind:'HOME', on:false })
+  assert.equal(c.getState().home, null)
+  await c.dispatch({ type:'setExtras', kind:'HOME', on:true })
+  await c.dispatch({ type:'updateHealth', answers:{...answers, currentPain:'UNKNOWN'} })
+  assert.equal(c.getState().home, null)
+  assert.equal((await c.dispatch({...answer, id:third.id})).cause,'INVALID_INPUT')
+  await c.dispatch({ type:'updateHealth', answers })
+  await c.dispatch(limits(['HIGH_BRACING']))
+  assert.equal((await c.dispatch({...answer, id:third.id})).cause,'INVALID_INPUT')
+  await sync(c)
+  const peer = await connect(await indexedDBPort('home-peer'), transport, 85)
+  t.after(() => peer.close())
+  await sync(peer)
+  assert.deepEqual(peer.getState().home, c.getState().home)
+  assert.deepEqual(peer.getState().homeHistory, c.getState().homeHistory)
+  assert.equal(peer.getState().homeHistory[0].moves.length, 2)
+})
+
+test('type switches reach start, real rests protect neighbours and never grow', async t => {
+  const { transport } = server()
+  const open = async () => connect(await indexedDBPort('posture'), transport)
+  let c = await open()
+  t.after(() => c.close())
+  await onboard(c)
+  const active = () => c.getState().active
+  const plan = () => c.getState().day
+  for (const focus of ['PUSH','KNEE_AND_BACK','PULL','SHOULDERS_ARMS']) {
+    assert.equal((await c.dispatch({...planDay(null), focus})).type,'Ok')
+    assert.equal(plan().focus, focus)
+    assert.ok(plan().muscles.every(m => m.why))
+  }
+  const preview = plan().preview
+  assert.equal((await c.dispatch(begin(null))).type,'Started')
+  assert.deepEqual(active().preview, preview)
+  let done = 0
+  while (active().position) {
+    const { at } = entry(c)
+    assert.equal((await c.dispatch(entry(c))).type,'Saved')
+    if (at.isWarmup || at.slotOrder < 2) assert.equal(active().restMove, null)
+    const move = active().restMove
+    if (move) {
+      assert.equal(move.kind, 'POSTURE')
+      const timer = active().timer
+      if (!done) {
+        await c.close()
+        c = await open()
+        assert.deepEqual(active().restMove, move)
+        await c.dispatch({type:'setExtras',kind:'POSTURE',on:false})
+        assert.equal(active().restMove, null)
+        await c.dispatch({type:'setExtras',kind:'POSTURE',on:true})
+      }
+      const command = { type:'finishExtra',id:move.id,easy:false }
+      assert.equal((await c.dispatch(command)).type,'Ok')
+      assert.equal((await c.dispatch(command)).cause,'INVALID_INPUT')
+      assert.equal(active().restMove, null)
+      assert.deepEqual(active().timer, timer)
+      done++
+    }
+    await c.dispatch({type:'skip'})
+    assert.equal(active().restMove, null)
+  }
+  assert.ok(done >= 2 && done <= 6)
+  const summary = (await c.dispatch({type:'finish'})).summary
+  assert.equal(summary.extras.filter(x => x.kind === 'POSTURE').length, done)
+  const back = [pick('LOWER_BACK','back_extension_45')]
+  assert.equal((await c.dispatch(begin(back))).type,'Started')
+  assert.equal(active().target.loadGrams, 0)
+  assert.equal((await c.dispatch(entry(c))).cause, 'INVALID_LOAD')
+  assert.equal((await c.dispatch({...entry(c),loadGrams:0})).type, 'Saved')
+})
+
+const finishBlock = id => ({type:'finishExtra',id,easy:false})
+const press = [pick('CHEST','machine_chest_press')]
+const painAt = (c,area='SHOULDER') => ({type:'reportPain',at:c.getState().active.position, area, noteFa:null})
+async function warm(c) {
+  while (c.getState().active.position?.isWarmup) {
+    assert.equal((await c.dispatch(entry(c))).type,'Saved')
+    await c.dispatch({type:'skip'})
+  }
+}
+async function devices(t, name, count=2) {
+  const {transport} = server()
+  const clients = []
+  for (let i=0;i<count;i++) {
+    const port=await indexedDBPort(name+i)
+    const c=await connect(port,transport,42+i)
+    t.after(()=>c.close())
+    clients.push(c)
+  }
+  await onboard(clients[0])
+  return clients
+}
+async function takeover(a,b) {
+  await sync(a); await sync(b)
+  assert.equal((await b.dispatch({type:'takeOver'})).type,'Ok')
+  await sync(b)
+}
+
+test('joined rejected finish cannot skip remote extras',async t=>{
+  const [a,b]=await devices(t,'auto-skips')
+  await a.dispatch(begin(press)); await warm(a)
+  await takeover(a,b)
+  const id=b.getState().active.extras.find(x=>x.kind==='BALANCE').id
+  await b.dispatch(finishBlock(id)); await sync(b)
+  await a.dispatch({type:'finish'}); await sync(a); await sync(b)
+  assert.equal(b.getState().active.extras.find(x=>x.id===id).state,'DONE')
+  assert.deepEqual(a.getState().active,b.getState().active)
+  while(b.getState().active.position) {
+    await b.dispatch(entry(b)); await b.dispatch({type:'skip'})
+  }
+  assert.ok(b.getState().active.extras.some(x=>x.kind==='STRETCH' && x.state==='OPEN'))
+})
+
+test('joined offline visits stay finished after replay',async t=>{
+  const [a,b]=await devices(t,'two-finished')
+  await onboard(b)
+  for (const c of [a,b]) {
+    await c.dispatch(begin(press)); await c.dispatch(entry(c)); await c.dispatch({type:'finish'})
+  }
+  await sync(b); await sync(a); await sync(b)
+  for (const c of [a,b]) {
+    assert.equal(c.getState().active?.id,undefined)
+    assert.equal(c.getState().history.length,2)
+  }
+})
+
+test('joined restore deleting parent cannot strand offline set',async t=>{
+  const [a,b]=await devices(t,'remote-restore')
+  await a.dispatch(begin(press)); await takeover(a,b)
+  await a.dispatch(entry(a))
+  await inspect(b,file('v6')); await restore(b); await sync(b)
+  assert.equal((await sync(a)).type,'Ok')
+  assert.equal(a.getState().sync.pending,0)
+  await sync(b)
+  assert.ok(b.getState().history.some(s=>s.records.some(r=>r.reps[0]===8)))
+})
+
+test('joined same-clock repeated pain defeats stale clearance',async t=>{
+  const [a,b]=await devices(t,'pain-clear')
+  await a.dispatch(begin(press)); await takeover(a,b)
+  await a.dispatch(painAt(a)); await a.dispatch({type:'finish'})
+  await a.dispatch({type:'answerStillInPain',exerciseId:'machine_chest_press',yes:false})
+  await b.dispatch(painAt(b)); await sync(b)
+  await sync(a); await sync(b)
+  await b.dispatch({type:'finish'})
+  assert.equal(b.getState().day.preview.painFollowUps.find(f=>f.exerciseId==='machine_chest_press')?.kind,
+    'DISCUSS_REPEATED_PAIN_WITH_CLINICIAN')
+})
+
+test('joined home alone requires export',async t=>{
+  const [c]=await devices(t,'home-guard',1)
+  await c.dispatch(finishBlock(c.getState().home.moves[0].id))
+  await inspect(c,file('v6'))
+  assert.equal((await c.dispatch({type:'restore',confirmed:true})).cause,'EXPORT_OUTDATED')
+  assert.equal(c.getState().restoreNeedsExport,true)
+})
+
+test('joined pain hides optional blocks and home',async t=>{
+  const [c]=await devices(t,'pain-extras',1)
+  await c.dispatch(begin(press))
+  await c.dispatch(painAt(c))
+  await c.dispatch({type:'skipSlot',at:c.getState().active.position})
+  assert.deepEqual(c.getState().active.extras.filter(e=>e.state==='OPEN').map(e=>e.kind),[])
+  assert.equal(c.getState().home,null)
+  await c.dispatch({type:'finish'})
+  assert.equal(c.getState().home,null)
+})
+
+test('joined blocks enforce working-set phases on direct commands',async t=>{
+  const [c]=await devices(t,'phases',1)
+  await c.dispatch(begin(press))
+  const active=()=>c.getState().active
+  const id=active().id+'-1'
+  assert.equal((await c.dispatch(finishBlock(id))).cause,'INVALID_INPUT')
+  await warm(c)
+  const balance=active().extras.find(e=>e.kind==='BALANCE')
+  await c.dispatch(entry(c))
+  assert.equal((await c.dispatch(finishBlock(balance.id))).cause,'INVALID_INPUT')
+  await c.dispatch({type:'skip'})
+  await c.dispatch({type:'skipSlot',at:active().position})
+  assert.equal((await c.dispatch(finishBlock(id))).type,'Ok')
+})
+
+test('joined disabled picks cannot return or replace',async t=>{
+  const [c]=await devices(t,'no-lats',1)
+  const picks=[pick('LATS','lat_pulldown')]
+  await c.dispatch(planDay(picks))
+  await c.dispatch({type:'setMuscleLevel',muscle:'LATS',level:0})
+  assert.equal(c.getState().day.preview.slots.length,0)
+  assert.equal((await c.dispatch(begin(picks))).type,'NoAllowedExercises')
+  await c.dispatch({type:'resetMuscleLevels'})
+  assert.equal(c.getState().day.preview.slots.length,0)
+  await c.dispatch(begin(picks))
+  await c.dispatch({type:'setMuscleLevel',muscle:'LATS',level:0})
+  assert.deepEqual((await c.dispatch(substitutes)).exercises,[])
+  assert.equal((await c.dispatch({type:'swap',at:entry(c).at,exerciseId:'one_arm_dumbbell_row'})).cause,'SUBSTITUTE_UNAVAILABLE')
+})
+
+test('joined next lift rechecks filters on read',async t=>{
+  const [c]=await devices(t,'upcoming',1)
+  await c.dispatch(begin([...press,pick('LATS','lat_pulldown')]))
+  assert.equal(c.getState().active.next?.exercise.id,'lat_pulldown')
+  await c.dispatch(limits(['OVERHEAD']))
+  assert.equal(c.getState().active.next,null)
+  assert.equal(c.getState().active.nextBlocked,true)
+})
+
+test('joined manual order promotes shoulder press past flies',async t=>{
+  const [c]=await devices(t,'promote',1)
+  await c.dispatch(planDay([pick('UPPER_CHEST','low_to_high_cable_fly'),pick('CHEST','high_to_low_cable_fly'),
+    pick('FRONT_DELT','machine_shoulder_press')]))
+  assert.equal(c.getState().day.preview.slots[0].exercise.id,'machine_shoulder_press')
+})
+
+test('joined explicit knee focus is short or unavailable, never another type',async t=>{
+  const [c]=await devices(t,'short-knee',1)
+  const cmd={...planDay(null,'SHORT'),focus:'KNEE_AND_BACK'}
+  await c.dispatch(cmd)
+  assert.equal(c.getState().day.focus,cmd.focus)
+  assert.equal(c.getState().day.preview.slots.length,5)
+  for (const muscle of ['QUADS','KNEE_QUADS','HAMSTRINGS','CALVES'])
+    await c.dispatch({type:'setMuscleLevel',muscle,level:0})
+  const option=c.getState().day.focusOptions.find(o=>o.focus===cmd.focus)
+  assert.ok(!option.available && option.reason)
+  assert.equal(c.getState().day.focus,cmd.focus)
+  assert.equal((await c.dispatch({...begin(null),variant:'SHORT'})).type,'NoAllowedExercises')
+})
+
+test('joined expired posture offer accepts only the existing rest completion',async t=>{
+  let clock=Date.parse(now())
+  const c=await createCore({port:indexedDBPort('buffer'),transport:server().transport,autoSync:false,zone,now:()=>new Date(clock).toISOString()})
+  t.after(()=>c.close()); await onboard(c); await c.dispatch(begin(null))
+  const active=()=>c.getState().active
+  while (!active().restMove && active().position) {
+    assert.equal((await c.dispatch(entry(c))).type,'Saved')
+    if(!active().restMove) await c.dispatch({type:'skip'})
+  }
+  const {restMove,timer}=active()
+  assert.equal(restMove.confirmOnly,false)
+  clock=Date.parse(timer.endsAt)-33000
+  await c.dispatch({type:'refresh'})
+  assert.deepEqual(active().restMove,{...restMove,confirmOnly:true})
+  assert.equal((await c.dispatch(finishBlock(restMove.id))).type,'Ok')
+})
+
+test('joined queued offline start and finish replay in one write',async t=>{
+  const api=server(), writes=[]
+  const c=await connect(await indexedDBPort('visit-batch'),async req=>{
+    if(req.transactions.length) writes.push(req.transactions.flatMap(tx=>tx.changes))
+    return api.transport(req)
+  })
+  t.after(()=>c.close())
+  await onboard(c); await sync(c)
+  await c.dispatch(begin(press)); await c.dispatch(entry(c)); await c.dispatch({type:'finish'})
+  await sync(c)
+  assert.ok(writes.some(changes=>changes.some(x=>x.table==='Workout' && x.row.status==='ACTIVE') &&
+    changes.some(x=>x.table==='Workout' && x.row.endedAt)))
+})
+
+test('joined queued restore preserves work it never saw',async t=>{
+  const [a,b]=await devices(t,'queued-restore')
+  await a.dispatch(begin(press)); await takeover(a,b)
+  await inspect(b,file('v6')); await restore(b)
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  await sync(a); await sync(b); await sync(a)
+  for (const c of [a,b]) {
+    assert.equal(c.getState().sync.pending,0)
+    assert.equal(c.getState().history.flatMap(h=>h.records).filter(r=>r.rating || r.reps.length).length,1)
+  }
+})
+
+test('joined resumed pain and unknown area restrict home after midnight',async t=>{
+  let day=0
+  const c=await createCore({port:indexedDBPort('later-pain'),transport:server().transport,autoSync:false,zone,
+    now:()=>new Date(Date.parse(now())+86400000*day).toISOString()})
+  t.after(()=>c.close()); await onboard(c)
+  await c.dispatch(begin(press))
+  await c.dispatch(painAt(c)); await c.dispatch({type:'finish'})
+  day++; await c.dispatch({type:'refresh'})
+  assert.ok(c.getState().home.moves.every(m=>['quad_set','straight_leg_raise'].includes(m.moveId)))
+  await c.dispatch(begin([pick('LATS','lat_pulldown')]))
+  await c.dispatch(painAt(c,'OTHER')); await c.dispatch({type:'finish'})
+  day++; await c.dispatch({type:'refresh'})
+  assert.equal(c.getState().home,null)
+})
+
+test('joined skipped work gives no stretch even without pain',async t=>{
+  const [c]=await devices(t,'no-work',1)
+  await c.dispatch(begin(press)); await warm(c)
+  const id=c.getState().active.id+'-1'
+  await c.dispatch({type:'skipSlot',at:c.getState().active.position})
+  assert.equal(c.getState().active.position,null)
+  assert.equal((await c.dispatch(finishBlock(id))).cause,'INVALID_INPUT')
+  assert.ok(!c.getState().active.extras.some(e=>e.kind==='STRETCH'))
+})
+
+test('review server export cannot authorize pending work or work received later',async t=>{
+  const [a,b]=await devices(t,'export-revision')
+  await a.dispatch(finishBlock(a.getState().home.moves[0].id))
+  await sync(a);await sync(b)
+  const exportedRevision=b.getState().restoreRevision
+  await inspect(b,file('v6'))
+  await a.dispatch(begin(press)); await warm(a); await a.dispatch(entry(a)); await a.dispatch({type:'finish'})
+  await inspect(a,file('v6'))
+  assert.equal((await restore(a)).cause,'EXPORT_OUTDATED')
+  await sync(a); await sync(b)
+  assert.equal(typeof exportedRevision,'string')
+  assert.notEqual(b.getState().restoreRevision,exportedRevision)
+  const before=b.getState()
+  assert.equal((await b.dispatch({type:'restore',confirmed:true,exportedRevision})).cause,'EXPORT_OUTDATED')
+  assert.deepEqual(b.getState(),before)
+  assert.equal((await restore(b)).type,'Restored')
+})
+
+async function rewriteQueue(port, transform) {
+  const {meta,outbox}=await port.load()
+  await port.commit({changes:[],meta:{...meta,revision:meta.revision+1},replace:outbox.map(transform)})
+}
+
+test('review legacy finish without cursor deletion is repaired before first upload',async t=>{
+  const port=await indexedDBPort('old-finish')
+  const api=server(),writes=[]
+  const c=await connect(port,async req=>{
+    if(req.transactions.length) writes.push(req.transactions.flatMap(tx=>tx.changes))
+    return api.transport(req)
+  })
+  t.after(()=>c.close())
+  await onboard(c); await sync(c); writes.length=0
+  await c.dispatch(begin(press)); await warm(c); await c.dispatch(entry(c)); await c.dispatch({type:'finish'})
+  await rewriteQueue(port,e=>({...e,changes:e.changes.filter(c=>c.table!=='ActiveCursor'||c.row)}))
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(writes.length,1)
+  assert.ok(writes[0].some(c=>c.table==='ActiveCursor'&&!c.row))
+  assert.equal(c.getState().sync.pending,0)
+  assert.equal(c.getState().active,null)
+  assert.ok(c.getState().history[0].records.length>=2)
+})
+
+test('review pull of closed legacy visit creates a separate cursor repair',async t=>{
+  const {transport,log}=server()
+  const c=await connect(await indexedDBPort('bad-server'),transport)
+  t.after(()=>c.close())
+  await onboard(c);await c.dispatch(begin(press));await sync(c)
+  const w=log.find(c=>c.table==='Workout')
+  log.push({...w,seq:log.length+1,deviceId:'legacy',row:{...w.row,status:'INCOMPLETE',endedAt:now()}})
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(log.at(-1).table,'ActiveCursor')
+  assert.equal(log.at(-1).row,null)
+  assert.equal(c.getState().active,null)
+})
+
+const answerPain=(c,yes)=>c.dispatch({type:'answerStillInPain',exerciseId:'machine_chest_press',yes})
+for(const yesFirst of [true,false]) test('review still pain defeats concurrent no, yes first '+yesFirst,async t=>{
+  const [a,b]=await devices(t,'yes-pain'+yesFirst)
+  await a.dispatch(begin(press)); await a.dispatch(painAt(a)); await a.dispatch({type:'finish'})
+  await sync(a); await sync(b)
+  await answerPain(a,false); await answerPain(b,true)
+  for(const c of yesFirst?[b,a,b]:[a,b,a]) await sync(c)
+  for(const c of [a,b]) assert.equal(c.getState().day.preview.painFollowUps[0]?.kind,'ASK_IF_STILL_IN_PAIN')
+  await answerPain(a,false); await sync(a); await sync(b)
+  assert.equal(b.getState().day.preview.painFollowUps.length,0)
+})
+
+test('review legacy offline RETURNING without report identity asks again',async t=>{
+  const port=await indexedDBPort('legacy-pain')
+  const c=await connect(port,server().transport)
+  t.after(()=>c.close())
+  await onboard(c);await sync(c)
+  await c.dispatch(begin(press));await c.dispatch(painAt(c));await c.dispatch({type:'finish'})
+  await answerPain(c,false)
+  assert.equal(c.getState().day.preview.painFollowUps.length,0)
+  await rewriteQueue(port,({painBasis,...entry})=>entry)
+  await sync(c)
+  assert.equal(c.getState().day.preview.painFollowUps[0]?.kind,'ASK_IF_STILL_IN_PAIN')
+})
+
+test('review stale queued cursor cannot block a later write to a closed visit',async t=>{
+  const api=server(),port=await indexedDBPort('legacy-stale-pointer')
+  let closed=false
+  const c=await connect(port,req=>{
+    const pointer=req.transactions.flatMap(tx=>tx.changes).findLast(c=>c.table==='ActiveCursor')
+    if(closed && pointer?.row) return {status:400}
+    return api.transport(req)
+  })
+  t.after(()=>c.close())
+  await onboard(c);await c.dispatch(begin(press));await warm(c)
+  await c.dispatch(entry(c));await sync(c)
+  const stale=(await port.load()).rows.find(c=>c.table==='ActiveCursor')
+  await c.dispatch({type:'finish'});await sync(c)
+  closed=true
+  const {meta}=await port.load()
+  const append={id:crypto.randomUUID(),index:meta.revision+1,at:now(),changes:[stale]}
+  await port.commit({changes:[],meta:{...meta,revision:meta.revision+1},append})
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal((await port.load()).outbox.length,0)
+  assert.ok(c.getState().history[0].records.length>=2)
+})
+
+test('open legacy visit reads the current stretch dose and keeps its identity through completion', async t => {
+  const name = 'stretch-sides'
+  const port = await indexedDBPort(name)
+  const {transport} = server()
+  const c = await connect(port,transport)
+  await onboard(c)
+  const picks = [pick('UPPER_BACK','chest_supported_row')]
+  assert.equal((await c.dispatch(begin(picks))).type,'Started')
+  while (c.getState().active.position) {
+    assert.equal((await c.dispatch(entry(c))).type,'Saved')
+    await c.dispatch({type:'skip'})
+  }
+  await sync(c)
+  const {rows,meta} = await port.load()
+  const old = rows.find(r=>r.table==='ExtraRow' && JSON.parse(r.row.detail).moveId==='standing_hug_stretch')
+  const minutes = c.getState().active.preview.durationMinutes
+  const workout = rows.find(r=>r.table==='Workout')
+  const plan = JSON.parse(workout.row.plan)
+  plan.durationMinutes = minutes.split('..').map(n=>Number(n)+1).join('..')
+  workout.row.plan = JSON.stringify(plan)
+  const block = JSON.parse(old.row.detail)
+  old.row.detail = JSON.stringify({...block,perSide:true})
+  await port.commit({changes:[old,workout],meta:{...meta,revision:meta.revision+1}})
+  await c.close()
+  const reopened = await connect(await indexedDBPort(name),transport)
+  t.after(()=>reopened.close())
+  const stretch = () => reopened.getState().active.extras.find(e=>e.id===block.id)
+  assert.equal(stretch().perSide,false)
+  assert.equal(reopened.getState().active.preview.durationMinutes,minutes)
+  assert.equal(reopened.getState().sync.pending,0)
+  assert.equal((await reopened.dispatch(finishBlock(block.id))).type,'Ok')
+  assert.equal(stretch().state,'DONE')
+  assert.equal(stretch().perSide,false)
+})
+
+test('third review visit expires at twelve hours even on the other device',async t=>{
+  let time=Date.parse(now())
+  const api=server()
+  const open=async i=>createCore({port:indexedDBPort('expiry-'+i),transport:api.transport,autoSync:false,
+    deviceNumber:i,zone,now:()=>new Date(time).toISOString()})
+  const a=await open(1), b=await open(2)
+  t.after(()=>a.close()); t.after(()=>b.close())
+  await onboard(a); await a.dispatch(begin(press))
+  time+=11*3600000
+  await warm(a)
+  await a.dispatch(entry(a))
+  const last=time
+  await sync(a); await sync(b)
+  const at=a.getState().active.position
+  const set=a.getState().active.records.at(-1)
+  time+=12*3600000-1
+  await a.dispatch({type:'refresh'})
+  assert.equal(a.getState().active.expired,false)
+  time++
+  for(const type of ['logSet','logWarmup','finishExtra','skipExtra','swap','skipSlot','skip','adjust','undo',
+    'answerDrop','logClusterPart','finishCluster','reportPain'])
+    assert.equal((await a.dispatch({type,at})).cause,'VISIT_EXPIRED',type)
+  assert.equal(a.getState().active.expired,true)
+  assert.equal((await a.dispatch({type:'editSet',setId:set.id,loadGrams:25000,reps:[7],rating:'OK'})).type,'Saved')
+  await sync(a);await sync(b)
+  time+=86400000
+  assert.equal(b.getState().active.expired,true)
+  const finished=await b.dispatch({type:'finish'})
+  assert.equal(Date.parse(finished.summary.endedAt),last)
+  await sync(b);await sync(a)
+  assert.equal(a.getState().active,null)
+  assert.equal(a.getState().history[0].records.at(-1).loadGrams,25000)
+})
+
+test('third review pictures follow the step and reach home history',async t=>{
+  let day=0
+  const c=await createCore({port:indexedDBPort('level-picture'),transport:server().transport,autoSync:false,zone,
+    now:()=>new Date(Date.parse(now())+86400000*day).toISOString()})
+  t.after(()=>c.close())
+  await onboard(c)
+  const checked=new Set()
+  for(;day<21;day++) {
+    await c.dispatch({type:'refresh'})
+    for(const block of c.getState().home.moves) {
+      const plank=['plank','side_plank'].includes(block.moveId)
+      const picture=block.moveId+(plank && block.step>1?'_2':'')
+      assert.equal(block.picture,picture)
+      if(plank) checked.add(block.moveId+block.step)
+      assert.equal((await c.dispatch({type:'finishExtra',id:block.id,easy:true})).type,'Ok')
+      assert.ok(c.getState().homeHistory.some(h=>h.moves.some(m=>m.id===block.id&&m.picture===picture)))
+    }
+  }
+  assert.equal(checked.size,6)
+})
+
+test('third review deleted set stays deleted across login reset',async t=>{
+  const [a,b]=await devices(t,'deleted-reset')
+  await a.dispatch(begin(press)); await warm(a);await a.dispatch(entry(a))
+  const original=a.getState().active.records.at(-1)
+  await takeover(a,b)
+  assert.equal((await a.dispatch({type:'editSet',setId:original.id,loadGrams:25000,reps:[9],rating:'OK'})).type,'Saved')
+  assert.equal((await b.dispatch({type:'undo',at:b.getState().active.undoPosition})).type,'Saved')
+  await b.dispatch({...entry(b),loadGrams:30000});await sync(b)
+  await a.dispatch({type:'loginSync'});await sync(b)
+  for(const c of [a,b]) assert.deepEqual(c.getState().active.records.filter(r=>!r.position.isWarmup).map(r=>r.loadGrams),[30000])
+})
+
+test('third review corrections cannot move the end of an expired visit',async t=>{
+  let time=Date.parse(now())
+  const api=server()
+  const open=i=>createCore({port:indexedDBPort('corrections-'+i),transport:api.transport,
+    autoSync:false,deviceNumber:i,zone,now:()=>new Date(time).toISOString()})
+  const a=await open(1), b=await open(2)
+  t.after(()=>a.close()); t.after(()=>b.close())
+  await onboard(a); await a.dispatch(begin(press))
+  time+=11*3600000
+  const replacement=(await a.dispatch(substitutes)).exercises[0].id
+  assert.equal((await a.dispatch({type:'swap',at:a.getState().active.position,exerciseId:replacement})).type,'Saved')
+  await sync(a); await sync(b)
+  time+=11*3600000
+  await b.dispatch({type:'refresh'})
+  assert.equal(b.getState().active.expired,false)
+  await warm(a)
+  time+=3600000
+  assert.equal((await a.dispatch(entry(a))).type,'Saved')
+  const last=time, setId=a.getState().active.records.at(-1).id
+  await sync(a)
+  time+=13*3600000
+  await sync(b)
+  assert.equal(b.getState().active.expired,true)
+  assert.equal((await b.dispatch({type:'editSet',setId,loadGrams:20000,reps:[8],rating:'OK'})).type,'Saved')
+  assert.equal((await b.dispatch({type:'deleteSet',setId})).type,'Saved')
+  await sync(b);await sync(a)
+  assert.equal(Date.parse((await a.dispatch({type:'finish'})).summary.endedAt),last)
+})
+
+test('third review a legacy cursor without a parent cannot displace a real offline start',async t=>{
+  const api=server(), port=await indexedDBPort('missing-cursor-parent')
+  const c=await connect(port,api.transport)
+  t.after(()=>c.close())
+  await onboard(c);await sync(c)
+  await c.dispatch(begin(press))
+  const id=c.getState().active.id
+  const cursor=(await port.load()).rows.find(c=>c.table==='ActiveCursor')
+  api.log.push({...cursor,seq:api.log.length+1,deviceId:'legacy',
+    row:{...cursor.row,sessionId:7,position:JSON.stringify({...JSON.parse(cursor.row.position),sessionId:7})}})
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(c.getState().active?.id,id)
+  assert.equal(c.getState().sync.pending,0)
+  assert.equal(api.log.findLast(c=>c.table==='ActiveCursor').row.sessionId,id)
+})
+
+const clusterBackup=readFileSync('../../core/data/build/parity/testDebugUnitTest/cluster.bsbak')
+async function importSnapshot(c,bytes) {
+  assert.equal((await inspect(c,bytes)).type,'Valid')
+  assert.equal((await restore(c)).type,'Restored')
+  assert.equal((await sync(c)).type,'Ok')
+}
+
+for (const other of [true,false]) test('sign-ins preserve restored sets after '+(other?'another restore':'a manual deletion'), async t=>{
+  const api=server()
+  const open=async i=>{
+    const c=await connect(await indexedDBPort('restored-'+other+i),api.transport,i)
+    t.after(()=>c.close())
+    return c
+  }
+  const sets=()=>[...new Map(api.log.filter(c=>c.table==='SetLog').map(c=>[c.key,c.row])).values()].filter(Boolean)
+  const a=await open(1)
+  await onboard(a);await sync(a)
+  await importSnapshot(a,clusterBackup)
+  const expected=sets()
+  assert.equal(expected.length,36)
+  if(other) await importSnapshot(a,file('v7'))
+  else {
+    assert.equal((await a.dispatch({type:'deleteSet',setId:expected.at(-1).id})).type,'Saved')
+    await sync(a)
+  }
+  assert.equal(sets().length,other?0:35)
+  await importSnapshot(a,clusterBackup)
+  assert.deepEqual(sets(),expected)
+  const size=api.log.length
+  for(const c of [await open(2),a,await open(3),a]) {
+    assert.equal((await c.dispatch({type:'loginSync'})).type,'Ok')
+    assert.equal(sets().length,36)
+    assert.deepEqual(sets(),expected)
+    assert.equal(api.log.length,size)
+  }
+})
+
+for(const editFirst of [false,true]) test('crossed undo and edit between pull and push, edit first '+editFirst,async t=>{
+  const api=server()
+  let interrupt=null
+  const open=async i=>{
+    const c=await connect(await indexedDBPort('cross-'+editFirst+i),async q=>{
+      if(interrupt && q.transactions.length) {
+        const other=interrupt
+        interrupt=null
+        assert.equal((await sync(other)).type,'Ok')
+        return {status:200,data:{...(await api.transport({...q,transactions:[]})).data,rebase:true}}
+      }
+      return api.transport(q)
+    },i)
+    t.after(()=>c.close())
+    return c
+  }
+  const a=await open(1), b=await open(2)
+  await onboard(a);await a.dispatch(begin(press));await warm(a);await a.dispatch(entry(a))
+  const setId=a.getState().active.records.at(-1).id
+  await takeover(a,b)
+  assert.equal((await a.dispatch({type:'editSet',setId,loadGrams:25000,reps:[7],rating:'OK'})).type,'Saved')
+  assert.equal((await b.dispatch({type:'undo',at:b.getState().active.undoPosition})).type,'Saved')
+  interrupt=editFirst?a:b
+  assert.equal((await sync(editFirst?b:a)).type,'Ok')
+  assert.equal(interrupt,null)
+  for(const c of [a,b]) {
+    assert.equal((await c.dispatch({type:'loginSync'})).type,'Ok')
+    assert.equal(c.getState().sync.pending,0)
+    assert.ok(!c.getState().active.records.some(r=>r.id===setId))
+  }
+  assert.equal(api.log.findLast(c=>c.table==='SetLog'&&c.key===String(setId)).row,null)
+})
+
+for(const closed of [true,false]) test('late pain correction in '+(closed?'closed':'expired')+' visit persists and blocks the lift',async t=>{
+  let time=Date.parse(now())
+  const api=server()
+  const open=async i=>{
+    const c=await createCore({port:indexedDBPort('late-pain-'+closed+i),transport:api.transport,autoSync:false,
+      deviceNumber:i,zone,now:()=>new Date(time).toISOString()})
+    t.after(()=>c.close())
+    return c
+  }
+  const c=await open(1)
+  await onboard(c);await c.dispatch(begin(press));await warm(c);await c.dispatch(entry(c))
+  const set=c.getState().active.records.at(-1)
+  if(closed) await c.dispatch({type:'finish'})
+  time+=86400000
+  await c.dispatch({type:'refresh'})
+  const correct={type:'editSet',setId:set.id,rating:'PAIN',...(closed?{area:'SHOULDER',noteFa:null}:{})}
+  for(let i=0;i<2;i++) assert.equal((await c.dispatch(correct)).type,'Saved')
+  if(!closed) {
+    assert.equal(c.getState().active.expired,true)
+    assert.equal(Date.parse((await c.dispatch({type:'finish'})).summary.endedAt),Date.parse(set.loggedAt))
+  }
+  await sync(c)
+  const peer=await open(2); await sync(peer)
+  for(const d of [c,peer]) {
+    const visit=d.getState().history[0]
+    assert.equal(visit.painEvents.length,1)
+    assert.equal(visit.painEvents[0].area,closed?'SHOULDER':'OTHER')
+    assert.equal(visit.records.at(-1).loadGrams,set.loadGrams)
+    assert.equal(visit.records.at(-1).correctedRating,'PAIN')
+    assert.equal(visit.records.at(-1).rating,null)
+    assert.equal(visit.records.at(-1).estimatedRir,null)
+    assert.equal(Date.parse(visit.painEvents[0].createdAt),Date.parse(set.loggedAt))
+    assert.ok(d.getState().day.preview.painFollowUps.some(p=>p.exerciseId===set.exerciseId))
+    assert.equal((await d.dispatch(begin(press))).type,'NoAllowedExercises')
+  }
+})
+
+test('higher balance steps keep the supported still and identify it as easier',async t=>{
+  const c=await connect(await indexedDBPort('balance-pictures'),server().transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  const seen=new Set()
+  for(let i=0;i<12;i++){
+    assert.equal((await c.dispatch(begin(press))).type,'Started')
+    await warm(c)
+    const block=c.getState().active.extras.find(e=>e.kind==='BALANCE')
+    assert.equal(block.picture,block.moveId)
+    assert.equal(!!block.pictureEasier,block.step>1)
+    seen.add(block.moveId+block.step)
+    assert.equal((await c.dispatch({...finishBlock(block.id),easy:true})).type,'Ok')
+    await c.dispatch({type:'finish'})
+  }
+  assert.equal(seen.size,12)
+})
+
+test('first working load and ramp use the profile, then the actual set and rating survive reload',async t=>{
+  const api=server()
+  const name='first-load'
+  const open=()=>indexedDBPort(name).then(port=>connect(port,api.transport))
+  let c=await open()
+  t.after(()=>c.close())
+  await onboard(c)
+  await c.dispatch({type:'save',step:{...c.getState().onboarding.profile,bodyWeightGrams:80000}})
+  assert.equal((await c.dispatch(begin(press))).type,'Started')
+  const active=()=>c.getState().active
+  assert.deepEqual(active().preview.warmup.ramp.map(t=>t.loadGrams),[5000,10000,15000])
+  assert.equal(active().target.loadGrams,5000)
+  assert.deepEqual(active().records,[])
+  await warm(c)
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  assert.equal(active().target.loadGrams,20000)
+  assert.ok(active().records.every(r=>r.position.isWarmup))
+  assert.equal((await c.dispatch({...entry(c),loadGrams:15000,rating:'EASY'})).type,'Saved')
+  await c.close();c=await open()
+  assert.equal(active().target.loadGrams,20000)
+  await c.dispatch({type:'skip'})
+  assert.equal((await c.dispatch({...entry(c),loadGrams:15000,rating:'HARD'})).type,'Saved')
+  assert.equal(active().target.loadGrams,10000)
+  assert.deepEqual(active().records.filter(r=>!r.position.isWarmup).map(r=>r.loadGrams),[15000,15000])
+})
+
+test('all lifts and moves expose their checked video metadata or a teaching search',async t=>{
+  const c=await connect(await indexedDBPort('video-metadata'),server().transport)
+  t.after(()=>c.close())
+  const {catalog,moves}=c.getState()
+  const raw=JSON.parse(readFileSync('../../core/data/src/main/assets/catalog.json'))
+  for(const row of [...raw.exercises,...raw.moves]){
+    const {youtube}=catalog[row.id]?.exercise ?? moves.find(m=>m.id===row.id)
+    if(row.youtubeVideoId){
+      assert.equal(youtube.type,'Verified')
+      assert.equal(youtube.videoId,row.youtubeVideoId)
+      assert.equal(youtube.seconds??null,row.youtubeSeconds??null)
+    } else {
+      assert.equal(youtube.type,'Search')
+      assert.ok(new URL(youtube.url).searchParams.get('search_query').includes('proper form'))
+    }
+  }
+})
+
+test('first loads in the day preview, a swap and a minimum above the allowance', async t=>{
+  const c=await connect(await indexedDBPort('preview-load'),server().transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  await c.dispatch(planDay(press))
+  const day=c.getState().day
+  const choice=day.muscles[0].suggestions.find(x=>x.exerciseId==='machine_chest_press')
+  assert.equal(choice.lastLoadGrams,null)
+  assert.equal(choice.startLoadGrams,15000)
+  assert.equal(day.preview.warmup.ramp[0].loadGrams,5000)
+  assert.equal((await c.dispatch(begin(press))).type,'Started')
+  const active=()=>c.getState().active
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  assert.equal((await c.dispatch({type:'swap',at:active().position,exerciseId:'dumbbell_bench_press'})).type,'Saved')
+  await warm(c)
+  assert.equal(active().target.loadGrams,5000)
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  await c.dispatch({type:'finish'})
+  const items=c.getState().equipment.map(g=>g.type==='chest_machine'?{...g,minGrams:25000}:g)
+  assert.equal((await c.dispatch({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type,'Ok')
+  assert.equal((await c.dispatch(begin(press))).type,'Started')
+  assert.equal(active().target.loadGrams,null)
+  assert.equal(active().target.reason.code,'START_TOO_HEAVY')
+  await warm(c)
+  assert.equal(active().target.loadGrams,null)
+  assert.equal(active().target.reason.code,'START_TOO_HEAVY')
+})
+
+// Mutable time, but a real IndexedDB close/reopen and the normal transaction path.
+async function loadVisit(t, name) {
+  const {transport} = server()
+  let time = Date.parse(now()), c
+  async function reopen() {
+    if (c) await c.close()
+    c = await createCore({port:await indexedDBPort(name), transport, autoSync:false, deviceNumber:42, zone,
+      now:()=>new Date(time).toISOString()})
+  }
+  await reopen()
+  async function close() {
+    if (c) await c.close()
+    c = null
+  }
+  t.after(close)
+  await onboard(c)
+  const active = () => c.getState().active
+  const send = cmd => c.dispatch(cmd)
+  const saved = async cmd => assert.equal((await send(cmd)).type,'Saved',cmd.type)
+  const days = n => { time += n * 86400000 }
+  async function work(loadGrams, rating='OK', skip=true) {
+    await saved({...entry(c),loadGrams,rating})
+    if (skip) await send({type:'skip'})
+  }
+  async function start(picks=press) {
+    assert.equal((await send(begin(picks))).type,'Started')
+    while (active().position?.isWarmup) await work(active().target.loadGrams ?? 0)
+  }
+  async function finish() {
+    assert.equal((await send({type:'finish'})).type,'Finished')
+  }
+  async function pain(area, elapsed) {
+    const exerciseId = active().currentSlot.exercise.id
+    await send(painAt(c,area))
+    assert.equal(active().painEvents.at(-1).exerciseId,exerciseId)
+    await finish()
+    days(elapsed)
+    await reopen()
+    assert.equal((await send({type:'answerStillInPain',exerciseId,yes:false})).type,'Ok')
+  }
+  return {active,send,saved,days,work,start,finish,pain,reopen,close,get core(){return c}}
+}
+
+for (const [change, initial, expected, work] of [
+  ['assist', null, [-120000,-120000,-115000], -95000],
+  ['lighter', 85000, [5000,5000,5000], 10000],
+  ['heavier', 80000, [5000,10000,15000], 25000],
+  ['limit', 85000, [10000,10000,15000], 20000],
+  ['health', 85000, [5000,10000,15000], 20000],
+  ['equipment', 85000, [7000,7000,14000], 21000],
+]) test('v5ramp: pending steps after '+change+' and reopen', async t=>{
+  const v = await loadVisit(t,'ramp-'+change)
+  const port = await indexedDBPort('ramp-'+change)
+  t.after(()=>port.close())
+  const profile = bodyWeightGrams => v.send({type:'save',step:{...v.core.getState().onboarding.profile,bodyWeightGrams}})
+  assert.equal((await profile(initial)).type,'Ok')
+  assert.equal((await v.send(begin(change==='assist' ? [pick('LATS','assisted_pull_up')] : press))).type,'Started')
+  if (change==='limit') {
+    await v.work(10000)
+    assert.equal((await v.send(limits(['OVERHEAD']))).type,'Ok')
+  } else if (change==='health') {
+    assert.equal((await v.send({type:'updateHealth',answers:{...answers,relatedSurgery:'UNKNOWN'}})).type,'Ok')
+    assert.equal(v.active().target,null)
+    assert.equal((await v.send({...limits([]),fromSpecialist:true})).type,'Ok')
+  } else if (change==='equipment') {
+    const items = v.core.getState().equipment.map(g=>g.type==='chest_machine'?{...g,stepGrams:7000}:g)
+    assert.equal((await v.send({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type,'Ok')
+  } else assert.equal((await profile(change==='assist'?155000:change==='lighter'?40000:85000)).type,'Ok')
+  await v.reopen()
+  assert.deepEqual(v.active().preview.warmup.ramp.map(r=>r.loadGrams),expected)
+  for (const grams of expected.slice(v.active().position.setIndex)) {
+    assert.equal(v.active().target.loadGrams,grams)
+    assert.ok(grams<=work)
+    await v.work(grams)
+    const id = v.active().records.at(-1).id
+    assert.equal((await port.load()).rows.find(r=>r.table==='SetLog' && r.row.id===id).row.suggestedLoadGrams,grams)
+  }
+  assert.equal(v.active().position.isWarmup,false)
+  assert.equal(v.active().target.loadGrams,work)
+})
+
+test('v5hold: a one-minute rewind before set one cannot lift the absence ceiling', async t=>{
+  const v = await loadVisit(t,'hold-rewind')
+  await v.start()
+  for (let i=0;i<3;i++) await v.work(60000)
+  await v.finish()
+  v.days(14+30/86400)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,50000)
+  v.days(-60/86400)
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,50000)
+  await v.work(60000)
+  assert.equal(v.active().records.at(-1).loadGrams,60000)
+  assert.ok(v.active().target.loadGrams<=50000)
+})
+
+test('v5hold: correcting closed history can lower but cannot exceed the first suggestion', async t=>{
+  const v = await loadVisit(t,'hold-history')
+  await v.start()
+  await v.work(60000)
+  const setId = v.active().records.at(-1).id
+  await v.work(40000)
+  await v.work(60000)
+  await v.finish()
+  v.days(30)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,45000)
+  for (const [loadGrams,expected] of [[95000,45000],[40000,30000]]) {
+    await v.saved({type:'editSet',setId,loadGrams,reps:[8],rating:'OK'})
+    await v.reopen()
+    assert.equal(v.active().target.loadGrams,expected)
+  }
+})
+
+for (const phase of ['warm-up','work']) test('first reduction mid-visit during '+phase,async t=>{
+  const v = await loadVisit(t,'reduction-'+phase)
+  await v.start()
+  for (let i=0;i<3;i++) await v.work(60000)
+  await v.finish()
+  v.days(14-30/86400)
+  assert.equal((await v.send(begin(press))).type,'Started')
+  assert.equal(v.active().preview.loadCeilings,undefined)
+  v.days(60/86400)
+  if (phase==='work') while (v.active().position.isWarmup) await v.work(v.active().target.loadGrams)
+  else await v.send({type:'refresh'})
+  assert.equal(v.active().preview.loadCeilings?.machine_chest_press,50000)
+  v.days(-60/86400)
+  await v.reopen()
+  while (v.active().position.isWarmup) await v.work(v.active().target.loadGrams)
+  assert.equal(v.active().target.loadGrams,50000)
+  await v.work(95000)
+  assert.equal(v.active().records.at(-1).loadGrams,95000)
+})
+
+for (const change of ['equipment','history']) test('a lower suggestion binds after reverting '+change,async t=>{
+  const v = await loadVisit(t,'revert-'+change)
+  await v.start()
+  await v.work(60000)
+  const setId = v.active().records.at(-1).id
+  await v.work(40000)
+  await v.work(60000)
+  await v.finish()
+  v.days(30)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,45000)
+  for (const revert of [false,true]) {
+    if (change==='history') await v.saved({type:'editSet',setId,loadGrams:revert?60000:30000,reps:[8],rating:'OK'})
+    else {
+      const items=v.core.getState().equipment.map(g=>g.type==='chest_machine'?{...g,stepGrams:revert?5000:25000}:g)
+      assert.equal((await v.send({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type,'Ok')
+    }
+    await v.reopen()
+    assert.equal(v.active().target.loadGrams,change==='history'?20000:25000)
+    const pending=v.core.getState().sync.pending
+    await v.send({type:'refresh'})
+    assert.equal(v.core.getState().sync.pending,pending)
+  }
+})
+
+test('v5hold: start and swap write signed ceilings with the cursor before warm-up', async t=>{
+  const v = await loadVisit(t,'hold-plan')
+  const port = await indexedDBPort('hold-plan')
+  t.after(()=>port.close())
+  const assisted = pick('LATS','assisted_pull_up')
+  const dumbbell = pick('CHEST','dumbbell_bench_press')
+  for (const [lift,grams] of [[press[0],60000],[assisted,-20000],[dumbbell,20000]]) {
+    await v.start([lift])
+    await v.work(grams)
+    await v.finish()
+  }
+  v.days(30)
+  const stored = async () => {
+    const changes = (await port.load()).outbox.at(-1).changes
+    assert.equal(changes.find(c=>c.table==='ActiveCursor').row.sessionId,v.active().id)
+    return JSON.parse(changes.find(c=>c.table==='Workout' && c.row.id===v.active().id).row.plan).loadCeilings
+  }
+  assert.equal((await v.send(begin([...press,assisted]))).type,'Started')
+  const ceilings = {machine_chest_press:45000,assisted_pull_up:-40000}
+  assert.deepEqual(await stored(),ceilings)
+  await v.saved({type:'swap',at:v.active().position,exerciseId:'dumbbell_bench_press'})
+  assert.deepEqual(await stored(),{...ceilings,dumbbell_bench_press:15000})
+})
+
+test('v5ramp: HARD at the first real stack plate stays there', async t=>{
+  const v = await loadVisit(t,'minimum-stack')
+  assert.equal((await v.send({type:'save',step:{...v.core.getState().onboarding.profile,bodyWeightGrams:20000}})).type,'Ok')
+  await v.start()
+  assert.equal(v.active().target.loadGrams,5000)
+  await v.work(5000,'HARD')
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,5000)
+})
+
+test('v5cluster: a manual entry above the ceiling carries through the cluster only', async t=>{
+  const v = await loadVisit(t,'manual-cluster')
+  await sync(v.core)
+  await importSnapshot(v.core,clusterBackup)
+  const port = await indexedDBPort('manual-cluster')
+  t.after(()=>port.close())
+  const rows = (await port.load()).rows
+  const workout = rows.find(c=>c.table==='Workout' && c.row.id===v.active().id).row
+  workout.plan = JSON.stringify({...JSON.parse(workout.plan),deload:'TRAINING_WEEKS'})
+  await importSnapshot(v.core,snapshot(rows,'2026-03-21T02:00:00Z'))
+  v.days(1/24)
+  await v.reopen()
+  async function part(loadGrams) {
+    const at = v.active().position
+    await v.saved({type:at.clusterPart===2?'finishCluster':'logClusterPart',at,loadGrams,rating:'OK',reps:2})
+    await v.send({type:'skip'})
+    await v.reopen()
+  }
+  await part(30000)
+  assert.equal(v.active().target.loadGrams,30000)
+  await part(35000)
+  for (let i=1;i<=2;i++) {
+    assert.equal(v.active().target.reason.code,'CLUSTER_IN_PROGRESS')
+    assert.equal(v.active().target.loadGrams,35000)
+    await part(v.active().target.loadGrams)
+  }
+  assert.equal(v.active().records.at(-1).loadGrams,35000)
+  assert.equal(v.active().preview.loadCeilings.leg_press,30000)
+  assert.equal(v.active().target.loadGrams,30000)
+})
+
+test('clpain: a hard return from a painful cluster cannot jump to the heavier second seed', async t=>{
+  const v = await loadVisit(t,'clpain')
+  await sync(v.core)
+  await importSnapshot(v.core,clusterBackup)
+  v.days(40 / (24 * 60))
+  await v.reopen()
+  for (const grams of [30000,60000,60000,60000]) {
+    const at = v.active().position
+    await v.saved({type:at.clusterPart===2?'finishCluster':'logClusterPart',at,loadGrams:grams,rating:'OK',reps:2})
+    await v.send({type:'skip'})
+    await v.reopen()
+  }
+  await v.pain('KNEE',30)
+  await v.start([pick('KNEE_QUADS','leg_press')])
+  assert.equal(v.active().target.reason.code,'FROM_CLUSTER')
+  assert.equal(v.active().target.loadGrams,22500)
+  await v.work(22500,'HARD')
+  assert.equal(v.active().target.loadGrams,22500)
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,22500)
+})
+
+test('painDel: deleting the lower second set and reopening cannot undo its ceiling',async t=>{
+  const v = await loadVisit(t,'painDel')
+  await v.start()
+  for (const grams of [60000,40000,60000]) await v.work(grams)
+  await v.finish()
+  v.days(2)
+  await v.send(begin(press))
+  await v.pain('CHEST',2)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,50000)
+  const port = await indexedDBPort('painDel')
+  t.after(()=>port.close())
+  const visit = v.active().id
+  const stored = rows => JSON.parse(rows.find(r=>r.table==='Workout' && r.row?.id===visit).row.plan)
+  await v.work(50000,'HARD',false)
+  const tx = (await port.load()).outbox.at(-1).changes
+  assert.equal(tx.find(c=>c.table==='SetLog').row.loadGrams,50000)
+  assert.equal(stored(tx).loadCeilings.machine_chest_press,35000)
+  await v.send({type:'skip'})
+  assert.equal(v.active().target.loadGrams,35000)
+  await v.work(35000,'HARD')
+  assert.equal(v.active().target.loadGrams,35000)
+  await v.saved({type:'deleteSet',setId:v.active().records.at(-1).id})
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,35000)
+  await v.work(55000)
+  assert.equal(v.active().records.at(-1).loadGrams,55000)
+  await v.finish()
+  assert.equal(stored((await port.load()).rows).loadCeilings,undefined)
+  v.days(2)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,50000)
+})
+
+test('seeded visits keep signed reductions through edits, deletion, undo, swaps and reopen',async t=>{
+  let seed = 0xceded
+  const random = n => {
+    seed = (Math.imul(seed,1664525)+1013904223)>>>0
+    return Math.floor(seed*n/4294967296)
+  }
+  const rating = () => ['OK','HARD','EASY'][random(3)]
+  const visits = Number(process.env.VISIT_SEEDS ?? 24)
+  assert.ok(Number.isSafeInteger(visits) && visits>=24)
+  for (let i=0;i<visits;i++) {
+    const cause = ['absence','pain','ordinary','deload'][i%4]
+    const assisted = (i&4)!==0
+    const v = await loadVisit(t,'ceiling-'+i)
+    const picks = assisted ? [pick('LATS','assisted_pull_up')] : press
+    const id = picks[0].exerciseIds[0]
+    const before = assisted ? [-20000,-20000,-20000] : [60000,40000,70000]
+    const target = () => v.active().target.loadGrams
+    const rounds = cause==='deload' ? 18 : 1
+    let prior
+    for (let r=0;r<rounds;r++) {
+      await v.start(picks)
+      for (const grams of before) await v.work(grams)
+      prior = v.active().records.find(r=>!r.position.isWarmup)
+      await v.finish()
+      v.days(r%3===2 ? 3 : 2)
+    }
+    if (cause==='deload') {
+      await v.reopen()
+      const offer = v.core.getState().day.preview.deloadOffer
+      assert.ok(offer)
+      assert.equal((await v.send({type:'answerDeload',offer,accept:true})).type,'Ok')
+    } else if (cause==='pain') {
+      await v.send(begin(picks))
+      await v.pain(assisted?'SHOULDER':'CHEST',2)
+    } else if (cause==='absence') v.days(12+random(55))
+    await v.start(picks)
+    const reduced = cause!=='ordinary'
+    let ceiling = target()
+    if (reduced) assert.ok(ceiling!==null && ceiling<before[0], 'missing reduction '+i)
+    else assert.equal(ceiling,before[0])
+    const check = () => {
+      const load = target()
+      if (reduced) {
+        assert.ok(load!==null && load<=ceiling, 'visit '+i+' seed '+seed+' '+load+' > '+ceiling)
+        ceiling = load
+      } else {
+        assert.equal(v.active().preview.loadCeilings,undefined)
+        if (assisted) {
+          const work = v.active().records.filter(r=>!r.position.isWarmup)
+          const expected = work.map(r=>r.loadGrams - (r.rating==='HARD' ? 5000 : 0))
+          assert.equal(load,Math.min(before[0],...expected))
+        } else assert.equal(load,before[v.active().position.setIndex])
+      }
+    }
+    // Reopen before logging, across an absence boundary or a small clock correction.
+    const rewind = cause==='absence' ? 60 : 1/1440
+    v.days(-rewind)
+    await v.reopen()
+    check()
+    v.days(rewind)
+    await v.reopen()
+    check()
+    if (reduced) {
+      await v.saved({type:'editSet',setId:prior.id,loadGrams:assisted?-5000:95000,reps:[8],rating:'OK'})
+      await v.reopen()
+      check()
+    }
+    const amount = () => (assisted?-1:1)*(3+random(11))*5000
+    const log = async () => {
+      const grams = amount()
+      await v.work(grams,rating(),false)
+      ceiling = Math.min(ceiling,grams)
+      check()
+    }
+    await log()
+    await v.saved({type:'undo',at:v.active().undoPosition})
+    check()
+    await v.reopen()
+    check()
+    await log()
+    await v.send({type:'skip'})
+    const set = v.active().records.at(-1)
+    for (const grams of [amount(),assisted?0:90000]) {
+      await v.saved({type:'editSet',setId:set.id,loadGrams:grams,reps:[8],rating:rating()})
+      ceiling = Math.min(ceiling,grams)
+      check()
+    }
+    if (cause!=='deload') {
+      await log()
+      await v.send({type:'skip'})
+    }
+    await v.saved({type:'deleteSet',setId:v.active().records.at(-1).id})
+    check()
+    const other = assisted ? 'lat_pulldown' : 'dumbbell_bench_press'
+    for (const exerciseId of [other,id]) {
+      await v.saved({type:'swap',at:v.active().position,exerciseId})
+      await v.reopen()
+      if (exerciseId===id) check()
+      else if (cause!=='deload') assert.equal(v.active().target.reason.code,'START_ESTIMATE')
+    }
+    await v.finish()
+    await v.close()
+  }
 })

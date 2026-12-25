@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react'
+import { Refusal, SaveButton, useCommand } from './SaveButton'
+import { ExtraSettings } from './Extras'
+import { useState, useEffect, useRef } from 'react'
 import { api, HttpError } from './api'
 import { notifications, schedule } from './browser'
 import { date, fa } from './input'
 import { s, fmt } from './labels'
-import { Choices, Header, Sheet, Toggle, useApp } from './ui'
+import { Choices, Icon, Header, Sheet, Toggle, useApp } from './ui'
+import chart from '../../../core/data/src/main/assets/body/figure.svg?raw'
 import { w } from './web'
 
 export function httpMessage(error: unknown) {
@@ -12,9 +15,8 @@ export function httpMessage(error: unknown) {
       case 401:
       case 403:
         return w.invalid
-      case 409:
       case 503:
-        return w.setup
+        return error.setupRequired ? w.setup : w.offline
       case 429:
         return w.rate
     }
@@ -26,43 +28,54 @@ export function Login({
   cancel,
   initial = '',
 }: {
-  done: () => void
+  done: (fail: (message: string) => void) => void | Promise<void>
   cancel?: () => void
   initial?: string
 }) {
+  const [password, setPassword] = useState('')
   const [busy, set] = useState(false),
     [error, fail] = useState(initial)
   return (
     <main className="login">
-      <img src="/launcher-192.png" width="76" height="76" alt="" />
+      <div className="figure welcome" aria-hidden="true" dangerouslySetInnerHTML={{ __html: chart }} />
       <h1>{s.app_name}</h1>
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault()
-          if (busy) return
-          set(true)
-          try {
-            await api.login(String(new FormData(event.currentTarget).get('password')))
-            done()
-          } catch (e) {
-            fail(httpMessage(e))
-          } finally {
-            set(false)
-          }
-        }}
-      >
-        <label>
-          {w.password}
-          <input dir="ltr" name="password" required type="password" autoComplete="current-password" />
-        </label>
-        {error && <aside role="alert">{error}</aside>}
-        <button className="primary" disabled={busy}>
-          {w.login}
-        </button>
-      </form>
+      {error === w.setup ? (
+        <section role="alert">
+          <h2>اولین رمز عبور</h2>
+          <p>{w.setup} وقتی رمز آماده شد، دوباره وارد شو.</p>
+          <button className="primary" onClick={() => fail('')}>
+            {w.retry}
+          </button>
+        </section>
+      ) : (
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (busy) return
+            set(true)
+            try {
+              await api.login(password)
+              await done(fail)
+            } catch (e) {
+              fail(httpMessage(e))
+            } finally {
+              set(false)
+            }
+          }}
+        >
+          <label>
+            {w.password}
+            <input dir="ltr" name="password" required type="password" autoComplete="current-password"
+              value={password} onChange={(event) => setPassword(event.target.value)} />
+          </label>
+          <button className="primary" disabled={busy}>
+            {w.login}
+          </button>
+          <Refusal message={error} />
+        </form>
+      )}
       {cancel && <button onClick={cancel}>{s.cancel}</button>}
       <small>{w.privacy}</small>
-      <small>{w.limit}</small>
     </main>
   )
 }
@@ -71,23 +84,25 @@ export function Settings() {
     go,
     prefs,
     change,
-    send,
     state: { sync },
     notify,
     signOut,
   } = useApp()
   const [action, ask] = useState<'erase' | 'local' | 'logout' | null>(null)
   const [busy, set] = useState(false)
+  const [accountError, accountFail] = useState('')
+  const [notificationError, notificationFail] = useState('')
   const erase = action === 'erase'
   const title = erase ? w.erase : action === 'local' ? w.eraseLocal : w.logout
   async function toggle() {
     if (busy) return
     set(true)
+    notificationFail('')
     try {
       if (prefs.notifications === 'ON' && !sync.otherDeviceActive) await schedule(null, notify)
       change({ notifications: await notifications(prefs.notifications !== 'ON') })
     } catch {
-      notify(w.offline)
+      notificationFail(w.offline)
     } finally {
       set(false)
     }
@@ -95,37 +110,7 @@ export function Settings() {
   return (
     <>
       <Header title={s.settings_screen_title} />
-      <main>
-        <section>
-          <h3>{s.settings_section_timer}</h3>
-          <Toggle
-            title={s.settings_sound_title}
-            desc={s.settings_sound_desc}
-            on={prefs.sound}
-            toggle={() => change({ sound: !prefs.sound })}
-          />
-          <Toggle
-            title={s.settings_vibration_title}
-            desc={s.settings_vibration_desc}
-            on={prefs.vibration}
-            toggle={() => change({ vibration: !prefs.vibration })}
-          />
-          <Toggle title={w.notifications} desc={w.limit} on={prefs.notifications === 'ON'} toggle={toggle} />
-          {prefs.notifications === 'DENIED' && <aside>{w.denied}</aside>}
-          {prefs.notifications === 'UNSUPPORTED' && <aside>{w.unsupported}</aside>}
-        </section>
-        <section>
-          <h3>{s.settings_section_training}</h3>
-          <button onClick={() => go({ edit: 'PROFILE' })}>{s.onb_profile_title}</button>
-          <button onClick={() => go({ edit: 'TRAINING_STYLE' })}>{s.onb_style_title}</button>
-          <button onClick={() => go({ edit: 'SCHEDULE' })}>{s.settings_schedule_edit}</button>
-        </section>
-        <section>
-          <h3>{s.settings_section_manage}</h3>
-          <button onClick={() => go('equipment')}>{s.settings_item_equipment_title}</button>
-          <button onClick={() => go('health')}>{s.settings_item_health_title}</button>
-          <button onClick={() => go('backup')}>{s.settings_item_backup_title}</button>
-        </section>
+      <main className="settings">
         <section>
           <h3>{s.settings_section_appearance}</h3>
           <Choices
@@ -139,11 +124,52 @@ export function Settings() {
           />
         </section>
         <section>
+          <h3 className="row">
+            <Icon name="Bell" />
+            {s.settings_section_timer}
+          </h3>
+          <Toggle
+            title={s.settings_sound_title}
+            desc={s.settings_sound_desc}
+            on={prefs.sound}
+            toggle={() => change({ sound: !prefs.sound })}
+          />
+          <Toggle
+            title={s.settings_vibration_title}
+            desc={s.settings_vibration_desc}
+            on={prefs.vibration}
+            toggle={() => change({ vibration: !prefs.vibration })}
+          />
+          <Toggle title={w.notifications} desc={w.limit} on={prefs.notifications === 'ON'} toggle={toggle} />
+          <Refusal message={notificationError} />
+          {prefs.notifications === 'DENIED' && <aside>{w.denied}</aside>}
+          {prefs.notifications === 'UNSUPPORTED' && <aside>{w.unsupported}</aside>}
+        </section>
+        <ExtraSettings />
+        <section className="links">
+          <h3 className="row">
+            <Icon name="Today" />
+            {s.settings_section_training}
+          </h3>
+          <button onClick={() => go({ edit: 'PROFILE' })}>{s.onb_profile_title}</button>
+          <button onClick={() => go({ edit: 'TRAINING_STYLE' })}>{s.onb_style_title}</button>
+        </section>
+        <section className="links">
+          <h3 className="row">
+            <Icon name="Sliders" />
+            {s.settings_section_manage}
+          </h3>
+          <button onClick={() => go('equipment')}>{s.settings_item_equipment_title}</button>
+          <button onClick={() => go('health')}>{s.settings_item_health_title}</button>
+          <button onClick={() => go('backup')}>{s.settings_item_backup_title}</button>
+        </section>
+        <section>
           <h3>{w.sync}</h3>
           <p>
-            {w.syncLabels[sync.status]} · {fa(sync.pending)} {w.pending}
+            {sync.status !== 'SCHEMA_CONFLICT' && w.syncLabels[sync.status] + ' ·'} {fa(sync.pending)}{' '}
+            {w.pending}
           </p>
-          <button onClick={() => send({ type: 'sync' })}>{w.sync}</button>
+          <SaveButton command={{ type: 'sync' }}>{w.sync}</SaveButton>
           <small>{w.privacy}</small>
           <button onClick={() => ask('logout')}>{w.logout}</button>
           <button onClick={() => ask('local')}>{w.eraseLocal}</button>
@@ -152,7 +178,7 @@ export function Settings() {
           </button>
         </section>
         {action && (
-          <Sheet title={title} close={() => ask(null)}>
+          <Sheet title={title} close={() => { accountFail(''); ask(null) }}>
             <p>{erase ? w.eraseWarn : action === 'local' ? w.localWarn : w.logoutWarn}</p>
             {!!sync.pending && (
               <aside>
@@ -164,10 +190,11 @@ export function Settings() {
                 e.preventDefault()
                 if (busy) return
                 set(true)
+                accountFail('')
                 try {
                   await signOut(action, String(new FormData(e.currentTarget).get('password') ?? ''))
                 } catch (err) {
-                  notify(httpMessage(err))
+                  accountFail(httpMessage(err))
                 } finally {
                   set(false)
                 }
@@ -182,6 +209,7 @@ export function Settings() {
               <button className="red" disabled={busy}>
                 {title}
               </button>
+              <Refusal message={accountError} />
             </form>
           </Sheet>
         )}
@@ -190,42 +218,66 @@ export function Settings() {
   )
 }
 export function Backup() {
-  const { state, send, notify, home } = useApp()
-  const info = state.importPreview
-  const [downloaded, mark] = useState(false),
-    [confirmed, check] = useState(false),
-    [working, set] = useState(false)
-  const needsExport = !!(state.history.length || state.active || state.summary)
-  const pending = !!state.sync.pending
+  const { state, notify, home, busy } = useApp()
+  const { submit, report, note } = useCommand()
+  const { importPreview, restorePending, restoreRevision } = state
+  // The server can accept the upload but refuse the follow-up read. Keep
+  // the counts in view and retry only the receipt, never a second upload.
+  const [preview, remember] = useState(importPreview)
+  const info = importPreview ?? (restorePending ? preview : null)
+  const [file, setFile] = useState<{ revision: string | null; confirmed: boolean } | 'outdated' | null>(null)
+  const [working, setWorking] = useState(false)
+  const [downloadError, downloadFail] = useState('')
+  const exportStep = useRef<HTMLElement>(null)
+  // A server race also invalidates the empty-account exemption until the new
+  // export is confirmed, even if the next pull has not updated the flag yet.
+  const [reconfirm, setReconfirm] = useState(false)
+  const needsExport = state.restoreNeedsExport !== false || reconfirm
+  const pending = state.sync.pending > 0
+  const unverified = !!file && file !== 'outdated' && !file.revision
+  const outdated =
+    file === 'outdated' || (!!file && !unverified && (pending || file.revision !== restoreRevision))
+  const current = file && file !== 'outdated' && !outdated && !unverified ? file : null
   useEffect(() => {
-    if (pending) {
-      mark(false)
-      check(false)
+    if (!outdated && !unverified) return
+    if (outdated) {
+      setReconfirm(true)
+      setFile('outdated')
     }
-  }, [pending])
+    exportStep.current?.scrollIntoView({ block: 'start' })
+  }, [outdated, unverified])
   async function download() {
-    set(true)
+    if (pending || working || busy) return
+    setWorking(true)
+    downloadFail('')
     try {
-      await api.download()
-      mark(!!info)
+      // Only the server knows which snapshot was streamed into this file.
+      const revision = await api.download()
+      setFile({ revision, confirmed: false })
     } catch (e) {
-      notify(httpMessage(e))
+      downloadFail(httpMessage(e))
     } finally {
-      set(false)
+      setWorking(false)
     }
   }
   return (
     <>
       <Header title={s.settings_item_backup_title} />
-      <main>
-        <section>
-          <p>{w.exportWarn}</p>
-          <button onClick={download} disabled={working}>
+      <main className="backup">
+        <section ref={exportStep}>
+          <h2>خروجی تمرین و سلامت</h2>
+          {outdated && <aside role="alert">{w.outdated}</aside>}
+          {unverified && <aside role="alert">{w.unverified}</aside>}
+          <p>{w.exportScope}</p>
+          <small>{w.exportWarn}</small>
+          <button className="soft" onClick={download} disabled={working || busy || pending}>
             {w.export}
           </button>
+          <Refusal message={downloadError} />
+          {current && !downloadError && <small role="status">فایل آماده شد. آن را در جای امنی نگه دار.</small>}
         </section>
         <section>
-          <h3>{w.import}</h3>
+          <h2>{w.import}</h2>
           <p>{w.local}</p>
           {info ? (
             <>
@@ -242,35 +294,45 @@ export function Backup() {
               <p>
                 {fa(info.photoCount)} {w.skipped}
               </p>
-              <aside>
-                {s.backup_preview_warning} {needsExport && w.replace}
-              </aside>
+              <aside>{needsExport ? w.replace : s.backup_preview_warning}</aside>
               {needsExport && (
                 <label className="row">
                   <input
                     type="checkbox"
-                    disabled={!downloaded || pending}
-                    checked={confirmed}
-                    onChange={(e) => check(e.target.checked)}
+                    disabled={!current || working || busy || restorePending}
+                    checked={current?.confirmed ?? false}
+                    onChange={(e) => current && setFile({ ...current, confirmed: e.target.checked })}
                   />
                   {w.confirm}
                 </label>
               )}
-              {pending && <aside>{w.waitSync}</aside>}
-              <button
+              <SaveButton
+                key={String(outdated)}
                 className="primary"
-                disabled={working || pending || (needsExport && (!confirmed || !downloaded))}
-                onClick={async () => {
-                  const r = await send({ type: 'restore', confirmed: true, exportDownloaded: downloaded })
+                disabled={
+                  working || (!restorePending && (pending || outdated || unverified || (needsExport && !current?.confirmed)))
+                }
+                command={restorePending
+                  ? { type: 'sync' }
+                  : { type: 'restore', confirmed: true, exportedRevision: current?.revision ?? null }}
+                refused={(cause) => {
+                  if (cause === 'EXPORT_OUTDATED') setFile('outdated')
+                }}
+                done={(r) => {
                   if (r?.type === 'Restored') {
                     home()
                     notify(s.backup_restore_success_title)
                   }
                 }}
               >
-                {s.backup_confirm_restore_button}
-              </button>
-              <button onClick={() => send({ type: 'cancelImport' })}>{s.cancel}</button>
+                {restorePending ? w.retry : s.backup_confirm_restore_button}
+              </SaveButton>
+              <small>{restorePending ? w.restorePending : 'برگرداندن پشتیبان فقط با اینترنت انجام می‌شود.'}</small>
+              {!restorePending && (
+                <SaveButton command={{ type: 'cancelImport' }} done={() => remember(null)}>
+                  {s.cancel}
+                </SaveButton>
+              )}
             </>
           ) : (
             <form
@@ -279,21 +341,20 @@ export function Backup() {
                 if (working) return
                 const form = e.currentTarget,
                   data = new FormData(form)
-                set(true)
-                mark(false)
-                check(false)
+                setWorking(true)
+                if (current) setFile({ ...current, confirmed: false })
                 try {
                   const file = await (data.get('file') as File).arrayBuffer()
-                  await send({ type: 'inspect', file, password: String(data.get('key')) })
+                  const result = await submit({ type: 'inspect', file, password: String(data.get('key')) })
+                  if (result?.type === 'Valid') remember(result.info)
                 } catch {
-                  notify(s.backup_fail_file_unavailable)
+                  report(s.backup_fail_file_unavailable)
                 } finally {
-                  form.reset()
-                  set(false)
+                  setWorking(false)
                 }
               }}
             >
-              <label>
+              <label className="file">
                 {s.backup_pick_file_button}
                 <input type="file" name="file" required accept=".bsbak" />
               </label>
@@ -304,6 +365,7 @@ export function Backup() {
               <button className="primary" disabled={working}>
                 {s.backup_inspect_button}
               </button>
+              {note}
             </form>
           )}
         </section>

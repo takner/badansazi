@@ -2,6 +2,7 @@ import {
   T,
   v,
   X,
+  Y,
   Z,
   group,
   oval,
@@ -66,35 +67,9 @@ function muscle(parent, outline, side, front, relief, color) {
   }
   surface(parent, points, indices, color);
 }
-// The cut of the vest follows the armholes and dips below the collarbones.
-function singlet(root) {
-  const points = [],
-    indices = [],
-    sides = 84;
-  for (let i = 0; i <= 24; i++) {
-    for (let j = 0; j < sides; j++) {
-      const a = (2 * Math.PI * j) / sides,
-        front = Math.cos(a),
-        lateral = Math.abs(Math.sin(a));
-      const armhole = 0.136 * lateral ** 18;
-      const neckline = (front > 0 ? 0.082 : 0.048) * Math.abs(front) ** 5;
-      const top = 0.539 - armhole - neckline;
-      const y = 0.09 + ((top - 0.09) * i) / 24;
-      const [w, d] = section(y);
-      points.push((w + 0.002) * Math.sin(a), y, (d + 0.002) * front);
-      if (i) {
-        const b = (i - 1) * sides + j,
-          e = (i - 1) * sides + ((j + 1) % sides);
-        indices.push(b, e, b + sides, e, e + sides, b + sides);
-      }
-    }
-  }
-  surface(root, points, indices, 0x738482);
-}
-function torso(root, target) {
+function torso(root, tint, cuff, lateral, unilateral, plank) {
   loft(root, ribcage, c.skin);
-  singlet(root);
-  const shortsProfile = [
+  const pelvis = [
     [-0.108, 0.037, 0.047],
     [-0.097, 0.102, 0.082],
     [-0.077, 0.137, 0.104],
@@ -102,21 +77,20 @@ function torso(root, target) {
     [0.006, 0.161, 0.12],
     [0.088, 0.152, 0.108]
   ];
-  loft(root, shortsProfile, c.shorts);
-  if (target === 'GLUTES')
-    for (const side of [-1, 1]) {
-      // Map the two gluteal regions onto the seat of the shorts.
+  loft(root, pelvis, c.skin);
+  if (tint.GLUTES)
+    for (const side of cuff || unilateral ? [1] : [-1, 1]) {
       const points = [],
         triangles = [];
       for (let i = 0; i <= 16; i++)
         for (let j = 0; j <= 32; j++) {
           const f = j / 32,
-            azimuth = 0.045 + 1.58 * f;
+            azimuth = 0.045 + (lateral ? 1.99 : 1.58) * f;
           const center = -0.019 + 0.019 * f,
             height = 0.077 * Math.sin(Math.PI * f) ** 0.38;
           const y = center + (i / 8 - 1) * height;
-          const n = shortsProfile.findIndex((r) => r[0] >= y);
-          const [lo, hi] = [shortsProfile[n - 1], shortsProfile[n]];
+          const n = pelvis.findIndex((r) => r[0] >= y);
+          const [lo, hi] = [pelvis[n - 1], pelvis[n]];
           const blend = (y - lo[0]) / (hi[0] - lo[0]);
           points.push(
             side * Math.sin(azimuth) * (T.MathUtils.lerp(lo[1], hi[1], blend) + 0.003),
@@ -128,96 +102,99 @@ function torso(root, target) {
             triangles.push(k - 34, k - 1, k, k - 34, k, k - 33);
           }
         }
-      surface(root, points, triangles, c.muscle);
+      surface(root, points, triangles, tint.GLUTES);
     }
-  loft(
-    root,
-    [
-      [0.07, 0.154, 0.112],
-      [0.093, 0.152, 0.109],
-      [0.098, 0.149, 0.105]
-    ],
-    c.trim
-  );
-  for (const side of [-1, 1]) {
-    if (target === 'CHEST')
-      muscle(
-        root,
+  for (const side of unilateral ? [1] : [-1, 1]) {
+    const draw = (name, outline, front = -1, relief = 0.01) => {
+      if (tint[name]) muscle(root, [...outline, outline[0]], side, front, relief, tint[name]);
+    };
+    draw(
+      'UPPER_CHEST',
+      [
+        [0.01, 0.483],
+        [0.09, 0.5],
+        [0.167, 0.488],
+        [0.191, 0.44],
+        [0.1, 0.447],
+        [0.01, 0.417]
+      ],
+      1
+    );
+    draw(
+      'CHEST',
+      [
+        [0.01, 0.41],
+        [0.11, 0.44],
+        [0.186, 0.43],
+        [0.166, 0.386],
+        [0.102, 0.35],
+        [0.015, 0.361]
+      ],
+      1,
+      0.016
+    );
+    draw('TRAPS', [
+      [0.006, 0.55],
+      [0.056, 0.546],
+      [0.177, 0.5],
+      [0.099, 0.48],
+      [0.011, 0.382]
+    ]);
+    draw('UPPER_BACK', [
+      [0.012, 0.363],
+      [0.105, 0.473],
+      [0.182, 0.475],
+      [0.164, 0.414],
+      [0.027, 0.31]
+    ]);
+    draw('LATS', [
+      [0.041, 0.306],
+      [0.176, 0.401],
+      [0.184, 0.36],
+      [0.148, 0.269],
+      [0.068, 0.162],
+      [0.045, 0.191]
+    ]);
+    draw('LOWER_BACK', [
+      [0.009, 0.341],
+      [0.044, 0.3],
+      [0.068, 0.162],
+      [0.12, 0.161],
+      [0.057, 0.086],
+      [0.009, 0.067]
+    ]);
+    draw(
+      'OBLIQUES',
+      [
+        [0.071, 0.306],
+        [0.167, 0.343],
+        [0.132, 0.227],
+        [0.123, 0.115],
+        [0.059, 0.079]
+      ],
+      1
+    );
+    // In a prone support the rectus faces the mat. Carry its highlight
+    // over the outer edge so the two upper segments read in profile.
+    for (const [bottom, top, width] of [
+      [0.095, 0.183, 0.049],
+      [0.189, 0.262, plank ? 0.116 : 0.056],
+      [0.268, 0.34, plank ? 0.134 : 0.063]
+    ]) {
+      draw(
+        bottom < 0.18 ? 'LOWER_ABS' : 'UPPER_ABS',
         [
-          [0.012, 0.449],
-          [0.078, 0.483],
-          [0.155, 0.473],
-          [0.192, 0.455],
-          [0.17, 0.389],
-          [0.119, 0.356],
-          [0.058, 0.351],
-          [0.016, 0.368],
-          [0.012, 0.449]
+          [0.005, top - 0.006],
+          [width * 0.7, top],
+          [width, top - 0.014],
+          [width * 0.91, bottom + 0.011],
+          [0.022, bottom],
+          [0.005, bottom + 0.008]
         ],
-        side,
         1,
-        0.016,
-        c.muscle
+        plank ? 0.019 : 0.008
       );
-    if (target === 'BACK')
-      muscle(
-        root,
-        [
-          [0.034, 0.399],
-          [0.118, 0.474],
-          [0.181, 0.465],
-          [0.186, 0.41],
-          [0.158, 0.317],
-          [0.1, 0.245],
-          [0.047, 0.189],
-          [0.034, 0.265],
-          [0.034, 0.399]
-        ],
-        side,
-        -1,
-        0.012,
-        c.muscle
-      );
-    if (target === 'BACK')
-      muscle(
-        root,
-        [
-          [0.01, 0.511],
-          [0.046, 0.53],
-          [0.154, 0.49],
-          [0.166, 0.464],
-          [0.084, 0.422],
-          [0.018, 0.345],
-          [0.01, 0.511]
-        ],
-        side,
-        -1,
-        0.01,
-        c.muscle
-      );
-    if (target === 'CORE')
-      for (const [bottom, top, width] of [
-        [0.112, 0.18, 0.048],
-        [0.184, 0.253, 0.056],
-        [0.256, 0.337, 0.061]
-      ]) {
-        muscle(
-          root,
-          [
-            [0.006, top - 0.006],
-            [width * 0.7, top],
-            [width, top - 0.014],
-            [width * 0.91, bottom + 0.011],
-            [0.022, bottom],
-            [0.006, bottom + 0.008],
-            [0.006, top - 0.006]
-          ],
-          side,
-          1,
-          0.006,
-          c.muscle
-        );
-      }
+    }
   }
   const trunkSurfaces = [...root.children];
   loft(
@@ -246,56 +223,6 @@ function torso(root, target) {
     ],
     c.skin
   );
-  // One continuous scalp from the shaped hairline to the crown.
-  const scalp = [],
-    triangles = [],
-    sections = 48;
-  for (let i = 0; i <= 13; i++) {
-    for (let j = 0; j < sections; j++) {
-      const a = (2 * Math.PI * j) / sections,
-        front = Math.cos(a),
-        side = Math.sin(a);
-      const hairline = 0.62 * front - 0.1 - 0.22 * Math.exp(-(Math.abs(front - 0.22) ** 2) / 0.025);
-      const lat = T.MathUtils.lerp(hairline, Math.PI / 2 - 0.001, i / 13);
-      const r = Math.cos(lat);
-      scalp.push(
-        0.103 * r * side + 0.003 * (1 - r),
-        0.731 + 0.106 * Math.sin(lat),
-        -0.004 + 0.118 * r * front + (0.008 * Math.max(0, front) * i) / 13
-      );
-      if (i) {
-        const b = (i - 1) * sections + j,
-          e = (i - 1) * sections + ((j + 1) % sections);
-        triangles.push(b, e, b + sections, e, e + sections, b + sections);
-      }
-    }
-  }
-  surface(root, scalp, triangles, c.hair);
-  oval(root, [0, 0.68, 0.096], [0.018, 0.026, 0.022], c.skin);
-  path(
-    root,
-    [
-      [-0.022, 0.644, 0.089],
-      [0, 0.642, 0.094],
-      [0.022, 0.644, 0.089]
-    ],
-    0.002,
-    c.lip
-  );
-  for (const side of [-1, 1]) {
-    oval(root, [side * 0.09, 0.683, -0.001], [0.017, 0.025, 0.014], c.skin);
-    oval(root, [side * 0.036, 0.705, 0.089], [0.013, 0.0038, 0.004], c.eye);
-    path(
-      root,
-      [
-        [side * 0.021, 0.716, 0.097],
-        [side * 0.037, 0.72, 0.091],
-        [side * 0.054, 0.717, 0.08]
-      ],
-      0.0038,
-      c.hair
-    );
-  }
   return trunkSurfaces;
 }
 
@@ -324,8 +251,16 @@ function spinalFlexion(surfaces) {
 }
 // Single continuous skin across each flexing joint. Rings on the joint use the
 // bisector plane, so the front stretches and the inside folds as the limb bends.
-function limbSkin(parent, rows, target, isArm) {
-  const sides = 32,
+function limbSkin(parent, rows, tint, isArm, side) {
+  // Subdivide for smooth pigment boundaries without changing any joint.
+  rows = rows.flatMap((row, i) =>
+    i === rows.length - 1
+      ? [row]
+      : [0, 1 / 3, 2 / 3].map((t) =>
+          row.map((value, j) => T.MathUtils.lerp(value, rows[i + 1][j], t))
+        )
+  );
+  const sides = 40,
     indices = [];
   for (let i = 1; i < rows.length; i++) {
     for (let j = 0; j < sides; j++) {
@@ -335,27 +270,43 @@ function limbSkin(parent, rows, target, isArm) {
     }
   }
   const body = surface(parent, new Float32Array(rows.length * sides * 3), indices, c.skin);
+  body.name = (isArm ? 'arm' : 'leg') + side;
   body.frustumCulled = false;
-  const patches = isArm
-    ? { SHOULDERS: [-0.12, 0.34], BICEPS: [0.28, 0.83], TRICEPS: [0.26, 0.89] }
-    : { QUADS: [0.38, 0.9], HAMSTRINGS: [0.39, 0.86], CALVES: [1.15, 1.65] };
-  const patch = patches[target];
-  const skinColor = new T.Color(c.skin),
-    highlight = new T.Color(c.muscle);
-  let colors;
-  if (patch) {
-    body.material = body.material.clone();
-    body.material.color.set(0xffffff);
-    body.material.vertexColors = true;
-    colors = new T.Float32BufferAttribute(new Float32Array(rows.length * sides * 3), 3);
-    body.geometry.setAttribute('color', colors);
-  }
+  // [muscle, start and end along the chain, angular half-width factor].
+  const patches = (
+    isArm
+      ? [
+          ['FRONT_DELT', -0.19, 0.34, 1.3],
+          ['REAR_DELT', -0.19, 0.34, 1.3],
+          ['SIDE_DELT', -0.19, 0.36, 1.15],
+          ['BICEPS', 0.26, 0.9, 1.05],
+          ['TRICEPS', 0.22, 0.93, 1.28],
+          ['INNER_ARM', 0.29, 0.94, 0.85],
+          ['FOREARMS', 1.03, 1.84, 2]
+        ]
+      : [
+          ['QUADS', 0.1, 0.74, 1.23],
+          ['KNEE_QUADS', 0.63, 0.99, 1.35],
+          ['HAMSTRINGS', 0.15, 0.92, 1.32],
+          ['CALVES', 1.09, 1.72, 1.39]
+        ]
+  ).filter(([name]) => tint[name]);
+  const skinColor = new T.Color(c.skin);
+  const direct = new T.Color(c.muscle).multiplyScalar(1.18),
+    helper = new T.Color(c.helper);
+  const colors = new T.Float32BufferAttribute(new Float32Array(rows.length * sides * 3), 3);
+  body.material = body.material.clone();
+  body.material.color.set(0xffffff);
+  body.material.vertexColors = true;
+  body.geometry.setAttribute('color', colors);
   const position = body.geometry.attributes.position;
-  return (a, b, d) => {
+  return (a, b, d, front) => {
     const upper = b.clone().sub(a),
       lower = d.clone().sub(b);
     const u = upper.clone().normalize(),
       l = lower.clone().normalize();
+    const bend = l.clone().addScaledVector(u, -l.dot(u)).normalize();
+    const outward = X.clone().multiplyScalar(side);
     // Project world lateral into each section to keep the sculpt's width stable.
     rows.forEach(([f, width, depth, bias = 0], i) => {
       const center =
@@ -373,30 +324,63 @@ function limbSkin(parent, rows, target, isArm) {
           .addScaledVector(across, width * Math.sin(angle))
           .addScaledVector(forward, depth * Math.cos(angle) + bias);
         position.setXYZ(i * sides + j, vertex.x, vertex.y, vertex.z);
-        if (colors) {
-          const normal = vertex.clone().sub(center).normalize();
-          let facing = normal.dot(forward);
-          if (target === 'QUADS') facing *= -1;
-          if (target === 'BICEPS' || target === 'TRICEPS') {
-            const bend = l.clone().addScaledVector(u, -l.dot(u)).normalize();
-            facing = normal.dot(bend) * (target === 'BICEPS' ? 1 : -1);
+        const n = vertex.clone().sub(center).normalize();
+        const outer = n.dot(outward),
+          anterior = n.dot(front);
+        const flexor = n.dot(bend);
+        const color = skinColor.clone();
+        let strongest = 0;
+        for (const [name, lo, hi, width] of patches) {
+          if (f <= lo || f >= hi) continue;
+          let facing;
+          switch (name) {
+            case 'FRONT_DELT':
+              facing = 0.85 * anterior + 0.52 * outer;
+              break;
+            case 'REAR_DELT':
+              facing = -0.85 * anterior + 0.52 * outer;
+              break;
+            case 'SIDE_DELT':
+              facing = outer + 0.32 * n.y;
+              break;
+            case 'BICEPS':
+              facing = 0.96 * flexor + 0.23 * outer;
+              break;
+            case 'INNER_ARM':
+              // In an abducted curl the medial surface turns towards the viewer.
+              facing =
+                Math.abs(u.x) > 0.85
+                  ? 0.69 * flexor + 0.72 * anterior
+                  : 0.68 * flexor - 0.73 * outer;
+              break;
+            case 'TRICEPS':
+              facing = -flexor;
+              break;
+            case 'FOREARMS':
+              facing = 1;
+              break;
+            case 'KNEE_QUADS':
+            case 'QUADS':
+              facing = -n.dot(forward);
+              break;
+            default:
+              facing = n.dot(forward);
           }
-          if (target === 'SHOULDERS') facing = normal.dot(across) * Math.sign(a.x);
-          const along = (f - patch[0]) / (patch[1] - patch[0]);
-          // The deltoid wraps the humeral head. Keep its cap visible when
-          // the upper arm rotates toward or away from the camera.
-          const shoulder = target === 'SHOULDERS';
-          const cap = shoulder && f >= -0.12 && f <= 0.12;
-          const coverage = shoulder ? 1.8 : 1.25;
-          const selected =
-            cap || (along > 0 && along < 1 && facing > 1 - coverage * Math.sin(Math.PI * along));
-          const color = selected ? highlight : skinColor;
-          colors.setXYZ(i * sides + j, color.r, color.g, color.b);
+          const along = (f - lo) / (hi - lo);
+          const delta = facing - 1 + width * Math.sin(Math.PI * along);
+          const amount = T.MathUtils.smoothstep(delta, -0.2, 0.16);
+          const primary = tint[name] === c.muscle;
+          const score = amount * (primary ? 1.25 : 1);
+          if (score > strongest) {
+            color.copy(skinColor).lerp(primary ? direct : helper, amount);
+            strongest = score;
+          }
         }
+        colors.setXYZ(i * sides + j, color.r, color.g, color.b);
       }
     });
     position.needsUpdate = true;
-    if (colors) colors.needsUpdate = true;
+    colors.needsUpdate = true;
     body.geometry.computeVertexNormals();
     body.geometry.computeBoundingSphere();
   };
@@ -424,7 +408,8 @@ const armProfile = [
   [1.94, 0.015, 0.016]
 ];
 const legProfile = [
-  [0.12, 0.081, 0.084],
+  [-0.05, 0.077, 0.084],
+  [0.09, 0.094, 0.101],
   [0.24, 0.084, 0.091],
   [0.4, 0.083, 0.093],
   [0.56, 0.078, 0.089],
@@ -441,7 +426,7 @@ const legProfile = [
   [1.96, 0.03, 0.031],
   [2.02, 0.03, 0.029]
 ];
-function sneaker(root) {
+function sneaker(root, planted) {
   const g = group(root);
   loft(
     g,
@@ -450,7 +435,7 @@ function sneaker(root) {
       [-0.086, 0.056, 0.139, 0.058],
       [-0.07, 0.057, 0.14, 0.058]
     ],
-    c.sole
+    planted ? c.muscle : c.sole
   );
   loft(
     g,
@@ -463,19 +448,6 @@ function sneaker(root) {
     ],
     c.shoe
   );
-  for (const z of [0.05, 0.074, 0.098]) {
-    const y = 0.031 - z * 0.48;
-    path(
-      g,
-      [
-        [-0.032, y - 0.005, z],
-        [0, y + 0.005, z + 0.007],
-        [0.032, y - 0.005, z]
-      ],
-      0.0035,
-      c.sole
-    );
-  }
   return g;
 }
 function hand(root, side) {
@@ -558,74 +530,176 @@ function flexForefoot(foot) {
 }
 export function athlete(scene, spec) {
   const root = group(scene);
-  const surfaces = torso(root, spec.muscle);
+  const tint = Object.fromEntries(spec.targets.map((name, i) => [name, i ? c.helper : c.muscle]));
+  const surfaces = torso(
+    root,
+    tint,
+    spec.apparatus.cable?.cuff,
+    spec.apparatus.machine === 'abduct',
+    spec.unilateral,
+    spec.id === 'plank'
+  );
+  if (spec.trunk.headShift) {
+    for (const mesh of root.children.slice(-2)) {
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const a = T.MathUtils.smoothstep(pos.getY(i), 0.515, 0.612);
+        pos.setZ(i, pos.getZ(i) + spec.trunk.headShift * a);
+      }
+      mesh.geometry.computeVertexNormals();
+    }
+  }
+  if (spec.trunk.neckTilt) {
+    // Bend above the shoulder girdle, blending into the neck at its base.
+    for (const mesh of root.children.slice(-2)) {
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const pt = v().fromBufferAttribute(pos, i);
+        const amount = T.MathUtils.smoothstep(pt.y, 0.515, 0.6);
+        pt.y -= 0.535;
+        pt.applyAxisAngle(Z, rad(spec.trunk.neckTilt) * amount);
+        pos.setXYZ(i, pt.x, pt.y + 0.535, pt.z);
+      }
+      mesh.geometry.computeVertexNormals();
+    }
+  }
   root.position.set(...spec.trunk.pelvis);
   root.rotation.x = rad(spec.trunk.pitch[0]);
   const curl = spec.trunk.pitch[0] === spec.trunk.pitch[1] ? null : spinalFlexion(surfaces);
+  // Upper-spine motion fades out towards the planted pelvis. The shrug
+  // instead raises just the shoulder girdle and the outer trapezius.
+  const rest =
+    spec.trunk.spine || spec.arms.shrug
+      ? root.children.map((m) => m.geometry.attributes.position.clone())
+      : null;
+  function shapeTrunk(p) {
+    const pt = v(),
+      q = new T.Quaternion();
+    root.children.forEach(({ geometry }, k) => {
+      const pos = geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        pt.fromBufferAttribute(rest[k], i);
+        if (p.spine) {
+          q.identity().slerp(p.spine, T.MathUtils.smoothstep(pt.y, 0.05, 0.29));
+          pt.y -= 0.16;
+          pt.applyQuaternion(q);
+          pt.y += 0.16;
+        }
+        pt.y +=
+          p.shrug *
+          T.MathUtils.smoothstep(pt.y, 0.29, 0.5) *
+          T.MathUtils.smoothstep(Math.abs(pt.x), 0.04, 0.18) *
+          (1 - T.MathUtils.smoothstep(pt.y, 0.53, 0.6));
+        pos.setXYZ(i, pt.x, pt.y, pt.z);
+      }
+      pos.needsUpdate = true;
+      geometry.computeVertexNormals();
+    });
+  }
   const limbs = [-1, 1].map((side) => {
     const upper = group(scene),
       fore = group(scene),
       thigh = group(scene),
       shin = group(scene);
-    const armSkin = limbSkin(scene, armProfile, spec.muscle, true),
-      legSkin = limbSkin(scene, legProfile, spec.muscle, false);
-    loft(
-      thigh,
-      [
-        [-0.035, 0.077, 0.085],
-        [0.012, 0.094, 0.103],
-        [0.082, 0.101, 0.109],
-        [0.152, 0.093, 0.101],
-        [0.195, 0.089, 0.093]
-      ],
-      c.shorts
-    );
-    loft(
-      thigh,
-      [
-        [0.182, 0.091, 0.096],
-        [0.196, 0.09, 0.095]
-      ],
-      c.trim
-    );
-    const foot = sneaker(scene),
-      palm = spec.arms.left?.support && side < 0 ? supportedHand(scene, side) : hand(scene, side);
-    const toeFlex = spec.legs.toePivot ? flexForefoot(foot) : null;
+    const armSkin = limbSkin(
+        scene,
+        armProfile,
+        spec.apparatus.single && side < 0 ? {} : tint,
+        true,
+        side
+      ),
+      legSkin = limbSkin(
+        scene,
+        legProfile,
+        (spec.apparatus.cable?.cuff || spec.unilateral) && side < 0 ? {} : tint,
+        false,
+        side
+      );
+    // Balance drills have no target muscle. Mark the planted soles.
+    const leg = side < 0 && spec.legs.left ? spec.legs.left : spec.legs;
+    const foot = sneaker(scene, spec.kind === 'BALANCE' && leg.feet?.[0][1] === 0.092),
+      arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms,
+      palm = arm.open || (arm.support && side < 0) ? supportedHand(scene, side) : hand(scene, side);
+    const toeFlex = spec.legs.toePivot || spec.apparatus.calfPlate ? flexForefoot(foot) : null;
     return { upper, fore, thigh, shin, foot, palm, armSkin, legSkin, toeFlex };
   });
   function update(p, kit) {
     if (spec.rig === 'articulated') {
       root.position.copy(p.pelvis);
       root.rotation.x = p.pitch;
+      if (spec.trunk.roll) root.rotation.y = rad(spec.trunk.roll);
     }
+    if (rest) shapeTrunk(p);
     if (curl && spec.rig !== 'articulated') curl(p.pitch - root.rotation.x);
-    p.sides.forEach(({ side, shoulder, elbow, grip, hip, knee, ankle, footPitch }, i) => {
-      const { upper, fore, thigh, shin, foot, palm, armSkin, legSkin } = limbs[i];
-      armSkin(shoulder, elbow, grip);
-      legSkin(hip, knee, ankle);
-      segment(upper, shoulder, elbow);
-      segment(fore, elbow, grip);
-      segment(thigh, hip, knee);
-      segment(shin, knee, ankle);
-      foot.position.copy(ankle);
-      foot.rotation.set(footPitch, rad((spec.legs.toeOut ?? 0) * side), 0, 'YXZ');
-      limbs[i].toeFlex?.(footPitch);
-      palm.position.copy(grip);
-      if (side < 0 && spec.arms.left?.support) return;
-      let axis =
-        spec.apparatus.kind === 'dumbbells' || spec.apparatus.gripAxis === 'z'
-          ? Z.clone().multiplyScalar(-side)
-          : X;
-      if (spec.apparatus.cable?.rope || spec.apparatus.pecDeck || spec.apparatus.lateral) {
-        const handle = kit.handles[i];
-        axis = kit.axis.clone().applyQuaternion(handle.getWorldQuaternion(new T.Quaternion()));
+    p.sides.forEach(
+      ({ side, shoulder, elbow, wrist: joint, grip, hip, knee, ankle, footPitch }, i) => {
+        const { upper, fore, thigh, shin, foot, palm, armSkin, legSkin } = limbs[i];
+        armSkin(
+          shoulder,
+          elbow,
+          joint ? elbow.clone().lerp(joint, 1.2) : grip,
+          Z.clone().applyQuaternion(root.quaternion)
+        );
+        legSkin(hip, knee, ankle, Z);
+        segment(upper, shoulder, elbow);
+        segment(fore, elbow, grip);
+        segment(thigh, hip, knee);
+        segment(shin, knee, ankle);
+        foot.position.copy(ankle);
+        const yaw =
+          spec.apparatus.machine === 'abduct'
+            ? Math.atan2(knee.x - hip.x, knee.z - hip.z)
+            : rad((spec.legs.toeOut ?? 0) * side);
+        const leg = side < 0 && spec.legs.left ? spec.legs.left : spec.legs;
+        if (leg.sideFoot) foot.rotation.set(footPitch, rad(leg.sideFoot), 0, 'XYZ');
+        else foot.rotation.set(footPitch, yaw, 0, 'YXZ');
+        if (leg.yaw) foot.rotateOnWorldAxis(Y, rad(leg.yaw));
+        limbs[i].toeFlex?.(footPitch + (spec.apparatus.calfPlate ? rad(135) : 0));
+        palm.position.copy(grip);
+        const arm = side < 0 && spec.arms.left ? spec.arms.left : spec.arms;
+        if (arm.open) {
+          // Local Z runs along the fingers. The supplied normal faces out
+          // from the back of the hand, including for a bent wrist.
+          const fingers = arm.fingers
+            ? v(...arm.fingers).normalize()
+            : grip
+                .clone()
+                .sub(joint ?? elbow)
+                .normalize();
+          const across = v(...arm.open)
+            .cross(fingers)
+            .normalize();
+          palm.quaternion.setFromRotationMatrix(
+            new T.Matrix4().makeBasis(across, fingers.clone().cross(across), fingers)
+          );
+          return;
+        }
+        if (side < 0 && spec.arms.left?.support) return;
+        let axis =
+          spec.apparatus.kind === 'dumbbells' || spec.apparatus.gripAxis === 'z'
+            ? Z.clone().multiplyScalar(-side)
+            : X;
+        if (spec.apparatus.cable?.vertical) axis = Y;
+        if (arm.vertical) axis = Y;
+        if (
+          spec.apparatus.rotateBell ||
+          spec.apparatus.machine === 'ez' ||
+          spec.apparatus.cable?.rope ||
+          (spec.trunk.spine && kit.handles[i]) ||
+          spec.apparatus.pecDeck ||
+          spec.apparatus.lateral
+        ) {
+          const handle = kit.handles[i];
+          axis = kit.axis.clone().applyQuaternion(handle.getWorldQuaternion(new T.Quaternion()));
+        }
+        if (spec.apparatus.underhand) axis = axis.clone().negate();
+        const wrist = (joint ?? elbow).clone().sub(grip);
+        wrist.addScaledVector(axis, -wrist.dot(axis)).normalize();
+        palm.quaternion.setFromRotationMatrix(
+          new T.Matrix4().makeBasis(axis, wrist, axis.clone().cross(wrist))
+        );
       }
-      const wrist = elbow.clone().sub(grip);
-      wrist.addScaledVector(axis, -wrist.dot(axis)).normalize();
-      palm.quaternion.setFromRotationMatrix(
-        new T.Matrix4().makeBasis(axis, wrist, axis.clone().cross(wrist))
-      );
-    });
+    );
   }
   return { update, root, limbs };
 }

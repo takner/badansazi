@@ -21,8 +21,8 @@ window.addEventListener('popstate', () => {
   queueMicrotask(reconcile)
 })
 
-export function useBack(layer: 'page' | 'onboarding' | 'sheet', enabled: boolean, action: () => void) {
-  const priority = { page: 1, onboarding: 2, sheet: 3 }[layer]
+export function useBack(layer: 'page' | 'onboarding' | 'sheet' | 'player', enabled: boolean, action: () => void) {
+  const priority = { page: 1, onboarding: 2, sheet: 3, player: 4 }[layer]
   useLayoutEffect(() => {
     if (enabled) actions.set(priority, action)
     queueMicrotask(reconcile)

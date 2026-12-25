@@ -2,15 +2,15 @@ import { existsSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
+import { addAbortSignal } from 'node:stream'
+import { promisify } from 'node:util'
 import { authenticate, cookie, renew, revoke, session } from './auth.js'
 import { daily, erase } from './backup.js'
 import { atomic, openDatabase } from './database.js'
 import { body, check, HttpError } from './input.js'
 import { deliver, sender, setTimer, subscribe, vapid, type Sender } from './push.js'
 import { serve } from './static.js'
-import { sync } from './sync.js'
+import { restoreRevision, sync } from './sync.js'
 
 const headers = {
   'Content-Security-Policy': [
@@ -38,7 +38,7 @@ function json(res: ServerResponse, value: unknown, status = 200) {
 async function download(dir: string, res: ServerResponse) {
   const reader = new DatabaseSync(join(dir, 'body.sqlite'), { readOnly: true })
   function* chunks() {
-    yield '{"schema":6,"rows":['
+    yield '{"schema":7,"rows":['
     let separator = ''
     for (const { table, key, row } of reader.prepare('SELECT "table",key,row FROM current_rows ORDER BY seq').iterate()) {
       yield separator + JSON.stringify({ table, key, row: JSON.parse(String(row)) })
@@ -47,8 +47,22 @@ async function download(dir: string, res: ServerResponse) {
     yield ']}'
   }
   try {
+    reader.exec('BEGIN')
+    res.setHeader('X-Restore-Revision', restoreRevision(reader))
     res.setHeader('Content-Disposition', 'attachment; filename="body.json"')
-    await pipeline(Readable.from(chunks()), res, { signal: AbortSignal.timeout(120000) })
+    // Node 26.13 can leave writableNeedDrain set after the socket buffer
+    // empties. Bound memory with one outstanding write and await its callback.
+    addAbortSignal(AbortSignal.timeout(120000), res)
+    const write = promisify((chunk: string, done: (error?: Error | null) => void) => res.write(chunk, done))
+    let buffer = ''
+    for (const part of chunks()) {
+      buffer += part
+      if (buffer.length >= 32768) {
+        await write(buffer)
+        buffer = ''
+      }
+    }
+    res.end(buffer)
   } finally { reader.close() }
 }
 

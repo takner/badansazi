@@ -1,0 +1,44 @@
+{
+  "id": "straight_arm_pulldown",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.48, 0.84, -1.28],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.914, -0.05],
+    "pitch": [18, 18]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [128, 3],
+    "lower": [143, 18],
+    "flare": [8, 8],
+    "lowerFlare": [0, 0]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "handle",
+    "half": 0.32,
+    "cable": {
+      "outlet": [0, 2.06, 1.16],
+      "stack": [0, 1.43],
+      "height": 2.16
+    }
+  },
+  "framesPerRep": 60,
+  "poster": 0.58
+}

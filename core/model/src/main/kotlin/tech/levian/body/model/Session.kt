@@ -30,6 +30,8 @@ sealed interface TimerState {
 data class PainEvent(
     val position: SetPosition, val exerciseId: String, val area: BodyArea,
     val noteFa: String?, val createdAt: Instant,
+    // A late correction can outlive its set. The pain row already stores its identity.
+    @kotlinx.serialization.Transient val correctedSetId: Long? = null,
 )
 
 /** A completed cluster has one id, one rating and actual reps for each part.
@@ -39,6 +41,9 @@ data class SetRecord(
     val id: Long, val position: SetPosition, val exerciseId: String, val equipmentId: String,
     val loadType: LoadType, val loadGrams: Int?, val reps: List<Int>, val rating: SetRating?,
     val estimatedRir: Int?, val status: SetStatus, val loggedAt: Instant,
+    // Already persisted in SetLog. Only the engine needs these on a live read.
+    @kotlinx.serialization.Transient val suggestedLoadGrams: Int? = null,
+    @kotlinx.serialization.Transient val reasonCode: ReasonCode? = null,
 )
 
 fun SetRecord.isWorkingSetOf(slot: PlannedSlot): Boolean =

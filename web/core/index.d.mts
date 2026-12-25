@@ -3,15 +3,20 @@ import type { Core, Equipment, LoadType, DumbbellEntryMode } from '../app/src/co
 export function loadEntry(type: LoadType, count: number, mode: DumbbellEntryMode, grams: number,
   fromDisplay: boolean, gear?: Equipment): { display: number; stored: number; nearest: number | null; high: boolean }
 export type Row = Record<string, string | number | null>
-export interface Change { table: string; key: string; row: Row | null }
+export interface Change { painSet?: number; table: string; key: string; row: Row | null }
 export interface Transaction { id: string; at: string; changes: Change[] }
 export interface OutboxEntry extends Transaction { index: number }
+export interface RestoreReceipt { id: string; revision: string }
 export interface Metadata {
   revision: number
   ready: boolean
   owner: string | null
   reset?: boolean
   serverSession?: number | null
+  restoreRevision?: string
+  restoreDropped?: boolean
+  receipt?: RestoreReceipt | null
+  painStops?: Record<string,string>
   lastId: number
   cursor: number
   deviceId: string
@@ -29,8 +34,9 @@ export interface PersistencePort {
   close?(): void
 }
 export interface SyncRequest {
+  restore?: RestoreReceipt
   deviceId: string
-  schema: 6
+  schema: 7
   guarded?: boolean
   upload?: {id: string; part: number; total: number}
   cursor: number
@@ -40,6 +46,7 @@ export interface SyncResponse {
   applied: string[]
   rebase?: boolean
   staged?: boolean
+  restoreRevision?: string
   cursor: number
   more: boolean
   changes: (Change & { seq: number; deviceId: string; receipt?: string })[]

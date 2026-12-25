@@ -304,4 +304,85 @@ class ProgressionTest {
                 (grams in gear.minGrams..gear.maxGrams && (grams - gear.minGrams) % gear.stepGrams == 0))
         }
     }
+
+    @Test fun hardCalibrationUsesTheLightestPlateButAllowsAnEmptySled() {
+        fun next(type: LoadType, gear: Equipment, used: Int): Int? {
+            val lift = slot("press", type = type)
+            val hard = session(lift, used, 0).records.first().copy(rating = SetRating.HARD)
+            return progressionTarget(lift, 1, null, emptyList(), gear, now, true, activeRecords = listOf(hard),
+                start = StartProfile(null, null, null, HealthScreening(HealthAnswers())))?.loadGrams
+        }
+        assertEquals(5000, next(LoadType.MACHINE_STACK, machine, 5000))
+        val extra = machine.copy(extraLoadsGrams = listOf(2500))
+        assertEquals(2500, next(LoadType.MACHINE_STACK, extra, 5000))
+        assertEquals(2500, next(LoadType.MACHINE_STACK, extra, 2500))
+        assertEquals(0, next(LoadType.PLATES_ADDED, machine, 5000))
+    }
+
+    @Test fun signedGridCeilingAppliesToProposalsAndQuestionsButNotTheOwnersClusterEntry() {
+        val lift = slot("machine_chest_press")
+        val old = slot(lift.exercise.id, cluster = true)
+        val age = StartProfile(80000, 30, Experience.BEGINNER, HealthScreening(HealthAnswers()))
+        fun capped(slot: PlannedSlot = lift, history: List<SessionSummary> = emptyList(),
+            pending: Int? = null, gear: Equipment = machine, limit: Int = 12345) =
+            progressionTarget(slot, 0, slot.clusterPattern?.let { 1 }, history, gear, now, true,
+                pendingLoad = pending, start = age, visitCeiling = limit)!!
+        assertEquals(10000, capped().loadGrams)
+        assertEquals(10000, capped(history = two(old, 80000)).loadGrams)
+        assertEquals(10000, capped(old, history = two(old, 55000)).loadGrams)
+        assertNull(capped(old, history = two(old, 55000), gear = machine.copy(minGrams = 15000)).loadGrams)
+        assertEquals(55000, capped(old, pending = 55000).loadGrams)
+        assertEquals(55000, capped(old, pending = 55000, gear = machine.copy(minGrams = 15000)).loadGrams)
+        val misses = two(lift, 50000).map { s -> s.copy(records = s.records.map { it.copy(reps = listOf(4)) }) }
+        val question = requireNotNull(capped(history = misses).dropQuestion)
+        assertEquals(10000, question.keep.loadGrams)
+        assertEquals(10000, question.lighter.loadGrams)
+        val help = machine.copy(type = ASSISTED_STATION, minGrams = -100000, maxGrams = 0)
+        val assisted = lift.copy(exercise = lift.exercise.copy(id = "assisted_pull_up",
+            loadType = LoadType.BODYWEIGHT, equipmentType = ASSISTED_STATION))
+        assertEquals(-55000, capped(assisted, two(assisted, -20000), gear = help, limit = -51000).loadGrams)
+    }
+
+    @Test fun randomVisitsRespectEachLowerCeilingAndLeaveUnreducedLiftsAlone() {
+        val random = Random(604)
+        repeat(1000) { case ->
+            val assisted = random.nextBoolean()
+            val cluster = !assisted && random.nextBoolean()
+            val gear = if (assisted) machine.copy(type = ASSISTED_STATION, minGrams = -150000, maxGrams = 0) else machine
+            val lift = if (assisted) {
+                val bw = slot("assisted_pull_up", type = LoadType.BODYWEIGHT)
+                bw.copy(exercise = bw.exercise.copy(equipmentType = gear.type))
+            } else slot("press")
+            val prior = if (cluster) slot("press", cluster = true) else lift
+            val days = listOf(2, 14, 28, 60).random(random)
+            val pain = PainState(PainStatus.RETURNING).takeIf { random.nextBoolean() }
+            val cycle = DeloadCause.TRAINING_WEEKS.takeIf { random.nextBoolean() }
+            val reduced = pain != null || cycle != null || days >= 14 || cluster
+            fun grams() = (if (assisted) -1 else 1) * 5000 * random.nextInt(3, 17)
+            val past = session(prior, grams(), days)
+            val history = listOf(past.copy(records = past.records.map { it.copy(loadGrams = grams()) }))
+            val work = mutableListOf<SetRecord>()
+            var limit: Int? = null
+            for (i in 0 until lift.plannedSets) {
+                fun next(bound: Int?) = progressionTarget(lift, i, null, history, gear, now, true,
+                    pain, cycle, activeRecords = work, visitCeiling = bound)!!
+                val proposal = next(limit)
+                val load = requireNotNull(proposal.loadGrams)
+                if (reduced) {
+                    assertTrue("case $case, set $i", load <= (limit ?: load))
+                } else if (!assisted) {
+                    assertEquals(history.single().records[i].loadGrams, load)
+                } else {
+                    val base = history.single().records.mapNotNull { it.loadGrams }.min()
+                    val expected = work.minOfOrNull { requireNotNull(it.loadGrams) - if (it.rating == SetRating.HARD) 5000 else 0 }
+                    assertEquals(minOf(base, expected ?: base), load)
+                }
+                val actual = grams()
+                val record = session(lift, actual, 0).records[i].copy(rating = SetRating.entries.random(random),
+                    suggestedLoadGrams = load, reasonCode = proposal.reason.code)
+                if (reduced) limit = minOf(load, actual)
+                work += record
+            }
+        }
+    }
 }

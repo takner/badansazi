@@ -1,7 +1,6 @@
 // Browser boundary. Dates and UTC instants are ISO strings. IDs are safe integers.
 // A snapshot is published only after local persistence succeeds. Subscribe fires immediately.
-export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
-export type SessionType = 'UPPER_A' | 'LOWER_A' | 'UPPER_B' | 'LOWER_B'
+export type SessionType = 'UPPER_A' | 'LOWER_A' | 'UPPER_B' | 'LOWER_B' | 'MUSCLE_DAY'
 export type SessionVariant = 'FULL' | 'SHORT'
 export type SessionStatus = 'ACTIVE' | 'COMPLETED' | 'INCOMPLETE'
 export type SetStatus = 'DONE' | 'SKIPPED' | 'SKIPPED_PAIN'
@@ -14,22 +13,23 @@ export type BodyArea = 'NECK' | 'SHOULDER' | 'ELBOW' | 'WRIST' | 'CHEST' | 'UPPE
 export type BioTag = 'AXIAL' | 'OVERHEAD' | 'DEEP_KNEE' | 'HIP_HINGE' | 'GRIP' | 'SHOULDER_EXTENSION' | 'HIGH_BRACING' | 'SPINAL_FLEXION' | 'FLOOR_CONTACT'
 export type HealthAnswer = 'YES' | 'NO' | 'UNKNOWN'
 export type PainFollowUpKind = 'ASK_IF_STILL_IN_PAIN' | 'DISCUSS_REPEATED_PAIN_WITH_CLINICIAN'
-export type WarmupActivity = 'TREADMILL_WALK' | 'STATIONARY_BIKE' | 'STANDING_MARCH'
+export type WarmupActivity = 'TREADMILL_WALK' | 'STATIONARY_BIKE' | 'ELLIPTICAL' | 'STANDING_MARCH'
 export type HealthTag = 'LOWER_BACK' | 'NECK' | 'SHOULDER' | 'KNEE' | 'WRIST_ELBOW' | 'HIGH_BP' | 'HERNIA' | 'PREGNANCY' | 'KIDNEY' | 'DIABETES' | 'GLUCOSE_LOWERING_MED' | 'EATING_DISORDER'
 export type RedFlag = 'EXERTIONAL_CHEST_PAIN' | 'EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS' | 'BREATHLESSNESS_WITH_LIGHT_ACTIVITY' | 'HEART_DISEASE_WITHOUT_CLEARANCE' | 'ADVISED_AGAINST_EXERCISE' | 'RECENT_SURGERY_WITHOUT_CLEARANCE'
-export type ReasonCode = 'PLANNED' | 'SHORT_SESSION' | 'SUBSTITUTED' | 'FIRST_LOG' | 'LAST_COMPARABLE_SET' | 'WARMUP' | 'LIGHT_WARMUP' | 'MISSING_EQUIPMENT' | 'MOVEMENT_LIMIT' | 'FLOOR_CONTACT' | 'PAIN_SUSPENSION' | 'BODYWEIGHT_DISABLED' | 'NO_ALLOWED_SUBSTITUTE' | 'PAIN_RETURN' | 'PAIN_RETURN_AT_MINIMUM' | 'PREVIOUS_SET_THIS_SESSION' | 'PROGRESS_STEP' | 'BUILD_REPS' | 'LARGE_STEP' | 'HOLD_LOAD' | 'ASSESSMENT_HOLD' | 'ABSENCE_RETURN' | 'BODYWEIGHT_MINIMUM' | 'REPEATED_MISS' | 'KEEP_CHOSEN' | 'LIGHTER_CHOSEN' | 'DELOAD' | 'RESUME_LOAD' | 'CLUSTER_IN_PROGRESS' | 'FROM_CLUSTER'
+export type ReasonCode = 'PLANNED' | 'SHORT_SESSION' | 'SUBSTITUTED' | 'FIRST_LOG' | 'LAST_COMPARABLE_SET' | 'WARMUP' | 'LIGHT_WARMUP' | 'MISSING_EQUIPMENT' | 'MOVEMENT_LIMIT' | 'FLOOR_CONTACT' | 'PAIN_SUSPENSION' | 'BODYWEIGHT_DISABLED' | 'NO_ALLOWED_SUBSTITUTE' | 'PAIN_RETURN' | 'PAIN_RETURN_AT_MINIMUM' | 'PREVIOUS_SET_THIS_SESSION' | 'PROGRESS_STEP' | 'BUILD_REPS' | 'LARGE_STEP' | 'HOLD_LOAD' | 'ASSESSMENT_HOLD' | 'ABSENCE_RETURN' | 'BODYWEIGHT_MINIMUM' | 'REPEATED_MISS' | 'KEEP_CHOSEN' | 'LIGHTER_CHOSEN' | 'DELOAD' | 'RESUME_LOAD' | 'CLUSTER_IN_PROGRESS' | 'FROM_CLUSTER' | 'START_ESTIMATE' | 'START_TOO_HEAVY'
 export type HealthNotice = 'UNREVIEWED_RULES' | 'DISCUSS_FASTING_WITH_CLINICIAN'
 export type DropChoice = 'KEEP' | 'LIGHTER'
 export type DeloadCause = 'HARD_SETS_AND_REGRESSIONS' | 'TRAINING_WEEKS'
 export type DumbbellEntryMode = 'PER_HAND' | 'BOTH_HANDS'
 export type GoalType = 'MAINTAIN_WEIGHT' | 'CHANGE_WEIGHT' | 'PERFORMANCE' | 'MUSCLE_FOCUS'
 export type Experience = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
-export type OnboardingStep = 'DISCLAIMER' | 'PROFILE' | 'HEALTH' | 'EQUIPMENT' | 'TRAINING_STYLE' | 'SCHEDULE' | 'COMPLETE'
+export type OnboardingStep = 'DISCLAIMER' | 'PROFILE' | 'HEALTH' | 'EQUIPMENT' | 'TRAINING_STYLE' | 'COMPLETE'
 export type LogFailure = 'SAVE_FAILED' | 'WRONG_ACTION' | 'INVALID_LOAD' | 'INVALID_REPS' | 'REST_RUNNING' | 'UNDO_EXPIRED' | 'UNKNOWN_SET' | 'SUBSTITUTE_UNAVAILABLE' | 'PAIN_DECISION_REQUIRED' | 'EXERCISE_UNAVAILABLE'
 export type BackupFailure = 'WRONG_PASSWORD' | 'CORRUPT' | 'NEWER_SCHEMA' | 'NO_SPACE' | 'FILE_UNAVAILABLE' | 'EMPTY_PASSWORD' | 'PREVIEW_REQUIRED' | 'UNAVAILABLE'
 
 export type ReasonArg
   = { type: 'ExerciseId'; id: string }
+  | { type: 'Caution'; careful: Careful }
   | { type: 'EquipmentType'; id: string }
   | { type: 'Limit'; tag: BioTag }
   | { type: 'Reps'; count: number }
@@ -40,11 +40,11 @@ export type ReasonArg
   | { type: 'FewerRepsAllowed' }
 
 export type YoutubeLink
-  = { type: 'Verified'; videoId: string }
+  = { type: 'Verified'; videoId: string; seconds?: number }
   | { type: 'Search'; url: string }
 
 export type ExerciseMedia
-  = { type: 'Animated'; path: string; sourceNote: string; releaseReady: boolean }
+  = { type: 'Animated'; path: string; posterPath: string; sourceNote: string; releaseReady: boolean }
   | { type: 'Placeholder' }
 
 export type OnboardingAnswer
@@ -53,7 +53,6 @@ export type OnboardingAnswer
   | { type: 'Health'; answers: HealthAnswers }
   | { type: 'Gym'; items: Equipment[]; dumbbellMode: DumbbellEntryMode }
   | { type: 'TrainingStyle'; bodyweight: boolean; clusters: boolean }
-  | { type: 'Schedule'; days: DayOfWeek[]; time: string; canReschedule: boolean; effectiveFrom: string | null }
 
 export type TrainingGate
   = { type: 'Open' }
@@ -83,11 +82,103 @@ export type LogResult
   | { type: 'Failed'; cause: LogFailure }
 
 export interface Reason {
+  careful: Careful | null
   code: ReasonCode
   args: ReasonArg[]
 }
 
+export type BodyMuscle =
+  | 'FRONT_DELT' | 'SIDE_DELT' | 'REAR_DELT' | 'UPPER_CHEST'
+  | 'TRICEPS' | 'INNER_ARM' | 'UPPER_ABS' | 'KNEE_QUADS'
+  | 'LATS' | 'UPPER_BACK' | 'LOWER_BACK' | 'LOWER_ABS' | 'BICEPS' | 'CHEST'
+  | 'TRAPS' | 'OBLIQUES' | 'FOREARMS' | 'QUADS' | 'HAMSTRINGS' | 'GLUTES' | 'CALVES'
+export type MusclePart =
+  | 'CHEST_MID' | 'CHEST_LOWER'
+  | 'REAR_DELT_HEAD' | 'ROTATOR_CUFF'
+  | 'TRICEPS_LONG' | 'TRICEPS_LATERAL' | 'TRICEPS_MEDIAL'
+  | 'BICEPS_SHORT' | 'BRACHIALIS'
+  | 'LATS_UPPER' | 'LATS_LOWER'
+  | 'MID_BACK' | 'LOWER_TRAPS'
+  | 'FOREARM_FLEXORS' | 'FOREARM_EXTENSORS' | 'BRACHIORADIALIS'
+  | 'VASTUS_MEDIALIS' | 'VASTUS_LATERALIS' | 'RECTUS_FEMORIS'
+  | 'HAM_KNEE' | 'HAM_HIP'
+  | 'GASTROCNEMIUS' | 'SOLEUS'
+  | 'FRONT_DELT'
+  | 'SIDE_DELT'
+  | 'UPPER_CHEST'
+  | 'UPPER_ABS'
+  | 'LOWER_BACK'
+  | 'LOWER_ABS'
+  | 'BICEPS'
+  | 'TRAPS'
+  | 'OBLIQUES'
+  | 'QUADS'
+  | 'GLUTES'
+export interface PartStatus { part: MusclePart; halfSets14: number; daysSince: number | null; blocked: Reason | null }
+export type DayAdvice = 'NONE' | 'SMALLER_DAY' | 'REST_ADVISED' | 'WEEK_FULL'
+export type Careful = 'LOADED_BACK' | 'BAR_OVER_BODY' | 'KNEE_LOAD' | 'SHOULDER_STRETCH' | 'SLIP_OR_SWING'
+export type DayFocus = 'PUSH' | 'PULL' | 'SHOULDERS_ARMS' | 'KNEE_AND_BACK' | 'FULL_UPPER' | 'CUSTOM'
+export type DayWhy = 'FIRST_WHILE_FRESH' | 'AFTER_PRESSES' | 'AFTER_PULLS' | 'SMALL_AFTER_BIG' | 'TRUNK_LAST'
+export interface HomeRound { minutes: number; moves: Extra[]; daysSince: number | null }
+export type ExtraKind = 'BALANCE' | 'SPEED' | 'STRETCH' | 'HOME' | 'POSTURE'
+export interface Move {
+  youtube?: YoutubeLink | null
+  careful: Careful | null; cuesFa: string[]
+  id: string; nameFa: string; kind: ExtraKind; muscles: BodyMuscle[]; tags: BioTag[]
+}
+export interface Extra {
+  picture?: string
+  pictureEasier?: boolean
+  restSeconds: number | null
+  id: string; kind: ExtraKind; moveId: string; sets: number; seconds: number | null; reps: number | null
+  perSide: boolean; loadGrams: number | null; step: 1 | 2 | 3; state: 'OPEN' | 'DONE' | 'SKIPPED'
+}
+export type MuscleLevel = 0 | 1 | 2 | 3 | 4
+export interface MuscleStatus {
+  parts: PartStatus[]
+  muscle: BodyMuscle
+  level: MuscleLevel
+  daysSince: number | null
+  weekHalfSets: number
+  targetHalfSets: number
+  ready: boolean
+  readyInDays: number
+  exerciseIds: string[]
+  blocked: Reason | null
+}
+
+export interface Suggestion { exerciseId: string; helper: boolean; lastLoadGrams: number | null; startLoadGrams?: number | null; parts: MusclePart[] }
+export interface DayMuscle {
+  why: DayWhy
+  muscle: BodyMuscle
+  level: MuscleLevel
+  daysSince: number | null
+  suggestions: Suggestion[]
+  picked: string[]
+}
+
+export interface DayPlan {
+  trainedDays: string[]
+  daysInRow: number
+  advice: DayAdvice
+  focus: DayFocus
+  extras: Extra[]
+  variant: SessionVariant
+  daysSinceSession: number | null
+  lastSessionAt: string | null
+  muscles: DayMuscle[]
+  preview: SessionPreview
+}
+
+export type DayPick = { muscle: BodyMuscle; exerciseIds: string[] }
+
 export interface Exercise {
+  careful: Careful | null
+  parts: MusclePart[]
+  speed: boolean
+  compound: boolean
+  muscle: BodyMuscle
+  helpers: BodyMuscle[]
   id: string
   nameFa: string
   nameEn: string
@@ -122,21 +213,12 @@ export interface SessionPreview {
   removed: RemovedSlot[]
   healthNotices: HealthNotice[]
   durationMinutes: string
-  missedTrainingDate: string | null
   warmup: WarmupPlan | null
   painFollowUps: PainFollowUp[]
   dropAnswers: DropAnswer[]
   deloadOffer: DeloadOffer | null
   deload: DeloadCause | null
-  missedWeek: MissedWeek | null
   fullSetsByMuscle: Partial<Record<Muscle, number>> | null
-}
-
-export interface MissedWeek {
-  remainingSets: Partial<Record<Muscle, number>>
-  daysUntilFriday: number
-  sessionsLeft: number
-  daysSinceSession: number | null
 }
 
 export interface PainFollowUp {
@@ -169,6 +251,8 @@ export interface RemovedSlot {
   reason: Reason
 }
 
+// assisted_pullup_machine uses BODYWEIGHT. Store help as negative grams (0 = unassisted).
+// Its grid is signed too. A step up means less assistance.
 export interface Equipment {
   id: string
   type: string
@@ -210,7 +294,6 @@ export interface OnboardingState {
   health: Extract<OnboardingAnswer, { type: 'Health' }> | null
   gym: Extract<OnboardingAnswer, { type: 'Gym' }> | null
   style: Extract<OnboardingAnswer, { type: 'TrainingStyle' }> | null
-  schedule: Extract<OnboardingAnswer, { type: 'Schedule' }> | null
   currentStep: OnboardingStep
 }
 
@@ -245,6 +328,8 @@ export interface SetPosition {
 }
 
 export interface PainEvent {
+  correctedSetId?: number
+  pending?: boolean
   position: SetPosition
   exerciseId: string
   area: BodyArea
@@ -261,12 +346,16 @@ export interface SetRecord {
   loadGrams: number | null
   reps: number[]
   rating: SetRating | null
+  correctedRating?: 'PAIN'
   estimatedRir: number | null
   status: SetStatus
   loggedAt: string
 }
 
 export interface ActiveSession {
+  expired: boolean
+  restMove: (Extra & { confirmOnly: boolean }) | null
+  extras: Extra[]
   id: number
   startedAt: string
   preview: SessionPreview
@@ -293,6 +382,7 @@ export interface PartialCluster {
 }
 
 export interface SessionSummary {
+  extras: Extra[]
   id: number
   type: SessionType
   variant: SessionVariant
@@ -328,14 +418,23 @@ export interface SyncStatus {
   otherDeviceActive: boolean
 }
 export interface CoreState {
+  restorePending: boolean
+  restoreDropped?: boolean
+  restoreRevision: string
+  restoreNeedsExport: boolean
+  home: HomeRound | null
+  homeHistory: { date: string; moves: Extra[] }[]
+  moves: Move[]
+  extrasEnabled: Record<ExtraKind, boolean>
   onboarding: OnboardingState
   screening: HealthScreening
   gate: TrainingGate
   healthNotices: HealthNotice[]
   needsAssessment: HealthTag[]
   equipment: Equipment[]
-  next: SessionPreview | null // home
-  preview: SessionPreview | null // selected variant
+  newEquipment: Equipment[] // Missing types for a saved gym, initially enabled. Empty during first setup.
+  muscles: MuscleStatus[]
+  day: DayPlan | null
   active: ActiveSession | null
   timer: TimerState
   summary: SessionSummary | null
@@ -364,29 +463,38 @@ export type Command =
   | ({ type: 'setMovementLimits' } & MovementLimits)
   | { type: 'confirmClearance'; date: string }
   | { type: 'updateEquipment'; item: Equipment }
+  // Include every pending type, even disabled ones. Other edits on the same form are optional.
+  | { type: 'confirmNewEquipment'; items: Equipment[]; existing?: Equipment[]; dumbbellMode?: DumbbellEntryMode }
   | { type: 'loadStep'; equipmentId: string; fromGrams: number; up: boolean }
-  | { type: 'preview'; variant: SessionVariant }
+  | { type: 'setMuscleLevel'; muscle: BodyMuscle; level: MuscleLevel }
+  | { type: 'resetMuscleLevels' }
+  | { type: 'finishExtra'; id: string; easy: boolean }
+  | { type: 'skipExtra'; id: string }
+  | { type: 'setExtras'; kind: ExtraKind; on: boolean }
+  | { type: 'planDay'; focus?: DayFocus; variant: SessionVariant; picks: DayPick[] | null }
   | { type: 'answerDeload'; offer: DeloadOffer; accept: boolean }
   | { type: 'answerStillInPain'; exerciseId: string; yes: boolean }
   | { type: 'reactivateManually'; exerciseId: string }
   | { type: 'substitutes'; sessionType: SessionType; slotOrder: number; swaps: Swaps }
-  | { type: 'start'; variant: SessionVariant; swaps: Swaps; confirmedSameDay: boolean }
+  | { type: 'start'; variant: SessionVariant; picks: DayPick[] | null; confirmedSameDay: boolean }
   | ({ type: 'logSet' | 'finishCluster'; rating: SetRating } & Entry)
   | ({ type: 'logWarmup' | 'logClusterPart' } & Entry)
   | { type: 'answerDrop'; at: SetPosition; question: DropQuestion; choice: DropChoice }
   | { type: 'undo' | 'skipSlot'; at: SetPosition }
   | { type: 'editSet'; setId: number; loadGrams: number; reps: number[]; rating: SetRating }
+  | { type: 'editSet'; setId: number; rating: 'PAIN'; area?: BodyArea; noteFa?: string | null; loadGrams?: number; reps?: number[] }
   | { type: 'deleteSet'; setId: number }
   | { type: 'reportPain'; at: SetPosition; area: BodyArea; noteFa: string | null }
   | { type: 'swap'; at: SetPosition; exerciseId: string }
   | { type: 'adjust'; seconds: number }
   | { type: 'skip' | 'finish' | 'takeOver' | 'sync' | 'loginSync' | 'refresh' | 'cancelImport' }
   | { type: 'inspect'; file: ArrayBuffer; password: string }
-  | { type: 'restore'; confirmed: boolean; exportDownloaded: boolean }
+  | { type: 'dismissRestoreNotice' }
+  | { type: 'restore'; confirmed: boolean; exportedRevision: string | null }
 
 export type Failure = LogFailure | BackupFailure | 'OTHER_DEVICE_ACTIVE' | 'INITIAL_SYNC_REQUIRED'
-  | 'CONFIRM_EXPORT_REQUIRED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
-export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure }
+  | 'NEEDS_CONNECTION' | 'PAIN_UNCONFIRMED' | 'PAIN_ALREADY_SAVED' | 'VISIT_EXPIRED' | 'CONFIRM_EXPORT_REQUIRED' | 'EXPORT_OUTDATED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
+export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure; stopped?: boolean }
   | { type: 'Ok' }
   | { type: 'LoadStep'; grams: number | null }
   | { type: 'Substitutes'; exercises: Exercise[] }

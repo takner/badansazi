@@ -1,0 +1,48 @@
+{
+  "id": "decline_bench_crunch",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "framesPerRep": 54,
+  "turn": 0.5,
+  "poster": 0.99,
+  "camera": {
+    "direction": [2.8, 1.03, 0.69],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.688, 0],
+    "pitch": [-106, -106],
+    "spine": {
+      "curl": [0, 29]
+    }
+  },
+  "arms": {
+    "mode": "reach",
+    "grip": [
+      [0.142, 0.671, 0.036],
+      [0.142, 0.671, 0.036]
+    ],
+    "pole": [1, 0.72, 1],
+    "space": "trunk"
+  },
+  "legs": {
+    "mode": "fk",
+    "thigh": [115, 115],
+    "shin": [22, 22],
+    "shoe": [-17, -17]
+  },
+  "apparatus": {
+    "kind": "station",
+    "machine": "decline",
+    "bench": {
+      "pads": [[[0, 0.444, -0.27], [0.33, 1.19, 0.09], -106]],
+      "posts": [
+        [0, -0.72, 0.268],
+        [0, 0.326, 0.55]
+      ]
+    }
+  }
+}

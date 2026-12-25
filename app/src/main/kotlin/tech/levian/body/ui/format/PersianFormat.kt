@@ -409,6 +409,8 @@ fun formatReason(
     ReasonCode.CLUSTER_IN_PROGRESS -> stringResource(R.string.reason_cluster_in_progress)
     ReasonCode.PREVIOUS_SET_THIS_SESSION -> stringResource(R.string.reason_previous_set_this_session)
     ReasonCode.FROM_CLUSTER -> stringResource(R.string.reason_from_cluster)
+    ReasonCode.START_ESTIMATE -> stringResource(R.string.reason_start_estimate)
+    ReasonCode.START_TOO_HEAVY -> stringResource(R.string.reason_start_too_heavy)
     ReasonCode.FIRST_LOG -> stringResource(R.string.reason_first_log)
     ReasonCode.LAST_COMPARABLE_SET -> stringResource(R.string.reason_last_comparable_set)
     ReasonCode.WARMUP -> stringResource(R.string.reason_warmup)

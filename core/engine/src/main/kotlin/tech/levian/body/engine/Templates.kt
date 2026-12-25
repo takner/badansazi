@@ -16,11 +16,14 @@ internal val templates = mapOf(
 
 internal fun normalRest(id: String): Int = when (id) {
     "barbell_deadlift", "barbell_back_squat", "hack_squat", "romanian_deadlift", "dumbbell_romanian_deadlift",
-    "leg_press", "dip" -> EngineConfig.longRestSeconds
+    "leg_press", "dip", "v_squat", "machine_hip_thrust", "assisted_dip" -> EngineConfig.longRestSeconds
+    "incline_barbell_press", "plate_incline_chest_press", "split_smith_incline_press", "seated_barbell_shoulder_press",
+    "plate_loaded_shoulder_press", "plate_loaded_chest_press", "plate_loaded_lat_pulldown", "assisted_pull_up",
+    "chest_supported_t_bar_row", "ez_bar_curl",
     "barbell_bench_press", "dumbbell_bench_press", "machine_chest_press", "chest_supported_row",
     "one_arm_dumbbell_row", "seated_dumbbell_shoulder_press", "machine_shoulder_press", "lat_pulldown",
     "incline_dumbbell_press", "smith_incline_press", "pull_up", "seated_cable_row", "bulgarian_split_squat",
-    "dumbbell_step_up", "goblet_squat", "barbell_curl", "straight_arm_pulldown", "pec_deck_fly" ->
+    "dumbbell_step_up", "goblet_squat", "barbell_curl", "straight_arm_pulldown", "pec_deck_fly", "high_to_low_cable_fly" ->
         EngineConfig.mediumRestSeconds
     else -> EngineConfig.shortRestSeconds
 }
@@ -28,7 +31,7 @@ internal fun normalRest(id: String): Int = when (id) {
 fun nextSession(history: List<SessionSummary>): SessionType {
     val last = history.filter { it.status == SessionStatus.COMPLETED }
         .maxWithOrNull(compareBy(SessionSummary::endedAt, SessionSummary::id)) ?: return SessionType.UPPER_A
-    val cycle = SessionType.entries
+    val cycle = splitCycle
     return cycle[(last.type.ordinal + 1) % cycle.size]
 }
 

@@ -14,17 +14,67 @@ import tech.levian.body.model.*
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CatalogPlannerTest {
+    // Captured with the released catalog and planner at 2ae90e3. Keep the projection
+    // independent of new metadata embedded in the serialized exercise.
+    @Test fun releasedSplitGolden() {
+        val day = java.time.LocalDate.parse("2026-03-25")
+        val schedule = OnboardingAnswer.Schedule(java.time.DayOfWeek.entries.take(4).toSet(), java.time.LocalTime.of(12, 0), true)
+        val projection = buildString {
+            for (inputs in listOf(base, base.copy(bodyweight = false), base.copy(focus = setOf(Muscle.CHEST, Muscle.BACK))) +
+                BioTag.entries.map { base.withLimit(it) } + releasedGear.map { base.copy(equipment = gear - it) }) {
+                for (type in splitCycle) {
+                    for (variant in SessionVariant.entries) {
+                        val plan = planner.preview(type, variant, inputs)!!
+                        for (slot in plan.slots) {
+                            appendLine(listOf(type, variant, slot.order, slot.exercise.id, slot.equipmentId, slot.plannedSets,
+                                slot.restSeconds, slot.clusterPattern, slot.intraClusterSeconds, slot.reason))
+                            appendLine(planner.substitutes(plan, slot.order, inputs).map { it.id })
+                        }
+                        appendLine(plan.removed)
+                        appendLine(plan.warmup?.activities)
+                        appendLine(plan.warmup?.ramp)
+                        appendLine(plan.durationMinutes)
+                    }
+                    appendLine(missedWeekProgress(day, day.minusDays(12), schedule, listOf(day.minusDays(2)),
+                        listOf(SessionType.UPPER_A), type, { _, session ->
+                            planner.preview(session, SessionVariant.FULL, inputs)!!.slots.setsByMuscle()
+                        }, mapOf(Muscle.CHEST to 2), 4))
+                }
+            }
+        }
+        assertEquals("0e176e07c0575a8721446e58e1bf103d17d9d9e4edb407ba625556671ba628f3", sha256().digest(projection.toByteArray()).hex())
+    }
     private val data = TrainingData.load(RuntimeEnvironment.getApplication().assets)
     private val planner = Planner(data.exercises, data.healthRules)
     private val answers = HealthAnswers(HealthTag.entries.associateWith { HealthAnswer.NO },
         RedFlag.entries.associateWith { HealthAnswer.NO }, HealthAnswer.NO, HealthAnswer.NO)
     private val gear = (data.exercises.flatMap { it.requiredEquipmentTypes } + listOf("treadmill", "bike"))
         .distinct().map { Equipment("gym-$it", it, it, true, 2500, 0, 100000) }
+    private val releasedGear = gear.filter { item ->
+        item.type in setOf("treadmill", "bike") || data.exercises.any { !it.dayOnly && item.type in it.requiredEquipmentTypes }
+    }
     private val base = PlanInputs(HealthScreening(answers), gear)
     private fun PlanInputs.withLimit(vararg tags: BioTag) = copy(screening = screening.copy(
         limits = listOf(MovementLimits(tags.toSet(), false, null))))
     private fun HealthAnswers.condition(tag: HealthTag, answer: HealthAnswer) =
         copy(conditions = conditions + (tag to answer))
+
+    @Test fun machineMovementsRetainTheirMinimumLimits() {
+        fun tagged(tag: BioTag, vararg ids: String) {
+            for (id in ids) assertTrue(id, tag in data.exercises.single { it.id == id }.tags)
+        }
+        tagged(BioTag.AXIAL, "seated_barbell_shoulder_press", "v_squat")
+        tagged(BioTag.HIGH_BRACING, "incline_barbell_press", "seated_barbell_shoulder_press", "v_squat",
+            "machine_hip_thrust", "decline_bench_crunch")
+        tagged(BioTag.OVERHEAD, "plate_loaded_lat_pulldown", "assisted_pull_up",
+            "seated_barbell_shoulder_press", "plate_loaded_shoulder_press")
+        tagged(BioTag.GRIP, "chest_supported_t_bar_row", "assisted_pull_up", "machine_preacher_curl",
+            "ez_bar_preacher_curl", "ez_bar_curl", "ez_bar_skull_crusher", "ez_bar_reverse_curl")
+        tagged(BioTag.SHOULDER_EXTENSION, "assisted_dip")
+        tagged(BioTag.DEEP_KNEE, "v_squat")
+        tagged(BioTag.HIP_HINGE, "machine_hip_thrust", "machine_hip_abduction")
+        tagged(BioTag.SPINAL_FLEXION, "decline_bench_crunch")
+    }
 
     @Test fun restoredSlotsUseCurrentTagsAndCurrentHealthEvenForAnOldCluster() {
         val plan = planner.preview(SessionType.UPPER_A, SessionVariant.SHORT, base)!!
@@ -50,7 +100,7 @@ class CatalogPlannerTest {
         val reviewed = Planner(data.exercises, data.healthRules.copy(reviewStatus = ReviewStatus.REVIEWED))
         for (condition in listOf(HealthTag.HIGH_BP, HealthTag.HERNIA)) {
             val inputs = base.copy(screening = HealthScreening(answers.condition(condition, HealthAnswer.YES)))
-            for (type in SessionType.entries) for (variant in SessionVariant.entries) {
+            for (type in splitCycle) for (variant in SessionVariant.entries) {
                 val plan = reviewed.preview(type, variant, inputs)!!
                 for (slot in plan.slots) {
                     assertNotEquals(id, slot.exercise.id)
@@ -69,7 +119,7 @@ class CatalogPlannerTest {
 
     @Test fun exampleHAllocatesAcrossFilteredCycleAndHonorsBothCaps() {
         val focused = base.copy(focus = setOf(Muscle.BACK, Muscle.CHEST))
-        fun cycle(inputs: PlanInputs) = SessionType.entries.map { planner.preview(it, SessionVariant.FULL, inputs)!! }
+        fun cycle(inputs: PlanInputs) = splitCycle.map { planner.preview(it, SessionVariant.FULL, inputs)!! }
         val plans = cycle(focused)
         val slots = plans.flatMap { it.slots }
         fun sets(id: String) = slots.single { it.exercise.id == id }.plannedSets
@@ -90,11 +140,11 @@ class CatalogPlannerTest {
         val crowded = Planner(data.exercises.map {
             if (it.primaryMuscle == Muscle.BICEPS) it.copy(primaryMuscle = Muscle.BACK) else it
         }, data.healthRules)
-        val weekly = SessionType.entries.flatMap { crowded.preview(it, SessionVariant.FULL, focused)!!.slots }
+        val weekly = splitCycle.flatMap { crowded.preview(it, SessionVariant.FULL, focused)!!.slots }
         assertEquals(16, weekly.filter { it.exercise.primaryMuscle == Muscle.BACK }.sumOf { it.plannedSets })
         val pending = focused.copy(screening = HealthScreening(answers.condition(HealthTag.KIDNEY, HealthAnswer.UNKNOWN)))
         val reviewed = Planner(data.exercises, data.healthRules.copy(reviewStatus = ReviewStatus.REVIEWED))
-        for (type in SessionType.entries) {
+        for (type in splitCycle) {
             assertEquals(reviewed.preview(type, SessionVariant.FULL, pending.copy(focus = emptySet())),
                 reviewed.preview(type, SessionVariant.FULL, pending))
             assertEquals(planner.preview(type, SessionVariant.SHORT, base), planner.preview(type, SessionVariant.SHORT, focused))
@@ -241,7 +291,7 @@ class CatalogPlannerTest {
         for (item in gear) {
             checkPlans(planner, base.copy(equipment = gear.map { it.copy(available = it != item) }), missing = setOf(item.type))
         }
-        for (type in SessionType.entries) for (variant in SessionVariant.entries) {
+        for (type in splitCycle) for (variant in SessionVariant.entries) {
             val unavailable = base.copy(equipment = emptyList())
             val empty = planner.preview(type, variant, unavailable)!!
             assertTrue(empty.slots.isEmpty())
@@ -265,15 +315,34 @@ class CatalogPlannerTest {
         assertTrue(empty.removed.all { it.reason == Reason(ReasonCode.FLOOR_CONTACT) })
     }
 
+    @Test fun teachingLinkIncludesOptionalDurationAndRequiresReview() {
+        val text = RuntimeEnvironment.getApplication().assets.open("catalog.json").bufferedReader().use { it.readText() }
+        val rows = org.json.JSONObject(text).getJSONArray("exercises")
+        val row = (0 until rows.length()).map { rows.getJSONObject(it) }.first { !it.isNull("youtubeVideoId") }
+        val id = row.getString("youtubeVideoId")
+        val date = row.getString("youtubeVerifiedAt")
+        val method = row.getString("youtubeVerifiedBy")
+        fun video(seconds: String, by: String = method) = TrainingData.video(org.json.JSONObject(
+            """{"youtubeVideoId":"$id","youtubeVerifiedAt":"$date","youtubeVerifiedBy":"$by","youtubeSeconds":$seconds}"""), "exercise")
+        assertEquals(YoutubeLink.Verified(id, 45), video("45"))
+        assertEquals(YoutubeLink.Verified(id), video("null"))
+        assertTrue(runCatching { video("0") }.isFailure)
+        assertTrue(runCatching { video("45", "") }.isFailure)
+    }
+
     @Test fun catalogAndFullAndShortTemplates() {
         assertEquals(1, data.catalogVersion)
-        assertEquals(52, data.exercises.map { it.id }.distinct().size)
+        assertEquals(52, data.exercises.count { !it.dayOnly })
+        assertEquals(BodyMuscle.entries.toSet(), data.exercises.map { it.muscle }.toSet())
+        assertEquals(98, data.exercises.map { it.id }.distinct().size)
         assertTrue(data.exercises.all { BioTag.FLOOR_CONTACT !in it.tags })
         assertEquals(setOf("hanging_leg_raise", "hanging_knee_raise", "captains_chair_knee_raise"),
             data.exercises.filterNot { it.autoLoad }.map { it.id }.toSet())
         for (exercise in data.exercises) {
-            if (exercise.id == "hanging_leg_raise") {
-                assertEquals(YoutubeLink.Search("https://www.youtube.com/results?search_query=Hanging+Leg+Raise+proper+form"), exercise.youtube)
+            if (exercise.youtube is YoutubeLink.Search) {
+                assertTrue(exercise.dayOnly || exercise.id in setOf("leg_press", "dumbbell_overhead_triceps_extension", "bench_dumbbell_skull_crusher"))
+                val query = java.net.URLEncoder.encode(exercise.nameEn + " proper form", "UTF-8")
+                assertEquals(YoutubeLink.Search("https://www.youtube.com/results?search_query=$query"), exercise.youtube)
                 continue
             }
             val verified = exercise.youtube as YoutubeLink.Verified
@@ -288,7 +357,7 @@ class CatalogPlannerTest {
         val rests = listOf(listOf(90, 90, 90, 90, 60, 60, 60), listOf(120, 120, 120, 60, 60, 60),
             listOf(90, 90, 120, 90, 60, 60, 60), listOf(120, 90, 60, 60, 60, 60))
         val volume = mutableMapOf<Muscle, Int>()
-        for (type in SessionType.entries) {
+        for (type in splitCycle) {
             val full = planner.preview(type, SessionVariant.FULL, base)!!
             assertEquals(expectedRows[type.ordinal].split(" "), full.slots.map { it.exercise.id })
             assertEquals(rests[type.ordinal], full.slots.map { it.restSeconds })
@@ -371,18 +440,19 @@ class CatalogPlannerTest {
         checkPlans(engine, inputs, limits, missing, setOf("dumbbell_bench_press", "incline_dumbbell_press"))
     }
 
-    private val baselinePlans = SessionType.entries.flatMap { type -> SessionVariant.entries.map { variant ->
+    private val baselinePlans = splitCycle.flatMap { type -> SessionVariant.entries.map { variant ->
         (type to variant) to planner.preview(type, variant, base)!!
     } }.toMap()
 
     private fun checkPlans(engine: Planner, inputs: PlanInputs, forbidden: Set<BioTag> = emptySet(),
         missing: Set<String> = emptySet(), bannedIds: Set<String> = emptySet(), closed: Boolean = false, clustersAllowed: Boolean = true) {
         fun check(exercise: Exercise) {
+            assertFalse(exercise.id, exercise.dayOnly)
             assertTrue(exercise.id, exercise.tags.intersect(forbidden + BioTag.FLOOR_CONTACT).isEmpty())
             assertTrue(exercise.id, exercise.requiredEquipmentTypes.intersect(missing).isEmpty())
             assertFalse(exercise.id, exercise.id in bannedIds)
         }
-        for (type in SessionType.entries) for (variant in SessionVariant.entries) {
+        for (type in splitCycle) for (variant in SessionVariant.entries) {
             val plan = engine.preview(type, variant, inputs)
             if (closed) {
                 val baseline = baselinePlans.getValue(type to variant)

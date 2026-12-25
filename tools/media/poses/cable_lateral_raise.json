@@ -1,0 +1,53 @@
+{
+  "id": "cable_lateral_raise",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [0.77, 0.47, 2.7],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [12, 6],
+    "lower": [24, 24],
+    "flare": [3, 77],
+    "lowerFlare": [4, 72],
+    "left": {
+      "mode": "fk",
+      "upper": [-8, -8],
+      "lower": [-3, -3],
+      "flare": [10, 10],
+      "lowerFlare": [0, 0]
+    }
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "single": true,
+    "gripAxis": "z",
+    "cable": {
+      "outlet": [-0.86, 0.14, 0.18],
+      "stack": [-1.13, 0.18],
+      "height": 1.96,
+      "single": true,
+      "cross": true,
+      "axis": [0, 0, 1]
+    }
+  },
+  "framesPerRep": 60
+}

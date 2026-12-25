@@ -1,0 +1,56 @@
+{
+  "id": "supported_dumbbell_calf_raise",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [1.14, 0.58, -2.36],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0],
+    "path": [
+      [0, 0.921, 0],
+      [0, 0.985, 0.054]
+    ]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [0, 0],
+    "lower": [9, 9],
+    "flare": [17, 17],
+    "lowerFlare": [4, 4],
+    "left": {
+      "mode": "reach",
+      "grip": [
+        [0.55, 1.19, 0.27],
+        [0.55, 1.19, 0.27]
+      ],
+      "pole": [0.16, -1, 0],
+      "vertical": true
+    }
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.145, 0.092, 0],
+      [0.145, 0.092, 0]
+    ],
+    "pole": [0.08, 0, 1],
+    "shoe": [0, 33],
+    "toePivot": true
+  },
+  "apparatus": {
+    "kind": "station",
+    "load": "bells",
+    "single": true,
+    "gripAxis": "z",
+    "post": [-0.55, 0.27, 1.45]
+  },
+  "framesPerRep": 54,
+  "poster": 1
+}

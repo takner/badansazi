@@ -56,6 +56,9 @@ is a fine answer; a guess presented as a result is not.
 ## Product rules that must not be broken
 
 - No exercise, warm-up or substitute may need contact with the gym floor. Benches are fine.
+  Floor moves exist only in the web app's separate home part (owner's decision, 2026-12-24).
+- The web app never offers a move marked `careful` (deadlifts, free barbell work, dips and the others in
+  `docs/MUSCLES.md`, owner's decision, 2026-12-24). Treat it as a hard filter like the health filters.
 - Health filters are hard filters and apply to substitutes too. Never weaken or bypass
   one to make a plan fit. If nothing is left, show an honest empty state.
 - A disease name never selects a "suitable" exercise. The owner's explicit movement limits do.

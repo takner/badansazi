@@ -40,7 +40,7 @@ JSON over HTTPS, same origin, login cookie required.
 request `{deviceId, schema, cursor, transactions: [{id, at, changes: [{table, key, row | null}]}]}`
 answer `{applied: [transactionId], cursor, more, changes: [{seq, table, key, row | null, deviceId}]}`
 
-- The table names and rows are those of the encrypted Android backup (schema 6), without `Photo`,
+- The table names and rows are those of the encrypted Android backup (schema 7), without `Photo`,
   `PhotoPart`, `PhotoThumb` and `ReminderSent`. The server refuses unknown tables and oversized bodies.
 - `id` is a UUID. The server applies a transaction once, all or nothing, in the order received. Sending it
   again returns it as applied.
@@ -50,7 +50,21 @@ answer `{applied: [transactionId], cursor, more, changes: [{seq, table, key, row
 - One device trains at a time. If another device holds the active session, show that and offer
   «ادامه روی این دستگاه». Sets that the first device logged offline still arrive as history.
 - A new device pulls everything before onboarding. If it was never synced and is offline, it says so.
-- Training never waits for the network. After 401 it goes on, keeps the outbox and shows a banner.
+- After 401, keep the outbox and show the login banner. The rules below still apply.
+
+### When a connection is needed
+
+- After the first sync, a device can start a visit and log sets offline. The device holding the visit
+  can edit it and finish it offline, even after expiry. Once any device sees twelve hours of inactivity,
+  it saves that fact with the visit. Changing the clock cannot reopen it.
+- Taking over requires a connection so the two devices agree on who can continue. Finishing, editing,
+  deleting a set or correcting pain on another device's visit also requires a connection, even if it
+  expired. After a visit closes, corrections and deletions require a connection on every device.
+  Pull first and submit the change against the same server cursor. If that cannot be done, return
+  `NEEDS_CONNECTION` without queuing the action. Sets already logged offline still arrive as history.
+  Recalculate the visit's end and completion from the entries. A late pain report belongs to one set.
+- A restore always requires a connection, including first setup, because it replaces the entire account.
+  An offline confirmation returns `NEEDS_CONNECTION`. The client never queues a restore.
 
 Other calls: `POST /api/login`, `POST /api/logout`, `GET /api/me`, `POST|DELETE /api/push/subscription`,
 `PUT|DELETE /api/timer`, `GET /api/export`, `POST /api/erase` (asks for the password again and removes
@@ -74,9 +88,16 @@ rows, log and server backups), `GET /healthz` (no data).
 
 - The server makes a consistent copy every day and keeps 14. The owner can download all rows as JSON.
 - The encrypted Android backup is opened in the browser. The file and its password are never uploaded.
-  Existing checks (`BackupValidation`, hashes, schema 1 to 6) apply. Tables without a screen in phase 1
+  Existing checks (`BackupValidation`, hashes, schema 1 to 7) apply. Tables without a screen in phase 1
   are imported and kept. Photos are skipped, and the page says how many.
-- Import replaces data. If any workout exists, ask for confirmation and download an export first.
+- Require confirmation. Send pending changes first. If there is training, home, pain, body or food
+  history, download an export and pass its revision with the confirmation. An empty account needs no export.
+- Send `restore: {id, revision}` on each upload part. The server stages parts and checks the confirmed
+  revision under the same write lock as the final replacement. A mismatch returns 409
+  `restore_outdated`. Show `EXPORT_OUTDATED` and require a fresh export and confirmation.
+- Install only the accepted server log. If the final reply is lost, ask about the same ID with an empty
+  transaction list, including after restart. Only the receipt reference persists locally.
+  Discard destructive imports still queued by the previous release and show the notice.
 
 ## Timer
 
@@ -87,6 +108,8 @@ rows, log and server backups), `GET /healthz` (no data).
 - Say plainly in the app that without internet and with the screen off the alert may not come.
 
 ## Screens in phase 1
+
+The look, the screens and the day plan are replaced by `docs/MUSCLES.md`.
 
 Login, onboarding and health questions, equipment, home, preview, active session (warm-up, sets, undo,
 edit, swap, skip, pain, finishing an imported cluster), rest timer, summary, history, exercise details,

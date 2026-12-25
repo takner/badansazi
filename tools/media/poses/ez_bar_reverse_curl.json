@@ -1,0 +1,40 @@
+{
+  "id": "ez_bar_reverse_curl",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "framesPerRep": 54,
+  "turn": 0.5,
+  "poster": 0.58,
+  "camera": {
+    "direction": [1.66, 1.16, 2.32],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [6, 6],
+    "lower": [20, 136],
+    "flare": [4, 4],
+    "lowerFlare": [0, 0]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.12, 0.15, 1],
+    "shoe": [0, 0]
+  },
+  "apparatus": {
+    "kind": "station",
+    "machine": "ez",
+    "underhand": false
+  }
+}

@@ -30,8 +30,20 @@
         "میله را با کنترل به سمت سینه پایین بیاور."
       ],
       "youtubeVideoId": "hWbUlkb5Ms4",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 50,
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "BAR_OVER_BODY"
     },
     {
       "id": "dumbbell_bench_press",
@@ -58,7 +70,22 @@
       ],
       "youtubeVideoId": "mTaiQemkEpU",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 11,
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "دمبل‌ها را دو سوی سینه نگه دار.",
+        "هر دو دست را هم‌زمان و با کنترل بالا ببر. شانه را بیش از حد عقب نبر."
+      ]
     },
     {
       "id": "machine_chest_press",
@@ -83,8 +110,23 @@
         "پشت را روی تکیه‌گاه نگه دار."
       ],
       "youtubeVideoId": "P8Hx90LdGH4",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 117,
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": true,
+      "compound": true,
+      "webCuesFa": [
+        "صندلی را طوری تنظیم کن که دستگیره‌ها هم‌سطح سینه باشند.",
+        "پشت را روی تکیه‌گاه نگه دار. شانه را بیش از حد عقب نبر."
+      ]
     },
     {
       "id": "incline_dumbbell_press",
@@ -113,7 +155,22 @@
       ],
       "youtubeVideoId": "8fXfwG4ftaQ",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 12,
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "پشت را روی نیمکت شیب‌دار نگه دار.",
+        "دمبل‌ها را آرام تا کنار بالای سینه پایین بیاور. کمر را قوس نده و شانه را عقب نکش."
+      ]
     },
     {
       "id": "smith_incline_press",
@@ -139,8 +196,23 @@
         "میله را آرام به سمت بالای سینه پایین بیاور."
       ],
       "youtubeVideoId": "VXaBbUYMfIs",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 13,
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "نیمکت شیب‌دار را زیر مسیر میله قرار بده.",
+        "میله را آرام به سمت بالای سینه پایین بیاور. کمر را قوس نده و شانه را عقب نکش."
+      ]
     },
     {
       "id": "dip",
@@ -168,9 +240,21 @@
         "روی پارالل تنه را ثابت نگه دار.",
         "با خم‌کردن آرنج‌ها آرام پایین برو."
       ],
-      "youtubeVideoId": "85u_8mz5lBA",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVideoId": "TrJVszDm7ik",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 119,
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "parts": [
+        "CHEST_LOWER"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "SHOULDER_STRETCH"
     },
     {
       "id": "seated_dumbbell_shoulder_press",
@@ -202,7 +286,22 @@
       ],
       "youtubeVideoId": "k6tzKisR3NY",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 9,
+      "muscle": "FRONT_DELT",
+      "helpers": [
+        "SIDE_DELT",
+        "TRICEPS"
+      ],
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "پشت را به نیمکت تکیه بده.",
+        "دمبل‌ها را از کنار شانه با کنترل بالا ببر. کمر را برای بالا بردن وزنه قوس نده."
+      ]
     },
     {
       "id": "machine_shoulder_press",
@@ -229,8 +328,23 @@
         "پشت را هنگام پرس روی تکیه‌گاه نگه دار."
       ],
       "youtubeVideoId": "Gkk-6q7Rq-s",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 16,
+      "muscle": "FRONT_DELT",
+      "helpers": [
+        "SIDE_DELT",
+        "TRICEPS"
+      ],
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "دستگیره‌ها را هم‌سطح شانه تنظیم کن.",
+        "پشت را هنگام پرس روی تکیه‌گاه نگه دار. کمر را برای بالا بردن وزنه قوس نده."
+      ]
     },
     {
       "id": "dumbbell_lateral_raise",
@@ -258,7 +372,19 @@
       ],
       "youtubeVideoId": "Kl3LEzQ5Zqs",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 8,
+      "muscle": "SIDE_DELT",
+      "helpers": [],
+      "parts": [
+        "SIDE_DELT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "آرنج‌ها را کمی خم نگه دار.",
+        "دمبل‌ها را بدون تاب دادن تنه از کنار بالا ببر. با تاب تنه وزنه را بالا نبر."
+      ]
     },
     {
       "id": "machine_lateral_raise",
@@ -283,8 +409,20 @@
         "بازوها را از کنار به پدها فشار بده."
       ],
       "youtubeVideoId": "NNAs8jx_zJI",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 155,
+      "muscle": "SIDE_DELT",
+      "helpers": [],
+      "parts": [
+        "SIDE_DELT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "ارتفاع صندلی را با محور دستگاه هماهنگ کن.",
+        "بازوها را از کنار به پدها فشار بده. با تاب تنه وزنه را بالا نبر."
+      ]
     },
     {
       "id": "face_pull",
@@ -312,7 +450,23 @@
       ],
       "youtubeVideoId": "IeOqdw9WI90",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 10,
+      "muscle": "REAR_DELT",
+      "helpers": [
+        "UPPER_BACK"
+      ],
+      "parts": [
+        "REAR_DELT_HEAD",
+        "ROTATOR_CUFF",
+        "LOWER_TRAPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "طناب را روبه‌روی صورت تنظیم کن.",
+        "دو سر طناب را به دو سوی صورت بکش. شانه را با فشار به انتهای دامنه نبر."
+      ]
     },
     {
       "id": "reverse_pec_deck",
@@ -338,7 +492,21 @@
       ],
       "youtubeVideoId": "7tgx6QHB0-A",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 10,
+      "muscle": "REAR_DELT",
+      "helpers": [
+        "UPPER_BACK"
+      ],
+      "parts": [
+        "REAR_DELT_HEAD"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "سینه را به پد تکیه بده.",
+        "بازوها را با کنترل به طرفین باز کن. شانه را با فشار به انتهای دامنه نبر."
+      ]
     },
     {
       "id": "chest_supported_row",
@@ -366,8 +534,24 @@
         "دمبل‌ها را با کشیدن آرنج‌ها به عقب بالا بیاور."
       ],
       "youtubeVideoId": "2ByilQ4NaAs",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 18,
+      "muscle": "UPPER_BACK",
+      "helpers": [
+        "LATS",
+        "REAR_DELT",
+        "BICEPS"
+      ],
+      "parts": [
+        "MID_BACK"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "سینه را روی نیمکت شیب‌دار نگه دار.",
+        "دمبل‌ها را با کشیدن آرنج‌ها به عقب بالا بیاور. گردن را جلو نده و کمر را قوس نده."
+      ]
     },
     {
       "id": "seated_cable_row",
@@ -395,8 +579,23 @@
         "دستگیره را به سمت پایین دنده‌ها بکش."
       ],
       "youtubeVideoId": "vwHG9Jfu4sw",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 120,
+      "muscle": "UPPER_BACK",
+      "helpers": [
+        "LATS",
+        "BICEPS"
+      ],
+      "parts": [
+        "MID_BACK"
+      ],
+      "speed": true,
+      "compound": true,
+      "webCuesFa": [
+        "روی صندلی سیم‌کش بنشین و تنه را ثابت نگه دار.",
+        "دستگیره را به سمت پایین دنده‌ها بکش. گردن را جلو نده و کمر را قوس نده."
+      ]
     },
     {
       "id": "one_arm_dumbbell_row",
@@ -421,9 +620,24 @@
         "دست آزاد و زانوی همان سمت را روی نیمکت بگذار.",
         "آرنج دست دیگر را به سمت لگن بکش."
       ],
-      "youtubeVideoId": "i9BJwVCK5VQ",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVideoId": "3LeV1N5OB8k",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 125,
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ],
+      "parts": [
+        "LATS_LOWER"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "دست آزاد و زانوی همان سمت را روی نیمکت بگذار.",
+        "آرنج دست دیگر را به سمت لگن بکش. با تاب تنه حرکت نکن."
+      ]
     },
     {
       "id": "lat_pulldown",
@@ -452,9 +666,24 @@
         "ران‌ها را زیر پد تنظیم کن.",
         "میله را از جلوی بدن به سمت بالای سینه بکش."
       ],
-      "youtubeVideoId": "SALxEARiMkw",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVideoId": "O-_EOo6IY3U",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 59,
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ],
+      "parts": [
+        "LATS_UPPER"
+      ],
+      "speed": true,
+      "compound": true,
+      "webCuesFa": [
+        "ران‌ها را زیر پد تنظیم کن.",
+        "میله را از جلوی بدن به سمت بالای سینه بکش. با تاب تنه حرکت نکن."
+      ]
     },
     {
       "id": "pull_up",
@@ -484,8 +713,23 @@
         "بدن را بدون تاب دادن بالا بکش."
       ],
       "youtubeVideoId": "ym1V5H35IpA",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 13,
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ],
+      "parts": [
+        "LATS_UPPER"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "میله را با دو دست بگیر.",
+        "بدن را بدون تاب دادن بالا بکش. با تاب تنه حرکت نکن."
+      ]
     },
     {
       "id": "cable_triceps_pushdown",
@@ -511,9 +755,21 @@
         "آرنج‌ها را کنار تنه نگه دار.",
         "دستگیره را پایین ببر و آرام برگردان."
       ],
-      "youtubeVideoId": "4NWWB0f0vzQ",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVideoId": "2-LAMcpzODU",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 112,
+      "muscle": "TRICEPS",
+      "helpers": [],
+      "parts": [
+        "TRICEPS_LATERAL"
+      ],
+      "speed": true,
+      "compound": false,
+      "webCuesFa": [
+        "آرنج‌ها را کنار تنه نگه دار.",
+        "دستگیره را پایین ببر و آرام برگردان. آرنج را ناگهانی قفل نکن."
+      ]
     },
     {
       "id": "overhead_cable_triceps_extension",
@@ -541,7 +797,19 @@
       ],
       "youtubeVideoId": "9Ark9S11uXw",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 10,
+      "muscle": "TRICEPS",
+      "helpers": [],
+      "parts": [
+        "TRICEPS_LONG"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "طناب را پشت سر بگیر.",
+        "بازوها را ثابت نگه دار و آرنج‌ها را باز کن. آرنج را ناگهانی قفل نکن."
+      ]
     },
     {
       "id": "dumbbell_curl",
@@ -568,8 +836,22 @@
         "دمبل‌ها را بدون تاب دادن تنه بالا بیاور."
       ],
       "youtubeVideoId": "av7-8igSXTs",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 102,
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ],
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "آرنج‌ها را کنار بدن نگه دار.",
+        "دمبل‌ها را بدون تاب دادن تنه بالا بیاور. با تاب کمر وزنه را بالا نبر."
+      ]
     },
     {
       "id": "cable_curl",
@@ -595,7 +877,21 @@
       ],
       "youtubeVideoId": "Hv9vkwHvFFU",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 11,
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ],
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "روبه‌روی قرقرهٔ پایین بایست.",
+        "با ثابت ماندن بازو، دستگیره را بالا بکش. با تاب کمر وزنه را بالا نبر."
+      ]
     },
     {
       "id": "hanging_knee_raise",
@@ -626,8 +922,22 @@
         "زانوها را خم کن و با کنترل بالا بیاور."
       ],
       "youtubeVideoId": "Fl8rJJ7mZJM",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 24,
+      "muscle": "LOWER_ABS",
+      "helpers": [
+        "UPPER_ABS"
+      ],
+      "parts": [
+        "LOWER_ABS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "از میله آویزان شو و تاب بدن را بگیر.",
+        "زانوها را خم کن و با کنترل بالا بیاور. پاها را تاب نده."
+      ]
     },
     {
       "id": "hanging_leg_raise",
@@ -656,7 +966,21 @@
       "cuesFa": [
         "بدن را زیر میله ثابت کن.",
         "پاها را با هم بالا بیاور و آرام برگردان."
-      ]
+      ],
+      "youtubeVideoId": "Iz3pQJ19NVA",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 29,
+      "muscle": "LOWER_ABS",
+      "helpers": [
+        "UPPER_ABS"
+      ],
+      "parts": [
+        "LOWER_ABS"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
     },
     {
       "id": "captains_chair_knee_raise",
@@ -685,8 +1009,22 @@
         "زانوها را بدون تاب دادن بالا بیاور."
       ],
       "youtubeVideoId": "UqmbxvOgnX4",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 20,
+      "muscle": "LOWER_ABS",
+      "helpers": [
+        "UPPER_ABS"
+      ],
+      "parts": [
+        "LOWER_ABS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "ساعدها را روی پدها قرار بده.",
+        "زانوها را بدون تاب دادن بالا بیاور. پاها را تاب نده."
+      ]
     },
     {
       "id": "pallof_press",
@@ -713,8 +1051,22 @@
         "دست‌ها را از جلوی سینه جلو ببر و تنه را ثابت نگه دار."
       ],
       "youtubeVideoId": "aqh6L6s3ZhI",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 44,
+      "muscle": "OBLIQUES",
+      "helpers": [
+        "UPPER_ABS"
+      ],
+      "parts": [
+        "OBLIQUES"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "از پهلو کنار سیم‌کش بایست.",
+        "دست‌ها را از جلوی سینه جلو ببر و تنه را ثابت نگه دار. نگذار تنه به سمت کابل بچرخد."
+      ]
     },
     {
       "id": "barbell_back_squat",
@@ -747,7 +1099,20 @@
       ],
       "youtubeVideoId": "dW3zj79xfrc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 10,
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "hack_squat",
@@ -776,8 +1141,21 @@
         "سکو را با هر دو پا یکنواخت فشار بده."
       ],
       "youtubeVideoId": "g9i05umL5vc",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 25,
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "KNEE_LOAD"
     },
     {
       "id": "leg_press",
@@ -806,9 +1184,21 @@
         "کمر را روی تکیه‌گاه نگه دار.",
         "زانوها را در راستای پنجه‌ها خم کن."
       ],
-      "youtubeVideoId": "EotSw18oR9w",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "ضامن‌ها را تنظیم کن و کمر را از پشتی جدا نکن.",
+        "در ۳ ثانیه زانوها را تا حدود ۹۰ درجه خم کن و موقع برگشت قفل نکن."
+      ]
     },
     {
       "id": "goblet_squat",
@@ -835,8 +1225,21 @@
         "با ثابت ماندن کف پاها بنشین و برخیز."
       ],
       "youtubeVideoId": "lRYBbchqxtI",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 22,
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "KNEE_LOAD"
     },
     {
       "id": "bulgarian_split_squat",
@@ -866,8 +1269,21 @@
         "با تکیه بر پای جلو پایین برو و زانوی عقب را به زمین نزن."
       ],
       "youtubeVideoId": "or1frhkjBDc",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 15,
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ],
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "KNEE_LOAD"
     },
     {
       "id": "dumbbell_step_up",
@@ -892,9 +1308,21 @@
         "تمام کف پای جلو را روی نیمکت ثابت بگذار.",
         "با همان پا بالا برو و با کنترل پایین بیا."
       ],
-      "youtubeVideoId": "P9gOoqgHpEE",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVideoId": "7AtIjR-QqVA",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 47,
+      "muscle": "KNEE_QUADS",
+      "helpers": [
+        "QUADS",
+        "GLUTES"
+      ],
+      "parts": [
+        "VASTUS_MEDIALIS"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "KNEE_LOAD"
     },
     {
       "id": "leg_extension",
@@ -922,7 +1350,22 @@
       ],
       "youtubeVideoId": "uM86QE59Tgc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 9,
+      "muscle": "KNEE_QUADS",
+      "helpers": [
+        "QUADS"
+      ],
+      "parts": [
+        "VASTUS_MEDIALIS",
+        "RECTUS_FEMORIS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "محور دستگاه را کنار مفصل زانو تنظیم کن.",
+        "ساق‌ها را بالا بیاور و پد را آرام برگردان. در ۳ ثانیه پایین بیاور و زانو را با ضربه قفل نکن."
+      ]
     },
     {
       "id": "seated_leg_curl",
@@ -949,8 +1392,20 @@
         "پاشنه‌ها را به زیر صندلی بکش."
       ],
       "youtubeVideoId": "xdbEG3xGLI8",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 18,
+      "muscle": "HAMSTRINGS",
+      "helpers": [],
+      "parts": [
+        "HAM_KNEE"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "ران‌ها را زیر پد ثابت کن.",
+        "پاشنه‌ها را به زیر صندلی بکش. در ۳ ثانیه پایین بیاور و کمر را قوس نده."
+      ]
     },
     {
       "id": "lying_leg_curl",
@@ -974,9 +1429,21 @@
         "روی پد دستگاه دراز بکش و لگن را ثابت نگه دار.",
         "با خم کردن زانوها پاشنه‌ها را بالا بیاور."
       ],
-      "youtubeVideoId": "lGNeJsdqJwg",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVideoId": "uNPWyzhzbBI",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 20,
+      "muscle": "HAMSTRINGS",
+      "helpers": [],
+      "parts": [
+        "HAM_KNEE"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "روی پد دستگاه دراز بکش و لگن را ثابت نگه دار.",
+        "با خم کردن زانوها پاشنه‌ها را بالا بیاور. در ۳ ثانیه پایین بیاور و کمر را قوس نده."
+      ]
     },
     {
       "id": "romanian_deadlift",
@@ -1008,8 +1475,20 @@
         "با کمی خم نگه داشتن زانوها، لگن را عقب ببر."
       ],
       "youtubeVideoId": "5rIqP63yWFg",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 47,
+      "muscle": "HAMSTRINGS",
+      "helpers": [
+        "GLUTES",
+        "LOWER_BACK"
+      ],
+      "parts": [
+        "HAM_HIP"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "barbell_deadlift",
@@ -1041,8 +1520,21 @@
         "لگن و شانه‌ها را با هم بالا بیاور."
       ],
       "youtubeVideoId": "ZaTM37cfiDs",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 55,
+      "muscle": "LOWER_BACK",
+      "helpers": [
+        "GLUTES",
+        "HAMSTRINGS",
+        "TRAPS"
+      ],
+      "parts": [
+        "LOWER_BACK"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "back_extension_45",
@@ -1070,9 +1562,25 @@
         "پاها را زیر تکیه‌گاه ثابت کن.",
         "از لگن خم شو و تا هم‌راستا شدن تنه با پاها بالا بیا."
       ],
-      "youtubeVideoId": "9XN23dIEqLE",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVideoId": "G6HG5VzJoNc",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 75,
+      "muscle": "LOWER_BACK",
+      "helpers": [
+        "GLUTES",
+        "HAMSTRINGS"
+      ],
+      "parts": [
+        "LOWER_BACK",
+        "HAM_HIP"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "پاها را زیر تکیه‌گاه ثابت کن.",
+        "از لگن خم شو و تا هم‌راستا شدن تنه با پاها بالا بیا. از خط بدن بالاتر نرو و وزنه نگیر."
+      ]
     },
     {
       "id": "cable_pull_through",
@@ -1099,8 +1607,19 @@
         "لگن را عقب ببر و سپس راست بایست."
       ],
       "youtubeVideoId": "IU-ERkjTKXA",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 78,
+      "muscle": "GLUTES",
+      "helpers": [
+        "HAMSTRINGS"
+      ],
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "standing_calf_raise",
@@ -1130,7 +1649,19 @@
       ],
       "youtubeVideoId": "95itLfMBG40",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 7,
+      "muscle": "CALVES",
+      "helpers": [],
+      "parts": [
+        "GASTROCNEMIUS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "پنجه‌ها را روی لبهٔ سکو بگذار.",
+        "پاشنه‌ها را بالا ببر و آرام پایین بیاور. برای بالا آمدن جهش نکن."
+      ]
     },
     {
       "id": "seated_calf_raise",
@@ -1156,9 +1687,21 @@
         "پد را روی ران‌ها تنظیم کن.",
         "با فشار پنجه‌ها پاشنه‌ها را بالا ببر."
       ],
-      "youtubeVideoId": "BxfKOyI8sUg",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVideoId": "6O5hh1rBtx8",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 151,
+      "muscle": "CALVES",
+      "helpers": [],
+      "parts": [
+        "SOLEUS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "پد را روی ران‌ها تنظیم کن.",
+        "با فشار پنجه‌ها پاشنه‌ها را بالا ببر. برای بالا آمدن جهش نکن."
+      ]
     },
     {
       "id": "hammer_curl",
@@ -1188,8 +1731,24 @@
         "دمبل‌ها را بدون تاب‌دادن کمر بالا بیاور و با کنترل پایین ببر."
       ],
       "youtubeVideoId": "Hy5L3-QJETc",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 122,
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS",
+        "FOREARMS"
+      ],
+      "parts": [
+        "BRACHIALIS",
+        "BRACHIORADIALIS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "کف دست‌ها را رو به هم نگه دار و آرنج‌ها را کنار تنه ثابت کن.",
+        "دمبل‌ها را بدون تاب‌دادن کمر بالا بیاور و با کنترل پایین ببر. آرنج را با ضربه باز نکن."
+      ]
     },
     {
       "id": "incline_dumbbell_curl",
@@ -1220,8 +1779,22 @@
         "آرنج‌ها را ثابت نگه دار و با کنترل بالا و پایین ببر."
       ],
       "youtubeVideoId": "uH3eBjuvhvI",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 13,
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ],
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "پشت را کامل به نیمکت شیب‌دار بچسبان و بازوها را کمی عقب‌تر از تنه نگه دار.",
+        "آرنج‌ها را ثابت نگه دار و با کنترل بالا و پایین ببر. با تاب کمر وزنه را بالا نبر."
+      ]
     },
     {
       "id": "barbell_curl",
@@ -1252,7 +1825,18 @@
       ],
       "youtubeVideoId": "54x2WF1_Suc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 9,
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ],
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
     },
     {
       "id": "dumbbell_overhead_triceps_extension",
@@ -1283,9 +1867,14 @@
         "روی نیمکت با تکیه‌گاه بنشین و دمبل‌ها را بالای سر نگه دار.",
         "آرنج‌ها را نزدیک سر نگه دار و ساعد را با کنترل پشت سر پایین ببر."
       ],
-      "youtubeVideoId": "b_r_LW4HEcM",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "muscle": "TRICEPS",
+      "helpers": [],
+      "parts": [
+        "TRICEPS_LONG"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "BAR_OVER_BODY"
     },
     {
       "id": "bench_dumbbell_skull_crusher",
@@ -1313,9 +1902,14 @@
         "روی نیمکت صاف دراز بکش و بازوها را عمود نگه دار.",
         "با خم‌کردن آرنج دمبل‌ها را تا کنار گوش پایین بیاور و دوباره صاف کن."
       ],
-      "youtubeVideoId": "iuYB_fLp26Q",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "muscle": "TRICEPS",
+      "helpers": [],
+      "parts": [
+        "TRICEPS_MEDIAL"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "BAR_OVER_BODY"
     },
     {
       "id": "rope_triceps_pushdown",
@@ -1342,9 +1936,21 @@
         "آرنج‌ها را کنار پهلو ثابت نگه دار و طناب را تا پایین فشار بده.",
         "در انتهای حرکت دو سر طناب را کمی از هم باز کن و آرام برگرد."
       ],
-      "youtubeVideoId": "1FoWlRS2Edc",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVideoId": "JDEDaZTEzGE",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 57,
+      "muscle": "TRICEPS",
+      "helpers": [],
+      "parts": [
+        "TRICEPS_LATERAL"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "آرنج‌ها را کنار پهلو ثابت نگه دار و طناب را تا پایین فشار بده.",
+        "در انتهای حرکت دو سر طناب را کمی از هم باز کن و آرام برگرد. آرنج را ناگهانی قفل نکن."
+      ]
     },
     {
       "id": "leg_press_calf_raise",
@@ -1374,8 +1980,17 @@
         "با مکث کوتاه در کشش کامل، پنجه را به سمت جلو فشار بده."
       ],
       "youtubeVideoId": "-pktcXXJo7A",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 24,
+      "muscle": "CALVES",
+      "helpers": [],
+      "parts": [
+        "GASTROCNEMIUS"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
     },
     {
       "id": "smith_standing_calf_raise",
@@ -1405,8 +2020,20 @@
         "پاشنه‌ها را تا بالاترین نقطه بالا ببر و آرام پایین بیاور."
       ],
       "youtubeVideoId": "wlqTemUXPXY",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 38,
+      "muscle": "CALVES",
+      "helpers": [],
+      "parts": [
+        "GASTROCNEMIUS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "میلهٔ اسمیت را روی بخش بالایی پشت بگذار و تنه را صاف نگه دار.",
+        "پاشنه‌ها را تا بالاترین نقطه بالا ببر و آرام پایین بیاور. برای بالا آمدن جهش نکن."
+      ]
     },
     {
       "id": "dumbbell_romanian_deadlift",
@@ -1440,7 +2067,19 @@
       ],
       "youtubeVideoId": "hu3jRvTc_po",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 11,
+      "muscle": "HAMSTRINGS",
+      "helpers": [
+        "GLUTES",
+        "LOWER_BACK"
+      ],
+      "parts": [
+        "HAM_HIP"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "LOADED_BACK"
     },
     {
       "id": "cable_glute_kickback",
@@ -1470,8 +2109,20 @@
         "پا را با کنترل و انقباض باسن به عقب ببر و بدون تاب‌دادن کمر برگردان."
       ],
       "youtubeVideoId": "CyJtnoZRxPw",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 13,
+      "muscle": "GLUTES",
+      "helpers": [],
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "با دست به پایهٔ دستگاه تکیه بده و تنه را ثابت نگه دار.",
+        "پا را با کنترل و انقباض باسن به عقب ببر و بدون تاب‌دادن کمر برگردان. کمر را قوس نده."
+      ]
     },
     {
       "id": "pec_deck_fly",
@@ -1499,8 +2150,22 @@
         "با آرنج کمی خم، دست‌ها را جلو سینه به هم نزدیک کن و آرام برگردان."
       ],
       "youtubeVideoId": "a9vQ_hwIksU",
-      "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 15,
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT"
+      ],
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "صندلی را طوری تنظیم کن که دستگیره‌ها هم‌سطح سینه باشند.",
+        "با آرنج کمی خم، دست‌ها را جلو سینه به هم نزدیک کن و آرام برگردان. شانه را بیش از حد عقب نبر."
+      ]
     },
     {
       "id": "straight_arm_pulldown",
@@ -1532,7 +2197,2433 @@
       ],
       "youtubeVideoId": "hAMcfubonDc",
       "youtubeVerifiedBy": "youtube_oembed",
-      "youtubeVerifiedAt": "2026-12-13"
+      "youtubeVerifiedAt": "2026-12-13",
+      "youtubeSeconds": 10,
+      "muscle": "LATS",
+      "helpers": [],
+      "parts": [
+        "LATS_LOWER"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "کمی از لگن به جلو خم شو و آرنج‌ها را تقریباً صاف نگه دار.",
+        "میله یا طناب را با درگیری عضلات لت تا کنار ران پایین بکش و با کنترل بالا ببر. با تاب تنه حرکت نکن."
+      ]
+    },
+    {
+      "id": "incline_dumbbell_fly",
+      "nameFa": "قفسهٔ بالاسینه دمبل",
+      "nameEn": "Incline Dumbbell Fly",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "SHOULDER_EXTENSION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "کتف‌ها را به نیمکت تکیه بده.",
+        "آرنج‌ها را کمی خم نگه دار."
+      ],
+      "youtubeVideoId": "ETO4moWiCXI",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 58,
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "SHOULDER_STRETCH"
+    },
+    {
+      "id": "low_to_high_cable_fly",
+      "nameFa": "کراس‌اور تک‌دست از پایین به بالا",
+      "nameEn": "Low To High Cable Fly",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "دسته را از پایین بگیر.",
+        "دست را آرام به سمت بالای سینه ببر."
+      ],
+      "youtubeVideoId": "blzp5vSV76A",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 36,
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "دسته را از پایین بگیر.",
+        "دست را آرام به سمت بالای سینه ببر. کمر را قوس نده و شانه را عقب نکش."
+      ]
+    },
+    {
+      "id": "dumbbell_front_raise",
+      "nameFa": "نشر جلو دمبل",
+      "nameEn": "Dumbbell Front Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "تنه را ثابت نگه دار.",
+        "دمبل‌ها را تا ارتفاع شانه بالا ببر."
+      ],
+      "youtubeVideoId": "h9xfpTrAvkE",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 20,
+      "muscle": "FRONT_DELT",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "تنه را ثابت نگه دار.",
+        "دمبل‌ها را تا ارتفاع شانه بالا ببر. کمر را برای بالا بردن وزنه قوس نده."
+      ]
+    },
+    {
+      "id": "cable_front_raise",
+      "nameFa": "نشر جلو سیم‌کش",
+      "nameEn": "Cable Front Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت به قرقره بایست.",
+        "دسته را تا ارتفاع شانه بالا ببر."
+      ],
+      "youtubeVideoId": "5nMFtJDbFF8",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 35,
+      "muscle": "FRONT_DELT",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "پشت به قرقره بایست.",
+        "دسته را تا ارتفاع شانه بالا ببر. کمر را برای بالا بردن وزنه قوس نده."
+      ]
+    },
+    {
+      "id": "cable_lateral_raise",
+      "nameFa": "نشر جانب سیم‌کش تک‌دست",
+      "nameEn": "Cable Lateral Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "آرنج را کمی خم کن.",
+        "دست را از پهلو تا ارتفاع شانه ببر."
+      ],
+      "youtubeVideoId": "gjXX8g-VPXI",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 33,
+      "muscle": "SIDE_DELT",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "SIDE_DELT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "آرنج را کمی خم کن.",
+        "دست را از پهلو تا ارتفاع شانه ببر. با تاب تنه وزنه را بالا نبر."
+      ]
+    },
+    {
+      "id": "chest_supported_rear_delt_raise",
+      "nameFa": "نشر خم دمبل با تکیه روی نیمکت",
+      "nameEn": "Chest Supported Rear Delt Raise",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "سینه را روی نیمکت شیب‌دار بگذار.",
+        "بازوها را به دو طرف باز کن."
+      ],
+      "youtubeVideoId": "X5kmqWnprvI",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 43,
+      "muscle": "REAR_DELT",
+      "helpers": [
+        "UPPER_BACK"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "REAR_DELT_HEAD"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "سینه را روی نیمکت شیب‌دار بگذار.",
+        "بازوها را به دو طرف باز کن. شانه را با فشار به انتهای دامنه نبر."
+      ]
+    },
+    {
+      "id": "seated_concentration_curl",
+      "nameFa": "جلوبازو تمرکزی نشسته",
+      "nameEn": "Seated Concentration Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "TOTAL",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت بازو را به داخل ران تکیه بده.",
+        "دمبل را آهسته پایین بیاور."
+      ],
+      "youtubeVideoId": "4tqc6FQSHn8",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 89,
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "پشت بازو را به داخل ران تکیه بده.",
+        "دمبل را آهسته پایین بیاور. آرنج را با ضربه باز نکن."
+      ]
+    },
+    {
+      "id": "incline_bench_preacher_curl",
+      "nameFa": "جلوبازو لاری دمبل روی پشتی نیمکت",
+      "nameEn": "Incline Bench Preacher Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "TOTAL",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "بازو را روی پشتی نیمکت بگذار.",
+        "آرنج را ثابت نگه دار."
+      ],
+      "youtubeVideoId": "-lEfJtA8_Wc",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 22,
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "بازو را روی پشتی نیمکت بگذار.",
+        "آرنج را ثابت نگه دار. آرنج را با ضربه باز نکن."
+      ]
+    },
+    {
+      "id": "high_cable_curl",
+      "nameFa": "جلوبازو سیم‌کش تک‌دست از بالا",
+      "nameEn": "High Cable Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "بازو را هم‌سطح شانه نگه دار.",
+        "دسته را به سمت سر بکش."
+      ],
+      "youtubeVideoId": "E7J_aShk5Hw",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 54,
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "بازو را هم‌سطح شانه نگه دار.",
+        "دسته را به سمت سر بکش. آرنج را با ضربه باز نکن."
+      ]
+    },
+    {
+      "id": "standing_cable_crunch",
+      "nameFa": "کرانچ سیم‌کش ایستاده",
+      "nameEn": "Standing Cable Crunch",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "طناب را کنار سر بگیر.",
+        "دنده‌ها را به لگن نزدیک کن."
+      ],
+      "muscle": "UPPER_ABS",
+      "helpers": [
+        "LOWER_ABS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "UPPER_ABS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "طناب را کنار سر بگیر.",
+        "دنده‌ها را به لگن نزدیک کن. گردن را با دست نکش."
+      ]
+    },
+    {
+      "id": "seated_cable_crunch",
+      "nameFa": "کرانچ سیم‌کش نشسته روی نیمکت",
+      "nameEn": "Seated Cable Crunch",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "روی نیمکت بنشین و پاها را ثابت کن.",
+        "بالاتنه را با کنترل جمع کن."
+      ],
+      "youtubeVideoId": "gQT76pz_X9Y",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 17,
+      "muscle": "UPPER_ABS",
+      "helpers": [
+        "LOWER_ABS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "UPPER_ABS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "روی نیمکت بنشین و پاها را ثابت کن.",
+        "بالاتنه را با کنترل جمع کن. گردن را با دست نکش."
+      ]
+    },
+    {
+      "id": "cable_terminal_knee_extension",
+      "nameFa": "صاف‌کردن زانو ایستاده با سیم‌کش",
+      "nameEn": "Cable Terminal Knee Extension",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "بند را پشت زانو جا بده.",
+        "زانو را آرام صاف کن."
+      ],
+      "youtubeVideoId": "_sa88kNijAQ",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 127,
+      "muscle": "KNEE_QUADS",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "VASTUS_MEDIALIS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "بند را پشت زانو جا بده.",
+        "زانو را آرام صاف کن. در ۳ ثانیه پایین بیاور و زانو را با ضربه قفل نکن."
+      ]
+    },
+    {
+      "id": "dumbbell_good_morning",
+      "nameFa": "سلام ژاپنی با دمبل",
+      "nameEn": "Dumbbell Good Morning",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 10,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE",
+        "AXIAL",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دمبل را نزدیک سینه نگه دار.",
+        "با عقب بردن لگن خم شو."
+      ],
+      "youtubeVideoId": "9prcXIdXev0",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 19,
+      "muscle": "LOWER_BACK",
+      "helpers": [
+        "HAMSTRINGS",
+        "GLUTES"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "LOWER_BACK"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "LOADED_BACK"
+    },
+    {
+      "id": "standing_cable_woodchop",
+      "nameFa": "چرخش تنه با سیم‌کش ایستاده",
+      "nameEn": "Standing Cable Woodchop",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دسته را با دو دست بگیر.",
+        "تنه را آرام و کنترل‌شده بچرخان."
+      ],
+      "youtubeVideoId": "gcGNypjIQDo",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 35,
+      "muscle": "OBLIQUES",
+      "helpers": [
+        "UPPER_ABS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "OBLIQUES"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "LOADED_BACK"
+    },
+    {
+      "id": "dumbbell_side_bend",
+      "nameFa": "خم‌شدن به پهلو با دمبل",
+      "nameEn": "Dumbbell Side Bend",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دمبل را در یک دست بگیر.",
+        "به پهلو خم شو و آرام برگرد."
+      ],
+      "youtubeVideoId": "BDXhn8ta3Vo",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 24,
+      "muscle": "OBLIQUES",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "OBLIQUES"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "LOADED_BACK"
+    },
+    {
+      "id": "standing_cable_hip_abduction",
+      "nameFa": "بازکردن پا به پهلو با سیم‌کش",
+      "nameEn": "Standing Cable Hip Abduction",
+      "primaryMuscle": "GLUTES",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "با دست به دستگاه تکیه بده.",
+        "پا را بدون چرخاندن لگن به پهلو ببر."
+      ],
+      "youtubeVideoId": "bGlm-qTnfTI",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 40,
+      "muscle": "GLUTES",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "با دست به دستگاه تکیه بده.",
+        "پا را بدون چرخاندن لگن به پهلو ببر. کمر را قوس نده."
+      ]
+    },
+    {
+      "id": "dumbbell_shrug",
+      "nameFa": "شراگ دمبل",
+      "nameEn": "Dumbbell Shrug",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "STANDING",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "AXIAL",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دمبل‌ها را کنار بدن بگیر.",
+        "شانه‌ها را بدون چرخش بالا ببر."
+      ],
+      "youtubeVideoId": "8L6zjxBwVzM",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 125,
+      "muscle": "TRAPS",
+      "helpers": [
+        "FOREARMS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "TRAPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "دمبل‌ها را کنار بدن بگیر.",
+        "شانه‌ها را بدون چرخش بالا ببر. گردن را جلو نده و شانه‌ها را نچرخان."
+      ]
+    },
+    {
+      "id": "barbell_shrug",
+      "nameFa": "شراگ هالتر",
+      "nameEn": "Barbell Shrug",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "هالتر را جلوی ران بگیر.",
+        "شانه‌ها را آرام بالا و پایین ببر."
+      ],
+      "youtubeVideoId": "MlqHEfydPpE",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 14,
+      "muscle": "TRAPS",
+      "helpers": [
+        "FOREARMS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "TRAPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "LOADED_BACK"
+    },
+    {
+      "id": "cable_shrug",
+      "nameFa": "شراگ سیم‌کش",
+      "nameEn": "Cable Shrug",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "دسته را از پایین بگیر.",
+        "با آرنج صاف شانه‌ها را بالا ببر."
+      ],
+      "muscle": "TRAPS",
+      "helpers": [
+        "FOREARMS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "TRAPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "دسته را از پایین بگیر.",
+        "با آرنج صاف شانه‌ها را بالا ببر. گردن را جلو نده و شانه‌ها را نچرخان."
+      ]
+    },
+    {
+      "id": "seated_dumbbell_wrist_curl",
+      "nameFa": "ساعد دمبل نشسته",
+      "nameEn": "Seated Dumbbell Wrist Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "ساعدها را روی ران‌ها بگذار.",
+        "کف دست‌ها رو به بالا باشد و فقط مچ را خم کن."
+      ],
+      "youtubeVideoId": "kEXbp67nJDc",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 37,
+      "muscle": "FOREARMS",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "FOREARM_FLEXORS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "ساعدها را روی ران‌ها بگذار.",
+        "کف دست‌ها رو به بالا باشد و فقط مچ را خم کن. مچ را با فشار تا انتهای دامنه نبر."
+      ]
+    },
+    {
+      "id": "seated_dumbbell_reverse_wrist_curl",
+      "nameFa": "ساعد دمبل برعکس نشسته",
+      "nameEn": "Seated Dumbbell Reverse Wrist Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "ساعدها را روی ران‌ها بگذار.",
+        "پشت دست‌ها را با حرکت مچ بالا بیاور."
+      ],
+      "youtubeVideoId": "_--8gPGfzw8",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 35,
+      "muscle": "FOREARMS",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "FOREARM_EXTENSORS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "ساعدها را روی ران‌ها بگذار.",
+        "پشت دست‌ها را با حرکت مچ بالا بیاور. مچ را با فشار تا انتهای دامنه نبر."
+      ]
+    },
+    {
+      "id": "barbell_reverse_curl",
+      "nameFa": "جلوبازو هالتر مچ‌برعکس",
+      "nameEn": "Barbell Reverse Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "میله را با کف دست رو به پایین بگیر.",
+        "آرنج‌ها را کنار بدن نگه دار."
+      ],
+      "youtubeVideoId": "Zv0-vIhlDIk",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 55,
+      "muscle": "FOREARMS",
+      "helpers": [
+        "BICEPS",
+        "INNER_ARM"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "BRACHIALIS",
+        "BRACHIORADIALIS"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
+    },
+    {
+      "id": "incline_barbell_press",
+      "nameFa": "پرس بالاسینه هالتر",
+      "nameEn": "Incline Barbell Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell",
+        "incline_bench_station"
+      ],
+      "repMin": 6,
+      "repMax": 10,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "کتف‌ها را به پشتی تکیه بده.",
+        "میله را آرام به بالای سینه نزدیک کن."
+      ],
+      "youtubeVideoId": "5k_enq6vXGM",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 46,
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "BAR_OVER_BODY"
+    },
+    {
+      "id": "plate_incline_chest_press",
+      "nameFa": "پرس بالاسینه دستگاه وزنه‌ای",
+      "nameEn": "Plate Incline Chest Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "plate_incline_machine",
+      "requiredEquipmentTypes": [
+        "plate_incline_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "دسته‌ها را هم‌سطح بالای سینه تنظیم کن.",
+        "هر دو دسته را با هم جلو ببر."
+      ],
+      "youtubeVideoId": "O2OxhEcpxmw",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 96,
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": true,
+      "compound": true,
+      "webCuesFa": [
+        "دسته‌ها را هم‌سطح بالای سینه تنظیم کن.",
+        "هر دو دسته را با هم جلو ببر. کمر را قوس نده و شانه را عقب نکش."
+      ]
+    },
+    {
+      "id": "split_smith_incline_press",
+      "nameFa": "پرس بالاسینه اسمیت دسته‌جدا",
+      "nameEn": "Split Smith Incline Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "split_smith",
+      "requiredEquipmentTypes": [
+        "split_smith",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "پشتی نیمکت را شیب‌دار کن.",
+        "دو دسته را هم‌زمان پایین بیاور."
+      ],
+      "youtubeVideoId": "hs6f7qOai5g",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 105,
+      "muscle": "UPPER_CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "UPPER_CHEST"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "پشتی نیمکت را شیب‌دار کن.",
+        "دو دسته را هم‌زمان پایین بیاور. کمر را قوس نده و شانه را عقب نکش."
+      ]
+    },
+    {
+      "id": "seated_barbell_shoulder_press",
+      "nameFa": "پرس سرشانه هالتر نشسته",
+      "nameEn": "Seated Barbell Shoulder Press",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SEATED",
+      "loadType": "TOTAL",
+      "equipmentType": "barbell",
+      "requiredEquipmentTypes": [
+        "barbell",
+        "shoulder_press_station"
+      ],
+      "repMin": 6,
+      "repMax": 10,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD",
+        "AXIAL",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت را به پشتی نیمکت تکیه بده.",
+        "میله را از جلوی صورت بالا ببر."
+      ],
+      "youtubeVideoId": "0igVSywXKK8",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 61,
+      "muscle": "FRONT_DELT",
+      "helpers": [
+        "SIDE_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "BAR_OVER_BODY"
+    },
+    {
+      "id": "plate_loaded_shoulder_press",
+      "nameFa": "پرس سرشانه دستگاه وزنه‌ای",
+      "nameEn": "Plate Loaded Shoulder Press",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "plate_shoulder_machine",
+      "requiredEquipmentTypes": [
+        "plate_shoulder_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "ساعدها را عمودی نگه دار.",
+        "دسته‌ها را آرام بالا ببر."
+      ],
+      "youtubeVideoId": "mZ-0DSt4vWQ",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 37,
+      "muscle": "FRONT_DELT",
+      "helpers": [
+        "SIDE_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "FRONT_DELT"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "ساعدها را عمودی نگه دار.",
+        "دسته‌ها را آرام بالا ببر. کمر را برای بالا بردن وزنه قوس نده."
+      ]
+    },
+    {
+      "id": "plate_loaded_chest_press",
+      "nameFa": "پرس سینه دستگاه وزنه‌ای",
+      "nameEn": "Plate Loaded Chest Press",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "plate_chest_machine",
+      "requiredEquipmentTypes": [
+        "plate_chest_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت را به پشتی تکیه بده.",
+        "دسته‌ها را با کنترل به جلو فشار بده."
+      ],
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "CHEST_MID"
+      ],
+      "speed": true,
+      "compound": true,
+      "webCuesFa": [
+        "پشت را به پشتی تکیه بده.",
+        "دسته‌ها را با کنترل به جلو فشار بده. شانه را بیش از حد عقب نبر."
+      ]
+    },
+    {
+      "id": "plate_loaded_lat_pulldown",
+      "nameFa": "زیربغل دستگاه وزنه‌ای",
+      "nameEn": "Plate Loaded Lat Pulldown",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "plate_pulldown_machine",
+      "requiredEquipmentTypes": [
+        "plate_pulldown_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "ران‌ها را زیر تکیه‌گاه ثابت کن.",
+        "آرنج‌ها را به سمت پهلو پایین بکش."
+      ],
+      "youtubeVideoId": "WcTbf3RI3Q8",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 42,
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "LATS_UPPER"
+      ],
+      "speed": true,
+      "compound": true,
+      "webCuesFa": [
+        "ران‌ها را زیر تکیه‌گاه ثابت کن.",
+        "آرنج‌ها را به سمت پهلو پایین بکش. با تاب تنه حرکت نکن."
+      ]
+    },
+    {
+      "id": "chest_supported_t_bar_row",
+      "nameFa": "تی‌بار با تکیه‌گاه سینه",
+      "nameEn": "Chest Supported T-Bar Row",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "t_bar_row_machine",
+      "requiredEquipmentTypes": [
+        "t_bar_row_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "سینه را به بالشتک تکیه بده.",
+        "دسته‌ها را به سمت دنده‌ها بکش."
+      ],
+      "youtubeVideoId": "CRpez9nWVH0",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 34,
+      "muscle": "UPPER_BACK",
+      "helpers": [
+        "LATS",
+        "REAR_DELT",
+        "BICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "MID_BACK"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "سینه را به بالشتک تکیه بده.",
+        "دسته‌ها را به سمت دنده‌ها بکش. گردن را جلو نده و کمر را قوس نده."
+      ]
+    },
+    {
+      "id": "assisted_pull_up",
+      "nameFa": "بارفیکس با دستگاه کمکی",
+      "nameEn": "Assisted Pull Up",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "assisted_pullup_machine",
+      "requiredEquipmentTypes": [
+        "assisted_pullup_machine"
+      ],
+      "repMin": 6,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "OVERHEAD",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "زانوها را روی سکوی دستگاه بگذار.",
+        "بدن را بدون تاب بالا بکش."
+      ],
+      "youtubeVideoId": "wFj808u2HWU",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 71,
+      "muscle": "LATS",
+      "helpers": [
+        "UPPER_BACK",
+        "BICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "LATS_UPPER"
+      ],
+      "speed": false,
+      "compound": true,
+      "webCuesFa": [
+        "زانوها را روی سکوی دستگاه بگذار.",
+        "بدن را بدون تاب بالا بکش. با تاب تنه حرکت نکن."
+      ]
+    },
+    {
+      "id": "assisted_dip",
+      "nameFa": "پارالل با دستگاه کمکی",
+      "nameEn": "Assisted Dip",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "assisted_pullup_machine",
+      "requiredEquipmentTypes": [
+        "assisted_pullup_machine"
+      ],
+      "repMin": 6,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SHOULDER_EXTENSION"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "سکوی کمک را با زانوها کنترل کن.",
+        "با خم کردن آرنج‌ها آرام پایین برو."
+      ],
+      "youtubeVideoId": "g3o0dC_qCns",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 35,
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT",
+        "TRICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "CHEST_LOWER"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "SHOULDER_STRETCH"
+    },
+    {
+      "id": "v_squat",
+      "nameFa": "اسکوات با دستگاه ایستاده",
+      "nameEn": "V Squat",
+      "primaryMuscle": "QUADS",
+      "bodyPosition": "STANDING",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "v_squat_machine",
+      "requiredEquipmentTypes": [
+        "v_squat_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "DEEP_KNEE",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "شانه‌ها را زیر پدها ثابت کن.",
+        "زانوها را هم‌جهت با پنجه‌ها خم کن."
+      ],
+      "youtubeVideoId": "r2K4udfhmyc",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 52,
+      "muscle": "QUADS",
+      "helpers": [
+        "GLUTES",
+        "KNEE_QUADS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "QUADS",
+        "VASTUS_LATERALIS"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "LOADED_BACK"
+    },
+    {
+      "id": "machine_hip_thrust",
+      "nameFa": "هیپ‌تراست با دستگاه",
+      "nameEn": "Machine Hip Thrust",
+      "primaryMuscle": "GLUTES",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "hip_thrust_machine",
+      "requiredEquipmentTypes": [
+        "hip_thrust_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پد را روی لگن تنظیم کن.",
+        "لگن را بدون قوس دادن به کمر بالا ببر."
+      ],
+      "youtubeVideoId": "OIBf65ALXj0",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 64,
+      "muscle": "GLUTES",
+      "helpers": [
+        "HAMSTRINGS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": true,
+      "careful": "LOADED_BACK"
+    },
+    {
+      "id": "machine_hip_abduction",
+      "nameFa": "بازکردن پا با دستگاه",
+      "nameEn": "Machine Hip Abduction",
+      "primaryMuscle": "GLUTES",
+      "bodyPosition": "SEATED",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "hip_abduction_machine",
+      "requiredEquipmentTypes": [
+        "hip_abduction_machine"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت را به پشتی تکیه بده.",
+        "زانوها را با کنترل از هم دور کن."
+      ],
+      "youtubeVideoId": "5O_Y9l__iao",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 98,
+      "muscle": "GLUTES",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "GLUTES"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "پشت را به پشتی تکیه بده.",
+        "زانوها را با کنترل از هم دور کن. کمر را قوس نده."
+      ]
+    },
+    {
+      "id": "machine_preacher_curl",
+      "nameFa": "جلوبازو لاری با دستگاه",
+      "nameEn": "Machine Preacher Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "PLATES_ADDED",
+      "equipmentType": "biceps_machine",
+      "requiredEquipmentTypes": [
+        "biceps_machine"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پشت بازوها را روی پد بگذار.",
+        "دسته‌ها را آرام به سمت شانه بکش."
+      ],
+      "youtubeVideoId": "Ja6ZlIDONac",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 16,
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "پشت بازوها را روی پد بگذار.",
+        "دسته‌ها را آرام به سمت شانه بکش. آرنج را با ضربه باز نکن."
+      ]
+    },
+    {
+      "id": "ez_bar_preacher_curl",
+      "nameFa": "جلوبازو لاری هالتر خم",
+      "nameEn": "EZ Bar Preacher Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "SEATED",
+      "loadType": "TOTAL",
+      "equipmentType": "ez_bar",
+      "requiredEquipmentTypes": [
+        "ez_bar",
+        "preacher_bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "بازوها را به پد لاری تکیه بده.",
+        "میله را با کنترل پایین بیاور."
+      ],
+      "youtubeVideoId": "I7PoPjFF2Ww",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 35,
+      "muscle": "INNER_ARM",
+      "helpers": [
+        "BICEPS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "BICEPS_SHORT"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "بازوها را به پد لاری تکیه بده.",
+        "میله را با کنترل پایین بیاور. آرنج را با ضربه باز نکن."
+      ]
+    },
+    {
+      "id": "ez_bar_curl",
+      "nameFa": "جلوبازو هالتر خم ایستاده",
+      "nameEn": "EZ Bar Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "ez_bar",
+      "requiredEquipmentTypes": [
+        "ez_bar"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "میله را از قسمت خمیده بگیر.",
+        "آرنج‌ها را کنار تنه ثابت نگه دار."
+      ],
+      "youtubeVideoId": "zG2xJ0Q5QtI",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 100,
+      "muscle": "BICEPS",
+      "helpers": [
+        "INNER_ARM"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "BICEPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "میله را از قسمت خمیده بگیر.",
+        "آرنج‌ها را کنار تنه ثابت نگه دار. با تاب کمر وزنه را بالا نبر."
+      ]
+    },
+    {
+      "id": "ez_bar_skull_crusher",
+      "nameFa": "پشت‌بازو هالتر خم خوابیده روی نیمکت",
+      "nameEn": "EZ Bar Skull Crusher",
+      "primaryMuscle": "TRICEPS",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "TOTAL",
+      "equipmentType": "ez_bar",
+      "requiredEquipmentTypes": [
+        "ez_bar",
+        "bench"
+      ],
+      "repMin": 8,
+      "repMax": 12,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "روی نیمکت به پشت دراز بکش.",
+        "میله را با خم کردن آرنج‌ها آرام پایین ببر."
+      ],
+      "youtubeVideoId": "jR7Y5YcugYc",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 62,
+      "muscle": "TRICEPS",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "TRICEPS_MEDIAL"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "BAR_OVER_BODY"
+    },
+    {
+      "id": "ez_bar_reverse_curl",
+      "nameFa": "جلوبازو هالتر خم مچ‌برعکس",
+      "nameEn": "EZ Bar Reverse Curl",
+      "primaryMuscle": "BICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "TOTAL",
+      "equipmentType": "ez_bar",
+      "requiredEquipmentTypes": [
+        "ez_bar"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "میله را با کف دست رو به پایین بگیر.",
+        "مچ‌ها را در امتداد ساعد نگه دار."
+      ],
+      "youtubeVideoId": "kPXvDlFNb3s",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 41,
+      "muscle": "FOREARMS",
+      "helpers": [
+        "BICEPS",
+        "INNER_ARM"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "BRACHIALIS",
+        "BRACHIORADIALIS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "میله را با کف دست رو به پایین بگیر.",
+        "مچ‌ها را در امتداد ساعد نگه دار. مچ را با فشار تا انتهای دامنه نبر."
+      ]
+    },
+    {
+      "id": "decline_bench_crunch",
+      "nameFa": "کرانچ روی نیمکت شیب‌دار",
+      "nameEn": "Decline Bench Crunch",
+      "primaryMuscle": "CORE",
+      "bodyPosition": "LYING_ON_BENCH",
+      "loadType": "BODYWEIGHT",
+      "equipmentType": "decline_bench",
+      "requiredEquipmentTypes": [
+        "decline_bench"
+      ],
+      "repMin": 10,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "SPINAL_FLEXION",
+        "HIGH_BRACING"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "پاها را زیر پد نیمکت ثابت کن.",
+        "شانه‌ها را کمی از نیمکت بلند کن."
+      ],
+      "youtubeVideoId": "fJNpBd_O5pE",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 40,
+      "muscle": "UPPER_ABS",
+      "helpers": [
+        "LOWER_ABS"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "UPPER_ABS"
+      ],
+      "speed": false,
+      "compound": false,
+      "careful": "SLIP_OR_SWING"
+    },
+    {
+      "id": "high_to_low_cable_fly",
+      "nameFa": "کراس‌اور تک‌دست از بالا به پایین",
+      "nameEn": "High to Low Cable Fly",
+      "primaryMuscle": "CHEST",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "آرنج را کمی خم نگه دار.",
+        "دسته را آرام به سمت پایین و جلو بکش."
+      ],
+      "youtubeVideoId": "sR2Tf7TpJHw",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 59,
+      "muscle": "CHEST",
+      "helpers": [
+        "FRONT_DELT"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "CHEST_LOWER"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "آرنج را کمی خم نگه دار.",
+        "دسته را آرام به سمت پایین و جلو بکش. شانه را بیش از حد عقب نبر."
+      ]
+    },
+    {
+      "id": "cable_external_rotation",
+      "nameFa": "چرخش بیرونی شانه با سیم‌کش",
+      "nameEn": "Cable External Rotation",
+      "primaryMuscle": "SHOULDERS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "آرنج را کنار بدن نگه دار.",
+        "ساعد را آرام به بیرون بچرخان."
+      ],
+      "youtubeVideoId": "GxDF2AYsI1Q",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 50,
+      "muscle": "REAR_DELT",
+      "helpers": [],
+      "dayOnly": true,
+      "parts": [
+        "ROTATOR_CUFF"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "آرنج را کنار بدن نگه دار.",
+        "ساعد را آرام به بیرون بچرخان. شانه را با فشار به انتهای دامنه نبر."
+      ]
+    },
+    {
+      "id": "incline_bench_y_raise",
+      "nameFa": "نشر Y با تکیه روی نیمکت",
+      "nameEn": "Incline Bench Y Raise",
+      "primaryMuscle": "BACK",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell",
+        "bench"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 2,
+      "tags": [
+        "OVERHEAD"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "سینه را به نیمکت شیب‌دار تکیه بده.",
+        "دست‌ها را آرام به شکل Y بالا ببر."
+      ],
+      "youtubeVideoId": "hZCouNA830E",
+      "youtubeVerifiedBy": "Codex (prior YouTube player metadata and sampled frames, cached still reviewed)",
+      "youtubeVerifiedAt": "2026-12-25",
+      "youtubeSeconds": 39,
+      "muscle": "UPPER_BACK",
+      "helpers": [
+        "REAR_DELT"
+      ],
+      "dayOnly": true,
+      "parts": [
+        "LOWER_TRAPS"
+      ],
+      "speed": false,
+      "compound": false,
+      "webCuesFa": [
+        "سینه را به نیمکت شیب‌دار تکیه بده.",
+        "دست‌ها را آرام به شکل Y بالا ببر. گردن را جلو نده و کمر را قوس نده."
+      ]
+    },
+    {
+      "id": "horizontal_cable_triceps_extension",
+      "nameFa": "پشت‌بازو سیم‌کش با بازوی روبه‌جلو",
+      "nameEn": "Horizontal Cable Triceps Extension",
+      "primaryMuscle": "TRICEPS",
+      "bodyPosition": "STANDING",
+      "loadType": "MACHINE_STACK",
+      "equipmentType": "cable",
+      "requiredEquipmentTypes": [
+        "cable"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [],
+      "substitutes": [],
+      "cuesFa": [
+        "بازو را روبه‌جلو در ارتفاع شانه ثابت کن.",
+        "آرنج را آرام باز کن."
+      ],
+      "muscle": "TRICEPS",
+      "helpers": [],
+      "parts": [
+        "TRICEPS_MEDIAL"
+      ],
+      "speed": false,
+      "compound": false,
+      "dayOnly": true,
+      "webCuesFa": [
+        "بازو را روبه‌جلو در ارتفاع شانه ثابت کن.",
+        "آرنج را آرام باز کن. آرنج را ناگهانی قفل نکن."
+      ]
+    },
+    {
+      "id": "supported_dumbbell_calf_raise",
+      "nameFa": "ساق ایستاده با دمبل و تکیه‌گاه",
+      "nameEn": "Supported Dumbbell Calf Raise",
+      "primaryMuscle": "CALVES",
+      "bodyPosition": "SUPPORTED",
+      "loadType": "PER_HAND",
+      "equipmentType": "dumbbell",
+      "requiredEquipmentTypes": [
+        "dumbbell"
+      ],
+      "repMin": 12,
+      "repMax": 15,
+      "clusterEligible": false,
+      "autoLoad": true,
+      "implementCount": 1,
+      "tags": [
+        "AXIAL",
+        "GRIP"
+      ],
+      "substitutes": [],
+      "cuesFa": [
+        "یک دست را به تکیه‌گاه محکم بگیر و دمبل را کنار بدن نگه دار.",
+        "پاشنه‌ها را آرام بالا ببر."
+      ],
+      "muscle": "CALVES",
+      "helpers": [],
+      "parts": [
+        "GASTROCNEMIUS"
+      ],
+      "speed": false,
+      "compound": false,
+      "dayOnly": true,
+      "webCuesFa": [
+        "یک دست را به تکیه‌گاه محکم بگیر و دمبل را کنار بدن نگه دار.",
+        "پاشنه‌ها را آرام بالا ببر. برای بالا آمدن جهش نکن."
+      ]
+    }
+  ],
+  "moves": [
+    {
+      "id": "single_leg_stand",
+      "nameFa": "ایستادن روی یک پا",
+      "kind": "BALANCE",
+      "perSide": true,
+      "muscles": [],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "tandem_stand",
+      "nameFa": "ایستادن پاشنه به پنجه",
+      "kind": "BALANCE",
+      "perSide": true,
+      "muscles": [],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "heel_to_toe_walk",
+      "nameFa": "راه رفتن پاشنه به پنجه",
+      "kind": "BALANCE",
+      "perSide": false,
+      "muscles": [],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "single_leg_reach",
+      "nameFa": "خم شدن روی یک پا",
+      "kind": "BALANCE",
+      "perSide": true,
+      "muscles": [],
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "equipment": [],
+      "careful": "SLIP_OR_SWING"
+    },
+    {
+      "id": "single_leg_knee_drive",
+      "nameFa": "بالا آوردن زانو روی یک پا",
+      "kind": "BALANCE",
+      "perSide": true,
+      "muscles": [],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "post_chest_stretch",
+      "nameFa": "کشش سینه کنار ستون",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "CHEST",
+        "UPPER_CHEST",
+        "FRONT_DELT"
+      ],
+      "tags": [
+        "SHOULDER_EXTENSION"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "cross_body_shoulder_stretch",
+      "nameFa": "کشش پشت سرشانه از جلوی سینه",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "REAR_DELT",
+        "SIDE_DELT"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "overhead_triceps_stretch",
+      "nameFa": "کشش پشت‌بازو بالای سر",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "TRICEPS"
+      ],
+      "tags": [
+        "OVERHEAD"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "wall_biceps_stretch",
+      "nameFa": "کشش جلوبازو کنار دیوار",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "BICEPS",
+        "INNER_ARM"
+      ],
+      "tags": [
+        "SHOULDER_EXTENSION"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "wrist_flexor_stretch",
+      "nameFa": "کشش جلوی ساعد",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "FOREARMS"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "wrist_extensor_stretch",
+      "nameFa": "کشش پشت ساعد",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "FOREARMS"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "post_lat_stretch",
+      "nameFa": "کشش زیربغل با گرفتن ستون",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "LATS"
+      ],
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "standing_hug_stretch",
+      "nameFa": "کشش میان دو کتف",
+      "kind": "STRETCH",
+      "perSide": false,
+      "muscles": [
+        "UPPER_BACK"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "side_neck_stretch",
+      "nameFa": "کشش کنار گردن",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "TRAPS"
+      ],
+      "tags": [
+        "AXIAL"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "standing_side_reach",
+      "nameFa": "کشش پهلو ایستاده",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "OBLIQUES"
+      ],
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "seated_back_round",
+      "nameFa": "گردکردن آرام کمر نشسته روی نیمکت",
+      "kind": "STRETCH",
+      "perSide": false,
+      "muscles": [
+        "LOWER_BACK"
+      ],
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "equipment": [
+        "bench"
+      ]
+    },
+    {
+      "id": "standing_quad_stretch",
+      "nameFa": "کشش جلوران ایستاده با تکیه",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "KNEE_QUADS",
+        "QUADS"
+      ],
+      "tags": [
+        "DEEP_KNEE"
+      ],
+      "equipment": []
+    },
+    {
+      "id": "bench_hamstring_stretch",
+      "nameFa": "کشش پشت‌ران با پاشنه روی نیمکت",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "HAMSTRINGS"
+      ],
+      "tags": [
+        "HIP_HINGE"
+      ],
+      "equipment": [
+        "bench"
+      ]
+    },
+    {
+      "id": "wall_calf_stretch",
+      "nameFa": "کشش ساق با زانوی صاف",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "CALVES"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "bent_knee_calf_stretch",
+      "nameFa": "کشش ساق با زانوی خم",
+      "kind": "STRETCH",
+      "perSide": true,
+      "muscles": [
+        "CALVES"
+      ],
+      "tags": [],
+      "equipment": []
+    },
+    {
+      "id": "cat_cow",
+      "nameFa": "گربه‌وگاو آرام",
+      "kind": "HOME",
+      "perSide": false,
+      "muscles": [
+        "LOWER_BACK"
+      ],
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "plank",
+      "nameFa": "پلانک",
+      "kind": "HOME",
+      "perSide": false,
+      "muscles": [
+        "UPPER_ABS"
+      ],
+      "tags": [
+        "HIGH_BRACING"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "side_plank",
+      "nameFa": "پلانک پهلو",
+      "kind": "HOME",
+      "perSide": true,
+      "muscles": [
+        "OBLIQUES"
+      ],
+      "tags": [
+        "HIGH_BRACING"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "dead_bug",
+      "nameFa": "ددباگ",
+      "kind": "HOME",
+      "perSide": true,
+      "muscles": [
+        "LOWER_ABS"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "curl_up",
+      "nameFa": "کرل‌آپ با یک زانوی خم",
+      "kind": "HOME",
+      "perSide": false,
+      "muscles": [
+        "UPPER_ABS"
+      ],
+      "tags": [
+        "SPINAL_FLEXION"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "bird_dog",
+      "nameFa": "برد‌داگ",
+      "kind": "HOME",
+      "perSide": true,
+      "muscles": [
+        "LOWER_BACK"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "prone_y_lift",
+      "nameFa": "بلندکردن دست‌ها به شکل Y، دمر",
+      "kind": "HOME",
+      "perSide": false,
+      "muscles": [
+        "UPPER_BACK"
+      ],
+      "tags": [
+        "OVERHEAD"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "quad_set",
+      "nameFa": "سفت‌کردن جلوی زانو با حوله",
+      "kind": "HOME",
+      "perSide": true,
+      "muscles": [
+        "KNEE_QUADS"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "straight_leg_raise",
+      "nameFa": "بالا آوردن پای صاف",
+      "kind": "HOME",
+      "perSide": true,
+      "muscles": [
+        "KNEE_QUADS"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "lying_hamstring_stretch",
+      "nameFa": "کشش پشت‌ران خوابیده با حوله",
+      "kind": "HOME",
+      "perSide": true,
+      "muscles": [
+        "HAMSTRINGS"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "childs_pose",
+      "nameFa": "حالت سجده برای کشش کمر",
+      "kind": "HOME",
+      "perSide": false,
+      "muscles": [
+        "LOWER_BACK",
+        "LATS"
+      ],
+      "tags": [
+        "DEEP_KNEE",
+        "SPINAL_FLEXION"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "lying_chest_opener",
+      "nameFa": "بازکردن سینه خوابیده به پهلو",
+      "kind": "HOME",
+      "perSide": true,
+      "muscles": [
+        "CHEST",
+        "FRONT_DELT"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "chin_tuck",
+      "nameFa": "چانه عقب، گردن بلند",
+      "kind": "POSTURE",
+      "perSide": false,
+      "muscles": [
+        "TRAPS"
+      ],
+      "tags": [
+        "AXIAL"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "scapular_squeeze",
+      "nameFa": "جمع‌کردن دو کتف",
+      "kind": "POSTURE",
+      "perSide": false,
+      "muscles": [
+        "UPPER_BACK"
+      ],
+      "tags": [],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "wall_slide",
+      "nameFa": "سُر دادن دست‌ها روی دیوار",
+      "kind": "POSTURE",
+      "perSide": false,
+      "muscles": [
+        "UPPER_BACK",
+        "FRONT_DELT"
+      ],
+      "tags": [
+        "OVERHEAD"
+      ],
+      "equipment": [],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
+    },
+    {
+      "id": "seated_thoracic_extension",
+      "nameFa": "بازکردن بالای پشت روی پشتی نیمکت",
+      "kind": "POSTURE",
+      "perSide": false,
+      "muscles": [
+        "UPPER_BACK"
+      ],
+      "tags": [
+        "AXIAL"
+      ],
+      "equipment": [
+        "bench"
+      ],
+      "cuesFa": [
+        "نفس را حبس نکن.",
+        "اگر درد داشتی حرکت را متوقف کن."
+      ]
     }
   ]
 }

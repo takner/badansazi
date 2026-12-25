@@ -4,8 +4,7 @@ package tech.levian.body.model
 
 import kotlinx.serialization.Serializable
 
-@Serializable
-enum class SessionType { UPPER_A, LOWER_A, UPPER_B, LOWER_B }
+val splitCycle = listOf(SessionType.UPPER_A, SessionType.LOWER_A, SessionType.UPPER_B, SessionType.LOWER_B)
 @Serializable
 enum class SessionVariant { FULL, SHORT }
 enum class SessionStatus { ACTIVE, COMPLETED, INCOMPLETE }
@@ -26,6 +25,9 @@ enum class HealthAnswer { YES, NO, UNKNOWN }      // UNKNOWN is stored and shown
 data class Reason(val code: ReasonCode, val args: List<ReasonArg> = emptyList())
 
 @Serializable
+enum class Careful { LOADED_BACK, BAR_OVER_BODY, KNEE_LOAD, SHOULDER_STRETCH, SLIP_OR_SWING }
+
+@Serializable
 data class Exercise(
     val id: String, val nameFa: String, val nameEn: String,
     val primaryMuscle: Muscle, val bodyPosition: BodyPosition,
@@ -35,6 +37,11 @@ data class Exercise(
     val tags: Set<BioTag>, val substitutes: List<String>, val cuesFa: List<String>,
     val youtube: YoutubeLink,                       // Verified(videoId) or Search(url)
     val requiredEquipmentTypes: Set<String> = setOf(equipmentType),
+    val muscle: BodyMuscle? = null, // Pre-v7 embedded prescriptions are resolved by ID.
+    val helpers: Set<BodyMuscle> = emptySet(),
+    val dayOnly: Boolean = false,
+    val parts: Set<MusclePart> = emptySet(), val speed: Boolean = false, val compound: Boolean = false,
+    val careful: Careful? = null,
 )
 
 @Serializable
@@ -60,6 +67,17 @@ data class SessionPreview(
     val missedWeek: MissedWeek? = null,
     /** Full prescription at start, before shortening or swapping; older workouts have no snapshot. */
     val fullSetsByMuscle: Map<Muscle, Int>? = null,
+    // Web actions without their own log (e.g. a swap).
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val lastEntryAt: String? = null,
+    // Web only. Key by lift, not slot, so swaps and corrections cannot reset a return.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val loadCeilings: Map<String, Int> = emptyMap(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val visitExpired: Boolean = false,
 )
 
 /** daysUntilFriday counts both today and Friday, as does WeekStatus.daysLeft. */
@@ -73,7 +91,6 @@ enum class PainFollowUpKind { ASK_IF_STILL_IN_PAIN, DISCUSS_REPEATED_PAIN_WITH_C
 @Serializable
 data class PainFollowUp(val slotOrder: Int, val exerciseId: String, val kind: PainFollowUpKind)
 
-enum class WarmupActivity { TREADMILL_WALK, STATIONARY_BIKE, STANDING_MARCH }
 
 /** The first surviving work slot owns the ramp sets. Cardio choices and standing movement are skippable. */
 @Serializable
@@ -100,11 +117,14 @@ enum class ReasonCode {
     PAIN_SUSPENSION, BODYWEIGHT_DISABLED, NO_ALLOWED_SUBSTITUTE, PAIN_RETURN, PAIN_RETURN_AT_MINIMUM,
     PREVIOUS_SET_THIS_SESSION,
     PROGRESS_STEP, BUILD_REPS, LARGE_STEP, HOLD_LOAD, ASSESSMENT_HOLD, ABSENCE_RETURN, BODYWEIGHT_MINIMUM,
-    REPEATED_MISS, KEEP_CHOSEN, LIGHTER_CHOSEN, DELOAD, RESUME_LOAD, CLUSTER_IN_PROGRESS, FROM_CLUSTER
+    REPEATED_MISS, KEEP_CHOSEN, LIGHTER_CHOSEN, DELOAD, RESUME_LOAD, CLUSTER_IN_PROGRESS, FROM_CLUSTER,
+    START_ESTIMATE, START_TOO_HEAVY
 }
 
 @Serializable
 sealed interface ReasonArg {
+    @Serializable
+    data class Caution(val careful: Careful) : ReasonArg
     @Serializable
     data class ExerciseId(val id: String) : ReasonArg
     @Serializable
@@ -129,14 +149,17 @@ enum class HealthNotice { UNREVIEWED_RULES, DISCUSS_FASTING_WITH_CLINICIAN }
 @Serializable
 sealed interface YoutubeLink {
     @Serializable
-    data class Verified(val videoId: String) : YoutubeLink
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    data class Verified(val videoId: String,
+        @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+        val seconds: Int? = null) : YoutubeLink
     @Serializable
     data class Search(val url: String) : YoutubeLink
 }
 @Serializable
 sealed interface ExerciseMedia {
     @Serializable
-    data class Animated(val path: String, val sourceNote: String, val releaseReady: Boolean) : ExerciseMedia
+    data class Animated(val path: String, val sourceNote: String, val releaseReady: Boolean, val posterPath: String) : ExerciseMedia
     @Serializable
     data object Placeholder : ExerciseMedia
 }
@@ -147,6 +170,7 @@ data class PlannedSlot(
     val order: Int, val exercise: Exercise, val equipmentId: String,
     val plannedSets: Int, val clusterPattern: List<Int>?, val restSeconds: Int,
     val intraClusterSeconds: Int?, val reason: Reason,
+    val targetMuscle: BodyMuscle? = null,
 )
 @Serializable
 data class RemovedSlot(val order: Int, val exerciseId: String, val reason: Reason)

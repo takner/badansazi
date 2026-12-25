@@ -25,7 +25,8 @@ assets = data / 'assets'
 payloads = [*sorted(assets.glob('*.json')), assets/'media/manifest.json']
 media = [p.name for p in sorted((assets/'media').iterdir())]
 equipment = [v.text for v in ET.parse(data/'res/values/strings.xml').findall('.//string-array[@name="equipment_names"]/item')]
-schema = json.loads(next((root/'data/schemas').glob('*/6.json')).read_text())['database']
+machines = [v.text for v in ET.parse(data/'res/values/strings.xml').findall('.//string-array[@name="machine_names"]/item')]
+schema = json.loads(next((root/'data/schemas').glob('*/7.json')).read_text())['database']
 entities = {e['tableName']: e for e in schema['entities']}
 header = """package tech.levian.body.data
 import tech.levian.body.model.*
@@ -39,6 +40,7 @@ with (out/'Packaged.kt').open('w') as f:
     print(')', file=f)
     print('internal val mediaFiles = arrayOf('+', '.join(map(quote,media))+')', file=f)
     print('internal val equipmentNames = arrayOf('+', '.join(map(quote,equipment))+')', file=f)
+    print('internal val machineNames = arrayOf('+', '.join(map(quote,machines))+')', file=f)
     print('internal val schema = listOf(', file=f)
     for table, entity in entities.items():
         statements = [entity['createSql']] + [index['createSql'] for index in entity.get('indices', [])]
@@ -95,7 +97,7 @@ with (out/'Bindings.kt').open('w') as f:
 # Run the same test bodies as suspending Node cases. Android graphics, SAF, file
 # erasure and Room migration tests remain in Robolectric.
 files = sorted((root/'engine/src/test').rglob('*Test.kt'))
-for name in ['SessionRecoveryTest','CatalogPlannerTest','FirstTrainingWeekTest','FoodAndReminderStorageTest',
+for name in ['StartLoadTest','MuscleDayTest','SessionRecoveryTest','CatalogPlannerTest','FirstTrainingWeekTest','FoodAndReminderStorageTest',
              'FoodCatalogTest','ProgressStorageTest','BundledMediaTest']:
     files.append(next((root/'data/src/test').rglob(name+'.kt')))
 with (tests/'Suite.kt').open('w') as suite:
@@ -112,6 +114,11 @@ fun cases(sql: dynamic, test: dynamic) {
     for file in files:
         name=file.stem
         s=file.read_text()
+        if name == "MuscleDayTest":
+            s=s.replace("cases.parallelStream().map", "cases.map").replace("forEachOrdered", "forEach")
+        if name == 'CatalogPlannerTest':
+            # The golden digest is computed only on the JVM.
+            s=s[:s.index('    // Captured')] + s[s.index('    private val data'):]
         if name == 'ProgressStorageTest':
             # Exercise the comparison and visibility rules using the same photo metadata.
             # The browser never writes pixels, so omit the bitmap fixture setup only.

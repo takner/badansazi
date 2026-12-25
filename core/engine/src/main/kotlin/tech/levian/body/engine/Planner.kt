@@ -11,9 +11,11 @@ data class PlanInputs(
     /** Optional apparatus chosen for an exercise when the gym has several of the same type. */
     val selectedEquipment: Map<String, String> = emptyMap(),
     val focus: Set<Muscle> = emptySet(),
+    val web: Boolean = false,
+    val disabledMuscles: Set<BodyMuscle> = emptySet(),
 )
 
-private class Filters(val inputs: PlanInputs, val health: Assessment) {
+internal class Filters(val inputs: PlanInputs, val health: Assessment) {
     private val available = inputs.equipment.filter { it.available }.sortedBy { it.id }.groupBy { it.type }
 
     fun equipment(exercise: Exercise): Equipment? {
@@ -22,8 +24,9 @@ private class Filters(val inputs: PlanInputs, val health: Assessment) {
         return items.find { it.id == selected }
     }
 
-    fun exclude(id: String, tags: Set<BioTag>, required: Set<String>): Reason? {
+    fun exclude(id: String, tags: Set<BioTag>, required: Set<String>, careful: Careful? = null): Reason? {
         if (BioTag.FLOOR_CONTACT in tags) return Reason(ReasonCode.FLOOR_CONTACT)
+        if (inputs.web && careful != null) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE, listOf(ReasonArg.Caution(careful)))
         val limit = BioTag.entries.firstOrNull { it in tags && it in health.forbidden }
         if (limit != null) return Reason(ReasonCode.MOVEMENT_LIMIT, listOf(ReasonArg.Limit(limit)))
         val missing = required.sorted().firstOrNull { it !in available }
@@ -35,7 +38,9 @@ private class Filters(val inputs: PlanInputs, val health: Assessment) {
     }
 
     fun exclude(exercise: Exercise): Reason? {
-        exclude(exercise.id, exercise.tags, exercise.requiredEquipmentTypes)?.let { return it }
+        if (health.gate != TrainingGate.Open) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
+        exclude(exercise.id, exercise.tags, exercise.requiredEquipmentTypes, exercise.careful)?.let { return it }
+        if (inputs.web && exercise.muscle in inputs.disabledMuscles) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
         if (!inputs.bodyweight && exercise.loadType == LoadType.BODYWEIGHT) return Reason(ReasonCode.BODYWEIGHT_DISABLED)
         if (equipment(exercise) == null) {
             return Reason(ReasonCode.MISSING_EQUIPMENT, listOf(ReasonArg.EquipmentType(exercise.equipmentType)))
@@ -59,30 +64,41 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     }
 
     private fun alternatives(exercise: Exercise, occupied: Set<String>, filters: Filters): List<Exercise> =
-        (exercise.substitutes.map(byId::getValue) + catalog.filter { it.primaryMuscle == exercise.primaryMuscle })
-            .distinctBy { it.id }.filter { it.id != exercise.id && it.id !in occupied && filters.exclude(it) == null }
+        (exercise.substitutes.map(byId::getValue) + catalog.filter { !it.dayOnly && it.primaryMuscle == exercise.primaryMuscle })
+            .distinctBy { it.id }.filter { !it.dayOnly && it.id != exercise.id && it.id !in occupied && filters.exclude(it) == null }
 
     fun preview(type: SessionType, variant: SessionVariant, inputs: PlanInputs,
         history: List<SessionSummary> = emptyList()): SessionPreview? {
+        if (type !in templates) return null
         val filters = openFilters(inputs) ?: return null
         val plan = basePlan(type, variant, inputs, filters, history)
         if (inputs.focus.isEmpty() || variant == SessionVariant.SHORT || !filters.health.allowClustersAndLoadIncrease) return plan
-        val cycle = SessionType.entries.map {
+        val cycle = splitCycle.map {
             if (it == type) plan else basePlan(it, SessionVariant.FULL, inputs, filters, emptyList())
         }
         return focusedCycle(cycle, inputs.focus, inputs.pain).single { it.type == type }
     }
 
     /** Goal records survive changes in equipment and limits. Use the primary lift and its catalog alternatives. */
-    fun supportsKeyLift(exercise: Exercise): Boolean = templates.values.any { rows ->
+    fun supportsKeyLift(exercise: Exercise): Boolean = !exercise.dayOnly && templates.values.any { rows ->
         val primary = byId.getValue(rows.first())
         exercise.id in primary.substitutes || exercise.primaryMuscle == primary.primaryMuscle
+    }
+
+    /** Resolve only explicitly saved assistance goals, independently of split choices. */
+    fun assistanceGoals(inputs: PlanInputs, ids: Set<String>): List<LiftSeries> {
+        val filters = openFilters(inputs) ?: return emptyList()
+        return ids.mapNotNull { id ->
+            val lift = byId[id]?.takeIf { it.equipmentType == ASSISTED_STATION && filters.exclude(it) == null }
+                ?: return@mapNotNull null
+            LiftSeries(id, requireNotNull(filters.equipment(lift)).id, lift.loadType)
+        }
     }
 
     /** Slot 0 of each full session supplies comparable primary-lift strength series. */
     fun keyLifts(inputs: PlanInputs): List<LiftSeries> {
         val filters = openFilters(inputs) ?: return emptyList()
-        return SessionType.entries.mapNotNull { type ->
+        return splitCycle.mapNotNull { type ->
             val slot = basePlan(type, SessionVariant.FULL, inputs, filters, emptyList()).slots
                 .firstOrNull { it.order == 0 } ?: return@mapNotNull null
             LiftSeries(slot.exercise.id, slot.equipmentId, slot.exercise.loadType)
@@ -136,12 +152,15 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
 
     /** Restored live slots can still drive actions, including substitutions indexed by template order. */
     fun recognizesSlot(type: SessionType, slot: PlannedSlot): Boolean =
-        slot.order in templates.getValue(type).indices && matchesCatalog(slot.exercise)
+        matchesCatalog(slot.exercise) && if (type in templates) {
+            slot.targetMuscle == null && slot.order in templates.getValue(type).indices && !byId.getValue(slot.exercise.id).dayOnly
+        } else slot.order in 0 until EngineConfig.maxDayExercises && slot.targetMuscle != null
 
     fun canPerform(slot: PlannedSlot, inputs: PlanInputs): Boolean {
         val filters = openFilters(inputs) ?: return false
         // The saved prescription survives upgrades. Eligibility always comes from today's catalog.
         val current = byId[slot.exercise.id] ?: return false
+        if (inputs.web && slot.targetMuscle in inputs.disabledMuscles) return false
         return matchesCatalog(slot.exercise) && filters.exclude(current) == null &&
             inputs.equipment.any { it.id == slot.equipmentId && it.available && it.type == slot.exercise.equipmentType } &&
             (slot.clusterPattern == null || filters.health.allowClustersAndLoadIncrease)
@@ -155,6 +174,14 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     private fun alternatives(plan: SessionPreview, order: Int, filters: Filters): List<Exercise> {
         val current = plan.slots.find { it.order == order } ?: return emptyList()
         val exercise = byId[current.exercise.id] ?: return emptyList()
+        current.targetMuscle?.let { target ->
+            if (target in filters.inputs.disabledMuscles) return emptyList()
+            val occupied = plan.slots.map { it.exercise.id }.toSet()
+            val siblings = plan.slots.filter { it.order != order && it.targetMuscle == target }
+            return muscleOptions(target, catalog.filter { filters.exclude(it) == null }).filter { option ->
+                option.id !in occupied && siblings.all { distinctParts(target, it.exercise, option) }
+            }
+        }
         return alternatives(exercise, plan.slots.map { it.exercise.id }.toSet(), filters)
     }
 
@@ -166,7 +193,13 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     }
 
     private fun replacementSlot(plan: SessionPreview, order: Int, actual: Exercise, filters: Filters): PlannedSlot? {
-        val replacement = slot(plan.type, plan.variant, order, actual, filters)
+        val previous = plan.slots.single { it.order == order }
+        previous.targetMuscle?.let { target ->
+            return daySlot(order, target, actual, filters, Reason(ReasonCode.SUBSTITUTED,
+                listOf(ReasonArg.ExerciseId(previous.exercise.id))))
+        }
+        val lift = if (filters.inputs.web) actual.forMuscleDay() else actual
+        val replacement = slot(plan.type, plan.variant, order, lift, filters)
         val inputs = filters.inputs
         if (plan.deload != null || inputs.focus.isEmpty() || plan.variant == SessionVariant.SHORT || !filters.health.allowClustersAndLoadIncrease)
             return replacement
@@ -178,7 +211,7 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         val others = plan.slots.filter { it.order != order }
         // A live swap must respect the donor's reduced slot and all work already prescribed elsewhere.
         val weeklyRoom = if (sameMuscle) original.plannedSets else {
-            val elsewhere = SessionType.entries.filter { it != plan.type }.flatMap {
+            val elsewhere = splitCycle.filter { it != plan.type }.flatMap {
                 preview(it, SessionVariant.FULL, inputs)?.slots.orEmpty()
             }
             EngineConfig.maxWeeklyMuscleSets - (elsewhere + others)
@@ -224,16 +257,16 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     }
 
     fun filterWarmup(warmup: WarmupPlan, inputs: PlanInputs): WarmupPlan {
-        val allowed = openFilters(inputs)?.let(::activities).orEmpty()
+        val allowed = openFilters(inputs)?.let { activities(it, warmup.slot) }.orEmpty()
         return warmup.copy(activities = warmup.activities.filter { it in allowed })
     }
 
-    private fun activities(filters: Filters) =
-        warmupMovements.filter { filters.exclude(it.id, it.tags, it.equipment) == null }.map { it.activity }
+    private fun activities(filters: Filters, slot: PlannedSlot) =
+        (if (slot.targetMuscle == null) warmupMovements else dayWarmups).filter { filters.exclude(it.id, it.tags, it.equipment) == null }.map { it.activity }
 
     private fun ramp(slot: PlannedSlot, filters: Filters, grams: Int?): WarmupPlan? {
         val gear = filters.inputs.equipment.singleOrNull { it.id == slot.equipmentId } ?: return null
-        return WarmupPlan(slot, activities(filters), EngineConfig.cardioMinutes, rampTargets(slot.exercise, grams, gear))
+        return WarmupPlan(slot, activities(filters, slot), EngineConfig.cardioMinutes, rampTargets(slot.exercise, grams, gear))
     }
 }
 
@@ -246,3 +279,8 @@ private val warmupMovements = listOf(
     WarmupMovement(WarmupActivity.STATIONARY_BIKE, "stationary_bike", setOf(BioTag.DEEP_KNEE), setOf("bike")),
     WarmupMovement(WarmupActivity.STANDING_MARCH, "standing_march", emptySet(), emptySet()),
 )
+
+// Only the browser has the additional activity. Apply the same knee limit as the bike.
+private val dayWarmups = warmupMovements + WarmupActivity.entries.filter { it.name == "ELLIPTICAL" }.map {
+    WarmupMovement(it, "elliptical", setOf(BioTag.DEEP_KNEE), setOf("elliptical"))
+}

@@ -4,8 +4,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteException
 import kotlinx.coroutines.flow.*
 import java.time.Instant
+import tech.levian.body.model.BodyArea
 
-internal object R { object array { const val equipment_names = 1 } }
+internal object R { object array { const val equipment_names = 1; const val machine_names = 2 } }
 internal object Charsets { const val UTF_8 = "UTF-8" }
 internal fun Map<Int,String>.toSortedMap() = entries.sortedBy { it.key }.associate { it.toPair() }
 internal data class Table(val name: String, val ddl: String, val keys: List<String>, val auto: Boolean)
@@ -48,7 +49,22 @@ internal class GymDatabase(val raw: dynamic = newDatabase(), private val retaine
     }
     var legacyImages = false
     val images = mutableMapOf<Long,ByteArray>()
-    private val gym = MemoryGymDao(this)
+    // Stops are a read-only projection. Only confirmed rows belong in SQLite,
+    // exports and the sync log. OTHER permits no area-specific exceptions.
+    val confirmed = MemoryGymDao(this)
+    var pendingPain = emptyList<PainRow>()
+        private set
+    fun setStops(stops: Map<String, String>) {
+        pendingPain = stops.mapNotNull { (id, exercise) ->
+            val set = confirmed.record(id.toLong())?.takeIf { it.exerciseId == exercise } ?: return@mapNotNull null
+            PainRow(-set.id, set.sessionId, set.token, exercise, BodyArea.OTHER, null, set.loggedAt)
+        }
+    }
+    private val gym = object : GymDao by confirmed {
+        override fun pain(id: Long) = confirmed.pain(id) + pendingPain.filter { it.sessionId == id }
+        override fun exercisePain(exercise: String) =
+            confirmed.exercisePain(exercise) + pendingPain.filter { it.exerciseId == exercise }
+    }
     private val day = MemoryDayDao(this)
     private val progress = MemoryProgressDao(this)
     fun gym(): GymDao = gym

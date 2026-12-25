@@ -30,11 +30,12 @@ val validateCatalog by tasks.registering {
             valid(row["equipmentType"] in gear && gear.all(key::matches), "requiredEquipmentTypes")
             valid((row["repMin"] as Int) in 1..(row["repMax"] as Int), "rep range")
             valid(row["clusterEligible"] is Boolean && row["autoLoad"] is Boolean, "prescription flags")
-            val implements = if (row["loadType"] == "PER_HAND" && id != "one_arm_dumbbell_row") 2 else 1
+            val implements = if (row["loadType"] == "PER_HAND" && id !in setOf("one_arm_dumbbell_row", "supported_dumbbell_calf_raise")) 2 else 1
             valid(row["implementCount"] == implements, "implementCount")
             valid(strings("tags").all { it in allowedTags && it != "FLOOR_CONTACT" }, "tags")
             valid(strings("substitutes").all { it in ids && it != id }, "substitutes")
             valid(strings("cuesFa").size in 2..4, "cuesFa")
+            if (row.containsKey("webCuesFa")) valid(strings("webCuesFa").size == 2, "webCuesFa")
             if (row.containsKey("youtubeVideoId")) {
                 valid(Regex("[a-zA-Z0-9_-]{11}").matches(row["youtubeVideoId"] as String), "youtubeVideoId")
                 valid((row["youtubeVerifiedBy"] as String).isNotBlank(), "youtubeVerifiedBy")

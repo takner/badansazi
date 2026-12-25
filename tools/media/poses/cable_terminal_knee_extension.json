@@ -1,0 +1,55 @@
+{
+  "id": "cable_terminal_knee_extension",
+  "rig": "articulated",
+  "size": [368, 322],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.49, 0.61, 0.72],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.881, -0.056],
+    "path": [
+      [0, 0.881, -0.056],
+      [0, 0.929, -0.05]
+    ],
+    "pitch": [4, 4]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [2, 2],
+    "lower": [22, 22],
+    "flare": [16, 16],
+    "lowerFlare": [1, 1]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.17, 0.092, 0],
+      [0.17, 0.092, 0]
+    ],
+    "pole": [0.08, 0, 1],
+    "left": {
+      "mode": "feet",
+      "feet": [
+        [0.17, 0.092, -0.13],
+        [0.17, 0.092, -0.13]
+      ],
+      "pole": [0.08, 0, 1]
+    }
+  },
+  "apparatus": {
+    "kind": "station",
+    "cable": {
+      "outlet": [0.16, 0.5, 0.93],
+      "stack": [0.16, 1.17],
+      "height": 1.96,
+      "cuff": "knee"
+    }
+  },
+  "framesPerRep": 60,
+  "poster": 0.3
+}

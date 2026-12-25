@@ -21,7 +21,7 @@ kotlin {
         jsMain {
             kotlin.srcDir("../../core/data/src/main/kotlin")
             kotlin.exclude(listOf("AndroidGym", "GymDatabase", "GymBackup", "BackupArchive", "BackupCrypto",
-                "BackupTables", "DayMigration", "PhotoImages", "StoredPhotos").map { "**/$it.kt" })
+                "BackupTables", "DayMigration", "PhotoImages", "StoredPhotos", "SplitType").map { "**/$it.kt" })
             kotlin.srcDirs("../../core/model/src/main/kotlin", "../../core/engine/src/main/kotlin",
                 layout.buildDirectory.dir("bridge/main"))
             dependencies {
@@ -63,6 +63,7 @@ val installWeb = tasks.register<Exec>("installWeb") {
 
 val browserBundle = tasks.register<Exec>("browserBundle") {
     dependsOn(installWeb, "compileProductionExecutableKotlinJs")
+    inputs.file(rootProject.file("core/data/src/main/assets/media/moves/manifest.json"))
     inputs.files("bundle.mjs", "package-lock.json", fileTree("src/browser"), work.resolve("compileSync/js/main/productionExecutable/kotlin"))
     outputs.files(work.resolve("dist/core.mjs"), work.resolve("dist/sql-wasm-browser.wasm"))
     commandLine("node", "bundle.mjs")
@@ -71,6 +72,6 @@ val webTest = tasks.register<Exec>("webTest") {
     group = "verification"
     description = "Run the shared Kotlin suites, JVM parity trace and bundled IndexedDB tests under Node."
     dependsOn(browserBundle, "compileTestDevelopmentExecutableKotlinJs", ":core:data:testDebugUnitTest")
-    commandLine("node", "--test", "--test-reporter=spec", "test/shared.mjs", "test/browser.mjs")
+    commandLine("node", "--test", "--test-reporter=spec", "test/shared.mjs", "test/browser.mjs", "test/model.mjs")
 }
 tasks.named("check") { dependsOn(webTest) }

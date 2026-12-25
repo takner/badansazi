@@ -24,11 +24,12 @@ const scenes: Record<Scenario, string> = {
   new: s.onb_disclaimer_title,
   redFlags: s.gate_blocked_title,
   needsLimits: s.gate_specialist_title,
-  home: s.home_start_preview,
+  home: 'شروع تمرین',
   warmup: s.session_warmup_done,
   normal: s.rating_ok,
   cluster: s.session_cluster_last_hint,
   resting: s.timer_skip,
+  expired: w.closeVisit,
   pain: s.session_awaiting_pain_title,
   unavailable: s.log_fail_exercise_unavailable,
   otherDevice: w.transfer,
@@ -77,10 +78,7 @@ for (const [theme, scale] of [
 }
 test('one tap, delayed Saved, reload, offline restart and finish', async ({ page, context }) => {
   await start(page, 'home')
-  await button(page, s.home_start_preview).tap()
-  await expect(button(page, s.preview_start_session)).toBeVisible()
-  await shot(page, 'preview')
-  await button(page, s.preview_start_session).tap()
+  await page.locator('.start').tap()
   await button(page, s.session_warmup_done).tap()
   await expect(button(page, s.rating_ok)).toBeEnabled()
   const input = page.getByRole('textbox', { name: s.session_weight_header })
@@ -118,7 +116,7 @@ test('one tap, delayed Saved, reload, offline restart and finish', async ({ page
   await button(page, s.finish_session_confirm).click()
   await expect(page.getByText(s.summary_title)).toBeVisible()
   await shot(page, 'summary')
-  await button(page, s.summary_back_home).click()
+  await button(page, 'برگشت به امروز').click()
   await button(page, s.home_nav_history).click()
   await shot(page, 'history')
   expect(await page.evaluate(async () => !!(await caches.match('/api/me')))).toBe(false)
@@ -169,7 +167,7 @@ test('health wizard, forms and gate', async ({ page }) => {
     await page.getByRole('group', { name: k }).getByText(s.health_answer_unknown).click()
   await button(page, s.onb_health_save_continue).click()
   await expect(page.getByText(s.home_gate_closed_desc)).toBeVisible()
-  await expect(button(page, s.preview_start_session)).toHaveCount(0)
+  await expect(page.locator('.start')).toHaveCount(0)
 })
 test('pain never submits a rating, filtered and unavailable paths', async ({ page }) => {
   await session(page)
@@ -205,24 +203,24 @@ test('verified video is inert before tap, isolated after tap, offline fallback',
   page.on('request', (req) => {
     if (!req.url().startsWith('http://127.0.0.1:4173/')) external.push(req.url())
   })
-  await context.route('https://**', (route) => route.fulfill({ contentType: 'text/html', body: '<p></p>' }))
+  await context.route(/^https:/, (route) => route.fulfill({ contentType: 'text/html', body: '<p></p>' }))
   await session(page)
   await page.evaluate(async () => {
     const e = (await (await fetch('/catalog.json')).json()).exercises[0]
     const state = window.snapshot!(),
       item = state.catalog.demo
     item.exercise.youtube = { type: 'Verified', videoId: e.youtubeVideoId }
-    item.media = { type: 'Animated', path: '/media/' + e.id + '.webp', releaseReady: true, sourceNote: '' }
+    item.media = { type: 'Animated', posterPath: '', path: '/media/' + e.id + '.webp', releaseReady: true, sourceNote: '' }
     window.stage!(state)
   })
-  await page.locator('.compact .bare').click()
-  await expect(button(page, s.session_youtube_btn)).toBeVisible()
+  await page.locator('.stage').click()
+  await expect(button(page, w.video)).toBeVisible()
   await page.locator('main img').evaluate(async (image) => {
     await (image as HTMLImageElement).decode()
   })
   await shot(page, 'exercise')
   expect(external).toEqual([])
-  await button(page, s.session_youtube_btn).click()
+  await button(page, w.video).click()
   await expect.poll(() => external.length).toBe(1)
   expect(new URL(external[0]).hostname).toBe('www.youtube-nocookie.com')
   await expect(page.locator('iframe')).toHaveAttribute('sandbox', /allow-scripts/)
@@ -241,7 +239,7 @@ test('a real worker waits throughout active session', async ({ page, request }) 
     await (await navigator.serviceWorker.ready).update()
   })
   await expect
-    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
+    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting), { timeout: 30000 })
     .toBe(true)
   await expect(page.getByText(w.apply, { exact: false })).toHaveCount(0)
   await button(page, s.session_finish_btn).click()
@@ -284,7 +282,7 @@ test('import stays local, download and explicit confirmation required', async ({
   page.on('request', (req) => {
     if (req.url().includes('/api/')) calls.push(new URL(req.url()).pathname)
   })
-  await page.route('**/api/export', (route) => route.fulfill({ json: { rows: [] } }))
+  await page.route('**/api/export', (route) => route.fulfill({ headers: { 'X-Restore-Revision': 'demo-1' }, json: { rows: [] } }))
   await start(page, 'home')
   await button(page, s.home_nav_settings).click()
   await button(page, s.settings_item_backup_title).click()
@@ -316,7 +314,7 @@ test('blocked IndexedDB prevents pretend saves', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText(w.storage)
   await expect(page.locator('.shell')).toHaveCount(0)
 })
-test('exercise animation is cached and decodes offline', async ({ page, context }) => {
+test('every exercise, poster, move and body figure decodes offline', async ({ page, context }) => {
   await start(page, 'home')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
@@ -327,10 +325,21 @@ test('exercise animation is cached and decodes offline', async ({ page, context 
   expect(
     await page.evaluate(async () => {
       const manifest = await (await fetch('/media/manifest.json')).json()
-      for (const item of manifest) {
+      const { exercises, moves } = await (await fetch('/catalog.json')).json()
+      const files = ['/body/figure.svg']
+      for (const { id } of exercises) {
+        const item = manifest.find((m: { exerciseId: string }) => m.exerciseId === id)
+        if (!item?.releaseReady || !item.posterFile) throw Error(id)
+        files.push('/media/' + item.file, '/media/' + item.posterFile)
+      }
+      for (const { id } of moves) files.push('/media/moves/' + id + '.webp')
+      const stills = await (await fetch('/media/moves/manifest.json')).json()
+      for (const { file } of stills) files.push('/media/moves/' + file)
+      if (!moves.length || exercises.length !== manifest.length) throw Error('Incomplete catalog')
+      for (const src of files) {
         const img = new Image()
-        img.src = '/media/' + item.file
-        await img.decode()
+        img.src = src
+        await img.decode().catch(() => { throw Error('Cannot decode ' + src) })
       }
       return manifest.length
     }),
@@ -382,9 +391,17 @@ test('complete imported cluster only rates the final part', async ({ page }) => 
   await button(page, s.rating_easy).click()
   expect(await page.evaluate(() => window.commands.map((x) => x.type))).toEqual(['finishCluster'])
 })
-test('takeover requires an explicit command', async ({ page }) => {
+test('takeover requires an explicit connected command', async ({ page, context }) => {
   await start(page, 'otherDevice')
   await expect(button(page, s.resume)).toHaveCount(0)
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await context.setOffline(true)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
+  await button(page, w.transfer).click()
+  await expect(page.getByText(w.connection)).toBeInViewport()
+  await context.setOffline(false)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)
+  expect(await page.evaluate(() => window.commands)).toEqual([])
   await button(page, w.transfer).click()
   await expect(button(page, s.resume)).toBeVisible()
   expect(await page.evaluate(() => window.commands.map((x) => x.type))).toEqual(['takeOver'])
@@ -396,8 +413,7 @@ test('three work sets and completed summary offline with scripted snapshots', as
     await navigator.serviceWorker.ready
   })
   await context.setOffline(true)
-  await button(page, s.home_start_preview).click()
-  await button(page, s.preview_start_session).click()
+  await page.locator('.start').click()
   await button(page, s.session_warmup_done).click()
   await expect(button(page, s.rating_ok)).toBeEnabled()
   await page.evaluate(() => {
@@ -489,10 +505,11 @@ test('push permission is requested only from a tap and only the deadline is sche
   await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt', 'DELETE '])
 })
 
-test('onboarding resumes from the provided step and saves schedule', async ({ page }) => {
+test('resuming onboarding preserves legacy data without asking for a schedule', async ({ page }) => {
   await start(page, 'home')
   await page.evaluate(() => {
     const state = window.snapshot!()
+    Object.assign(state.onboarding, { schedule: { days:['SATURDAY'], time:'12:00', canReschedule:true } })
     state.onboarding.currentStep = 'EQUIPMENT'
     window.stage!(state)
   })
@@ -501,14 +518,15 @@ test('onboarding resumes from the provided step and saves schedule', async ({ pa
   await button(page, s.equip_save_changes).click()
   await expect(page.getByText(s.onb_style_title)).toBeVisible()
   await shot(page, 'style')
-  await button(page, s.onb_next).click()
-  await expect(page.getByText(s.onb_schedule_title)).toBeVisible()
-  await shot(page, 'schedule')
-  await button(page, s.settings_schedule_done).click()
-  await expect(button(page, s.home_start_preview)).toBeVisible()
+  await button(page, w.saveToday).click()
+  await expect(page.getByText('روزها و ساعت معمول تمرین')).toHaveCount(0)
+  expect(await page.evaluate(() => window.snapshot!().onboarding)).toMatchObject({
+    schedule: { days:['SATURDAY'], time:'12:00', canReschedule:true },
+  })
+  await expect(page.locator('.start')).toBeVisible()
   expect(
     await page.evaluate(() => window.commands.flatMap((c) => (c.type === 'save' ? [c.step.type] : []))),
-  ).toEqual(['Gym', 'TrainingStyle', 'Schedule'])
+  ).toEqual(['Gym', 'TrainingStyle'])
 })
 test('edit sends signed grams and reps, without logging a new set', async ({ page }) => {
   await session(page, 'resting')
@@ -518,5 +536,154 @@ test('edit sends signed grams and reps, without logging a new set', async ({ pag
   await button(page, s.edit_set_save).click()
   expect(await page.evaluate(() => window.commands)).toMatchObject([
     { type: 'editSet', loadGrams: 6250, reps: [9], setId: 1 },
+  ])
+})
+
+test('the first password state is distinct from a temporary outage', async ({ page }) => {
+  await page.route('**/api/me', (r) => r.fulfill({json:{authenticated:false}}))
+  let error = 'not_set_up'
+  await page.route('**/api/login', (r) => r.fulfill({status:503,json:{error}}))
+  await page.goto('/')
+  await page.getByLabel(w.password).fill('fixture')
+  await button(page,w.login).tap()
+  await expect(page.getByRole('alert')).toContainText(w.setup)
+  await expect(page.getByLabel(w.password)).toHaveCount(0)
+  await button(page,w.retry).tap()
+  error='unavailable'
+  await page.getByLabel(w.password).fill('fixture')
+  await button(page,w.login).tap()
+  await expect(page.getByRole('alert')).toHaveText(w.offline)
+})
+
+test('swap sheet shows the supplied alternatives and sends the exact selection',async({page})=>{
+  await session(page)
+  const id = await page.evaluate(()=>{
+    const state=window.snapshot!()
+    const alternative=Object.keys(state.catalog).find(id=>id!==state.active!.currentSlot!.exercise.id)!
+    window.alternatives=[alternative]
+    return alternative
+  })
+  await button(page,s.session_swap_btn).tap()
+  await expect(page.locator('dialog .swap .picture')).toHaveCount(1)
+  await button(page,s.sub_sheet_select).tap()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toMatchObject({type:'swap',exerciseId:id})
+})
+
+test('flexible onboarding finishes after training style with no weekday prompt',async({page})=>{
+  await start(page,'home')
+  await page.evaluate(()=>{
+    const state=window.snapshot!()
+    state.onboarding.currentStep='TRAINING_STYLE'
+    window.stage!(state)
+  })
+  await button(page,w.saveToday).tap()
+  await expect(page.locator('.start')).toBeVisible()
+  expect(await page.evaluate(()=>window.commands.map(c=>c.type==='save'?c.step.type:c.type))).toEqual(['TrainingStyle'])
+  await button(page,s.home_nav_settings).tap()
+  await expect(button(page,'ویرایش برنامهٔ هفتگی')).toHaveCount(0)
+})
+
+test('optional blocks resume a running clock, send explicit ease and skip independently',async({page})=>{
+  await start(page,'normal')
+  await page.evaluate(()=>{
+    const state=window.snapshot!()
+    state.moves=[{id:'single_leg_stand',careful:null,cuesFa:[],kind:'BALANCE',nameFa:'ایستادن روی یک پا',muscles:[],tags:[]}]
+    const a = state.active!
+    a.records=[]
+    a.extras=[{id:'first',restSeconds:null,kind:'BALANCE',moveId:state.moves[0].id,sets:2,seconds:30,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:true},
+      {id:'second',restSeconds:90,kind:'SPEED',moveId:'demo',sets:3,seconds:null,reps:5,loadGrams:10000,step:1,state:'OPEN',perSide:false}]
+    window.stage!(state)
+    const second=structuredClone(state)
+    second.active!.extras[0].state='DONE'
+    const work=structuredClone(second)
+    work.active!.extras[1].state='SKIPPED'
+    window.scripted=[second,work]
+  })
+  await button(page,s.resume).tap()
+  await button(page,'شروع زمان').tap()
+  await page.goBack()
+  await button(page,s.resume).tap()
+  await expect(button(page,'از اول')).toBeDisabled()
+  await page.getByRole('switch',{name:'راحت بود'}).tap()
+  await button(page,'انجام شد').tap()
+  await expect(page.locator('.drill')).toContainText('۱۰ کیلو')
+  await expect(page.locator('.drill')).toContainText('۹۰ ثانیه')
+  await expect(page.locator('.drill').getByRole('timer')).toHaveText('۰۱:۳۰')
+  await button(page,'امروز نه').tap()
+  await expect(page.locator('.entry')).toBeVisible()
+  expect(await page.evaluate(()=>window.commands)).toEqual([{type:'finishExtra',id:'first',easy:true},{type:'skipExtra',id:'second'}])
+})
+
+test('the catalog omits flagged moves even when an old record still references one', async ({ page }) => {
+  await start(page, 'normal')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    const id = state.active!.currentSlot!.exercise.id
+    const item = state.catalog[id]
+    state.muscles.find(m=>m.muscle===item.exercise.muscle)!.exerciseIds.push(id,'another')
+    state.catalog = {
+      [id]: { ...item, exercise: Object.assign({}, item.exercise, { careful: 'LOADED_BACK', nameFa: 'حرکت قدیمی' }) },
+      another: { ...item, exercise: { ...item.exercise, id: 'another', nameFa: 'حرکت دیگر' } },
+    }
+    window.stage!(state)
+  })
+  await button(page, w.catalog).click()
+  await expect(page.locator('.catalog')).toContainText('حرکت دیگر')
+  await expect(page.locator('.catalog')).not.toContainText('حرکت قدیمی')
+})
+
+test('a posture action during rest keeps the same deadline', async ({page})=>{
+  await start(page,'resting')
+  await page.evaluate(()=>{
+    const state=window.snapshot!()
+    state.moves=[{id:'neck',kind:'POSTURE',nameFa:'حرکت گردن',muscles:[],tags:[],cuesFa:[],careful:null}]
+    state.active!.restMove={confirmOnly:false,id:'pause',restSeconds:null,kind:'POSTURE',moveId:'neck',sets:1,seconds:20,reps:null,loadGrams:null,step:1,state:'OPEN',perSide:false}
+    window.stage!(state)
+    const done=structuredClone(state)
+    done.active!.restMove=null
+    window.scripted=[done]
+  })
+  await button(page,s.resume).tap()
+  const before=await page.evaluate(()=>window.snapshot!().timer)
+  await page.locator('.posture').getByRole('button',{name:'انجام شد'}).tap()
+  await expect(page.locator('.posture')).toHaveCount(0)
+  await expect(page.locator('footer').getByRole('timer')).toBeVisible()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'finishExtra',id:'pause',easy:false})
+  expect(await page.evaluate(()=>window.snapshot!().timer)).toEqual(before)
+})
+
+test('a stretch timer alerts once and skipping the remaining block takes one tap', async ({ page }) => {
+  await page.clock.install()
+  await start(page, 'normal')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    const active = state.active!
+    active.position = null
+    active.currentSlot = null
+    active.target = null
+    active.extras = ['one', 'two'].map(id => ({
+      id, kind: 'STRETCH', moveId: 'demo', state: 'OPEN', step: 1, sets: 2, perSide: false,
+      reps: null, seconds: 30, loadGrams: null, restSeconds: null,
+    }))
+    window.stage!(state)
+    const second = structuredClone(state)
+    second.active!.extras[0].state = 'SKIPPED'
+    const done = structuredClone(second)
+    done.active!.extras[1].state = 'SKIPPED'
+    window.scripted = [second, done]
+    Object.defineProperty(navigator, 'vibrate', {
+      value: () => { document.body.dataset.alerts = (document.body.dataset.alerts ?? '') + '!' },
+    })
+  })
+  await button(page, s.resume).tap()
+  await button(page, 'شروع زمان').tap()
+  await page.clock.fastForward(31000)
+  await expect(page.locator('body')).toHaveAttribute('data-alerts', '!')
+  await page.clock.fastForward(2000)
+  await expect(page.locator('body')).toHaveAttribute('data-alerts', '!')
+  await button(page, 'امروز نه').tap()
+  await expect(button(page, s.session_finish_and_summary)).toBeVisible()
+  expect(await page.evaluate(() => window.commands)).toEqual([
+    { type:'skipExtra', id:'one' }, { type:'skipExtra', id:'two' },
   ])
 })

@@ -57,7 +57,7 @@ internal data class SetLog(
     val suggestedLoadGrams: Int? = null, val suggestedReps: Int? = null, val reasonCode: ReasonCode? = null,
 ) {
     fun record() = SetRecord(id, token.unpack(), exerciseId, equipmentId, loadType, loadGrams, reps.unpack(),
-        rating, estimatedRir, status, java.time.Instant.parse(loggedAt))
+        rating, estimatedRir, status, java.time.Instant.parse(loggedAt), suggestedLoadGrams, reasonCode)
 }
 
 @Entity(indices = [Index("sessionId")], foreignKeys = [ForeignKey(entity = Workout::class, parentColumns = ["id"], childColumns = ["sessionId"], onDelete = ForeignKey.CASCADE)])
@@ -65,7 +65,8 @@ internal data class PainRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val sessionId: Long, val token: String,
     val exerciseId: String, val area: BodyArea, val noteFa: String?, val createdAt: String,
 ) {
-    fun event() = PainEvent(token.unpack(), exerciseId, area, noteFa, java.time.Instant.parse(createdAt))
+    fun event() = PainEvent(token.unpack(), exerciseId, area, noteFa, java.time.Instant.parse(createdAt),
+        correctedSetId = if (id < 0) -id else null)
 }
 
 @Entity(foreignKeys = [ForeignKey(entity = Workout::class, parentColumns = ["id"],
@@ -76,6 +77,12 @@ internal data class VisitRow(val endedAt: String, val status: SessionStatus)
 
 @Dao
 internal interface GymDao {
+    @Query("SELECT * FROM ExtraRow ORDER BY at, sessionId, slot") fun extras(): List<ExtraRow>
+    @Upsert fun put(row: ExtraRow)
+    @Query("SELECT * FROM MusclePriority") fun priorities(): List<MusclePriority>
+    @Upsert fun put(row: MusclePriority)
+    @Query("DELETE FROM MusclePriority WHERE muscle=:muscle") fun resetPriority(muscle: BodyMuscle)
+    @Query("DELETE FROM MusclePriority") fun resetPriorities()
     @Insert fun insert(row: DeloadResponse)
     @Query("SELECT * FROM DeloadResponse ORDER BY afterSessionId DESC LIMIT 1") fun latestDeloadResponse(): DeloadResponse?
     @Query("SELECT * FROM Workout WHERE status='COMPLETED' ORDER BY id DESC") fun completed(): List<Workout>
@@ -135,3 +142,11 @@ internal interface GymDao {
     @Insert fun insert(row: PainRow)
     @Query("SELECT * FROM PainRow WHERE sessionId=:id ORDER BY id") fun pain(id: Long): List<PainRow>
 }
+
+@Entity
+internal data class MusclePriority(@PrimaryKey val muscle: BodyMuscle, val level: Int)
+
+// Session zero holds switches by kind. Positive sessions hold the ordered prescription and its result.
+internal const val HOME_SESSION = -1L // Day and move are in the slot key. No synthetic Workout.
+@Entity(primaryKeys = ["sessionId", "slot"])
+internal data class ExtraRow(val sessionId: Long, val slot: String, val detail: String, val easy: Boolean, val at: String)

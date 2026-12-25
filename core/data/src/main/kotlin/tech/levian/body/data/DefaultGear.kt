@@ -1,17 +1,31 @@
 package tech.levian.body.data
 
 import android.content.Context
+import tech.levian.body.engine.ASSISTED_STATION
 import tech.levian.body.engine.EngineConfig
 import tech.levian.body.model.Equipment
 import tech.levian.body.model.LoadType
 
 /** Start with the bar or the first increment. The owner supplies the station's actual range. */
 internal fun defaultGear(context: Context, data: TrainingData): List<Equipment> {
-    val names = context.resources.getStringArray(R.array.equipment_names).associate {
+    return gearFromNames(context.resources.getStringArray(R.array.equipment_names), data)
+}
+
+internal fun machineGear(context: Context, data: TrainingData) =
+    gearFromNames(context.resources.getStringArray(R.array.machine_names), data)
+
+private fun gearFromNames(rows: Array<String>, data: TrainingData): List<Equipment> {
+    val names = rows.associate {
         it.substringBefore('|') to it.substringAfter('|')
     }
     val loaded = data.exercises.associate { it.equipmentType to it.loadType }
     return names.map { (type, name) ->
+        when (type) {
+            "ez_bar" -> return@map Equipment(type, type, name, true, EngineConfig.ezBarStepGrams,
+                EngineConfig.ezBarMinGrams, EngineConfig.ezBarMaxGrams)
+            ASSISTED_STATION -> return@map Equipment(type, type, name, true, EngineConfig.machineStepGrams,
+                -EngineConfig.stackMaxGrams, 0)
+        }
         val step = when (type) {
             "barbell", "dumbbell" -> EngineConfig.freeWeightStepGrams
             in loaded -> EngineConfig.machineStepGrams

@@ -1,0 +1,103 @@
+[data-tone="1"] { --tone: var(--gold); }
+[data-tone="4"] { --tone: var(--surface); }
+.level, .priorities button, i[data-tone] {
+  background: var(--tone);
+  color: var(--gold-ink);
+  border: 1px solid #976400;
+}
+[data-tone="4"]:not(path) { color: var(--ink); border-color: var(--stroke); }
+.level, i[data-tone] {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  line-height: 1;
+  font-size: var(--body);
+  font-weight: 700;
+}
+i[data-tone] { width: 14px; height: 14px; }
+.figure {
+  margin: auto;
+  position: relative;
+  width: 100%;
+  max-width: 36dvh;
+  --silhouette: #d9e0e7;
+  --muscle: #aebbc8;
+  --contour: #526171;
+}
+[data-dark] .figure {
+  --silhouette: #34404c;
+  --muscle: #526172;
+  --contour: #a3b1c1;
+}
+.figure::before, .figure::after {
+  content: "";
+  position: absolute;
+  inset: 4% auto 4% -12px;
+  width: 6px;
+  background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 6.25%);
+}
+.figure::after { left: auto; right: -12px; }
+.figure svg { display: block; width: 100%; }
+.figure g { stroke: var(--contour); }
+.figure .outline { fill: var(--silhouette); }
+.figure path[data-muscle] {
+  fill: var(--tone, var(--muscle));
+  cursor: pointer;
+  stroke: #725010;
+  stroke-width: 2.6;
+  touch-action: manipulation;
+}
+.figure path:is([data-tone="0"], [data-tone="4"]) { stroke: var(--contour); }
+.figure.today [data-tone="1"] {
+  filter: drop-shadow(0 0 7px #ffb00088);
+  animation: light-up .65s ease-out;
+}
+@keyframes light-up {
+  from { fill: var(--muscle); filter: none; }
+  60% { fill: #ffd25f; filter: drop-shadow(0 0 16px var(--gold)); }
+}
+.atlas { gap: 16px; }
+.atlas .subtle { color: var(--muted); font-size: var(--caption); }
+.segments { background: var(--raised); border-radius: 16px; padding: 4px; }
+.segments button { background: none; color: var(--muted); }
+.segments button[aria-pressed=true] { color: var(--ink); background: var(--surface); box-shadow: none; }
+.map { padding: 20px 16px 14px; gap: 20px; }
+.map .figure { max-width: 44dvh; }
+.list-hint { margin-inline-start: auto; }
+.legend, .legend > span { display: flex; align-items: center; gap: 5px; }
+.legend { justify-content: space-between; font-size: var(--caption); flex-wrap: wrap; }
+.muscle-list { padding-block: 0; gap: 0; }
+.muscle-list button, .exercise-link { min-height: 62px; gap: 12px; }
+.muscle-list button + button { border-top: 1px solid var(--line); border-radius: 0; }
+.muscle-list svg, .exercise-link svg { color: var(--muted); }
+.stats { padding: 16px; background: var(--page); border-radius: var(--inset); }
+.stats b { font-size: var(--title); }
+.priorities button { font-size: var(--title); padding-inline: 4px; }
+.priorities button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); }
+.picture { display: grid; place-items: center; overflow: hidden; }
+.picture > svg { width: 32px; height: 32px; color: var(--stroke); }
+.picture img { width: 100%; height: 100%; min-height: 0; }
+.exercise-link .picture, section.row > .picture { flex: none; width: 72px; height: 72px; background: var(--page); border-radius: 12px; }
+[data-tone="2"] { --tone: #ffca57; }
+[data-tone="3"] { --tone: #ffecc4; }
+[data-dark] [data-tone="1"] { --tone: #ffbc21; }
+[data-dark] [data-tone="2"] { --tone: #ce871f; }
+[data-dark] [data-tone="3"] { --tone: #855d39; }
+[data-dark] [data-tone="3"]:not(path) { color: #fff; border-color: #cc9a63; }
+[data-dark] .figure path:is([data-tone="1"],[data-tone="2"]) { stroke: #49340e; }
+[data-dark] .figure path[data-tone="3"] { stroke: #dab184; }
+[data-tone="0"]:not(path) { background: var(--page); color: var(--muted); border: 1px dashed var(--stroke); }
+.off { background: transparent; color: var(--muted); }
+button.off[aria-pressed=true] { background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 2px var(--stroke); }
+.parts { padding: 12px 14px; border-radius: var(--inset); background: var(--page); }
+.parts .row { margin-top: 8px; }
+.row.visits { font-size: var(--caption); margin-bottom: 4px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+.visits > .grow { grid-row: span 2; justify-content: start; }
+.visits > small { text-align: center; align-self: end; }
+.visits .marks { align-self: start; }
+.marks { display: flex; gap: 4px; }
+.marks i { border: 1px solid var(--stroke); width: 10px; height: 10px; border-radius: 50%; }
+.marks .trained { border-color: var(--accent); background: var(--gold); }

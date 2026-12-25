@@ -11,10 +11,14 @@ import tech.levian.body.model.*
 
 /** Reads composing a screen and writes validating its token use the same database transaction. */
 internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: Clock,
+    val flexibleVisits: Boolean = false,
     // The browser invalidates this on every change outside the active workout.
     internal val closedCache: MutableMap<String, List<SessionSummary>>? = null,
 ) {
     val dao = db.gym()
+    fun step(): OnboardingStep = onboarding().currentStep.let {
+        if (flexibleVisits && it == OnboardingStep.SCHEDULE) OnboardingStep.COMPLETE else it
+    }
     val planner = Planner(data.exercises, data.healthRules)
     suspend fun <T> transaction(block: () -> T): T {
         // SQLITE_FULL can roll back at the SQLite level. Room's subsequent endTransaction
@@ -101,7 +105,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     fun save(screening: HealthScreening) {
         val wasClosed = data.healthRules.assess(this.screening()).gate != TrainingGate.Open
-        if (wasClosed && data.healthRules.assess(screening).gate == TrainingGate.Open) {
+        if (!flexibleVisits && wasClosed && data.healthRules.assess(screening).gate == TrainingGate.Open) {
             val row = profile()
             row.schedule?.unpack<OnboardingAnswer.Schedule>()?.let {
                 saveSchedule(row, it)
@@ -141,24 +145,40 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     fun inputs(): PlanInputs {
         val style = profile().trainingStyle?.unpack<OnboardingAnswer.TrainingStyle>()
-        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack())
+        val off = if (flexibleVisits) {
+            val levels = dao.priorities().associate { it.muscle to it.level }
+            BodyMuscle.entries.filter { (levels[it] ?: it.defaultLevel) == 0 }.toSet()
+        } else emptySet()
+        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack(), web = flexibleVisits, disabledMuscles = off)
     }
+    // Older serialized plans predate body muscles. Enrich the read model without
+    // changing the saved load, equipment, order, token or unsent row.
+    private val byId = data.exercises.associateBy { it.id }
+    fun resolved(row: Workout): SessionPreview {
+        val saved = row.plan.unpack<SessionPreview>()
+        fun resolve(slot: PlannedSlot): PlannedSlot {
+            if (!flexibleVisits && slot.exercise.parts.isNotEmpty()) return slot
+            val current = byId[slot.exercise.id] ?: return slot
+            return slot.copy(exercise = slot.exercise.copy(muscle = current.muscle, helpers = current.helpers,
+                youtube = current.youtube, parts = current.parts, tags = current.tags, careful = current.careful, speed = current.speed, compound = current.compound))
+        }
+        return saved.copy(slots = saved.slots.map(::resolve), warmup = saved.warmup?.let { it.copy(slot = resolve(it.slot)) })
+    }
+
     fun summary(row: Workout) = execution(row, dao.sets(row.id), dao.pain(row.id))
 
     private fun execution(row: Workout, sets: List<SetLog>, pain: List<PainRow>): SessionSummary {
-        val plan = row.plan.unpack<SessionPreview>()
+        val plan = resolved(row)
         return SessionSummary(row.id, row.type, row.variant, row.status, Instant.parse(row.startedAt),
             Instant.parse(row.endedAt), row.plannedWorkSets, sets.map(SetLog::record),
             pain.map(PainRow::event), row.unfinishedCluster?.unpack(), plan.slots, plan.deload, plan.dropAnswers)
     }
     fun history() = dao.closed().map(::summary)
     fun deload(): DeloadState {
-        // Only F1/F2 need individual sets. Older completed sessions supply week counts and cycle boundaries.
-        val history = dao.completed().mapIndexed { index, row ->
-            if (index < EngineConfig.fatigueWindow) summary(row) else execution(row, emptyList(), emptyList())
-        }
+        // Week counts need the actual working dates, even for visits closed much later.
+        val history = dao.completed().map(::summary)
         val decision = dao.latestDeloadResponse()?.let { DeloadDecision(DeloadOffer(it.afterSessionId, it.cause), it.accepted) }
-        return deloadState(history, decision, clock.instant(), clock.zone)
+        return deloadState(history, decision, clock.instant(), clock.zone, flexibleVisits)
     }
 
     fun adjusted(slot: PlannedSlot, deload: DeloadCause?) =
@@ -166,7 +186,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
 
     fun preview(variant: SessionVariant): SessionPreview? {
         val last = dao.lastCompleted()
-        val type = if (last == null) SessionType.UPPER_A else SessionType.entries[(last.ordinal + 1) % SessionType.entries.size]
+        val type = if (last == null) SessionType.UPPER_A else splitCycle[(last.ordinal + 1) % splitCycle.size]
         val inputs = inputs()
         val cycle = deload()
         val planInputs = if (cycle.active == null) inputs else inputs.copy(focus = emptySet())
@@ -206,7 +226,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val dates = visits.map { it.date }
         val countingDates = maxOf(week, since)..today
         val completed = dao.closedSince(maxOf(week, since).atStartOfDay(clock.zone).toInstant().toString()).filter { it.status == SessionStatus.COMPLETED && localDate(requireNotNull(it.endedAt)) in countingDates }
-        val next = dao.lastCompleted()?.let { SessionType.entries[(it.ordinal + 1) % SessionType.entries.size] } ?: SessionType.UPPER_A
+        val next = dao.lastCompleted()?.let { splitCycle[(it.ordinal + 1) % splitCycle.size] } ?: SessionType.UPPER_A
         val days = db.days()
         val moved = days.move(week.toString())?.takeIf { it.completedCount == completed.size }?.date?.let(LocalDate::parse)
         val past = days.pastSchedules().associate { LocalDate.parse(it.firstDay) to it.schedule.unpack<OnboardingAnswer.Schedule>() }
@@ -231,14 +251,47 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
 
     private val muscles = data.exercises.associate { it.id to it.primaryMuscle }
 
+    fun startProfile(inputs: PlanInputs): StartProfile? {
+        if (!flexibleVisits) return null
+        val person = profile().profile?.unpack<OnboardingAnswer.Profile>()
+        val now = clock.instant()
+        val weight = db.progress().measurements().asSequence()
+            .filter { it.kind == MeasureKind.WEIGHT && it.value > 0 }
+            .map { it.measurement() }.filter { it.at <= now }.maxByOrNull { it.at }?.value
+        return StartProfile(weight ?: person?.bodyWeightGrams, person?.ageYears, person?.experience,
+            inputs.screening, inputs.pain.values.any { it.status != PainStatus.ACTIVE })
+    }
+
     fun warmup(plan: SessionPreview, inputs: PlanInputs): WarmupPlan? {
         val first = plan.slots.firstOrNull() ?: return null
-        val gear = inputs.equipment.single { it.id == first.equipmentId }
-        val working = progressionTarget(first, 0, first.clusterPattern?.let { 0 }, comparableHistory(first.exercise.id),
-            gear, clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
-            inputs.pain[first.exercise.id], plan.deload)
-        return planner.warmupForLoad(plan, inputs, working?.loadGrams)
+        val working = workingTarget(plan, inputs, first, 0)
+        val warmup = planner.warmupForLoad(plan, inputs, working?.loadGrams) ?: return null
+        if (working == null || working.reason.code !in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY))
+            return warmup
+        val steps = warmup.ramp.filterNot { first.exercise.loadType == LoadType.MACHINE_STACK && it.loadGrams == 0 }
+        return warmup.copy(ramp = steps.ifEmpty { listOf(warmup.ramp.first().copy(loadGrams = null)) }
+            .map { it.copy(reason = working.reason) })
     }
+
+    // Preserve the saved positions for logging and undo even when fewer ramp steps now fit.
+    fun pendingWarmup(plan: SessionPreview, at: SetPosition?, inputs: PlanInputs): SessionPreview {
+        val saved = plan.warmup ?: return plan
+        if (!flexibleVisits || at?.isWarmup != true) return plan
+        val gear = inputs.equipment.singleOrNull { it.id == saved.slot.equipmentId } ?: return plan
+        val fresh = warmup(plan, inputs)?.ramp ?: return plan
+        val ramp = saved.ramp.mapIndexed { index, step ->
+            if (index < at.setIndex) return@mapIndexed step
+            val current = fresh.getOrElse(index) { fresh.last() }
+            val old = step.loadGrams
+            val now = current.loadGrams
+            val load = if (old == null || now == null) null else roundDown(gear, minOf(old, now).toLong())
+                ?.takeUnless { saved.slot.exercise.loadType == LoadType.MACHINE_STACK && it == 0 }
+            step.copy(loadGrams = load, reason = if (load == null && now != null) Reason(ReasonCode.LIGHT_WARMUP)
+                else current.reason)
+        }
+        return plan.copy(warmup = saved.copy(ramp = ramp))
+    }
+
     fun target(cursor: ActiveCursor, plan: SessionPreview,
         activeRecords: List<SetRecord> = dao.sets(cursor.sessionId).map(SetLog::record), inputs: PlanInputs = inputs()): SetTarget? {
         val at = cursor.position?.unpack<SetPosition>() ?: return null
@@ -246,6 +299,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val slot = plan.slots.single { it.order == at.slotOrder }
         if (!planner.canPerform(slot, inputs)) return null
         val gear = inputs.equipment.single { it.id == slot.equipmentId }
+        if (flexibleVisits && slot.exercise.id == "back_extension_45")
+            return SetTarget(0, slot.exercise.repMin, null, Reason(ReasonCode.BODYWEIGHT_MINIMUM))
         if (at.isWarmup) {
             val ramp = plan.warmup?.ramp?.getOrNull(at.setIndex) ?: return null
             val load = ramp.loadGrams ?: return ramp
@@ -255,11 +310,19 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         }
         val answer = plan.dropAnswers.lastOrNull { it.exerciseId == slot.exercise.id && it.at.slotOrder == at.slotOrder &&
             it.at.revision + 1 == at.revision }
+        return workingTarget(plan, inputs, slot, at.setIndex, activeRecords, at.clusterPart, cursor.pendingLoad, answer?.choice)
+    }
+
+    fun workingTarget(plan: SessionPreview, inputs: PlanInputs, slot: PlannedSlot, index: Int,
+        activeRecords: List<SetRecord> = emptyList(), part: Int? = slot.clusterPattern?.let { 0 },
+        pending: Int? = null, choice: DropChoice? = null, start: StartProfile? = startProfile(inputs)): SetTarget? {
+        val gear = inputs.equipment.singleOrNull { it.id == slot.equipmentId } ?: return null
         val mode = if (slot.exercise.loadType == LoadType.BODYWEIGHT)
             activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams?.let(BodyweightMode::of) else null
-        return progressionTarget(slot, at.setIndex, at.clusterPart, comparableHistory(slot.exercise.id), gear,
+        return progressionTarget(slot, index, part, comparableHistory(slot.exercise.id), gear,
             clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
-            inputs.pain[slot.exercise.id], plan.deload, cursor.pendingLoad, answer?.choice, mode, activeRecords)
+            inputs.pain[slot.exercise.id], plan.deload, pending, choice, mode, activeRecords, clock.zone,
+            start, plan.loadCeilings[slot.exercise.id])
     }
 
     // Only read prior work for this exercise on the one-tap logging/render path.

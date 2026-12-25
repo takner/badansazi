@@ -7,20 +7,17 @@ export const X = v(1, 0, 0),
   Y = v(0, 1, 0),
   Z = v(0, 0, 1);
 export const palette = {
-  skin: 0xbba68d,
-  lip: 0x877463,
-  hair: 0x393c38,
-  eye: 0x494741,
-  shorts: 0x204344,
-  trim: 0x39706b,
-  shoe: 0x234346,
-  sole: 0xc4c6b9,
-  muscle: 0xf47726,
-  pad: 0x33464a,
-  frame: 0x809093,
-  rubber: 0x344147,
-  steel: 0xa9b5b8,
-  darkSteel: 0x667579
+  skin: 0xb2bfce,
+  trim: 0x697a8e,
+  shoe: 0x76899e,
+  sole: 0x4a596c,
+  muscle: 0xffb000,
+  helper: 0xffdfa0,
+  pad: 0x394757,
+  frame: 0x76889d,
+  rubber: 0x374350,
+  steel: 0x9cabba,
+  darkSteel: 0x56687c
 };
 const materials = new Map();
 const sphere = new T.SphereGeometry(1, 28, 20);
@@ -31,7 +28,9 @@ export function mesh(parent, geometry, color) {
       color,
       new T.MeshStandardMaterial({
         color,
-        roughness: 0.82,
+        roughness: 0.92,
+        emissive: color === palette.muscle ? 0x744200 : 0,
+        metalness: color === palette.steel ? 0.35 : 0,
         side: T.DoubleSide
       })
     );

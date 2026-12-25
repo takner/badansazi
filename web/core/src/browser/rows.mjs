@@ -1,4 +1,4 @@
-// Schema 6 column objects, including SQLite integer booleans. All SQL identifiers
+// Schema 7 column objects, including SQLite integer booleans. All SQL identifiers
 // come from the checked-in Room schema, never from the payload.
 const excluded = new Set(['Photo', 'PhotoPart', 'PhotoThumb', 'ReminderSent'])
 export const identity = ({ table, key }) => JSON.stringify([table, key])
@@ -29,6 +29,13 @@ export function rowStore(db, schema) {
       }
     }
   }
+  function lookup(table,key) {
+    const { keys } = tables.get(table)
+    const data = db.exec('SELECT * FROM ' + table + ' WHERE ' + keys.map(k => k + '=?').join(' AND '),
+      keys.length === 1 ? [key] : JSON.parse(key))[0]
+    const row = data ? Object.fromEntries(data.columns.map((name, i) => [name, data.values[0][i]])) : null
+    return {table,key,row}
+  }
   function delta(before) {
     const dirty = db.exec('SELECT t,k FROM dirty')[0]?.values ?? []
     if (!dirty.length) return []
@@ -36,10 +43,7 @@ export function rowStore(db, schema) {
     if (dirty.length > 128) return diff(before, read())
     const result = []
     for (const [table, key] of dirty) {
-      const { keys } = tables.get(table)
-      const data = db.exec('SELECT * FROM ' + table + ' WHERE ' + keys.map(k => k + '=?').join(' AND '),
-        keys.length === 1 ? [key] : JSON.parse(key))[0]
-      const row = data ? Object.fromEntries(data.columns.map((name, i) => [name, data.values[0][i]])) : null
+      const {row} = lookup(table,key)
       const prior = before.get(identity({ table, key }))?.row ?? null
       if (JSON.stringify(row) !== JSON.stringify(prior)) result.push({ table, key, row })
     }
@@ -93,7 +97,8 @@ export function rowStore(db, schema) {
     for (const { table, row } of rows.values()) if (tables.get(table)?.auto) last = Math.max(last, row.id)
     return last
   }
-  return { read, apply, lastId, track, delta }
+  const dirty = () => db.exec('SELECT 1 FROM dirty LIMIT 1').length !== 0
+  return { read, lookup, apply, lastId, track, dirty, delta }
 }
 
 export function diff(before, after) {

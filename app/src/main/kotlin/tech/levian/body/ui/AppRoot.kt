@@ -249,7 +249,8 @@ private fun AppRootContent(
     val nextPreview by remember(dependencies.plan, lifecycle) {
         dependencies.plan.next.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
     }.collectAsState(initial = null)
-    val equipment by dependencies.equipment.equipment.collectAsState(initial = emptyList())
+    val observedEquipment by dependencies.equipment.equipment.collectAsState(initial = null)
+    val equipment = observedEquipment.orEmpty()
     val onboarding by dependencies.onboarding.state.collectAsState(initial = null)
     val historySessions by dependencies.history.sessions.collectAsState(initial = emptyList())
     val backupReminderDue by dependencies.backup.reminderDue.collectAsState(initial = false)
@@ -443,7 +444,7 @@ private fun AppRootContent(
                     state = currentOnboarding,
                     gate = gate ?: TrainingGate.NeedsScreening,
                     screening = screening,
-                    equipment = equipment,
+                    equipment = observedEquipment,
                     nowProvider = nowProvider,
                     today = today,
                     onSaveStep = { step ->

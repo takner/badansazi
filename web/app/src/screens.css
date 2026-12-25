@@ -1,0 +1,146 @@
+/* Common page rhythm and controls */
+main > h2:not(:first-child), main > .stack > h2 { margin-top: 8px; }
+main > p, section > p { color: var(--muted); }
+main > footer { padding: 0; background: transparent; }
+.setup > footer, .health > footer {
+  position: sticky;
+  bottom: calc(-24px - var(--bottom));
+  background: var(--page);
+  padding-block: 8px var(--bottom);
+  margin-bottom: calc(-24px - var(--bottom));
+  z-index: 1;
+}
+.setup, .health { scroll-padding-bottom: 100px; }
+.switch, .toggle i { min-width: 48px; flex: none; display: grid; place-items: center; padding: 0; background: none; }
+.switch::before, .toggle i::before {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 25px;
+  border-radius: 24px;
+  background: radial-gradient(circle at 29px 50%, var(--surface) 8px, transparent 9px), var(--stroke);
+}
+.switch[aria-checked=true]::before, [aria-checked=true] i::before {
+  background: radial-gradient(circle at 13px 50%, var(--gold-ink) 8px, transparent 9px), var(--gold);
+}
+.new-equipment { font-size: var(--caption); text-align: start; gap: 10px; background: var(--surface); }
+.new-equipment svg:first-child { color: var(--accent); }
+.gear-list { background: var(--surface); border-radius: var(--radius); padding-inline: 12px; }
+.gear { padding: 12px 0; border-radius: 0; }
+.gear + .gear { border-top: 1px solid var(--line); }
+.gear .row { gap: 4px; }
+.gear h3 { font-size: var(--body); }
+.gear .picture { width: 60px; height: 64px; flex: none; margin-inline-end: 4px; }
+.gear .picture svg { width: 40px; height: 40px; }
+.gear .adjust { justify-content: center; color: var(--muted); }
+.gear .adjust[aria-expanded=true] { background: var(--tint); color: var(--accent); }
+.gear:has([aria-checked=false]) .picture { opacity: .5; }
+.gear .grid button { padding: 4px; font-size: var(--caption); }
+
+/* Training journal and movement library */
+.training-map { display: block; width: 42%; flex: none; }
+.training-map .figure::before, .training-map .figure::after { display: none; }
+.training-map .figure { pointer-events: none; }
+.journal .history { flex-direction: row; align-items: center; gap: 12px; border-radius: var(--radius); font-size: var(--caption); line-height: 1.85; padding: 14px 12px; }
+.history .training-map { width: 28%; }
+.history strong { font-size: 1rem; }
+.metrics { gap: 14px; border-top: 1px solid var(--line); padding-top: 16px; }
+.metrics strong { font-size: var(--headline); line-height: 1.2; }
+.pain { color: var(--pain); }
+.record { font-size: var(--caption); border-radius: var(--inset); background: var(--page); padding: 8px 12px; }
+.records .stack { gap: 4px; }
+.records .picture { width: 58px; height: 54px; flex: none; }
+.catalog { gap: 2px; }
+.catalog button { text-align: start; background: var(--surface); gap: 12px; border-radius: 4px; }
+.catalog button:first-child { border-radius: var(--radius) var(--radius) 4px 4px; }
+.catalog button:last-child { border-radius: 4px 4px var(--radius) var(--radius); }
+.catalog .picture { width: 78px; height: 76px; flex: none; }
+.detail details { font-size: var(--caption); color: var(--muted); }
+.detail summary { min-height: 48px; align-content: center; cursor: pointer; }
+.cues p { margin-top: 8px; padding-inline-start: 12px; border-inline-start: 3px solid var(--gold); }
+
+/* First run, account and recovery */
+.login, .empty { text-align: center; justify-content: safe center; gap: 16px; }
+.login { padding: 32px var(--gutter); }
+.login form, .login section { text-align: start; background: var(--surface); padding: 20px; border-radius: var(--radius); }
+.login input, .backup input, .setup input, .health textarea { margin-top: 6px; }
+.login .welcome { max-width: min(62%, 26dvh); margin: 0 auto; pointer-events: none; }
+.welcome path:is([data-muscle=FRONT_DELT],[data-muscle=SIDE_DELT],[data-muscle=UPPER_CHEST],[data-muscle=UPPER_BACK],[data-muscle=LATS]) { --tone: var(--gold); }
+.empty > svg { width: 64px; height: 64px; align-self: center; color: var(--accent); background: var(--tint); border-radius: 50%; padding: 14px; }
+.shell > .banner, .shell > aside { font-size: var(--caption); color: var(--accent); background: var(--tint); }
+dialog [role=alert] { padding: 12px; border-radius: var(--inset); background: var(--tint); color: var(--accent); }
+.settings .toggle, .links button, .limit { padding: 10px 0; border-radius: 0; background: none; }
+.links, .settings section:has(.toggle) { gap: 0; }
+.links h3, .settings h3.row { margin-bottom: 6px; color: var(--muted); }
+.links button { justify-content: space-between; text-align: start; }
+.links button::after { content: ""; width: 8px; height: 8px; border: solid var(--stroke); border-width: 0 0 2px 2px; rotate: 45deg; margin-inline: 6px; }
+.links button + button, .toggle + .toggle, .limit + .limit { border-top: 1px solid var(--line); }
+.settings .toggle small { margin-top: 4px; }
+.backup input[type=file] { padding: 12px; border: 1px dashed var(--stroke); font-size: var(--caption); }
+.backup input::file-selector-button { display: none; }
+.backup input[type=file]:invalid { color: transparent; }
+.file { position: relative; }
+.file:has(input:invalid)::after { content: "انتخاب از دستگاه"; position: absolute; inset: auto 12px 12px; pointer-events: none; color: var(--accent); font-weight: 700; }
+
+/* Setup and screening */
+.setup > footer, .health > footer { margin-top: auto; }
+.setup > .grid button, .setup > .toggle, .setup > .row button { background: var(--surface); }
+.setup > .grid button[aria-pressed=true], .setup > .row button[aria-pressed=true] { background: var(--tint); }
+.setup .cols4 button { font-size: var(--caption); padding-inline: 2px; }
+.setup .row input { margin-top: 0; text-align: center; }
+.setup > .row:not(.wrap) button { font-size: var(--title); }
+.setup .toggle { padding: 16px; border-radius: var(--radius); }
+.gate { background: var(--tint); }
+.health .tabs .grid { padding: 4px; background: var(--raised); border-radius: 16px; gap: 0; }
+.health .tabs button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: none; }
+.health .stack > .subtle { color: var(--accent); background: var(--tint); }
+.question { font-weight: 600; }
+.question button { font-size: var(--caption); padding-inline: 3px; }
+.limit-list { padding: 4px 16px; background: var(--surface); border-radius: var(--radius); }
+.limit { width: 100%; }
+.limit[aria-pressed=true] { box-shadow: none; background: none; }
+.limit i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; border: 2px solid var(--stroke); flex: none; }
+.limit[aria-pressed=true] i { background: var(--gold); color: var(--gold-ink); border-color: var(--accent); }
+.setup .gear .picture { width: clamp(54px, 16vw, 74px); }
+.gear .adjust { margin-inline-start: -4px; }
+
+.history .grow { text-wrap: pretty; }
+.history .grow > span { display: block; text-wrap: balance; }
+.extras .picture { height: 54px; width: 58px; flex: none; }
+.drill .picture { height: clamp(160px, 34dvh, 320px); }
+.drill .row strong { font-size: 2.25rem; font-variant-numeric: tabular-nums; }
+
+.home-round, .posture { text-align: start; }
+.home-round { padding: 10px var(--gutter); background: var(--surface); border-radius: var(--radius); }
+.home-round .picture { width: 68px; height: 64px; }
+.posture { border-radius: var(--inset); background: var(--page); padding: 4px; gap: 4px; font-size: var(--caption); }
+.posture .picture { flex: none; width: 52px; height: 54px; }
+.posture button { font-size: inherit; padding-inline: 6px; }
+.posture .bare { justify-content: center; }
+.posture small { text-wrap: balance; }
+.replacement .picture { width: 96px; height: 96px; flex: none; }
+.journal details { background: var(--surface); border-radius: var(--radius); padding: 8px var(--gutter); }
+.journal summary { padding-block: 12px; }
+.drill .picture:not(:has(img)) { height: 108px; }
+.drill .picture > svg { width: 48px; height: 48px; }
+@media (max-height: 829px) {
+  .drill section { gap: 8px; }
+  .drill:has(.toggle) .picture:has(img) { height: clamp(140px, 47dvh - 9rem, 240px); }
+}
+details.extras .row { margin-top: 12px; }
+.records .record:has(.late-pain) { padding-block: 2px; }
+.late-pain { padding-inline-start: 10px; border-inline-start: 1px solid var(--stroke); border-radius: 0; white-space: nowrap; }
+.grid .connection-note { grid-column: 1 / -1; grid-row: 2; }
+
+.connection-note, dialog .connection-note[role=alert] {
+  scroll-margin-block: 12px;
+  padding: 8px 12px;
+  border-radius: var(--inset);
+  background: var(--alert);
+  color: var(--pain);
+  line-height: 1.5;
+}
+.row:has(> .connection-note) { flex-wrap: wrap; }
+.row > .connection-note { order: 1; flex: 0 0 100%; }
+.option:has(.connection-note) .pick { height: auto; }
+.option .connection-note { padding-inline: 4px; }

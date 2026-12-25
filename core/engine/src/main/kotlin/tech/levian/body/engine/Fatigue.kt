@@ -9,15 +9,24 @@ import tech.levian.body.model.*
 data class DeloadDecision(val offer: DeloadOffer, val accept: Boolean)
 data class DeloadState(val offer: DeloadOffer? = null, val active: DeloadCause? = null)
 
-fun deloadState(history: List<SessionSummary>, decision: DeloadDecision?, now: Instant, zone: ZoneId): DeloadState {
+private fun SessionSummary.trainingTime() = records.filter { it.status == SetStatus.DONE && !it.position.isWarmup }
+    .maxOfOrNull { it.loggedAt } ?: endedAt
+
+fun deloadState(history: List<SessionSummary>, decision: DeloadDecision?, now: Instant, zone: ZoneId, flexibleVisits: Boolean = false): DeloadState {
     val completed = history.filter { it.status == SessionStatus.COMPLETED }.sortedByDescending { it.id }
     val latest = completed.firstOrNull() ?: return DeloadState()
-    if (decision != null && completed.count { it.id > decision.offer.afterSessionId } < EngineConfig.deloadSessions)
-        return DeloadState(active = decision.offer.cause.takeIf { decision.accept })
+    if (decision != null) {
+        val cycle = completed.filter { it.id > decision.offer.afterSessionId }
+        val first = cycle.minOfOrNull { it.startedAt }
+        val withinWeek = flexibleVisits && decision.accept && first != null &&
+            now.atZone(zone).toLocalDate().toEpochDay() - first.atZone(zone).toLocalDate().toEpochDay() < EngineConfig.volumeDays
+        if (cycle.size < EngineConfig.deloadSessions || withinWeek)
+            return DeloadState(active = decision.offer.cause.takeIf { decision.accept })
+    }
 
     val regular = completed.takeWhile { it.deload == null }
     val cause = when {
-        consecutiveWeeks(regular, completed.getOrNull(regular.size)?.endedAt, now, zone) -> DeloadCause.TRAINING_WEEKS
+        consecutiveWeeks(regular, completed.getOrNull(regular.size)?.trainingTime(), now, zone) -> DeloadCause.TRAINING_WEEKS
         fatigued(regular.take(EngineConfig.fatigueWindow)) -> DeloadCause.HARD_SETS_AND_REGRESSIONS
         else -> return DeloadState()
     }
@@ -26,7 +35,7 @@ fun deloadState(history: List<SessionSummary>, decision: DeloadDecision?, now: I
 
 private fun consecutiveWeeks(history: List<SessionSummary>, lastDeload: Instant?, now: Instant, zone: ZoneId): Boolean {
     fun week(at: Instant) = at.atZone(zone).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY))
-    val counts = history.groupingBy { week(it.endedAt) }.eachCount()
+    val counts = history.groupingBy { week(it.trainingTime()) }.eachCount()
     val current = week(now)
     val last = if ((counts[current] ?: 0) >= EngineConfig.trainingWeekSessions) current else current.minusWeeks(1)
     val first = last.minusWeeks(EngineConfig.deloadWeeks - 1L)

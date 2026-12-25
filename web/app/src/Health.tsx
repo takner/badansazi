@@ -1,8 +1,9 @@
+import { SaveButton } from './SaveButton'
 import { useState } from 'react'
 import type { BioTag, HealthAnswers, HealthAnswer, RedFlag, HealthTag, MovementLimits } from './core/contract'
 import { fmt, label, s } from './labels'
 import { date, today } from './input'
-import { Choices, Dock, Header, useApp } from './ui'
+import { Choices, Dock, Header, Icon, useApp } from './ui'
 const flags: Record<RedFlag, string> = {
   EXERTIONAL_CHEST_PAIN: s.redflag_chest_pain,
   EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS: s.redflag_fainting,
@@ -44,13 +45,12 @@ export function Notices() {
 export function Gate() {
   const {
     state: { gate, screening },
-    send,
     go,
   } = useApp()
   const answer = (v?: HealthAnswer) => (v ? ' (' + answers[v] + ')' : '')
   if (gate.type === 'Open') return null
   return (
-    <section className="danger">
+    <section className="gate">
       {gate.type === 'Blocked' ? (
         <>
           <h2>{s.gate_blocked_title}</h2>
@@ -62,9 +62,9 @@ export function Gate() {
             </b>
           ))}
           {gate.pregnancy && <b>• {tags.PREGNANCY}</b>}
-          <button className="primary" onClick={() => send({ type: 'confirmClearance', date: today() })}>
+          <SaveButton className="primary" command={{ type: 'confirmClearance', date: today() }}>
             {s.gate_blocked_confirm_clearance}
-          </button>
+          </SaveButton>
         </>
       ) : gate.type === 'NeedsSpecialistLimits' ? (
         <>
@@ -105,10 +105,12 @@ const sections: [string, Partial<Record<Key, string>>][] = [
 const keys = sections.flatMap(([, q]) => Object.keys(q) as Key[])
 export function Questionnaire({
   initial,
-  save,
+  onboarding,
+  done,
 }: {
   initial: HealthAnswers
-  save: (result: HealthAnswers) => void
+  onboarding?: boolean
+  done: () => void
 }) {
   const [data, set] = useState(initial)
   function get(k: Key) {
@@ -125,8 +127,7 @@ export function Questionnaire({
     set(updated)
   }
   const missing = keys.filter((k) => !get(k))
-  function submit() {
-    if (!missing.length) return save(data)
+  function showMissing() {
     const row = document.getElementById(missing[0])
     row?.querySelector('button')?.focus()
     row?.scrollIntoView({ block: 'center' })
@@ -134,6 +135,11 @@ export function Questionnaire({
   return (
     <>
       <div>
+        <progress
+          aria-label={s.health_tab_questionnaire}
+          max={keys.length}
+          value={keys.length - missing.length}
+        />
         <b className="accent">{fmt(s.onb_health_progress, keys.length - missing.length, keys.length)}</b>
         {!!missing.length && <small>{s.onb_health_incomplete_hint}</small>}
       </div>
@@ -158,9 +164,19 @@ export function Questionnaire({
         )
       })}
       <Dock>
-        <button className={missing.length ? '' : 'primary'} onClick={submit}>
-          {missing.length ? fmt(s.onb_health_remaining_button, missing.length) : s.onb_health_save_continue}
-        </button>
+        {missing.length ? (
+          <button onClick={showMissing}>{fmt(s.onb_health_remaining_button, missing.length)}</button>
+        ) : (
+          <SaveButton
+            className="primary"
+            command={onboarding
+              ? { type: 'save', step: { type: 'Health', answers: data } }
+              : { type: 'updateHealth', answers: data }}
+            done={done}
+          >
+            {s.onb_health_save_continue}
+          </SaveButton>
+        )}
       </Dock>
     </>
   )
@@ -178,23 +194,25 @@ const movements: BioTag[] = [
 function Limits({ initial }: { initial: MovementLimits }) {
   const [selected, set] = useState(initial.tags),
     [note, setNote] = useState(initial.noteFa ?? '')
-  const { send, back } = useApp()
+  const { back } = useApp()
   return (
     <>
-      {movements.map((k) => (
-        <button
-          key={k}
-          className="limit"
-          aria-pressed={selected.includes(k)}
-          onClick={() => set(selected.includes(k) ? selected.filter((x) => x !== k) : [...selected, k])}
-        >
-          <span>
-            {label('biotag_' + k)}
-            <small>{label('biotag_' + k + '_example')}</small>
-          </span>
-          {selected.includes(k) && '✓'}
-        </button>
-      ))}
+      <div className="limit-list">
+        {movements.map((k) => (
+          <button
+            key={k}
+            className="limit"
+            aria-pressed={selected.includes(k)}
+            onClick={() => set(selected.includes(k) ? selected.filter((x) => x !== k) : [...selected, k])}
+          >
+            <span>
+              {label('biotag_' + k)}
+              <small>{label('biotag_' + k + '_example')}</small>
+            </span>
+            <i aria-hidden="true">{selected.includes(k) && <Icon name="Check" />}</i>
+          </button>
+        ))}
+      </div>
       <label>
         {s.limits_note_label}
         <textarea
@@ -204,22 +222,18 @@ function Limits({ initial }: { initial: MovementLimits }) {
         />
       </label>
       <Dock>
-        <button
+        <SaveButton
           className="primary"
-          onClick={async () => {
-            if (
-              await send({
-                type: 'setMovementLimits',
-                tags: selected,
-                fromSpecialist: initial.fromSpecialist,
-                noteFa: note.trim() || null,
-              })
-            )
-              back()
+          command={{
+            type: 'setMovementLimits',
+            tags: selected,
+            fromSpecialist: initial.fromSpecialist,
+            noteFa: note.trim() || null,
           }}
+          done={back}
         >
           {s.limits_save}
-        </button>
+        </SaveButton>
       </Dock>
     </>
   )
@@ -228,7 +242,6 @@ export function Health({ page }: { page: string }) {
   const {
     state: { screening, gate },
     back,
-    send,
   } = useApp()
   const [tab, setTab] = useState(page === 'questions' ? 'q' : 'limits'),
     [source, setSource] = useState(page === 'specialist' ? 'specialist' : 'owner')
@@ -239,7 +252,7 @@ export function Health({ page }: { page: string }) {
         title={s.health_screen_title}
         sub={gate.type === 'Open' ? s.health_status_open : s.health_status_closed}
       />
-      <main>
+      <main className="health">
         <div className="tabs">
           <Choices
             items={{ limits: s.health_tab_limits, q: s.health_tab_questionnaire }}
@@ -253,17 +266,19 @@ export function Health({ page }: { page: string }) {
           <small>{fmt(s.gate_blocked_cleared_note, date(screening.clearanceDate))}</small>
         )}
         {tab === 'q' ? (
-          <Questionnaire key={JSON.stringify(screening.answers)}
+          <Questionnaire
+            key={JSON.stringify(screening.answers)}
             initial={screening.answers}
-            save={async (answers) => {
-              if (await send({ type: 'updateHealth', answers })) back()
-            }}
+            done={back}
           />
         ) : (
           <>
             {page !== 'specialist' && <Gate />}
-            <h3>{s.limits_section_title}</h3>
-            <p>{s.limits_section_desc}</p>
+            <h3>چه حرکت‌هایی را کنار بگذاریم؟</h3>
+            <p>
+              هرچه انتخاب کنی از تمرین، گرم‌کردن و حرکت‌های جایگزین حذف می‌شود. در باشگاه هیچ تمرینی روی زمین
+              نداریم. حرکت‌های زیرانداز فقط در تمرین خانه است و خاموش می‌شود.
+            </p>
             <b>{s.limits_source_label}</b>
             <Choices
               cols={2}

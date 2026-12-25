@@ -2,7 +2,7 @@ FROM node:26.15.1-bookworm-slim AS build
 WORKDIR /work/web/server
 COPY web/server/package*.json ./
 RUN npm ci --ignore-scripts --no-fund --no-audit
-COPY core/data/schemas/tech.levian.body.data.GymDatabase/6.json /work/core/data/schemas/tech.levian.body.data.GymDatabase/6.json
+COPY core/data/schemas/ /work/core/data/schemas/
 COPY web/server/tsconfig.json web/server/schema.mjs ./
 COPY web/server/src/ src/
 RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
@@ -13,6 +13,7 @@ COPY app/ /work/app/
 COPY core/data/src/main/assets/ /work/core/data/src/main/assets/
 COPY web/app/scripts/assets.py scripts/
 COPY web/app/icons/ icons/
+COPY web/app/retired/ retired/
 RUN python3 scripts/assets.py
 
 FROM node:26.15.1-bookworm-slim AS frontend
@@ -22,6 +23,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY web/app/ ./
 COPY web/core/ ../core/
 COPY --from=resources /work/web/app/public/ public/
+COPY --from=resources /work/core/data/src/main/assets/body/ /work/core/data/src/main/assets/body/
 COPY --from=resources /work/web/app/src/generated/ src/generated/
 RUN npm run bundle
 

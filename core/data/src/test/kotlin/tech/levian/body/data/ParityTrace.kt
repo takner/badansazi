@@ -64,7 +64,8 @@ internal suspend fun parityTrace(db: GymDatabase, data: TrainingData, backup: su
     gym.save(OnboardingAnswer.Disclaimer(now))
     gym.save(OnboardingAnswer.Profile(GoalType.PERFORMANCE, 33, Experience.INTERMEDIATE, 60))
     gym.update(no)
-    val gear = data.exercises.flatMap { it.requiredEquipmentTypes }.distinct().map {
+    // Reproduce the legacy split gym, before day-only stations were added.
+    val gear = data.exercises.filterNot { it.dayOnly }.flatMap { it.requiredEquipmentTypes }.distinct().map {
         Equipment(it, it, it, true, 2500, 0, 100000)
     }
     gym.save(OnboardingAnswer.Gym(gear, DumbbellEntryMode.PER_HAND))
@@ -121,14 +122,18 @@ internal suspend fun parityTrace(db: GymDatabase, data: TrainingData, backup: su
     gym.finish()
     snapshot()
 
-    // Resume a schema-six 0.3 cluster at its last part.
+    // Exercise an allowed legacy cluster on both platforms. Retired lifts
+    // are covered separately by the web upgrade tests.
     start()
+    while (active().currentSlot!!.exercise.careful != null) check(gym.skipSlot(at()) is LogResult.Saved)
     val point = at()
     db.withTransaction {
         val row = dao.workout(point.sessionId)
         val plan = row.plan.unpack<SessionPreview>()
-        val old = plan.slots.first().copy(clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20)
-        dao.update(row.copy(plan = plan.copy(slots = listOf(old) + plan.slots.drop(1)).pack()))
+        val slots = plan.slots.map { slot ->
+            if (slot.order == point.slotOrder) slot.copy(clusterPattern = listOf(2, 2, 2), intraClusterSeconds = 20) else slot
+        }
+        dao.update(row.copy(plan = plan.copy(slots = slots).pack()))
         dao.update(dao.cursor()!!.copy(position = point.copy(clusterPart = 2).pack(),
             pendingReps = listOf(2, 2).pack(), pendingLoad = 30000))
     }

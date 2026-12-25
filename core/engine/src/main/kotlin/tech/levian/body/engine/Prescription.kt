@@ -17,7 +17,8 @@ enum class BodyweightMode {
     fun matches(grams: Int) = this == of(grams)
 }
 
-private val sessionOrder = compareBy(SessionSummary::endedAt, SessionSummary::id)
+private fun workOrder(matches: (SetRecord) -> Boolean) =
+    compareBy<SessionSummary> { it.records.filter(matches).maxOf { set -> set.loggedAt } }.thenBy { it.id }
 
 /** Use the requested set number in the most recent comparable execution, including actual edited reps.
  * A shorter recent execution cannot fill a missing set number from an older one. */
@@ -30,7 +31,7 @@ private fun lastComparable(slot: PlannedSlot, index: Int, history: List<SessionS
     }
 
     val latest = history.asSequence().filter { it.status != SessionStatus.ACTIVE && it.records.any(::matches) }
-        .maxWithOrNull(sessionOrder) ?: return null
+        .maxWithOrNull(workOrder(::matches)) ?: return null
     return latest.records.filter { matches(it) && it.position.setIndex == index }
         .maxWithOrNull(compareBy(SetRecord::loggedAt, SetRecord::id))
 }
@@ -46,10 +47,10 @@ internal fun clusterSeed(slot: PlannedSlot, index: Int, history: List<SessionSum
     val closed = history.filter { it.status != SessionStatus.ACTIVE }
     if (closed.any { it.records.any { set -> matches(set) && set.reps.size == 1 } }) return null
     val last = closed.filter { it.records.any { set -> matches(set) && set.reps.size > 1 } }
-        .maxWithOrNull(sessionOrder) ?: return null
+        .maxWithOrNull(workOrder(::matches)) ?: return null
     val work = last.records.filter { matches(it) && it.reps.size > 1 }
     val source = work.firstOrNull { it.position.setIndex == index } ?: work.maxBy { it.loggedAt }
-    val days = now?.let { java.time.Duration.between(last.endedAt, it).toDays() } ?: 0
+    val days = now?.let { java.time.Duration.between(work.maxOf { set -> set.loggedAt }, it).toDays() } ?: 0
     // All ceilings refer to the same actual load. Apply the most conservative one before rounding.
     val drop = maxOf(EngineConfig.clusterTransitionDropPercent,
         if (pain?.status == PainStatus.RETURNING) EngineConfig.painReturnDropPercent else 0,
@@ -104,6 +105,14 @@ fun workTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, history: Lis
     val pattern = slot.clusterPattern
     require(if (pattern == null) clusterPart == null else clusterPart != null && clusterPart in pattern.indices)
     require(pendingLoad == null || (clusterPart != null && clusterPart > 0))
+    if (gear.type == ASSISTED_STATION) {
+        // This history-only API cannot authorize an increase or infer an absence.
+        if (!gear.validMachineRange() || pattern != null) return null
+        val at = history.maxOfOrNull { it.endedAt } ?: activeRecords.maxOfOrNull { it.loggedAt }
+            ?: return SetTarget(null, slot.exercise.repMin, null, Reason(ReasonCode.FIRST_LOG))
+        return progressionTarget(slot, setIndex, clusterPart, history, gear, at, false, pain,
+            pendingLoad = pendingLoad, activeRecords = activeRecords)
+    }
     val firstReps = if (clusterPart == null) slot.exercise.repMin else requireNotNull(pattern)[clusterPart]
     // The station may have lost its assistance attachment since this load was logged.
     fun availableLoad(grams: Int) =
@@ -137,4 +146,14 @@ internal fun rampTargets(exercise: Exercise, workGrams: Int?, gear: Equipment): 
         if (load == null || load >= workGrams) null else SetTarget(load, step.reps, null, Reason(ReasonCode.WARMUP))
     }
     return ramp.ifEmpty { listOf(light) }
+}
+
+const val ASSISTED_STATION = "assisted_pullup_machine"
+
+fun Equipment.validMachineRange(): Boolean = when (type) {
+    ASSISTED_STATION -> minGrams < 0 && maxGrams == 0 && stepGrams > 0 && minGrams % stepGrams == 0 &&
+        extraLoadsGrams.all { it in minGrams..0 }
+    "ez_bar" -> minGrams == EngineConfig.ezBarMinGrams && maxGrams == EngineConfig.ezBarMaxGrams &&
+        stepGrams == EngineConfig.ezBarStepGrams && extraLoadsGrams.isEmpty() && barWeightGrams == null
+    else -> true
 }

@@ -21,7 +21,7 @@ class PrescriptionTest {
     private fun session(vararg records: SetRecord, daysAgo: Long = 0): SessionSummary {
         val stop = end.minus(Duration.ofDays(daysAgo))
         return SessionSummary(1, SessionType.LOWER_A, SessionVariant.FULL, SessionStatus.COMPLETED, stop.minusSeconds(1800),
-            stop, records.size, records.toList(), emptyList())
+            stop, records.size, records.map { it.copy(loggedAt = stop) }, emptyList())
     }
 
     @Test fun finishConfirmationCountsWholeWorkingSetsEvenWhenTheCursorIsExhausted() {
@@ -158,8 +158,8 @@ class PrescriptionTest {
         val active = session().copy(type = SessionType.UPPER_B, status = SessionStatus.ACTIVE)
         assertEquals(SessionType.UPPER_A, nextSession(listOf(incomplete, active)))
         assertEquals(SessionType.UPPER_B, nextSession(listOf(incomplete, complete, active)))
-        for (type in SessionType.entries) {
-            assertEquals(SessionType.entries[(type.ordinal + 1) % 4], nextSession(listOf(complete.copy(type = type))))
+        for (type in splitCycle) {
+            assertEquals(splitCycle[(type.ordinal + 1) % 4], nextSession(listOf(complete.copy(type = type))))
         }
         assertEquals(SessionVariant.SHORT, defaultVariant(54))
         assertEquals(SessionVariant.FULL, defaultVariant(55))

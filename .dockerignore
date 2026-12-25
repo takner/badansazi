@@ -1,6 +1,7 @@
 **
-!core/data/schemas/tech.levian.body.data.GymDatabase/6.json
+!core/data/schemas/**
 !core/data/src/main/assets/media/**
+!core/data/src/main/assets/body/**
 !core/data/src/main/assets/catalog.json
 !app/src/main/assets/licenses/Vazirmatn-OFL.txt
 !app/src/main/res/font/vazirmatn_variable.ttf
@@ -17,7 +18,9 @@
 !web/app/playwright.config.ts
 !web/app/src/**
 !web/app/tests/fixture.ts
+!web/app/tests/pictures.ts
 !web/app/icons/**
+!web/app/retired/**
 !web/app/scripts/**
 web/app/src/generated
 !web/core/index.mjs

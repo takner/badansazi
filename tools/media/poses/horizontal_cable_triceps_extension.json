@@ -1,0 +1,43 @@
+{
+  "id": "horizontal_cable_triceps_extension",
+  "rig": "articulated",
+  "size": [320, 280],
+  "durationMs": 3520,
+  "turn": 0.5,
+  "camera": {
+    "direction": [2.7, 1.49, -1.35],
+    "target": [0, 1, 0],
+    "height": 2.2,
+    "fit": true
+  },
+  "trunk": {
+    "pelvis": [0, 0.921, 0],
+    "pitch": [0, 0]
+  },
+  "arms": {
+    "mode": "fk",
+    "upper": [90, 90],
+    "lower": [189, 101],
+    "flare": [4, 4],
+    "lowerFlare": [0, 0]
+  },
+  "legs": {
+    "mode": "feet",
+    "feet": [
+      [0.155, 0.092, 0.015],
+      [0.155, 0.092, 0.015]
+    ],
+    "pole": [0.08, 0, 1]
+  },
+  "apparatus": {
+    "kind": "station",
+    "cable": {
+      "outlet": [0, 1.421, -0.672],
+      "stack": [0, -0.924],
+      "height": 1.885,
+      "split": 0.51
+    }
+  },
+  "framesPerRep": 54,
+  "poster": 0.46
+}
