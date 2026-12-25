@@ -748,3 +748,21 @@ for (const theme of ['light','dark'] as const) test('keep and clear a swap at 13
   await clear.click()
   expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'clearPreference',part:'SIDE_DELT'})
 })
+
+for (const theme of ['light','dark'] as const) test('skip confirmation opens swaps without skipping at 130% '+theme,async({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await session(page,'warmup')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    window.alternatives=[Object.keys(state.catalog).find(id=>id!==state.active!.currentSlot!.exercise.id)!]
+  })
+  await button(page,s.session_skip_btn).click()
+  await expect(button(page,'با حرکت دیگری انجام دادم')).toBeVisible()
+  await shot(page,'skip-'+theme)
+  await button(page,'با حرکت دیگری انجام دادم').click()
+  await expect(page.locator('dialog .swap')).toHaveCount(1)
+  await button(page,s.sub_sheet_select).click()
+  expect(await page.evaluate(()=>window.commands.map(c=>c.type))).toEqual(['substitutes','swap'])
+})
