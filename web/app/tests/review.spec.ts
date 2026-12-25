@@ -604,3 +604,20 @@ test('an expired visit on another device closes without a takeover', async ({ pa
   await expect(page.locator('.start')).toBeVisible()
   expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'finish' }])
 })
+
+test('a stalled local open offers a retry without erasing saved training', async ({ page }) => {
+  await open(page, 'home')
+  await page.locator('.start').tap()
+  await expect(button(page, s.session_warmup_done)).toBeVisible()
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('stalled')) return
+    sessionStorage.setItem('stalled', 'yes')
+    indexedDB.open = () => new EventTarget() as IDBOpenDBRequest
+  })
+  await page.clock.install()
+  await page.reload()
+  await expect(page.getByText(w.loading)).toBeVisible()
+  await page.clock.fastForward(8100)
+  await button(page, w.retry).tap()
+  await expect(button(page, s.resume)).toBeVisible()
+})

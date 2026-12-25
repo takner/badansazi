@@ -459,6 +459,14 @@ function App() {
     [error, fail] = useState(''),
     [expired, expire] = useState(false)
   const [login, ask] = useState(false)
+  // An IndexedDB open can stay pending. Keep listening for success, but
+  // let the owner reopen the local shell without clearing any records.
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (core || error || login) return
+    const timer = setTimeout(() => setSlow(true), 8000)
+    return () => clearTimeout(timer)
+  }, [core, error, login])
   useEffect(() => {
     function signedOut() {
       if (localStorage.getItem('owner') === 'signed-out') location.reload()
@@ -529,7 +537,14 @@ function App() {
           <button onClick={() => location.reload()}>{w.retry}</button>
         </>
       ) : (
-        w.loading
+        <>
+          {w.loading}
+          {slow && (
+            <button className="soft" onClick={() => location.reload()}>
+              {w.retry}
+            </button>
+          )}
+        </>
       )}
     </main>
   )
