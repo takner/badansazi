@@ -180,3 +180,48 @@ for(const expired of [true,false]) test('basic clock rollback, expired '+expired
   }
   assert.ok(Date.parse((await act(a,'finish')).summary.endedAt)>=Date.parse(set.loggedAt))
 })
+
+test('first setup: interrupt every upload part and the paginated read after a restart',async t=>{
+  const {a,b,open,count}=await setup(t)
+  const file=parity('history')
+  await flush(a)
+  let total=1, committed, probed
+  for(let part=0;part<total;part++) for(const after of [false,true]) {
+    assert.equal((await inspect(a,file)).type,'Valid')
+    let interrupted=false
+    const cut=q=>{
+      if(!q.upload) return
+      total=q.upload.total
+      if(q.upload.part!==part) return
+      if(after && part===total-1) committed=q.restore.id
+      interrupted=a.offline=true
+      throw Error('interrupted upload')
+    }
+    if(after) a.after=cut
+    else a.before=cut
+    assert.equal((await act(a,'restore',{confirmed:true})).cause,'NEEDS_CONNECTION')
+    assert.ok(interrupted && total>1)
+    const local=await a.port.load()
+    assert.deepEqual(local.outbox,[])
+    assert.deepEqual(local.rows,[])
+    assert.equal(count('SetLog'),committed ? 6563 : 0)
+    a.before=a.after=null
+    a.offline=false
+    await open(a)
+    if(!committed) await flush(a)
+  }
+  a.after=(q,data)=>{
+    if(q.restore) probed=q.restore.id
+    if(data.more) throw Error('lost log page')
+  }
+  assert.equal((await act(a,'sync')).type,'Failed')
+  assert.equal(probed,committed)
+  assert.deepEqual((await a.port.load()).rows,[])
+  a.after=null
+  await open(a)
+  await flush(a,b)
+  const installed=await a.port.load()
+  assert.equal(installed.rows.filter(c=>c.table==='SetLog').length,6563)
+  assert.deepEqual(installed.rows,(await b.port.load()).rows)
+  assert.equal(count('SetLog'),6563)
+})

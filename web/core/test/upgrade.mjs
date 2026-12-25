@@ -255,7 +255,7 @@ test('a 2ae90e3 split already idle for twelve hours can only close at its last e
 
 import {readFileSync} from 'node:fs'
 
-for(const manual of [false,true]) test('three devices, restored sets survive every part loss and login reset, manual delete '+manual,async t=>{
+for(const manual of [false,true]) test('three devices, committed restore survives lost reply and login reset, manual delete '+manual,async t=>{
   const api=await fixture(t)
   const cookie=await api.login()
   const cluster=readFileSync('../../core/data/build/parity/testDebugUnitTest/cluster.bsbak')
@@ -263,14 +263,16 @@ for(const manual of [false,true]) test('three devices, restored sets survive eve
   const sets=()=>api.db.prepare('SELECT * FROM SetLog ORDER BY id').all()
   const name='parts-'+manual
   const send=(c,type)=>c.dispatch({type})
-  let lose=-1
+  let lose=false, offline=false, committed, probed
   async function open(i){
     const port=await indexedDBPort(name+i)
     const c=await createCore({port,autoSync:false,now,zone,deviceNumber:i,transport:async q=>{
+      if(offline) throw Error('disconnected')
       const reply=await api.sync(cookie,q)
-      if(lose>=0 && q.transactions.length && (q.upload?.part??0)===lose) {
-        assert.equal(reply.status,200)
-        lose=-1
+      if(q.restore && !q.transactions.length) probed=q.restore.id
+      if(lose && q.restore && reply.data.applied.includes(q.restore.id)) {
+        committed=q.restore.id
+        offline=true
         throw Error('lost upload acknowledgement')
       }
       return reply
@@ -294,24 +296,18 @@ for(const manual of [false,true]) test('three devices, restored sets survive eve
   await send(a,'sync');await send(c,'sync')
   const between=sets()
   assert.equal(between.length,manual?35:0)
-  await restore(a,cluster);await a.close()
-  // Divide the small real restore just as the 4 MiB writer divides a large one.
-  const port=await indexedDBPort(name+1)
-  const {outbox:[entry],meta}=await port.load()
-  const parts=Math.min(3,entry.changes.length)
-  const replace=Array.from({length:parts},(_,i)=>({...entry,index:entry.index+i,
-    id:i?crypto.randomUUID():entry.id,group:parts>1?entry.id:undefined,
-    changes:entry.changes.slice(Math.floor(i*entry.changes.length/parts),Math.floor((i+1)*entry.changes.length/parts))}))
-  await port.commit({changes:[],meta:{...meta,revision:meta.revision+1},replace});port.close()
-  for(let i=0;i<parts;i++){
-    a=await open(1)
-    lose=i
-    assert.equal((await send(a,i?'loginSync':'sync')).type,'Failed')
-    assert.equal(lose,-1)
-    assert.deepEqual(sets(),i===parts-1?original:between)
-    await a.close()
-  }
+  assert.equal((await a.dispatch({type:'inspect',file:cluster,password:'synthetic-fixture'})).type,'Valid')
+  lose=true
+  const exportedRevision=a.getState().restoreRevision
+  assert.equal((await a.dispatch({type:'restore',confirmed:true,exportedRevision})).cause,'NEEDS_CONNECTION')
+  assert.ok(committed)
+  assert.deepEqual(sets(),original)
+  assert.equal(a.getState().sync.pending,0)
+  await a.close()
+  lose=offline=false
   a=await open(1)
+  assert.equal((await send(a,'loginSync')).type,'Ok')
+  assert.equal(probed,committed)
   for(const peer of [a,b,c,a,b]){
     assert.equal((await send(peer,'loginSync')).type,'Ok')
     assert.equal(peer.getState().sync.pending,0)
