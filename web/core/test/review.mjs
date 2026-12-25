@@ -270,3 +270,25 @@ test('foreign and closed changes need a connection, including a race after the p
   assert.equal(count('SetLog WHERE loadGrams=22500'),0)
   assert.equal(count('SetLog WHERE loadGrams=30000'),1)
 })
+
+test('a queued finish uses late history already uploaded by the displaced holder',async t=>{
+  const {a,b}=await visit(t)
+  tick(b,1)
+  assert.equal((await act(b,'takeOver')).type,'Ok')
+  await act(b,'reportPain',{at:active(b).position,area:'SHOULDER',noteFa:null})
+  await flush(b)
+  b.offline=true
+  assert.equal((await act(b,'finish')).summary.status,'INCOMPLETE')
+  tick(a,2)
+  for(let i=0;i<5;i++) await work(a,25000)
+  const last=active(a).records.at(-1).loggedAt
+  await flush(a)
+  b.offline=false
+  await flush(b,a)
+  for(const d of [a,b]) {
+    const visit=d.core.getState().history[0]
+    assert.equal(visit.endedAt,last)
+    assert.equal(visit.doneWorkSets,6)
+    assert.equal(visit.status,'COMPLETED')
+  }
+})

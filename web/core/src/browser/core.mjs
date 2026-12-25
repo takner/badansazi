@@ -500,9 +500,10 @@ export async function createCore({
       const updates = [...latest].filter(([id, change]) =>
         JSON.stringify(committed.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
       if (updates.length) rows.apply(updates)
-      // A holder can upload work after someone else closed the visit. Correct
-      // the summary in the same guarded write as those entries.
-      const touched = new Set(pending.flatMap(e => e.changes.map(c => (c.row ?? committed.get(identity(c))?.row)?.sessionId)))
+      // Either the entries or the finish can arrive last. Derive the summary
+      // from the complete visit in the same guarded write.
+      const touched = new Set(pending.flatMap(e => e.changes.map(c =>
+        c.table === 'Workout' ? c.row?.id : (c.row ?? committed.get(identity(c))?.row)?.sessionId)))
       for (const id of touched) {
         const parent = get(parentKey(id))
         if (!parent?.endedAt) continue
