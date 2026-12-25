@@ -342,12 +342,16 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         // A changed grid caps even an EASY calibration. The temporary cap
         // disappears after a real entry on this grid. Keep any lower visit limit.
         val saved = plan.loadCeilings[slot.exercise.id]
-        val limit = if (flexibleVisits && last != null && roundDown(gear, last.toLong()) != last)
-            minOf(last, saved ?: last) else saved
+        val gridCap = last?.takeIf { flexibleVisits && roundDown(gear, it.toLong()) != it }
+        // Reconstruct nonnumeric return rules even after a clock correction.
+        val now = clock.instant()
+        val asOf = if (flexibleVisits && last == null) listOfNotNull(now,
+            dao.cursor()?.let { Instant.parse(dao.workout(it.sessionId).startedAt) },
+            plan.lastEntryAt?.let(Instant::parse)).max() else now
         return progressionTarget(slot, index, part, comparableHistory(slot.exercise.id), gear,
-            clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
+            asOf, data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
             inputs.pain[slot.exercise.id], plan.deload, pending, choice, mode, activeRecords, clock.zone,
-            start, limit)
+            start, saved, gridCap)
     }
 
     // Only read prior work for this exercise on the one-tap logging/render path.

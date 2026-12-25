@@ -44,7 +44,7 @@ internal fun GymStore.retainCeiling(sessionId: Long, id: String, entered: Int?,
     val legacy = if (saved == null && suggested?.visitLimitGrams == null)
         work.filter { it.reasonCode.reducesVisitLoad() }.mapNotNull { it.suggestedLoadGrams }.minOrNull() else null
     val reduced = listOfNotNull(saved, suggested?.visitLimitGrams, legacy).minOrNull()
-    if (reduced == null && plan.deload == null && painStates()[id]?.status != PainStatus.RETURNING) return
+    if (reduced == null && suggested?.awaitingEntry != true && plan.deload == null && painStates()[id]?.status != PainStatus.RETURNING) return
 
     val limit = listOfNotNull(reduced, entered, work.mapNotNull { it.loadGrams }.minOrNull()).minOrNull() ?: return
     if (limit != saved)

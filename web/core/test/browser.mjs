@@ -2657,3 +2657,116 @@ for (const id of ['lat_pulldown','assisted_pull_up','pull_up']) {
     }
   })
 }
+
+// Exercise the same commands as a phone, including the real four-visit offer.
+async function acceptCycle(v, id, grams) {
+  let prior
+  for (let day = 0; day < 4; day++) {
+    await v.start([pick('LATS',id),pick('SIDE_DELT','machine_lateral_raise'),pick('UPPER_CHEST','smith_incline_press')])
+    while (v.active().position) {
+      const loadGrams = v.active().currentSlot.exercise.id === id ? grams : 10000
+      await v.saved({...entry(v.core),loadGrams,rating:'HARD',reps:day===3 ? 8 : 12})
+      await v.send({type:'skip'})
+    }
+    if (day===2) prior = v.active().records.find(r=>!r.position.isWarmup && r.exerciseId===id).id
+    await v.finish()
+    v.days(2)
+  }
+  await v.reopen()
+  const offer = v.core.getState().day.preview.deloadOffer
+  assert.equal(offer.cause,'HARD_SETS_AND_REGRESSIONS')
+  assert.equal((await v.send({type:'answerDeload',offer,accept:true})).type,'Ok')
+  return prior
+}
+
+test('return uses the lightest actual work in the incomplete execution before the ramp', async t=>{
+  const v = await loadVisit(t,'incomplete-cycle')
+  const id = 'lat_pulldown'
+  const setId = await acceptCycle(v,id,35000)
+  await v.start([pick('LATS','one_arm_dumbbell_row')])
+  await v.work(10000)
+  await v.saved({type:'swap',at:v.active().position,exerciseId:id})
+  assert.equal(v.active().position.setIndex,1)
+  await v.work(5000,'HARD')
+  await v.finish()
+  v.days(2)
+  await v.reopen()
+  await sync(v.core)
+  await v.saved({type:'editSet',setId,rating:'PAIN',area:'SHOULDER',noteFa:null})
+  await v.reopen()
+  assert.equal((await v.send({type:'answerStillInPain',exerciseId:id,yes:false})).type,'Ok')
+  assert.equal((await v.send(begin(latPicks))).type,'Started')
+  assert.ok(v.active().preview.warmup.ramp.every(r=>r.loadGrams===null))
+  assert.equal(v.active().preview.loadCeilings[id],4500)
+  await warm(v.core)
+  assert.equal(v.active().target.loadGrams,null)
+  await v.work(35000,'EASY')
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,null)
+  await latStep(v,100)
+  assert.equal(v.active().target.loadGrams,4500)
+})
+
+for (const scenario of ['unknown','below range','below range with cycle']) {
+  test('blocked return through clock correction, swap, undo and edit: '+scenario, async t=>{
+    const v = await loadVisit(t,'blocked-'+scenario)
+    const id = scenario==='unknown' ? 'lat_pulldown' : 'pull_up'
+    const picks = [pick('LATS',id)]
+    if (scenario==='unknown') {
+      await v.send(begin(picks))
+      await v.pain('SHOULDER',2)
+    } else {
+      if (scenario.endsWith('cycle')) await acceptCycle(v,id,15000)
+      await v.start(picks)
+      while (v.active().position) await v.work(-5000,'HARD')
+      await v.finish()
+      v.days(60)
+      await v.reopen()
+    }
+    assert.equal((await v.send(begin(picks))).type,'Started')
+    assert.ok(v.active().preview.warmup.ramp.every(r=>r.loadGrams===null))
+    await warm(v.core)
+    const numeric = v.active().preview.loadCeilings?.[id]
+    if (scenario.endsWith('cycle')) assert.ok(numeric!=null && numeric<15000)
+    const blank = () => assert.equal(v.active().target.loadGrams,null)
+    blank()
+    v.days(scenario==='unknown' ? -1/1440 : -57)
+    await v.reopen()
+    blank()
+    for (const exerciseId of ['one_arm_dumbbell_row',id]) {
+      await v.saved({type:'swap',at:v.active().position,exerciseId})
+      await v.reopen()
+    }
+    blank()
+    await v.work(20000,'OK',false)
+    const limit = Math.min(20000,numeric ?? Infinity)
+    assert.equal(v.active().preview.loadCeilings[id],limit)
+    assert.equal(v.active().target.loadGrams,limit)
+    await v.saved({type:'undo',at:v.active().undoPosition})
+    await v.reopen()
+    blank()
+    await v.work(10000)
+    await v.saved({type:'editSet',setId:v.active().records.at(-1).id,loadGrams:35000,reps:[10],rating:'EASY'})
+    await v.reopen()
+    assert.equal(v.active().preview.loadCeilings[id],Math.min(limit,10000))
+    assert.equal(v.active().target.loadGrams,Math.min(limit,10000))
+  })
+}
+
+for (const grams of [-15000,-17500]) test('an off-grid HARD entry cannot save an assistance limit: '+grams,async t=>{
+  const v = await loadVisit(t,'temporary-'+grams)
+  const id = 'assisted_pull_up'
+  await v.start([pick('LATS',id)])
+  await v.work(grams,'HARD',false)
+  if (grams===-15000) {
+    const gear=v.core.getState().equipment.find(g=>g.type==='assisted_pullup_machine')
+    assert.equal((await v.send({type:'updateEquipment',item:{...gear,stepGrams:10000}})).type,'Ok')
+  }
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,-20000)
+  assert.equal(v.active().preview.loadCeilings?.[id],undefined)
+  await v.saved({type:'editSet',setId:v.active().records.at(-1).id,loadGrams:-10000,reps:[10],rating:'EASY'})
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,-10000)
+  assert.equal(v.active().preview.loadCeilings?.[id],undefined)
+})
