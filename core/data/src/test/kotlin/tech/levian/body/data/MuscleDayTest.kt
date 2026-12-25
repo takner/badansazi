@@ -736,11 +736,7 @@ class MuscleDayTest {
         for (ex in catalog.values.filter { it.careful == null }) {
             val lift = today.select(full, listOf(DayPick(requireNotNull(ex.muscle), listOf(ex.id))))!!.slots.single()
             assertTrue(lift.exercise.repMin >= 8)
-            assertEquals(if (ex.compound) 120 else when (ex.muscle) {
-                BodyMuscle.LOWER_BACK, BodyMuscle.HAMSTRINGS, BodyMuscle.KNEE_QUADS, BodyMuscle.GLUTES -> 90
-                BodyMuscle.UPPER_ABS, BodyMuscle.LOWER_ABS, BodyMuscle.OBLIQUES, BodyMuscle.CALVES, BodyMuscle.FOREARMS -> 60
-                else -> 75
-            }, lift.restSeconds)
+            assertEquals(90, lift.restSeconds)
         }
     }
 

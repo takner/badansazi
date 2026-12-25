@@ -578,6 +578,7 @@ function Today({ day }: { day: DayPlan }) {
       <NewEquipment />
       {!deferTip && priorityTip}
       <Preparation plan={day.preview} />
+      {!!day.preview.slots.length && <small>زمان برنامه با استراحت مناسب حساب شده است. بین ست‌ها بسته به سختی ست، آسان ۶۰، مناسب ۹۰ و سنگین ۱۲۰ ثانیه استراحت داری.</small>}
       {!hasExercises ? (
         <Empty />
       ) : (

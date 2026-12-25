@@ -2036,3 +2036,36 @@ test('seeded visits keep signed reductions through edits, deletion, undo, swaps 
     await v.close()
   }
 })
+
+test('work rests follow ratings and edits replace only the running deadline from its original start', async t => {
+  let ms = Date.parse(now())
+  const c = await createCore({port:await indexedDBPort('rated-rest'), transport:server().transport,
+    autoSync:false, now:()=>new Date(ms).toISOString(), zone})
+  t.after(()=>c.close())
+  await setup(c)
+  const active = () => c.getState().active
+  const timer = () => c.getState().timer
+  const save = async command => assert.equal((await c.dispatch(command)).type, 'Saved')
+  while (active().position.isWarmup) {
+    await save(entry(c))
+    assert.equal(timer().totalSeconds,60)
+    await c.dispatch({type:'skip'})
+  }
+  for (const [rating,seconds] of [['EASY',60],['OK',90],['HARD',120]]) {
+    await save({...entry(c),rating})
+    assert.equal(timer().totalSeconds,seconds)
+    if (rating !== 'HARD') await c.dispatch({type:'skip'})
+  }
+  const start = ms
+  const edit = (rating,index=-1) => save({type:'editSet',setId:active().records.at(index).id,loadGrams:20000,reps:[8],rating})
+  ms += 15000
+  await edit('EASY',-2)
+  assert.equal(timer().totalSeconds,120)
+  await edit('OK')
+  assert.equal(Date.parse(timer().endsAt),start+90000)
+  await edit('EASY')
+  assert.equal(Date.parse(timer().endsAt),start+60000)
+  ms += 50000
+  await edit('HARD')
+  assert.notEqual(timer().type,'Running')
+})

@@ -22,12 +22,12 @@ internal fun distinctParts(m: BodyMuscle, a: Exercise, b: Exercise): Boolean {
 val legs = legOrder.toSet()
 enum class DayAdvice { NONE, SMALLER_DAY, REST_ADVISED, WEEK_FULL }
 fun Exercise.forMuscleDay(): Exercise {
-    val (range, _) = Config.prescription(this)
+    val range = Config.dayReps(this)
     return copy(repMin = range.first, repMax = range.last)
 }
 internal fun daySlot(order: Int, target: BodyMuscle, exercise: Exercise, filters: Filters, reason: Reason) =
     PlannedSlot(order, exercise.forMuscleDay(), requireNotNull(filters.equipment(exercise)).id, Config.ordinarySets, null,
-        Config.prescription(exercise).second, null, reason, target)
+        Config.workRestSeconds(null), null, reason, target)
 
 data class DaySelection(val muscles: List<DayMuscle>, val slots: List<PlannedSlot>, val followUps: List<PainFollowUp>,
     val advice: DayAdvice, val focus: DayFocus)

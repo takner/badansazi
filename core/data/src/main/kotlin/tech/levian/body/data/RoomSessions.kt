@@ -168,7 +168,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
                 Action.PART -> TimerKind.CLUSTER_INTRA to requireNotNull(slot.intraClusterSeconds)
                 Action.LAST -> TimerKind.CLUSTER_INTER to slot.restSeconds
                 Action.WARMUP -> TimerKind.REST to EngineConfig.warmupRestSeconds
-                Action.NORMAL -> TimerKind.REST to slot.restSeconds
+                Action.NORMAL -> TimerKind.REST to if (store.flexibleVisits) EngineConfig.workRestSeconds(rating) else slot.restSeconds
             }
             dao.put(LogReceipt(at.sessionId, token))
             dao.update(cursor.copy(position = advance(at, slot, plan)?.pack(),
@@ -211,7 +211,14 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         if (active) {
             if (store.flexibleVisits && !record.token.unpack<SetPosition>().isWarmup)
                 store.retainCeiling(record.sessionId, record.exerciseId, record.loadGrams, replaced = record.record())
-            dao.update(requireNotNull(cursor).withoutUndo())
+            val updated = requireNotNull(cursor).withoutUndo()
+            // The undo token is cleared by the first edit. Match both the originating
+            // time and the latest row, even if two sets shared a clock tick.
+            val rating = if (store.flexibleVisits && updated.timerKind == TimerKind.REST &&
+                updated.timerStartedAt == record.loggedAt && updated.running(clock.instant()) &&
+                dao.sets(record.sessionId).lastOrNull()?.id == id) dao.record(id)?.rating else null
+            dao.update(if (rating == null || rating == record.rating) updated else updated.copy(
+                endsAt = Instant.parse(record.loggedAt).plusSeconds(EngineConfig.workRestSeconds(rating).toLong()).toString()))
         } else reclose(record.sessionId)
         LogResult.Saved(record.token.unpack())
     }
