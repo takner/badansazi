@@ -120,6 +120,7 @@ export async function createCore({
   let status = meta.ready ? (outbox.length ? 'OFFLINE' : 'SYNCED') : 'NEVER_SYNCED'
   let queue = Promise.resolve()
   const listeners = new Set()
+  const correcting = new Set()
   const remote = () => !!meta.owner && meta.owner !== meta.deviceId
   function publish(snapshot = state) {
     // The download is a server snapshot. A locally changed copy has no matching
@@ -257,6 +258,10 @@ export async function createCore({
         const status = committed.get(identity({table:'ExercisePain',key:row.exerciseId}))
         if (status) changes.push(status)
       }
+      // Even a second set with the same time and status needs its own identity.
+      const stop = command?.precaution && result.type === 'Saved' ? command : null
+      if (stop && !changes.some(c => c.table === 'ExercisePain' && c.key === stop.exerciseId))
+        changes.push(rows.lookup('ExercisePain',stop.exerciseId))
       const cursor = changes.find(c => c.table === 'ActiveCursor')
       const next = { ...meta, revision: meta.revision + 1, lastId: rows.lastId(changes.filter(c => c.row), core.lastId()),
         owner: cursor ? (cursor.row ? meta.deviceId : null) : meta.owner, ...sync?.meta }
@@ -266,6 +271,11 @@ export async function createCore({
       if (entry) {
         if (changes.some(c => c.table === 'ScreeningRow') && !changes.some(c => c.table === 'AnswerRow'))
           entry.basis = answerBasis(changes)
+        if (stop) {
+          entry.stopAt = stop.loggedAt
+          entry.changes = entry.changes.map(c => c.table === 'ExercisePain' && c.key === stop.exerciseId
+            ? {...c,painSet:stop.setId} : c)
+        }
         // Keep the precise question answered, even for reports with the same wall clock.
         entry.painBasis = changes.filter(c => c.table === 'ExercisePain').map(c =>
           [c.key, painEvents(c.key, committed)])
@@ -331,6 +341,19 @@ export async function createCore({
     if (expired() && (await refresh()).type !== 'Ok') return failed('SAVE_FAILED')
     if (state.active?.expired && continuation.has(c.type)) return failed('VISIT_EXPIRED')
     const target = committed.get(identity({table:'SetLog',key:String(c.setId)}))?.row
+    if (c.type === 'editSet' && c.rating === 'PAIN') {
+      if (!target) return failed('UNKNOWN_SET')
+      const {exerciseId,loggedAt,sessionId} = target
+      if (!painEvents(exerciseId,committed).includes(String(-target.id))) {
+        const stop = {...c,precaution:true,foreign:remote(),exerciseId,loggedAt}
+        const result = await atomic(() => core.dispatch(stop),null,false,stop)
+        if (result.type !== 'Saved') return result
+      }
+      // A previously offline set can be renumbered during the mandatory pull.
+      const correction = {type:'Online',visit:sessionId,setId:target.id,exerciseId,loggedAt}
+      correcting.add(correction)
+      return correction
+    }
     const correction = c.type === 'editSet' || c.type === 'deleteSet'
     if ((remote() && ['takeOver','finish'].includes(c.type)) ||
         (correction && (remote() || target?.sessionId !== state.active?.id)))
@@ -342,11 +365,16 @@ export async function createCore({
     return atomic(() => core.dispatch(c), null, activeOnly, c)
   }
 
-  function painEvents(exercise, view) {
-    const events = []
+  // A queued stop, its accepted log entry and its eventual PainRow all
+  // name the same negative event ID, including in an offline answer's basis.
+  function painEvents(exercise, view, stops = meta.painStops, queue = outbox) {
+    const events = new Set()
+    for (const [id,key] of Object.entries(stops ?? {})) if (key === exercise) events.add(String(-id))
+    for (const entry of queue) for (const c of entry.changes)
+      if (c.painSet && c.key === exercise) events.add(String(-c.painSet))
     for (const c of view.values()) if (c.table === 'PainRow' && c.row?.exerciseId === exercise)
-      events.push(c.key)
-    return events.sort()
+      events.add(c.key)
+    return [...events].sort()
   }
 
   // Never hold the local action queue during fetch. Rebase the response on
@@ -364,10 +392,15 @@ export async function createCore({
     const blocked = new Set()
     const affected = new Set()
     const incoming = new Set()
-    for (const { table, key, row, deviceId } of changes) {
+    const painStops = reset ? {} : {...meta.painStops}
+    for (const { table, key, row, deviceId, painSet } of changes) {
+      if (painSet) painStops[painSet] = key
+      if (table === 'PainRow' && row?.id < 0) delete painStops[-row.id]
+      if (table === 'ExercisePain' && !row)
+        for (const id in painStops) if (painStops[id] === key) delete painStops[id]
       // A clearance predating an unseen affirmative answer loses, even if
       // both refer to exactly the same PainRow. A later informed no is valid.
-      if (deviceId !== meta.deviceId && table === 'ExercisePain' &&
+      if (!painSet && deviceId !== meta.deviceId && table === 'ExercisePain' &&
           ['NEEDS_CHECK','SUSPENDED'].includes(row?.status)) blocked.add(key)
       if (deviceId !== meta.deviceId && row) incoming.add(identity({table,key}))
       latest.set(identity({ table, key }), { table, key, row })
@@ -491,7 +524,16 @@ export async function createCore({
           }
         }
         if (c.table === 'ExercisePain' && c.row) {
-          const events = painEvents(c.key,view)
+          const events = painEvents(c.key,view,painStops,pending)
+          if (c.painSet) {
+            // A peer may already have stopped, answered or completed this
+            // exact report. Only a distinct set can advance recurrence.
+            if (events.includes(String(-c.painSet))) continue
+            const base = latest.get(id)?.row
+            if (base) c = {...c,row:{...base,...core.reportPain(base,entry.stopAt)}}
+            keep.push(c)
+            continue
+          }
           const report = mapped.some(x=>x.table==='PainRow' && x.row?.exerciseId===c.key)
           const changed = basis.has(c.key) ? JSON.stringify(events)!==JSON.stringify(basis.get(c.key))
             : latest.has(id)
@@ -518,8 +560,8 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { meta: { cursor, format, restoreRevision, restoreDropped, receipt: null, observed: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
-    return atomic(async () => {
+    const batch = { meta: { cursor, format, painStops, restoreRevision, restoreDropped, receipt: null, observed: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const installed = await atomic(async () => {
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
       if (pending.length) {
@@ -584,6 +626,11 @@ export async function createCore({
       }
       return ok
     }, batch)
+    if (installed.type === 'Ok') for (const correction of correcting) {
+      correction.visit = workout(correction.visit)
+      correction.setId = -Number(painId(String(-correction.setId)))
+    }
+    return installed
   }
 
   async function exchange() {
@@ -659,11 +706,19 @@ export async function createCore({
 
   // Foreign and closed visits are edited against a fresh head. Simulate
   // in private SQLite, discard the simulation, then read the accepted log.
-  async function online(c, visit) {
-    const unavailable = failed('NEEDS_CONNECTION')
+  async function online(c, request) {
+    const late = correcting.has(request)
+    const unavailable = failed(late ? 'PAIN_UNCONFIRMED' : 'NEEDS_CONNECTION')
     if ((await synchronize()).type !== 'Ok') return unavailable
     const result = await serialize(async () => {
       if (outbox.length || meta.reset || meta.receipt || await catchUp()) return unavailable
+      const {visit} = request
+      if (late) {
+        const set = committed.get(identity({table:'SetLog',key:String(request.setId)}))?.row
+        if (set?.sessionId !== visit || set.exerciseId !== request.exerciseId || set.loggedAt !== request.loggedAt)
+          return unavailable
+        c = {...c,setId:set.id,foreign:remote(),precaution:false}
+      }
       const take = c.type === 'takeOver'
       if (take || c.type === 'finish') {
         if (state.active?.id !== visit) return failed('OTHER_DEVICE_ACTIVE')
@@ -687,6 +742,7 @@ export async function createCore({
         return response.data?.applied?.includes(id) ? result : unavailable
       } catch { return unavailable }
     })
+    if (late && result.type === 'Failed') return unavailable
     if (result.type !== 'Failed' && (await synchronize()).type !== 'Ok') return unavailable
     return result
   }
@@ -741,7 +797,14 @@ export async function createCore({
       if (c.type !== 'sync' && locked(c)) return Promise.resolve(failed('NEEDS_CONNECTION'))
       if (c.type === 'restore') return restore(c)
       return c.type === 'sync' ? synchronize() : serialize(() => local(c))
-        .then(result => result.type === 'Online' ? online(c,result.visit) : result)
+        .then(async result => {
+          if (result.type !== 'Online') return result
+          try { return await online(c,result) }
+          catch (error) {
+            if (correcting.has(result)) return failed('PAIN_UNCONFIRMED')
+            throw error
+          } finally { correcting.delete(result) }
+        })
     },
     close() { closed = true; clearTimeout(timer); listeners.clear(); return queue.then(() => { raw.close(); port.close?.() }) },
   }

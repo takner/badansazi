@@ -3,7 +3,7 @@ import type { Core, Equipment, LoadType, DumbbellEntryMode } from '../app/src/co
 export function loadEntry(type: LoadType, count: number, mode: DumbbellEntryMode, grams: number,
   fromDisplay: boolean, gear?: Equipment): { display: number; stored: number; nearest: number | null; high: boolean }
 export type Row = Record<string, string | number | null>
-export interface Change { table: string; key: string; row: Row | null }
+export interface Change { painSet?: number; table: string; key: string; row: Row | null }
 export interface Transaction { id: string; at: string; changes: Change[] }
 export interface OutboxEntry extends Transaction { index: number }
 export interface RestoreReceipt { id: string; revision: string }
@@ -16,6 +16,7 @@ export interface Metadata {
   restoreRevision?: string
   restoreDropped?: boolean
   receipt?: RestoreReceipt | null
+  painStops?: Record<string,string>
   lastId: number
   cursor: number
   deviceId: string

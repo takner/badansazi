@@ -244,8 +244,16 @@ test('foreign and closed changes need a connection, including a race after the p
     d.offline=true
     for(const type of commands)
       assert.equal((await act(d,type,edit)).cause,'NEEDS_CONNECTION',type)
-    assert.equal((await pain(d,set.id)).cause,'NEEDS_CONNECTION')
     assert.deepEqual(await d.port.load(),before)
+    d.offline=false
+  }
+  async function stoppedOffline(d) {
+    d.offline=true
+    assert.equal((await pain(d,set.id)).cause,'PAIN_UNCONFIRMED')
+    const stopped = await d.port.load()
+    assert.ok(stopped.rows.some(c=>c.table==='ExercisePain' && c.row.status==='NEEDS_CHECK'))
+    assert.ok(!stopped.rows.some(c=>c.table==='PainRow'))
+    assert.ok(stopped.outbox.some(e=>e.changes.some(c=>c.painSet===set.id)))
     d.offline=false
   }
   await refused(b,['finish','takeOver','editSet','deleteSet'])
@@ -267,7 +275,10 @@ test('foreign and closed changes need a connection, including a race after the p
   assert.equal((await act(a,'finish')).type,'Finished')
   a.offline=false
   await flush(a,b)
-  for(const d of [a,b]) await refused(d,['editSet','deleteSet'])
+  for(const d of [a,b]) {
+    await refused(d,['editSet','deleteSet'])
+    await stoppedOffline(d)
+  }
   assert.equal((await pain(b,set.id)).type,'Saved')
   assert.equal((await pain(a,set.id)).type,'Saved')
   assert.equal(count('PainRow'),1)
@@ -626,10 +637,8 @@ test('warm-up reductions bind every planned lift before publication, locked '+lo
 
 for (const cut of ['reply','read']) test('late pain blocks offline after lost '+cut, async t=>{
   const {a,open,count} = await setup(t)
-  const exerciseId = 'machine_chest_press'
-  const begin = () => act(a,'start',{variant:'FULL',picks:[{muscle:'CHEST',exerciseIds:[exerciseId]}],confirmedSameDay:true})
   await onboard(a.core)
-  await begin()
+  await begin(a)
   const set = await work(a,25000)
   await act(a,'finish')
   await flush(a)
@@ -646,5 +655,5 @@ for (const cut of ['reply','read']) test('late pain blocks offline after lost '+
   assert.equal(count('PainRow'),1)
   assert.equal(count("ExercisePain WHERE status='NEEDS_CHECK'"),1)
   await open(a)
-  assert.equal((await begin()).type,'NoAllowedExercises')
+  assert.equal((await begin(a)).type,'NoAllowedExercises')
 })
