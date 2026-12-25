@@ -79,6 +79,10 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         SetTarget(load, reps, pattern, Reason(code, args.toList()))
     val assistance = gear.type == ASSISTED_STATION
     if (assistance && (!gear.validMachineRange() || pattern != null || pendingLoad != null)) return null
+    // On the web the locked field repeats an actual entry. The prescription is computed
+    // separately with no pending load and remains subject to the visit ceiling.
+    if (start != null && pendingLoad != null && pattern != null && clusterPart != 0)
+        return target(pendingLoad, min, ReasonCode.CLUSTER_IN_PROGRESS)
 
     val recentFirst = compareByDescending<Performance> { it.lastWorkAt }.thenByDescending { it.session.id }
     val executions = history.mapNotNull { it.performance(slot) }.sortedWith(recentFirst)

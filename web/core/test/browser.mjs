@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 import { now, zone, answers, onboard, entry } from './training.mjs'
+import { snapshot } from './snapshot.mjs'
 const connect = (port, transport, deviceNumber = 42) => createCore({ port, transport, autoSync: false, now, zone, deviceNumber })
 const sync = c => c.dispatch({ type: 'sync' })
 const file = n => readFileSync('../../core/data/src/test/resources/fixtures/' + n + '.bsbak')
@@ -1792,6 +1793,37 @@ test('v5ramp: HARD at the first real stack plate stays there', async t=>{
   await v.work(5000,'HARD')
   await v.reopen()
   assert.equal(v.active().target.loadGrams,5000)
+})
+
+test('v5cluster: a manual entry above the ceiling carries through the cluster only', async t=>{
+  const v = await loadVisit(t,'manual-cluster')
+  await sync(v.core)
+  await importSnapshot(v.core,clusterBackup)
+  const port = await indexedDBPort('manual-cluster')
+  t.after(()=>port.close())
+  const rows = (await port.load()).rows
+  const workout = rows.find(c=>c.table==='Workout' && c.row.id===v.active().id).row
+  workout.plan = JSON.stringify({...JSON.parse(workout.plan),deload:'TRAINING_WEEKS'})
+  await importSnapshot(v.core,snapshot(rows,'2026-03-21T02:00:00Z'))
+  v.days(1/24)
+  await v.reopen()
+  async function part(loadGrams) {
+    const at = v.active().position
+    await v.saved({type:at.clusterPart===2?'finishCluster':'logClusterPart',at,loadGrams,rating:'OK',reps:2})
+    await v.send({type:'skip'})
+    await v.reopen()
+  }
+  await part(30000)
+  assert.equal(v.active().target.loadGrams,30000)
+  await part(35000)
+  for (let i=1;i<=2;i++) {
+    assert.equal(v.active().target.reason.code,'CLUSTER_IN_PROGRESS')
+    assert.equal(v.active().target.loadGrams,35000)
+    await part(v.active().target.loadGrams)
+  }
+  assert.equal(v.active().records.at(-1).loadGrams,35000)
+  assert.equal(v.active().preview.loadCeilings.leg_press,30000)
+  assert.equal(v.active().target.loadGrams,30000)
 })
 
 test('clpain: a hard return from a painful cluster cannot jump to the heavier second seed', async t=>{

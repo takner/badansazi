@@ -319,7 +319,7 @@ class ProgressionTest {
         assertEquals(0, next(LoadType.PLATES_ADDED, machine, 5000))
     }
 
-    @Test fun everyProposalUsesOneSignedGridCeilingIncludingPendingAndQuestions() {
+    @Test fun signedGridCeilingAppliesToProposalsAndQuestionsButNotTheOwnersClusterEntry() {
         val lift = slot("machine_chest_press")
         val old = slot(lift.exercise.id, cluster = true)
         val age = StartProfile(80000, 30, Experience.BEGINNER, HealthScreening(HealthAnswers()))
@@ -329,8 +329,10 @@ class ProgressionTest {
                 pendingLoad = pending, start = age, visitCeiling = limit)!!
         assertEquals(10000, capped().loadGrams)
         assertEquals(10000, capped(history = two(old, 80000)).loadGrams)
-        assertEquals(10000, capped(old, pending = 55000).loadGrams)
-        assertNull(capped(old, pending = 55000, gear = machine.copy(minGrams = 15000)).loadGrams)
+        assertEquals(10000, capped(old, history = two(old, 55000)).loadGrams)
+        assertNull(capped(old, history = two(old, 55000), gear = machine.copy(minGrams = 15000)).loadGrams)
+        assertEquals(55000, capped(old, pending = 55000).loadGrams)
+        assertEquals(55000, capped(old, pending = 55000, gear = machine.copy(minGrams = 15000)).loadGrams)
         val misses = two(lift, 50000).map { s -> s.copy(records = s.records.map { it.copy(reps = listOf(4)) }) }
         val question = requireNotNull(capped(history = misses).dropQuestion)
         assertEquals(10000, question.keep.loadGrams)
