@@ -1,3 +1,4 @@
+import { SaveButton, useCommand } from './SaveButton'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ActiveSession, Extra, ExtraKind } from './core/contract'
 import { Video } from './Video'
@@ -10,7 +11,7 @@ import { Dock, Header, Icon, Toggle, useApp } from './ui'
 const titles = { BALANCE: 'تعادل', SPEED: 'سرعت', STRETCH: 'کشش', HOME: 'تمرین خانه', POSTURE: 'گردن و شانه' }
 
 export function ExtraSettings() {
-  const { state, send } = useApp()
+  const { state } = useApp()
   if (!state.extrasEnabled) return null
   return (
     <section>
@@ -18,13 +19,20 @@ export function ExtraSettings() {
       {(Object.keys(state.extrasEnabled) as ExtraKind[]).map((kind) => {
         const on = state.extrasEnabled[kind]
         return (
-          <Toggle
+          <SaveButton
             key={kind}
-            title={titles[kind]}
-            desc={kind === 'POSTURE' ? 'برای گردن و شانه‌ای که پای کامپیوتر جلو می‌آید' : undefined}
-            on={on}
-            toggle={() => send({ type: 'setExtras', kind, on: !on })}
-          />
+            className="toggle"
+            role="switch"
+            aria-label={titles[kind]}
+            aria-checked={on}
+            command={{ type: 'setExtras', kind, on: !on }}
+          >
+            <span>
+              {titles[kind]}
+              {kind === 'POSTURE' && <small>برای گردن و شانه‌ای که پای کامپیوتر جلو می‌آید</small>}
+            </span>
+            <i aria-hidden="true" />
+          </SaveButton>
         )
       })}
     </section>
@@ -172,7 +180,7 @@ export function HomeRoundScreen() {
 }
 
 export function Posture({ item }: { item: NonNullable<ActiveSession['restMove']> }) {
-  const { busy, send, state } = useApp()
+  const { busy, state } = useApp()
   const move = state.moves?.find((m) => m.id === item.moveId)
   const name = useMove(item)
   const strip = useRef<HTMLDivElement>(null)
@@ -202,37 +210,45 @@ export function Posture({ item }: { item: NonNullable<ActiveSession['restMove']>
           {name}
           <small>{item.confirmOnly ? 'انجامش دادی؟' : amount(item)}</small>
         </span>
-        <button
+        <SaveButton
           className="soft"
           disabled={busy}
-          onClick={() => send({ type: 'finishExtra', id: item.id, easy: false })}
+          command={{ type: 'finishExtra', id: item.id, easy: false }}
         >
           انجام شد
-        </button>
-        <button
+        </SaveButton>
+        <SaveButton
           className="bare"
           aria-label="امروز نه"
           disabled={busy}
-          onClick={() => send({ type: 'skipExtra', id: item.id })}
+          command={{ type: 'skipExtra', id: item.id }}
         >
           <Icon name="Close" />
-        </button>
+        </SaveButton>
       </div>
       {!item.confirmOnly && <Video source={move ?? { nameFa: name }} />}
     </div>
   )
 }
 
-export function ExtraScreen({
+type ExtraProps = { item: Extra; sub?: string; duringRest?: boolean }
+
+// A block skip can commit the first move and refuse the next one. Keep
+// the refusal with the block while resetting the timer and ease per move.
+export function ExtraScreen(props: ExtraProps) {
+  const command = useCommand()
+  return <MoveScreen key={props.item.id} {...props} {...command} />
+}
+
+function MoveScreen({
   item,
   sub,
   duringRest = false,
-}: {
-  item: Extra
-  sub?: string
-  duringRest?: boolean
-}) {
-  const { state, send, busy } = useApp()
+  submit,
+  busy,
+  note,
+}: ExtraProps & ReturnType<typeof useCommand>) {
+  const { state } = useApp()
   const name = useMove(item)
   const [easy, setEasy] = useState(false)
   const atHome = item.kind === 'HOME'
@@ -244,7 +260,7 @@ export function ExtraScreen({
         ? state.active!.extras.filter((x) => x.kind === item.kind && x.state === 'OPEN')
         : [item]
     for (const { id } of block) {
-      const result = await send(skip ? { type: 'skipExtra', id } : { type: 'finishExtra', id, easy })
+      const result = await submit(skip ? { type: 'skipExtra', id } : { type: 'finishExtra', id, easy })
       if (!result) break
       localStorage.removeItem('extra-timer')
     }
@@ -257,6 +273,7 @@ export function ExtraScreen({
       <button disabled={busy} onClick={() => complete(true)}>
         امروز نه
       </button>
+      {note}
     </>
   )
   return (

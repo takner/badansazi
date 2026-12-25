@@ -41,9 +41,11 @@ export type Success = Extract<Result, {
 export type UI = {
   state: CoreState
   busy: boolean
+  refusal?: { id: string; message: string }
+  showRefusal: (refusal?: { id: string; message: string }) => void
   send: (
     command: Command,
-    refuse?: (message: string, cause?: Failure) => void,
+    refuse: (message: string, cause?: Failure) => void,
     confirmSameDay?: () => void,
   ) => Promise<Success | undefined>
   go: (p: Page) => void

@@ -51,6 +51,7 @@ function Shell({
   const [error, notify] = useState(''),
     [busy, setBusy] = useState(false),
     [status, announce] = useState('')
+  const [refusal, showRefusal] = useState<UI['refusal']>()
   const [stack, setStack] = useState<Page[]>(['root'])
   // Lists returned by Kotlin are valid only for the inputs that produced them.
   const sessionBasis = JSON.stringify([state.screening, state.equipment, state.muscles.map((m) => m.level)])
@@ -64,8 +65,11 @@ function Shell({
   const requested = stack.at(-1)!
   const { sync, active, gate } = state
   const ended = active && (active.expired || active.id === rejectedVisit)
+  // Preserve a refused dialog, including an unsaved pain note, while
+  // replacing the controls behind it with the expired visit.
+  const stopped = !!active && active.id === rejectedVisit && requested === 'active'
   const page =
-    ended && (requested === 'active' || (typeof requested === 'object' && 'visit' in requested))
+    ended && !stopped && (requested === 'active' || (typeof requested === 'object' && 'visit' in requested))
       ? 'root'
       : requested
   useEffect(() => {
@@ -169,7 +173,7 @@ function Shell({
     refresh,
     notify,
   )
-  const send: UI['send'] = async (command, refuse = notify, confirmSameDay) => {
+  const send: UI['send'] = async (command, refuse, confirmSameDay) => {
     if (locked.current) {
       refuse(w.retry)
       return
@@ -184,13 +188,8 @@ function Shell({
       publish(updated)
       switch (result.type) {
         case 'Failed':
-          if (result.cause === 'VISIT_EXPIRED') rejectVisit(active?.id)
-          refuse(
-            command.type === 'planDay' && result.cause === 'INVALID_INPUT'
-              ? 'این انتخاب جا نشد. اول یکی از حرکت‌ها را بردار.'
-              : failure(result) ?? w.storage,
-            result.cause,
-          )
+          if (result.cause === 'VISIT_EXPIRED' && page === 'active') rejectVisit(active?.id)
+          refuse(failure(result, command) ?? w.storage, result.cause)
           return
         case 'ConfirmSameDay':
           confirmSameDay?.()
@@ -258,7 +257,7 @@ function Shell({
         {w.syncLabels[sync.status]}
         <small>{w.retrySync}</small>
       </div>
-      <button onClick={syncNow}>{w.retry}</button>
+      <SaveButton command={{ type: 'sync' }}>{w.retry}</SaveButton>
     </aside>
   ) : null
   const version = (
@@ -312,7 +311,7 @@ function Shell({
             <>
               <aside>{w.first}</aside>
               <p>{w.syncLabels[sync.status]}</p>
-              <button onClick={syncNow}>{w.retry}</button>
+              <SaveButton command={{ type: 'sync' }}>{w.retry}</SaveButton>
             </>
           )}
         </main>
@@ -343,7 +342,8 @@ function Shell({
         if (gate.type === 'Open' && !active && !sync.otherDeviceActive) return <HomeRoundScreen />
         break
       case 'active':
-        if (active && training) return <Session key={active.id + sessionBasis} a={active} />
+        if (active && (training || stopped))
+          return <Session key={active.id + sessionBasis} a={active} stopped={stopped} />
         break
     }
     if (state.onboarding.currentStep !== 'COMPLETE') return <Setup />
@@ -355,6 +355,8 @@ function Shell({
       value={{
         state,
         send,
+        refusal,
+        showRefusal,
         go,
         back,
         home,
@@ -367,9 +369,9 @@ function Shell({
         signOut,
         change: (p) => {
           const next = { ...prefs, ...p }
-          setPrefs(next)
           try {
             localStorage.setItem('prefs', JSON.stringify(next))
+            setPrefs(next)
           } catch {
             notify(w.storage)
           }
@@ -395,7 +397,7 @@ function Shell({
         {state.restorePending && (page === 'root' || page === 'active') && (
           <aside className="row restore-notice" role="status">
             <span className="grow">{w.restorePending}</span>
-            <button onClick={syncNow} disabled={sync.status === 'SYNCING'}>{w.retry}</button>
+            <SaveButton command={{ type: 'sync' }} disabled={sync.status === 'SYNCING'}>{w.retry}</SaveButton>
           </aside>
         )}
         {!state.restorePending && sync.otherDeviceActive && !ended && (
@@ -407,14 +409,14 @@ function Shell({
         {sync.ready && state.restoreDropped && page === 'root' && (
           <aside className="row restore-notice" role="note">
             <span className="grow">{w.restoreDropped}</span>
-            <button
+            <SaveButton
               className="bare"
               aria-label="بستن پیام"
               disabled={busy}
-              onClick={() => send({ type: 'dismissRestoreNotice' })}
+              command={{ type: 'dismissRestoreNotice' }}
             >
               <Icon name="Close" />
-            </button>
+            </SaveButton>
           </aside>
         )}
         {sync.ready && mismatch && version}
@@ -440,7 +442,7 @@ function Shell({
             )
           ))}
         {render()}
-        {sync.ready && state.onboarding.currentStep === 'COMPLETE' && tabs.some(([key]) => key === page) && (
+        {sync.ready && state.onboarding.currentStep === 'COMPLETE' && (stopped || tabs.some(([key]) => key === page)) && (
           <nav aria-label="صفحه‌ها">
             {tabs.map(([key, icon, title]) => (
               <button
