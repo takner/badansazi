@@ -2792,3 +2792,62 @@ test('correcting the only historical band set cannot unblock a visit before its 
   await v.reopen()
   assert.equal(v.active().target.loadGrams,null)
 })
+
+test('upper chest defaults apply to automatic, focused, short and added visits without saving a choice',async t=>{
+  const v = await loadVisit(t,'upper-default')
+  const port = await indexedDBPort('upper-default')
+  t.after(()=>port.close())
+  const state = () => v.core.getState()
+  const muscle = 'UPPER_CHEST', id = 'incline_dumbbell_press'
+  const profile = async () => (await port.load()).rows.find(r=>r.table==='ProfileRow').row
+  const before = await profile()
+  for (const variant of ['FULL','SHORT']) for (const focus of [null,'PUSH','SHOULDERS_ARMS','FULL_UPPER']) {
+    assert.equal((await v.send({...planDay(null,variant),focus})).type,'Ok')
+    const {preview,muscles} = state().day
+    assert.equal(preview.slots[0].exercise.id,id)
+    assert.equal(muscles.find(m=>m.muscle===muscle).suggestions[0].exerciseId,id)
+    const picks = muscles.filter(m=>m.picked.length).map(m=>pick(m.muscle,...m.picked))
+    assert.equal((await v.send({...begin(picks),variant})).type,'Started')
+    assert.deepEqual(v.active().preview.slots,preview.slots)
+    assert.deepEqual(v.active().preview.warmup,preview.warmup)
+    assert.equal(v.active().preview.durationMinutes,preview.durationMinutes)
+    await v.finish()
+    v.days(2)
+  }
+  const first = state().muscles.find(m=>m.muscle===muscle).exerciseIds[0]
+  assert.equal(first,id)
+  const added = [...latPicks,pick(muscle,first)]
+  assert.equal((await v.send(planDay(added))).type,'Ok')
+  const preview = state().day.preview
+  assert.equal(preview.slots[0].exercise.id,id)
+  assert.equal((await v.send(begin(added))).type,'Started')
+  assert.deepEqual(v.active().preview.slots,preview.slots)
+  assert.deepEqual(state().preferredLifts,{})
+  assert.deepEqual(await profile(),before)
+})
+
+test('upper chest keeps a Smith swap through reload and clears back to dumbbells',async t=>{
+  const v = await loadVisit(t,'upper-keep')
+  const state = () => v.core.getState()
+  const part = 'UPPER_CHEST', exerciseId = 'smith_incline_press'
+  const order = () => state().muscles.find(m=>m.muscle===part).exerciseIds
+  const expected = order().filter(id=>id!=='incline_dumbbell_press')
+  assert.equal((await v.send(begin(null))).type,'Started')
+  assert.equal(v.active().currentSlot.exercise.id,'incline_dumbbell_press')
+  const swaps = (await v.send(substitutes)).exercises.map(e=>e.id)
+  assert.deepEqual(swaps.sort(),expected.sort())
+  assert.ok(swaps.includes(exerciseId) && swaps.includes('low_to_high_cable_fly'))
+  assert.ok(!swaps.includes('incline_dumbbell_fly'))
+  await v.saved({type:'swap',at:v.active().position,exerciseId})
+  assert.equal((await v.send({type:'preferSwap',at:v.active().position,exerciseId})).type,'Ok')
+  await v.finish()
+  await v.reopen()
+  assert.deepEqual(state().preferredLifts,{[part]:exerciseId})
+  assert.equal(state().day.preview.slots[0].exercise.id,exerciseId)
+  assert.equal(order()[0],exerciseId)
+  assert.equal((await v.send({type:'clearPreference',part})).type,'Ok')
+  await v.reopen()
+  assert.deepEqual(state().preferredLifts,{})
+  assert.equal(order()[0],'incline_dumbbell_press')
+  assert.equal(state().day.preview.slots[0].exercise.id,'incline_dumbbell_press')
+})
