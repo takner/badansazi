@@ -433,6 +433,150 @@ class MuscleDayTest {
         assertNull(deloadState(history, decision, time(6), zone).active)
     }
 
+    @Test fun upperChestPreferenceCannotBypassFiltersOrChangeTheMovementPattern() {
+        val upper = BodyMuscle.UPPER_CHEST
+        val press = "incline_dumbbell_press"
+        val fly = "incline_dumbbell_fly"
+        val smith = "smith_incline_press"
+        val cable = "low_to_high_cable_fly"
+        fun pair(today: MuscleDay) = today.select(full, null, DayFocus.PUSH, capacity = 8)!!.slots
+            .filter { it.targetMuscle == upper }.map { it.exercise.id }
+        fun painful(vararg ids: String) = base.copy(pain = ids.associateWith { PainState(PainStatus.SUSPENDED) })
+        val missing = base.copy(equipment = fullGym.filterNot { it.type == "dumbbell" })
+        assertEquals(Careful.SHOULDER_STRETCH, catalog.getValue(fly).careful)
+        assertEquals(listOf(press, cable), pair(engine()))
+        for (inputs in listOf(missing, painful(press), painful(press, fly))) {
+            val today = engine(inputs)
+            assertEquals(listOf(smith, cable), pair(today))
+            assertFalse(today.statuses[upper.ordinal].exerciseIds.any { it == press || it == fly })
+        }
+        val closed = engine(base.copy(screening = HealthScreening(HealthAnswers())))
+        assertNull(closed.select(full, null))
+        assertTrue(closed.statuses[upper.ordinal].exerciseIds.isEmpty())
+
+        // Synthetic eligible isolation to exercise the equipment rule without
+        // removing the real fly's hard safety filter. The actual press has no tags.
+        val isolation = catalog.getValue(cable).copy(id = "test_isolation", equipmentType = "dumbbell",
+            requiredEquipmentTypes = setOf("dumbbell", "bench"), loadType = LoadType.PER_HAND,
+            tags = setOf(BioTag.SHOULDER_EXTENSION))
+        val exercises = data.exercises.map { if (it.id == press) it.copy(tags = isolation.tags) else it } + isolation
+        fun day(inputs: PlanInputs, kept: String) = MuscleDay(exercises, data.healthRules, inputs, emptyList(),
+            emptyMap(), origin, zone, mapOf(MusclePart.UPPER_CHEST to kept))
+        assertEquals(listOf(smith, isolation.id), pair(day(base, smith)))
+        assertEquals(listOf(press, cable), pair(day(base, cable)))
+        assertEquals(listOf(press, isolation.id), pair(day(painful(smith), smith)))
+        assertEquals(listOf(smith, cable), pair(day(limited(isolation.tags), press)))
+    }
+
+    @Test fun shoulderToolsFollowThePlaceAndNeverReopenAnExcludedLift() {
+        val front = BodyMuscle.FRONT_DELT
+        val side = BodyMuscle.SIDE_DELT
+        val press = "seated_dumbbell_shoulder_press"
+        val machinePress = "machine_shoulder_press"
+        val lateral = "dumbbell_lateral_raise"
+        val machineSide = "machine_lateral_raise"
+        val cableSide = "cable_lateral_raise"
+        val cableFront = "cable_front_raise"
+        val dbFront = "dumbbell_front_raise"
+        fun without(vararg tools: String) = base.copy(equipment = fullGym.filterNot { it.type in tools })
+        fun painful(vararg ids: String) = base.copy(pain = ids.associateWith { PainState(PainStatus.SUSPENDED) })
+        fun check(inputs: PlanInputs, expectedFront: String?, expectedSide: String?) {
+            val today = engine(inputs)
+            val slots = today.select(full, null)!!.slots
+            for ((muscle, expected) in listOf(front to expectedFront, side to expectedSide)) {
+                val options = today.statuses[muscle.ordinal].exerciseIds.filter { catalog.getValue(it).muscle == muscle }
+                assertTrue(options.none { it in inputs.pain || catalog.getValue(it).careful != null })
+                if (expected == null) assertTrue(options.isEmpty())
+                assertEquals(muscle.name, expected, slots.singleOrNull { it.targetMuscle == muscle }?.exercise?.id)
+            }
+        }
+        check(base, press, lateral)
+        check(without("dumbbell"), machinePress, cableSide)
+        check(without("cable"), press, lateral)
+        check(without("cable", "dumbbell"), machinePress, machineSide)
+        check(painful(press), machinePress, lateral)
+        check(painful(lateral), press, cableSide)
+        check(painful(lateral, cableSide), press, machineSide)
+        check(painful(press, machinePress, "plate_loaded_shoulder_press"), cableFront, lateral)
+        check(painful(press, machinePress, "plate_loaded_shoulder_press", cableFront), dbFront, lateral)
+        check(painful(press, machinePress, "plate_loaded_shoulder_press", cableFront, dbFront,
+            lateral, cableSide, machineSide), null, null)
+        check(limited(setOf(BioTag.AXIAL)), machinePress, lateral)
+        val noPress = limited(setOf(BioTag.OVERHEAD))
+        check(noPress, cableFront, lateral)
+        check(noPress.copy(equipment = without("cable").equipment), dbFront, lateral)
+        val closed = engine(base.copy(screening = HealthScreening(HealthAnswers())))
+        assertTrue(closed.statuses[front.ordinal].exerciseIds.isEmpty())
+        assertTrue(closed.statuses[side.ordinal].exerciseIds.isEmpty())
+    }
+
+    @Test fun upperChestFourWeeksWithMondayFree() {
+        for (gym in listOf(oldGym, fullGym, withoutSix)) {
+            val inputs = base.copy(equipment = gym)
+            val priorPress = if (gym == withoutSix) "plate_incline_chest_press" else "smith_incline_press"
+            val history = mutableListOf<SessionSummary>()
+            val extras = mutableListOf<ExtraResult>()
+            val halfSets = BodyMuscle.entries.associateWith { 0 }.toMutableMap()
+            val minutes = mutableListOf<IntRange>()
+            val upper = mutableListOf<String>()
+            val front = mutableListOf<String>()
+            val side = mutableListOf<String>()
+            for (day in 0 until 28) {
+                if (day % 7 == 2) continue // Saturday origin, Monday off
+                val today = engine(inputs, history, time(day))
+                val selected = today.select(full, null)!!
+                val preview = SessionPreview(SessionType.UPPER_A, full, selected.slots, emptyList(),
+                    emptyList(), 0..0, warmup = rampFor(selected.slots.first()))
+                val blocks = Extras(data.moves, data.healthRules, inputs, history, extras, emptySet(), time(day), zone).plan(preview)
+                val plan = preview.fitVisit(blocks, today.statuses)
+                // With identical history and extra blocks, changing the press alone
+                // must preserve every other place and the allocation of third sets.
+                val kept = MuscleDay(data.exercises, data.healthRules, inputs, history, emptyMap(), time(day), zone,
+                    mapOf(MusclePart.UPPER_CHEST to priorPress)).select(full, null)!!.slots
+                val control = preview.copy(slots = kept, warmup = rampFor(kept.first())).fitVisit(blocks, today.statuses)
+                assertEquals(control.durationMinutes, plan.durationMinutes)
+                assertEquals(control.slots.map { it.exercise.id to it.plannedSets }, plan.slots.map {
+                    (if (it.exercise.id == "incline_dumbbell_press") priorPress else it.exercise.id) to it.plannedSets
+                })
+                minutes += plan.durationMinutes
+                val week = today.statuses.associate { it.muscle to it.weekHalfSets }.toMutableMap()
+                for (slot in plan.slots) {
+                    val ex = slot.exercise
+                    val direct = requireNotNull(ex.muscle)
+                    assertTrue(ex.id, today.statuses[direct.ordinal].ready)
+                    assertNull(ex.careful)
+                    if (direct == BodyMuscle.UPPER_CHEST) upper += ex.id
+                    if (direct == BodyMuscle.FRONT_DELT) front += ex.id
+                    if (direct == BodyMuscle.SIDE_DELT) side += ex.id
+                    for (m in ex.helpers + direct) {
+                        val credit = slot.plannedSets * (if (m == direct) 2 else 1)
+                        halfSets[m] = halfSets.getValue(m) + credit
+                        week[m] = week.getValue(m) + credit
+                        assertTrue("$day $m", week.getValue(m) <= 32)
+                    }
+                }
+                extras += blocks.map { ExtraResult(it.copy(state = ExtraState.DONE), true, time(day)) }
+                history += session(day, plan.slots)
+                assertTrue(history.filter { it.endedAt > time(day-7) }.sumOf { it.doneWorkSets } <= 110)
+            }
+            // Four weeks on fe156c6 gave 12 presses and 36 direct sets.
+            assertEquals(24, history.size)
+            assertEquals(List(12) { "incline_dumbbell_press" }, upper)
+            assertEquals(72, halfSets.getValue(BodyMuscle.UPPER_CHEST))
+            assertEquals(9, front.size)
+            assertEquals(7, front.count { it == "seated_dumbbell_shoulder_press" })
+            assertEquals(2, front.count { it == "cable_front_raise" })
+            assertEquals(List(12) { "dumbbell_lateral_raise" }, side)
+            // Preserve the default gym's lowest weekly coverage in each priority tier.
+            fun minWeekly(level: Int) = halfSets.filterKeys { it.defaultLevel == level }.values.min() / (4.0 * 2)
+            assertTrue(minWeekly(1) >= 9.0)
+            assertTrue(minWeekly(2) >= 6.875)
+            assertTrue(minutes.all { it.last <= 69 })
+            // 64.1875 minutes per visit in the default gym, before the change.
+            assertTrue(minutes.sumOf { it.first + it.last } <= 3081)
+        }
+    }
+
     @Test fun defaultPrioritiesForEightWeeks() {
         assertEquals(98, catalog.size)
         assertEquals(79, data.exercises.count { ex -> oldGym.map { it.type }.containsAll(ex.requiredEquipmentTypes) })

@@ -169,10 +169,8 @@ async function onboard(p, answer = 'no', legacy) {
   await p.locator('.start').waitFor()
 }
 async function begin(p) {
-  // Keep the first compound lift, then choose a two-dumbbell isolation
-  // exercise to check per-hand storage with both-hands entry.
-  await p.locator('.pick[data-exercise="machine_lateral_raise"]').tap()
-  await p.locator('.pick[data-exercise="dumbbell_lateral_raise"]').tap()
+  // The two-dumbbell lateral raise is the default for the side shoulder.
+  // It checks per-hand storage with both-hands entry.
   await expect(p.locator('.pick[data-exercise="dumbbell_lateral_raise"]')).toHaveAttribute('aria-pressed','true')
   await shot(p, 'preview')
   await p.locator('.start').tap()
@@ -323,7 +321,8 @@ for (const split of [true, false]) test(split
   await shot(p,'summary-details')
   const { rows } = await synced(p,host)
   assert.equal(rows.find(r=>r.table==='Workout').row.type,'MUSCLE_DAY')
-  assert.ok(rows.some(r => r.table === 'SetLog' && r.row.loadGrams === 25000))
+  // The first lift uses two dumbbells. The field takes both hands, the record keeps each hand.
+  assert.ok(rows.some(r => r.table === 'SetLog' && r.row.loadGrams === 12500))
   assert.ok(rows.some(r => r.table === 'PainRow'))
   assert.ok(rows.some(r => r.table === 'SetLog' && r.row.status === 'SKIPPED_PAIN' && r.row.rating == null))
   assert.ok(rows.some(r => r.table === 'SetLog' && r.row.status === 'SKIPPED'))
@@ -446,7 +445,7 @@ test('takeover preserves the other device’s offline set without stealing back 
   await button(a,w.transfer).waitFor()
   await synced(a,host)
   assert.equal(host.db.prepare("SELECT deviceId FROM current_rows WHERE \"table\"='ActiveCursor'").get().deviceId,meta[0].deviceId)
-  for (const grams of [25000,30000]) assert.equal(allSets(host).filter(x => x.row.loadGrams === grams).length,1)
+  for (const grams of [12500,15000]) assert.equal(allSets(host).filter(x => x.row.loadGrams === grams).length,1)
   await b.reload()
   await expect.poll(async () => (await local(b)).rows.filter(r => r.table === 'SetLog').length).toBe(allSets(host).length)
   await synced(b,host)
@@ -1422,7 +1421,7 @@ test('expired offline visit keeps edits after reload and returns to Today withou
   await online(p)
   await synced(p,host)
   assert.equal(allSets(host).length,before)
-  assert.ok(allSets(host).some(x=>x.row.rating && x.row.loadGrams===25000))
+  assert.ok(allSets(host).some(x=>x.row.rating && x.row.loadGrams===12500))
   assert.equal(host.rows().filter(x=>x.table==='ActiveCursor').length,0)
 })
 
@@ -1505,7 +1504,7 @@ for (const form of ['health', 'pain']) test('restorePending keeps the refused ' 
   const before = await synced(p, host)
   const workSets = rows => rows.filter(c => c.table === 'SetLog' && !JSON.parse(c.row.token).isWarmup)
   const [first] = workSets(before.rows)
-  assert.equal(first.row.loadGrams, 25000)
+  assert.equal(first.row.loadGrams, 12500)
   await tap(p, w.backToday)
   await tap(p, s.home_nav_settings)
   await tap(p, s.settings_item_backup_title)
