@@ -119,7 +119,8 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
 
     private fun decision(inputs: PlanInputs, closed: List<SessionSummary>) =
         MuscleDay(training.exercises, training.healthRules, inputs, closed,
-            store.dao.priorities().associate { it.muscle to it.level }, clock.instant(), clock.zone)
+            store.dao.priorities().associate { it.muscle to it.level }, clock.instant(), clock.zone,
+            store.visitPreferences().preferredLifts)
 
     private fun preview(variant: SessionVariant, inputs: PlanInputs, selected: DaySelection): SessionPreview {
         val cycle = store.deload()
@@ -256,6 +257,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             if (reserved != null) session.restMove.confirmOnly = offer == null
             session.restOfferUntil = offer?.let { restOfferUntil(it, active.timer as TimerState.Running).toString() }
             session.currentSlot = active.currentSlot.wire()
+            val swapped = active.swapParts()
+            session.canPrefer = swapped.isNotEmpty() && store.visitPreferences().let { prefs ->
+                swapped.any { prefs.preferredLifts[it] != active.currentSlot?.exercise?.id }
+            }
             val next = active.position?.let { at -> active.preview.slots.firstOrNull { it.order > at.slotOrder } }
             val allowed = next?.takeIf { store.planner.canPerform(it, store.inputs()) }
             session.nextBlocked = next != null && allowed == null
@@ -302,6 +307,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         }
         fun step(answer: OnboardingAnswer?) = answer.wire()
         return json(
+            "preferredLifts" to store.visitPreferences().preferredLifts.wire(),
             "onboarding" to json("currentStep" to store.step().name, "disclaimer" to step(user.disclaimer),
                 "profile" to step(user.profile), "health" to step(user.health), "gym" to step(user.gym),
                 "style" to step(user.style)),
@@ -363,7 +369,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 val answer = decode<OnboardingAnswer>(step)
                 require(answer !is OnboardingAnswer.Schedule)
                 if (answer is OnboardingAnswer.Gym) validateEquipment(answer.items, store.onboarding().gym == null)
+                val prefs = if (answer is OnboardingAnswer.TrainingStyle) store.visitPreferences() else null
                 gym.save(answer)
+                if (prefs != null && prefs != VisitPreferences()) store.transaction { store.savePreferences(prefs) }
+                Unit
             }
             "updateHealth" -> gym.update(decode<HealthAnswers>(c.answers))
             "setMovementLimits" -> gym.setMovementLimits(decode(c.tags), decode(c.fromSpecialist), c.noteFa)
@@ -382,6 +391,21 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "setExtras" -> store.transaction {
                 val kind = ExtraKind.valueOf(c.kind)
                 store.dao.put(ExtraRow(0, kind.name, decode<Boolean>(c.on).toString(), false, clock.instant().toString()))
+            }
+            "preferSwap" -> {
+                val active = requireNotNull(gym.active.first())
+                val slot = requireNotNull(active.currentSlot)
+                val parts = active.swapParts()
+                require(parts.isNotEmpty() && active.position == position() && slot.exercise.id == c.exerciseId)
+                require(store.planner.canPerform(slot, store.inputs()))
+                store.transaction {
+                    val prefs = store.visitPreferences()
+                    store.savePreferences(prefs.copy(preferredLifts = prefs.preferredLifts + parts.associateWith { slot.exercise.id }))
+                }
+            }
+            "clearPreference" -> store.transaction {
+                val prefs = store.visitPreferences()
+                store.savePreferences(prefs.copy(preferredLifts = prefs.preferredLifts - decode<MusclePart>(c.part)))
             }
             "setMuscleLevel" -> {
                 val muscle = decode<BodyMuscle>(c.muscle)

@@ -45,6 +45,7 @@ private fun Exercise.credit(counts: MutableMap<BodyMuscle, Int>, sets: Int) {
 class MuscleDay(
     private val catalog: List<Exercise>, rules: HealthRules, inputs: PlanInputs,
     private val history: List<SessionSummary>, levels: Map<BodyMuscle, Int>, private val now: Instant, private val zone: ZoneId,
+    private val preferredLifts: Map<MusclePart, String> = emptyMap(),
 ) {
     private val off = inputs.disabledMuscles + BodyMuscle.entries.filter { (levels[it] ?: it.defaultLevel) == 0 }
     private val filters = Filters(inputs.copy(web = true, disabledMuscles = off), rules.assess(inputs.screening))
@@ -250,38 +251,51 @@ class MuscleDay(
                     group.all { distinctParts(m, byId.getValue(it), ex) } &&
                     ex.helpers.all { (projected[it] ?: 0) + help <= cap }
             }
-            fun part(p: MusclePart) = options.firstOrNull { p in it.parts }
-            if (m == UPPER_CHEST && group.isNotEmpty()) {
-                if (chosen.any { it.id == "pec_deck_fly" }) return null
-                return options.firstOrNull { !it.compound } ?: options.firstOrNull()
+            // Prefer a variant only after recovery, eligibility, distinctness and
+            // weekly volume checks. Keep the scheduled part and movement order.
+            fun preferred(base: Exercise?): Exercise? {
+                if (base == null) return null
+                val part = s.parts.firstOrNull { it.part in base.parts }?.part ?: return base
+                val id = preferredLifts[part] ?: return base
+                return options.firstOrNull { it.id == id && part in it.parts &&
+                    (m !in bigLifts || it.compound == base.compound) } ?: base
             }
-            if (m == CHEST) {
-                // The mid-chest turn can use the supported fly only in place two.
-                if (chosen.size == 1 && UPPER_CHEST in picks &&
-                    partAge(MusclePart.CHEST_MID) >= partAge(MusclePart.CHEST_LOWER))
-                    options.firstOrNull { it.id == "pec_deck_fly" }?.let { return it }
-                if (chosen.any { it.muscle == UPPER_CHEST && it.compound } &&
-                    partAge(MusclePart.CHEST_LOWER) >= partAge(MusclePart.CHEST_MID))
-                    part(MusclePart.CHEST_LOWER)?.let { return it }
-                return options.firstOrNull { it.compound } ?: if (UPPER_CHEST in picks) part(MusclePart.CHEST_LOWER) else null
+            fun part(p: MusclePart) = options.firstOrNull { p in it.parts && it.id == preferredLifts[p] }
+                ?: options.firstOrNull { p in it.parts }
+            fun standard(): Exercise? {
+                if (m == UPPER_CHEST && group.isNotEmpty()) {
+                    if (chosen.any { it.id == "pec_deck_fly" }) return null
+                    return options.firstOrNull { !it.compound } ?: options.firstOrNull()
+                }
+                if (m == CHEST) {
+                    // The mid-chest turn can use the supported fly only in place two.
+                    if (chosen.size == 1 && UPPER_CHEST in picks &&
+                        partAge(MusclePart.CHEST_MID) >= partAge(MusclePart.CHEST_LOWER))
+                        options.firstOrNull { it.id == "pec_deck_fly" }?.let { return it }
+                    if (chosen.any { it.muscle == UPPER_CHEST && it.compound } &&
+                        partAge(MusclePart.CHEST_LOWER) >= partAge(MusclePart.CHEST_MID))
+                        part(MusclePart.CHEST_LOWER)?.let { return it }
+                    return options.firstOrNull { it.compound } ?: if (UPPER_CHEST in picks) part(MusclePart.CHEST_LOWER) else null
+                }
+                if (m == FOREARMS) return part(turn)
+                if (m == INNER_ARM && planned(BICEPS) && BICEPS !in picks &&
+                    (projected[BICEPS] ?: 0) + cost <= cap &&
+                    (projected[BICEPS] ?: 0) + cost + help > cap) return null
+                if (m == FRONT_DELT && UPPER_CHEST in picks && planned(TRICEPS) &&
+                    (projected[TRICEPS] ?: 0) + cost * fixed.count { it == TRICEPS } + help > cap)
+                    options.firstOrNull { !it.compound }?.let { return it }
+                if (m == TRICEPS || m == INNER_ARM || m == CALVES)
+                    return options.maxByOrNull { ex -> ex.parts.filter { it.parent == m }.maxOf(::partAge) }
+                if (m == KNEE_QUADS && group.isEmpty()) part(MusclePart.RECTUS_FEMORIS)?.let { return it }
+                if (m == REAR_DELT && group.isEmpty())
+                    (options.firstOrNull { it.id == "face_pull" } ?: options.firstOrNull { it.id in postureLifts })?.let { return it }
+                if (m in bigLifts && group.isEmpty()) {
+                    options.firstOrNull { it.compound }?.let { return it }
+                    if (m == UPPER_CHEST || m == UPPER_BACK) return null
+                }
+                return options.firstOrNull()
             }
-            if (m == FOREARMS) return part(turn)
-            if (m == INNER_ARM && planned(BICEPS) && BICEPS !in picks &&
-                (projected[BICEPS] ?: 0) + cost <= cap &&
-                (projected[BICEPS] ?: 0) + cost + help > cap) return null
-            if (m == FRONT_DELT && UPPER_CHEST in picks && planned(TRICEPS) &&
-                (projected[TRICEPS] ?: 0) + cost * fixed.count { it == TRICEPS } + help > cap)
-                options.firstOrNull { !it.compound }?.let { return it }
-            if (m == TRICEPS || m == INNER_ARM || m == CALVES)
-                return options.maxByOrNull { ex -> ex.parts.filter { it.parent == m }.maxOf(::partAge) }
-            if (m == KNEE_QUADS && group.isEmpty()) part(MusclePart.RECTUS_FEMORIS)?.let { return it }
-            if (m == REAR_DELT && group.isEmpty())
-                (options.firstOrNull { it.id == "face_pull" } ?: options.firstOrNull { it.id in postureLifts })?.let { return it }
-            if (m in bigLifts && group.isEmpty()) {
-                options.firstOrNull { it.compound }?.let { return it }
-                if (m == UPPER_CHEST || m == UPPER_BACK) return null
-            }
-            return options.firstOrNull()
+            return preferred(standard())
         }
         fun add(m: BodyMuscle) {
             val ex = option(m) ?: return

@@ -554,6 +554,11 @@ function Entry({
             </button>
           )
         )}
+        {a.canPrefer && (
+          <SaveButton command={{ type: 'preferSwap', at, exerciseId: e.id }}>
+            از این به بعد همین حرکت
+          </SaveButton>
+        )}
         {actions}
         <div className="reason">
           {last ? (

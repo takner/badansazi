@@ -372,6 +372,7 @@ export interface ActiveSession {
   plannedWorkSets: number
   hasUnfinishedWork: boolean
   currentSlot: PlannedSlot | null
+  canPrefer?: boolean
 }
 
 export interface PartialCluster {
@@ -418,6 +419,7 @@ export interface SyncStatus {
   otherDeviceActive: boolean
 }
 export interface CoreState {
+  preferredLifts?: Partial<Record<MusclePart, string>>
   restorePending: boolean
   restoreDropped?: boolean
   restoreRevision: string
@@ -468,6 +470,8 @@ export type Command =
   | { type: 'loadStep'; equipmentId: string; fromGrams: number; up: boolean }
   | { type: 'setMuscleLevel'; muscle: BodyMuscle; level: MuscleLevel }
   | { type: 'resetMuscleLevels' }
+  | { type: 'preferSwap'; at: SetPosition; exerciseId: string }
+  | { type: 'clearPreference'; part: MusclePart }
   | { type: 'finishExtra'; id: string; easy: boolean }
   | { type: 'skipExtra'; id: string }
   | { type: 'setExtras'; kind: ExtraKind; on: boolean }

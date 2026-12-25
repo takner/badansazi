@@ -721,3 +721,30 @@ for (const theme of ['light','dark'] as const) test('cable steps at 130% '+theme
   expect(await page.evaluate(()=>window.commands.flatMap(c=>c.type==='save' && c.step.type==='Gym'
     ? c.step.items.map(i=>i.stepGrams):[]))).toEqual([4000,4000,4000,5000])
 })
+
+for (const theme of ['light','dark'] as const) test('keep and clear a swap at 130% '+theme, async ({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await session(page,'warmup')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    state.active!.canPrefer=true
+    window.scripted=[{...state,preferredLifts:{SIDE_DELT:state.active!.currentSlot!.exercise.id},active:{...state.active!,canPrefer:false}}]
+    window.stage!(state)
+  })
+  const keep=button(page,'از این به بعد همین حرکت')
+  await keep.scrollIntoViewIfNeeded()
+  await expect(keep).toBeVisible()
+  await shot(page,'prefer-'+theme)
+  await keep.click()
+  expect(await page.evaluate(()=>window.commands.at(-1)?.type)).toBe('preferSwap')
+  await button(page,w.backToday).click()
+  await button(page,s.home_nav_settings).click()
+  const clear=button(page,'لغو انتخاب')
+  await clear.scrollIntoViewIfNeeded()
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
+  await shot(page,'clear-'+theme)
+  await clear.click()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'clearPreference',part:'SIDE_DELT'})
+})

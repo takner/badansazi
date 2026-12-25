@@ -1,4 +1,6 @@
 import { Refusal, SaveButton, useCommand } from './SaveButton'
+import { partNames } from './Muscles'
+import type { MusclePart } from './core/contract'
 import { ExtraSettings } from './Extras'
 import { useState, useEffect, useRef } from 'react'
 import { api, HttpError } from './api'
@@ -84,7 +86,7 @@ export function Settings() {
     go,
     prefs,
     change,
-    state: { sync },
+    state: { sync, preferredLifts = {}, catalog },
     notify,
     signOut,
   } = useApp()
@@ -145,6 +147,19 @@ export function Settings() {
           {prefs.notifications === 'DENIED' && <aside>{w.denied}</aside>}
           {prefs.notifications === 'UNSUPPORTED' && <aside>{w.unsupported}</aside>}
         </section>
+        {!!Object.keys(preferredLifts).length && (
+          <section>
+            <h2>حرکت‌های دلخواه</h2>
+            {(Object.keys(preferredLifts) as MusclePart[]).map(part => (
+              <div className="row" key={part}>
+                <div className="grow">{partNames[part]}
+                  <small>{catalog[preferredLifts[part]!]?.exercise.nameFa}</small>
+                </div>
+                <SaveButton command={{ type: 'clearPreference', part }}>لغو انتخاب</SaveButton>
+              </div>
+            ))}
+          </section>
+        )}
         <ExtraSettings />
         <section className="links">
           <h3 className="row">
