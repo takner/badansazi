@@ -42,14 +42,21 @@ function useMove(item: Extra) {
   return exercise?.nameFa ?? state.moves?.find((m) => m.id === item.moveId)?.nameFa ?? titles[item.kind]
 }
 
+function PictureHint({ item }: { item: Extra }) {
+  return item.pictureEasier ? <small>تصویر، حالت ساده‌تر است؛ متن را دنبال کن.</small> : null
+}
+
 function ExtraRow({ item, count }: { item: Extra; count: number }) {
   const name = useMove(item)
   return (
-    <div className="row">
-      <Picture id={item.moveId} picture={item.picture} />
-      <span className="grow">{name}</span>
-      <small>{count > 1 ? fa(count) + ' بار' : count ? 'انجام شد' : titles[item.kind]}</small>
-    </div>
+    <>
+      <div className="row">
+        <Picture id={item.moveId} picture={item.picture} />
+        <span className="grow">{name}</span>
+        <small>{count > 1 ? fa(count) + ' بار' : count ? 'انجام شد' : titles[item.kind]}</small>
+      </div>
+      <PictureHint item={item} />
+    </>
   )
 }
 
@@ -253,6 +260,7 @@ export function ExtraScreen({
       <main className="drill">
         <section>
           <Picture id={item.moveId} picture={item.picture} motion />
+          <PictureHint item={item} />
           <h1>{name}</h1>
           <b>
             {item.sets > 1 && fa(item.sets) + ' نوبت · '}
