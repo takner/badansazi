@@ -710,6 +710,7 @@ test('late pain stop survives '+cut+' and a restart before retry',async t=>{
   }
   assert.equal((await pain(a,id)).cause,'PAIN_UNCONFIRMED')
   assert.equal(seen,cut!=='offline')
+  if (cut===401) assert.equal(a.core.getState().sync.status,'LOGIN_EXPIRED')
   assert.equal(count('PainRow'),cut==='install'?1:0)
   assertBlocked(a,exerciseId)
   a.offline = true
@@ -861,4 +862,34 @@ test('a new late set outside the recurrence window asks again and its retry does
   assert.equal(count('PainRow'),2)
   assert.equal(count("ExercisePain WHERE status='NEEDS_CHECK'"),1)
   assertBlocked(a,first.exerciseId)
+})
+
+test('late pain is durable before even the first read, including on a foreign running visit',async t=>{
+  const {a,b,set,count,open} = await visit(t)
+  const reading = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  b.before = async req=>{
+    reading.resolve(req)
+    await release.promise
+    throw Error('interrupted before upload')
+  }
+  const request = pain(b,set.id)
+  try {
+    assert.deepEqual((await reading.promise).transactions,[])
+    const saved = await b.port.load()
+    assert.equal(saved.outbox.at(-1).changes.find(c=>c.table==='ExercisePain').painSet,set.id)
+    assert.ok(!saved.rows.some(c=>c.table==='PainRow'))
+    assert.equal(active(b).target,null)
+    await open(b)
+    assert.equal(active(b).target,null)
+    assert.equal(b.core.getState().sync.otherDeviceActive,true)
+  } finally { release.resolve() }
+  assert.equal((await request).cause,'PAIN_UNCONFIRMED')
+  assert.equal(count('ExercisePain'),0)
+  b.before = null
+  assert.equal((await pain(b,set.id)).type,'Saved')
+  await flush(a)
+  assert.equal(active(a).target,null)
+  assert.equal(count('PainRow'),1)
+  assert.equal(a.core.getState().sync.otherDeviceActive,false)
 })

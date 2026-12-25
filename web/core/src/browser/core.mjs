@@ -739,6 +739,12 @@ export async function createCore({
       try {
         const response = await transport({schema:7,deviceId:meta.deviceId,cursor:meta.cursor,guarded:true,
           transactions:[{id,at:now(),changes}]})
+        if (late && response.status === 401) {
+          status = 'LOGIN_EXPIRED'
+          publish()
+          await saveMeta({reset:true})
+          return unavailable
+        }
         return response.data?.applied?.includes(id) ? result : unavailable
       } catch { return unavailable }
     })
