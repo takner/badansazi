@@ -71,6 +71,10 @@ data class SessionPreview(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val lastEntryAt: String? = null,
+    // Web only. Key by lift, not slot, so swaps and corrections cannot reset a return.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val loadCeilings: Map<String, Int> = emptyMap(),
 )
 
 /** daysUntilFriday counts both today and Friday, as does WeekStatus.daysLeft. */
@@ -110,7 +114,8 @@ enum class ReasonCode {
     PAIN_SUSPENSION, BODYWEIGHT_DISABLED, NO_ALLOWED_SUBSTITUTE, PAIN_RETURN, PAIN_RETURN_AT_MINIMUM,
     PREVIOUS_SET_THIS_SESSION,
     PROGRESS_STEP, BUILD_REPS, LARGE_STEP, HOLD_LOAD, ASSESSMENT_HOLD, ABSENCE_RETURN, BODYWEIGHT_MINIMUM,
-    REPEATED_MISS, KEEP_CHOSEN, LIGHTER_CHOSEN, DELOAD, RESUME_LOAD, CLUSTER_IN_PROGRESS, FROM_CLUSTER
+    REPEATED_MISS, KEEP_CHOSEN, LIGHTER_CHOSEN, DELOAD, RESUME_LOAD, CLUSTER_IN_PROGRESS, FROM_CLUSTER,
+    START_ESTIMATE, START_TOO_HEAVY
 }
 
 @Serializable
@@ -141,7 +146,10 @@ enum class HealthNotice { UNREVIEWED_RULES, DISCUSS_FASTING_WITH_CLINICIAN }
 @Serializable
 sealed interface YoutubeLink {
     @Serializable
-    data class Verified(val videoId: String) : YoutubeLink
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    data class Verified(val videoId: String,
+        @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+        val seconds: Int? = null) : YoutubeLink
     @Serializable
     data class Search(val url: String) : YoutubeLink
 }

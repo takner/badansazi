@@ -315,6 +315,21 @@ class CatalogPlannerTest {
         assertTrue(empty.removed.all { it.reason == Reason(ReasonCode.FLOOR_CONTACT) })
     }
 
+    @Test fun teachingLinkIncludesOptionalDurationAndRequiresReview() {
+        val text = RuntimeEnvironment.getApplication().assets.open("catalog.json").bufferedReader().use { it.readText() }
+        val rows = org.json.JSONObject(text).getJSONArray("exercises")
+        val row = (0 until rows.length()).map { rows.getJSONObject(it) }.first { !it.isNull("youtubeVideoId") }
+        val id = row.getString("youtubeVideoId")
+        val date = row.getString("youtubeVerifiedAt")
+        val method = row.getString("youtubeVerifiedBy")
+        fun video(seconds: String, by: String = method) = TrainingData.video(org.json.JSONObject(
+            """{"youtubeVideoId":"$id","youtubeVerifiedAt":"$date","youtubeVerifiedBy":"$by","youtubeSeconds":$seconds}"""), "exercise")
+        assertEquals(YoutubeLink.Verified(id, 45), video("45"))
+        assertEquals(YoutubeLink.Verified(id), video("null"))
+        assertTrue(runCatching { video("0") }.isFailure)
+        assertTrue(runCatching { video("45", "") }.isFailure)
+    }
+
     @Test fun catalogAndFullAndShortTemplates() {
         assertEquals(1, data.catalogVersion)
         assertEquals(52, data.exercises.count { !it.dayOnly })
@@ -324,12 +339,10 @@ class CatalogPlannerTest {
         assertEquals(setOf("hanging_leg_raise", "hanging_knee_raise", "captains_chair_knee_raise"),
             data.exercises.filterNot { it.autoLoad }.map { it.id }.toSet())
         for (exercise in data.exercises) {
-            if (exercise.dayOnly) {
-                assertTrue(exercise.youtube is YoutubeLink.Search)
-                continue
-            }
-            if (exercise.id == "hanging_leg_raise") {
-                assertEquals(YoutubeLink.Search("https://www.youtube.com/results?search_query=Hanging+Leg+Raise+proper+form"), exercise.youtube)
+            if (exercise.youtube is YoutubeLink.Search) {
+                assertTrue(exercise.dayOnly || exercise.id == "hanging_leg_raise")
+                val query = java.net.URLEncoder.encode(exercise.nameEn + " proper form", "UTF-8")
+                assertEquals(YoutubeLink.Search("https://www.youtube.com/results?search_query=$query"), exercise.youtube)
                 continue
             }
             val verified = exercise.youtube as YoutubeLink.Verified

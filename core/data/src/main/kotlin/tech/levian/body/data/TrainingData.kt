@@ -18,6 +18,7 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
             fun read(name: String) = assets.open(name).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
             val catalog = read("catalog.json")
             val rows = catalog.getJSONArray("exercises")
+            val moves = catalog.getJSONArray("moves")
             val health = read("health_rules.json")
             val mappings = health.getJSONObject("conditions")
             val (foods, dishes) = readMeals(read("foods.json"))
@@ -26,19 +27,29 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
                     HealthTag.entries.associateWith { mappings.strings(it.name).map(BioTag::valueOf).toSet() },
                     health.strings("requiresClearance").map(HealthTag::valueOf).toSet(),
                     health.strings("fastingNotice").map(HealthTag::valueOf).toSet()), BundledMedia.load(assets, legacyAndroid), foods, dishes,
-                storage.decodeFromString<List<Move>>(catalog.getJSONArray("moves").toString()))
+                storage.decodeFromString<List<Move>>(moves.toString()).mapIndexed { index, move ->
+                    val name = move.id.replace('_', ' ') + " exercise"
+                    move.copy(youtube = video(moves.getJSONObject(index), name))
+                })
+        }
+
+        internal fun video(row: JSONObject, name: String): YoutubeLink {
+            if (row.isNull("youtubeVideoId") || row.optString("youtubeVideoId").isBlank()) {
+                val query = URLEncoder.encode("$name proper form", "UTF-8")
+                return YoutubeLink.Search("https://www.youtube.com/results?search_query=$query")
+            }
+            val id = row.getString("youtubeVideoId")
+            require(Regex("[a-zA-Z0-9_-]{11}").matches(id))
+            require(listOf("youtubeVerifiedAt", "youtubeVerifiedBy").all { !row.isNull(it) && row.optString(it).isNotBlank() })
+            val seconds = if (row.isNull("youtubeSeconds")) null else row.getInt("youtubeSeconds").also {
+                require(it > 0 && it.toDouble() == row.getDouble("youtubeSeconds"))
+            }
+            return YoutubeLink.Verified(id, seconds)
         }
 
         private fun exercise(row: JSONObject, legacyAndroid: Boolean): Exercise {
             val nameEn = row.getString("nameEn")
-            val videoId = row.optString("youtubeVideoId")
-            val youtube = if (videoId.isNotBlank()) {
-                require(row.getString("youtubeVerifiedAt").isNotBlank())
-                YoutubeLink.Verified(videoId)
-            } else {
-                val query = URLEncoder.encode("$nameEn proper form", "UTF-8")
-                YoutubeLink.Search("https://www.youtube.com/results?search_query=$query")
-            }
+            val youtube = video(row, nameEn)
             return Exercise(row.getString("id"), row.getString("nameFa"), nameEn,
                 Muscle.valueOf(row.getString("primaryMuscle")), BodyPosition.valueOf(row.getString("bodyPosition")),
                 LoadType.valueOf(row.getString("loadType")), row.getString("equipmentType"), row.getInt("repMin"),

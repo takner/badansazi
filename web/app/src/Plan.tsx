@@ -695,7 +695,8 @@ function Option({
   toggle: () => void
 }) {
   const { state, go, busy } = useApp()
-  const { exerciseId: id, helper, lastLoadGrams } = item
+  const { exerciseId: id, helper, lastLoadGrams, startLoadGrams } = item
+  const load = lastLoadGrams ?? startLoadGrams
   const e = state.catalog[id]?.exercise
   const timer = useRef<number>(undefined)
   const open = () => go({ exercise: id })
@@ -724,9 +725,14 @@ function Option({
         <span>{e.nameFa}</span>
         {part && <small>بیشتر روی {partNames[part]}</small>}
         {helper && <small>عضلهٔ کمکی</small>}
-        {lastLoadGrams !== null && (
+        {load != null && (
           <small>
-            {shown(state, e, lastLoadGrams)} {assisted(e) ? 'کیلو کمک' : 'کیلو'}
+            {lastLoadGrams === null && 'شروع پیشنهادی '}
+            {load === 0 && e.loadType === 'BODYWEIGHT' && !assisted(e)
+              ? s.load_bodyweight
+              : <>{shown(state, e, load)} {assisted(e) ? 'کیلو کمک' : 'کیلو'}</>}
+            {lastLoadGrams === null && e.loadType === 'PER_HAND' && ' ' + loadLabel(state, e.loadType, load, e)}
+            {lastLoadGrams === null && e.loadType === 'PLATES_ADDED' && ' ' + s.load_plates_added_short}
           </small>
         )}
       </button>

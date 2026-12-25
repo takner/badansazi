@@ -240,3 +240,18 @@ test('level one side plank rests on the lower knee and counts each side', async 
   await expect(page.locator('.drill')).toContainText('زانوی پایینی روی زیرانداز')
   await expect(page.locator('.drill')).toContainText('۱۵ ثانیه برای هر طرف')
 })
+
+test('day cards label first estimates separately from logged weights', async ({ page }) => {
+  await home(page)
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    const choices = state.day!.muscles[0].suggestions
+    choices[0].lastLoadGrams = null
+    choices[0].startLoadGrams = 15000
+    choices[1].lastLoadGrams = 7500
+    window.stage!(state)
+  })
+  const cards = page.locator('.group').first().locator('.pick')
+  await expect(cards.first()).toContainText('شروع پیشنهادی ۱۵ کیلو')
+  await expect(cards.nth(1)).not.toContainText('شروع پیشنهادی')
+})

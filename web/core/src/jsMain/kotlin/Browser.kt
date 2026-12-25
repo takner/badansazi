@@ -274,7 +274,8 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             json("focusOptions" to options, "trainedDays" to today.trainedDays.wire(), "daysInRow" to today.daysInRow,
                 "advice" to it.advice.name, "focus" to it.focus.name,
                 "extras" to blocks.wire(), "variant" to mode.name, "daysSinceSession" to today.daysSinceSession,
-                "lastSessionAt" to today.lastSessionAt?.toString(), "muscles" to it.muscles.wire(),
+                "lastSessionAt" to today.lastSessionAt?.toString(),
+                "muscles" to today.startingLoads(it.muscles, store.startProfile(inputs), preview.deload).wire(),
                 "preview" to preview.wire())
         }
         fun step(answer: OnboardingAnswer?) = answer.wire()

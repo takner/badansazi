@@ -16,7 +16,7 @@ export type PainFollowUpKind = 'ASK_IF_STILL_IN_PAIN' | 'DISCUSS_REPEATED_PAIN_W
 export type WarmupActivity = 'TREADMILL_WALK' | 'STATIONARY_BIKE' | 'ELLIPTICAL' | 'STANDING_MARCH'
 export type HealthTag = 'LOWER_BACK' | 'NECK' | 'SHOULDER' | 'KNEE' | 'WRIST_ELBOW' | 'HIGH_BP' | 'HERNIA' | 'PREGNANCY' | 'KIDNEY' | 'DIABETES' | 'GLUCOSE_LOWERING_MED' | 'EATING_DISORDER'
 export type RedFlag = 'EXERTIONAL_CHEST_PAIN' | 'EXERTIONAL_FAINTING_OR_SEVERE_DIZZINESS' | 'BREATHLESSNESS_WITH_LIGHT_ACTIVITY' | 'HEART_DISEASE_WITHOUT_CLEARANCE' | 'ADVISED_AGAINST_EXERCISE' | 'RECENT_SURGERY_WITHOUT_CLEARANCE'
-export type ReasonCode = 'PLANNED' | 'SHORT_SESSION' | 'SUBSTITUTED' | 'FIRST_LOG' | 'LAST_COMPARABLE_SET' | 'WARMUP' | 'LIGHT_WARMUP' | 'MISSING_EQUIPMENT' | 'MOVEMENT_LIMIT' | 'FLOOR_CONTACT' | 'PAIN_SUSPENSION' | 'BODYWEIGHT_DISABLED' | 'NO_ALLOWED_SUBSTITUTE' | 'PAIN_RETURN' | 'PAIN_RETURN_AT_MINIMUM' | 'PREVIOUS_SET_THIS_SESSION' | 'PROGRESS_STEP' | 'BUILD_REPS' | 'LARGE_STEP' | 'HOLD_LOAD' | 'ASSESSMENT_HOLD' | 'ABSENCE_RETURN' | 'BODYWEIGHT_MINIMUM' | 'REPEATED_MISS' | 'KEEP_CHOSEN' | 'LIGHTER_CHOSEN' | 'DELOAD' | 'RESUME_LOAD' | 'CLUSTER_IN_PROGRESS' | 'FROM_CLUSTER'
+export type ReasonCode = 'PLANNED' | 'SHORT_SESSION' | 'SUBSTITUTED' | 'FIRST_LOG' | 'LAST_COMPARABLE_SET' | 'WARMUP' | 'LIGHT_WARMUP' | 'MISSING_EQUIPMENT' | 'MOVEMENT_LIMIT' | 'FLOOR_CONTACT' | 'PAIN_SUSPENSION' | 'BODYWEIGHT_DISABLED' | 'NO_ALLOWED_SUBSTITUTE' | 'PAIN_RETURN' | 'PAIN_RETURN_AT_MINIMUM' | 'PREVIOUS_SET_THIS_SESSION' | 'PROGRESS_STEP' | 'BUILD_REPS' | 'LARGE_STEP' | 'HOLD_LOAD' | 'ASSESSMENT_HOLD' | 'ABSENCE_RETURN' | 'BODYWEIGHT_MINIMUM' | 'REPEATED_MISS' | 'KEEP_CHOSEN' | 'LIGHTER_CHOSEN' | 'DELOAD' | 'RESUME_LOAD' | 'CLUSTER_IN_PROGRESS' | 'FROM_CLUSTER' | 'START_ESTIMATE' | 'START_TOO_HEAVY'
 export type HealthNotice = 'UNREVIEWED_RULES' | 'DISCUSS_FASTING_WITH_CLINICIAN'
 export type DropChoice = 'KEEP' | 'LIGHTER'
 export type DeloadCause = 'HARD_SETS_AND_REGRESSIONS' | 'TRAINING_WEEKS'
@@ -40,7 +40,7 @@ export type ReasonArg
   | { type: 'FewerRepsAllowed' }
 
 export type YoutubeLink
-  = { type: 'Verified'; videoId: string }
+  = { type: 'Verified'; videoId: string; seconds?: number }
   | { type: 'Search'; url: string }
 
 export type ExerciseMedia
@@ -122,6 +122,7 @@ export type DayWhy = 'FIRST_WHILE_FRESH' | 'AFTER_PRESSES' | 'AFTER_PULLS' | 'SM
 export interface HomeRound { minutes: number; moves: Extra[]; daysSince: number | null }
 export type ExtraKind = 'BALANCE' | 'SPEED' | 'STRETCH' | 'HOME' | 'POSTURE'
 export interface Move {
+  youtube?: YoutubeLink | null
   careful: Careful | null; cuesFa: string[]
   id: string; nameFa: string; kind: ExtraKind; muscles: BodyMuscle[]; tags: BioTag[]
 }
@@ -146,7 +147,7 @@ export interface MuscleStatus {
   blocked: Reason | null
 }
 
-export interface Suggestion { exerciseId: string; helper: boolean; lastLoadGrams: number | null; parts: MusclePart[] }
+export interface Suggestion { exerciseId: string; helper: boolean; lastLoadGrams: number | null; startLoadGrams?: number | null; parts: MusclePart[] }
 export interface DayMuscle {
   why: DayWhy
   muscle: BodyMuscle

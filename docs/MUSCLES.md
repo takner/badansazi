@@ -690,3 +690,7 @@ These hold for the web app and win over earlier sections.
     afresh. On the web this replaces "continue" in SES-09. Android still asks.
 11. **A reduced load is the ceiling** for that lift until the visit ends, after pain, after time away and in a deload week.
 12. **What the previous release left unsent** is replayed carefully: a queued restore is dropped with a notice, an edit never brings back a deleted set.
+13. **The app names a first load.** When a lift has no comparable history, the web app offers an editable first working load and uses it for the warm-up ramp. Pain, time away, deload and cluster history take precedence. Only a logged set counts as history.
+    Use the exercise percentage in `EngineConfig` in the unit logged. Apply the experience factor, then reduce by 20% each for age 50 or above and for any limit, health caution or unanswered screening question. Use 55 kg if weight is missing and cap it at 90 kg except for assistance, which uses the full weight and at least 60% help.
+    Round down to a real setting. Zero is valid for an empty sled or bodyweight, but a stack starts at its first positive setting. If the minimum exceeds the estimate by at most 20%, offer it. Otherwise leave the number blank and explain that the minimum may be heavy.
+    Carry forward the actual load. During calibration go one step lighter after a hard set where possible. For an easy first estimate on a weighted lift, allow one step up within the larger of 10% and one equipment step, subject to the health and visit limits.

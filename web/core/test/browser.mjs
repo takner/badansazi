@@ -1577,3 +1577,261 @@ test('higher balance steps keep the supported still and identify it as easier',a
   }
   assert.equal(seen.size,12)
 })
+
+test('first working load and ramp use the profile, then the actual set and rating survive reload',async t=>{
+  const api=server()
+  const name='first-load'
+  const open=()=>indexedDBPort(name).then(port=>connect(port,api.transport))
+  let c=await open()
+  t.after(()=>c.close())
+  await onboard(c)
+  await c.dispatch({type:'save',step:{...c.getState().onboarding.profile,bodyWeightGrams:80000}})
+  assert.equal((await c.dispatch(begin(press))).type,'Started')
+  const active=()=>c.getState().active
+  assert.deepEqual(active().preview.warmup.ramp.map(t=>t.loadGrams),[5000,10000,15000])
+  assert.equal(active().target.loadGrams,5000)
+  assert.deepEqual(active().records,[])
+  await warm(c)
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  assert.equal(active().target.loadGrams,20000)
+  assert.ok(active().records.every(r=>r.position.isWarmup))
+  assert.equal((await c.dispatch({...entry(c),loadGrams:15000,rating:'EASY'})).type,'Saved')
+  await c.close();c=await open()
+  assert.equal(active().target.loadGrams,20000)
+  await c.dispatch({type:'skip'})
+  assert.equal((await c.dispatch({...entry(c),loadGrams:15000,rating:'HARD'})).type,'Saved')
+  assert.equal(active().target.loadGrams,10000)
+  assert.deepEqual(active().records.filter(r=>!r.position.isWarmup).map(r=>r.loadGrams),[15000,15000])
+})
+
+test('all lifts and moves expose their checked video metadata or a teaching search',async t=>{
+  const c=await connect(await indexedDBPort('video-metadata'),server().transport)
+  t.after(()=>c.close())
+  const {catalog,moves}=c.getState()
+  const raw=JSON.parse(readFileSync('../../core/data/src/main/assets/catalog.json'))
+  for(const row of [...raw.exercises,...raw.moves]){
+    const {youtube}=catalog[row.id]?.exercise ?? moves.find(m=>m.id===row.id)
+    if(row.youtubeVideoId){
+      assert.equal(youtube.type,'Verified')
+      assert.equal(youtube.videoId,row.youtubeVideoId)
+      assert.equal(youtube.seconds??null,row.youtubeSeconds??null)
+    } else {
+      assert.equal(youtube.type,'Search')
+      assert.ok(new URL(youtube.url).searchParams.get('search_query').includes('proper form'))
+    }
+  }
+})
+
+test('first loads in the day preview, a swap and a minimum above the allowance', async t=>{
+  const c=await connect(await indexedDBPort('preview-load'),server().transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  await c.dispatch(planDay(press))
+  const day=c.getState().day
+  const choice=day.muscles[0].suggestions.find(x=>x.exerciseId==='machine_chest_press')
+  assert.equal(choice.lastLoadGrams,null)
+  assert.equal(choice.startLoadGrams,15000)
+  assert.equal(day.preview.warmup.ramp[0].loadGrams,5000)
+  assert.equal((await c.dispatch(begin(press))).type,'Started')
+  const active=()=>c.getState().active
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  assert.equal((await c.dispatch({type:'swap',at:active().position,exerciseId:'dumbbell_bench_press'})).type,'Saved')
+  await warm(c)
+  assert.equal(active().target.loadGrams,5000)
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  await c.dispatch({type:'finish'})
+  const items=c.getState().equipment.map(g=>g.type==='chest_machine'?{...g,minGrams:25000}:g)
+  assert.equal((await c.dispatch({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type,'Ok')
+  assert.equal((await c.dispatch(begin(press))).type,'Started')
+  assert.equal(active().target.loadGrams,null)
+  assert.equal(active().target.reason.code,'START_TOO_HEAVY')
+  await warm(c)
+  assert.equal(active().target.loadGrams,null)
+  assert.equal(active().target.reason.code,'START_TOO_HEAVY')
+})
+
+// Mutable time, but a real IndexedDB close/reopen and the normal transaction path.
+async function loadVisit(t, name) {
+  const {transport} = server()
+  let time = Date.parse(now()), c
+  async function reopen() {
+    if (c) await c.close()
+    c = await createCore({port:await indexedDBPort(name), transport, autoSync:false, deviceNumber:42, zone,
+      now:()=>new Date(time).toISOString()})
+  }
+  await reopen()
+  async function close() {
+    if (c) await c.close()
+    c = null
+  }
+  t.after(close)
+  await onboard(c)
+  const active = () => c.getState().active
+  const send = cmd => c.dispatch(cmd)
+  const saved = async cmd => assert.equal((await send(cmd)).type,'Saved',cmd.type)
+  const days = n => { time += n * 86400000 }
+  async function work(loadGrams, rating='OK', skip=true) {
+    await saved({...entry(c),loadGrams,rating})
+    if (skip) await send({type:'skip'})
+  }
+  async function start(picks=press) {
+    assert.equal((await send(begin(picks))).type,'Started')
+    while (active().position?.isWarmup) await work(active().target.loadGrams ?? 0)
+  }
+  async function finish() {
+    assert.equal((await send({type:'finish'})).type,'Finished')
+  }
+  async function pain(area, elapsed) {
+    const exerciseId = active().currentSlot.exercise.id
+    await send(painAt(c,area))
+    assert.equal(active().painEvents.at(-1).exerciseId,exerciseId)
+    await finish()
+    days(elapsed)
+    await reopen()
+    assert.equal((await send({type:'answerStillInPain',exerciseId,yes:false})).type,'Ok')
+  }
+  return {active,send,saved,days,work,start,finish,pain,reopen,close,get core(){return c}}
+}
+
+test('clpain: a hard return from a painful cluster cannot jump to the heavier second seed', async t=>{
+  const v = await loadVisit(t,'clpain')
+  await importSnapshot(v.core,clusterBackup)
+  v.days(40 / (24 * 60))
+  await v.reopen()
+  for (const grams of [30000,60000,60000,60000]) {
+    const at = v.active().position
+    await v.saved({type:at.clusterPart===2?'finishCluster':'logClusterPart',at,loadGrams:grams,rating:'OK',reps:2})
+    await v.send({type:'skip'})
+    await v.reopen()
+  }
+  await v.pain('KNEE',30)
+  await v.start([pick('KNEE_QUADS','leg_press')])
+  assert.equal(v.active().target.reason.code,'FROM_CLUSTER')
+  assert.equal(v.active().target.loadGrams,22500)
+  await v.work(22500,'HARD')
+  assert.equal(v.active().target.loadGrams,22500)
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,22500)
+})
+
+test('painDel: deleting the lower second set and reopening cannot undo its ceiling',async t=>{
+  const v = await loadVisit(t,'painDel')
+  await v.start()
+  for (const grams of [60000,40000,60000]) await v.work(grams)
+  await v.finish()
+  v.days(2)
+  await v.send(begin(press))
+  await v.pain('CHEST',2)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,50000)
+  const port = await indexedDBPort('painDel')
+  t.after(()=>port.close())
+  const visit = v.active().id
+  const stored = rows => JSON.parse(rows.find(r=>r.table==='Workout' && r.row?.id===visit).row.plan)
+  await v.work(50000,'HARD',false)
+  const tx = (await port.load()).outbox.at(-1).changes
+  assert.equal(tx.find(c=>c.table==='SetLog').row.loadGrams,50000)
+  assert.equal(stored(tx).loadCeilings.machine_chest_press,35000)
+  await v.send({type:'skip'})
+  assert.equal(v.active().target.loadGrams,35000)
+  await v.work(35000,'HARD')
+  assert.equal(v.active().target.loadGrams,35000)
+  await v.saved({type:'deleteSet',setId:v.active().records.at(-1).id})
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,35000)
+  await v.work(55000)
+  assert.equal(v.active().records.at(-1).loadGrams,55000)
+  await v.finish()
+  assert.equal(stored((await port.load()).rows).loadCeilings,undefined)
+  v.days(2)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,50000)
+})
+
+test('seeded visits keep signed reductions through edits, deletion, undo, swaps and reopen',async t=>{
+  let seed = 0xceded
+  const random = n => {
+    seed = (Math.imul(seed,1664525)+1013904223)>>>0
+    return Math.floor(seed*n/4294967296)
+  }
+  const rating = () => ['OK','HARD','EASY'][random(3)]
+  for (let i=0;i<24;i++) {
+    const cause = ['absence','pain','ordinary','deload'][i%4]
+    const assisted = (i&4)!==0
+    const v = await loadVisit(t,'ceiling-'+i)
+    const picks = assisted ? [pick('LATS','assisted_pull_up')] : press
+    const id = picks[0].exerciseIds[0]
+    const before = assisted ? [-20000,-20000,-20000] : [60000,40000,70000]
+    const target = () => v.active().target.loadGrams
+    const rounds = cause==='deload' ? 18 : 1
+    for (let r=0;r<rounds;r++) {
+      await v.start(picks)
+      for (const grams of before) await v.work(grams)
+      await v.finish()
+      v.days(r%3===2 ? 3 : 2)
+    }
+    if (cause==='deload') {
+      await v.reopen()
+      const offer = v.core.getState().day.preview.deloadOffer
+      assert.ok(offer)
+      assert.equal((await v.send({type:'answerDeload',offer,accept:true})).type,'Ok')
+    } else if (cause==='pain') {
+      await v.send(begin(picks))
+      await v.pain(assisted?'SHOULDER':'CHEST',2)
+    } else if (cause==='absence') v.days(12+random(55))
+    await v.start(picks)
+    const reduced = cause!=='ordinary'
+    let ceiling = target()
+    if (reduced) assert.ok(ceiling!==null && ceiling<before[0], 'missing reduction '+i)
+    else assert.equal(ceiling,before[0])
+    const check = () => {
+      const load = target()
+      if (reduced) {
+        assert.ok(load!==null && load<=ceiling, 'visit '+i+' seed '+seed+' '+load+' > '+ceiling)
+        ceiling = load
+      } else {
+        assert.equal(v.active().preview.loadCeilings,undefined)
+        if (assisted) {
+          const work = v.active().records.filter(r=>!r.position.isWarmup)
+          const expected = work.map(r=>r.loadGrams - (r.rating==='HARD' ? 5000 : 0))
+          assert.equal(load,Math.min(before[0],...expected))
+        } else assert.equal(load,before[v.active().position.setIndex])
+      }
+    }
+    const amount = () => (assisted?-1:1)*(3+random(11))*5000
+    const log = async () => {
+      const grams = amount()
+      await v.work(grams,rating(),false)
+      ceiling = Math.min(ceiling,grams)
+      check()
+    }
+    await log()
+    await v.saved({type:'undo',at:v.active().undoPosition})
+    check()
+    await v.reopen()
+    check()
+    await log()
+    await v.send({type:'skip'})
+    const set = v.active().records.at(-1)
+    for (const grams of [amount(),assisted?0:90000]) {
+      await v.saved({type:'editSet',setId:set.id,loadGrams:grams,reps:[8],rating:rating()})
+      ceiling = Math.min(ceiling,grams)
+      check()
+    }
+    if (cause!=='deload') {
+      await log()
+      await v.send({type:'skip'})
+    }
+    await v.saved({type:'deleteSet',setId:v.active().records.at(-1).id})
+    check()
+    const other = assisted ? 'lat_pulldown' : 'dumbbell_bench_press'
+    for (const exerciseId of [other,id]) {
+      await v.saved({type:'swap',at:v.active().position,exerciseId})
+      await v.reopen()
+      if (exerciseId===id) check()
+      else if (cause!=='deload') assert.equal(v.active().target.reason.code,'START_ESTIMATE')
+    }
+    await v.finish()
+    await v.close()
+  }
+})
