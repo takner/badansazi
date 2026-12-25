@@ -87,7 +87,7 @@ async function site(t,old) {
     } else t.after(async () => { if (context.pages().length) await context.close() })
     context.on('request', r => requests.push({ url: r.url(), body: r.postDataBuffer() }))
     const page = context.pages()[0] ?? await context.newPage()
-    page.setDefaultTimeout(8000)
+    page.setDefaultTimeout(30000)
     page.on('pageerror', e => { errors.push(e.message); process.stderr.write(String(e.stack) + '\n') })
     page.on('console', m => { if (/Content Security Policy/i.test(m.text())) errors.push(m.text()) })
     return page

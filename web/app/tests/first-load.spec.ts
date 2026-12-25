@@ -8,6 +8,28 @@ const weight = (page: Page) => page.getByRole('textbox', { name: s.session_weigh
 for (const scene of ['warmup', 'normal']) {
   const warmup = scene === 'warmup'
   const save = warmup ? s.session_warmup_done : s.rating_ok
+  test('one offline tap logs the supplied ' + scene + ' estimate unchanged', async ({ page, context }) => {
+    await page.goto('/?scene=' + scene)
+    await button(page, s.resume).tap()
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready
+      const st = window.snapshot!()
+      const a = st.active!
+      a.target!.reason.code = 'START_ESTIMATE'
+      a.target!.loadGrams = 0
+      a.currentSlot!.exercise.loadType = 'PLATES_ADDED'
+      window.stage!(st)
+    })
+    await context.setOffline(true)
+    await expect(weight(page)).toHaveValue('۰')
+    await expect(page.getByText(w.estimate)).toBeVisible()
+    await button(page, save).tap()
+    await expect(page.getByText(w.connection)).toHaveCount(0)
+    expect(await page.evaluate(() => window.commands)).toEqual([
+      expect.objectContaining({ type: warmup ? 'logWarmup' : 'logSet', loadGrams: 0, reps: 7 }),
+    ])
+  })
+
   test('first ' + scene + ' load can be logged without typing and adjusted by equipment steps', async ({ page }) => {
     await page.goto('/?scene=' + scene)
     await button(page, s.resume).tap()

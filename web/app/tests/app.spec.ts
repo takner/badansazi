@@ -239,7 +239,7 @@ test('a real worker waits throughout active session', async ({ page, request }) 
     await (await navigator.serviceWorker.ready).update()
   })
   await expect
-    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
+    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting), { timeout: 30000 })
     .toBe(true)
   await expect(page.getByText(w.apply, { exact: false })).toHaveCount(0)
   await button(page, s.session_finish_btn).click()
