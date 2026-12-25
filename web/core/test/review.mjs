@@ -1080,3 +1080,37 @@ for (const cut of ['request','reply','read']) test('interrupted edit needs exact
   assert.equal(count('changes WHERE "table"=\'PainRow\''),2)
   assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
 })
+
+test('simple9 direct: a change to knee cannot diverge from the offline elbow report',async t=>{
+  const {a,first,open,db,count} = await closedPress(t)
+  assert.equal((await markPain(a,first.id,'ELBOW','original')).type,'Saved')
+  const original = db.prepare('SELECT * FROM PainRow').get()
+  const home = a.core.getState().home
+  assert.ok(home.moves.some(m=>m.moveId==='quad_set'))
+  cutHistory(a,'read')
+  const result = await markPain(a,first.id,'KNEE','original')
+  a.offline = true
+  await open(a)
+  assert.deepEqual(db.prepare('SELECT * FROM PainRow').get(),original)
+  assert.deepEqual((await a.port.load()).rows.find(c=>c.table==='PainRow').row,{...original})
+  assert.deepEqual(a.core.getState().home,home)
+  assert.equal(result.cause,'PAIN_ALREADY_SAVED')
+  assert.equal(count("changes WHERE \"table\"='PainRow'"),1)
+})
+
+test('simple9 untouched: reopening before a lost read recovers cannot clear either field',async t=>{
+  const {a,first,open,db,count} = await closedPress(t)
+  cutHistory(a,'read')
+  assert.equal((await markPain(a,first.id,'ELBOW','original')).cause,'PAIN_UNCONFIRMED')
+  const original = db.prepare('SELECT * FROM PainRow').get()
+  await open(a)
+  assert.equal(a.core.getState().history[0].painEvents[0].pending,true)
+  assert.equal(a.core.getState().home,null)
+  a.offline = false
+  a.after = null
+  const retry = await markPain(a,first.id,undefined,null)
+  assert.deepEqual(db.prepare('SELECT * FROM PainRow').get(),original)
+  assert.deepEqual((await a.port.load()).rows.find(c=>c.table==='PainRow').row,{...original})
+  assert.equal(retry.cause,'PAIN_ALREADY_SAVED')
+  assert.equal(count("changes WHERE \"table\"='PainRow'"),1)
+})
