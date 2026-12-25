@@ -1695,6 +1695,7 @@ async function loadVisit(t, name) {
 
 test('clpain: a hard return from a painful cluster cannot jump to the heavier second seed', async t=>{
   const v = await loadVisit(t,'clpain')
+  await sync(v.core)
   await importSnapshot(v.core,clusterBackup)
   v.days(40 / (24 * 60))
   await v.reopen()
