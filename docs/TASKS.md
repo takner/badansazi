@@ -115,7 +115,7 @@ Do not add server or Traefik configuration.
 | M2 | Pictures: new figure, 53 more animations, posters, base picture of all muscles | MUSCLES.md | W4 | done |
 | M3 | New design and screens for the web app | MUSCLES.md | W4 | done |
 | M4 | Join, fresh review, phone-size test, update the live site | MUSCLES.md | M1, M2, M3 | done |
-| M5 | Changes after the first real workout: shorter visits, rest by effort, 4 kg steps, kept swaps, weekly free day | MUSCLES.md | M4 | doing |
+| M5 | Changes after the first real workout: shorter visits, rest by effort, 4 kg steps, kept swaps, weekly free day | MUSCLES.md | M4 | done |
 
 Version 0.1 was delivered to the owner on 2026-12-11 (tag `v0.1`, database schema 3). From now on
 every release must install over it without losing data. The owner chose photos and goals as the
