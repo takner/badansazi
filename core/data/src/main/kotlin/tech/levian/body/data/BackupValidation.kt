@@ -9,7 +9,7 @@ import tech.levian.body.engine.trainingWeekStart
 import tech.levian.body.model.*
 
 /** Validate nested JSON and relationships that SQLite column types/foreign keys cannot express. */
-internal fun GymStore.validateBackup(allowUnratedWork: Boolean = false) {
+internal fun GymStore.validateBackup() {
     val sql = db.openHelper.writableDatabase
     fun none(query: String) = sql.query(query).use { checkBackup(!it.moveToFirst()) }
     none("PRAGMA foreign_key_check")
@@ -93,11 +93,8 @@ internal fun GymStore.validateBackup(allowUnratedWork: Boolean = false) {
                 if (record.status == SetStatus.DONE) {
                     if (data.exercises.any { it.id == record.exerciseId && it.equipmentType == ASSISTED_STATION })
                         checkBackup(record.loadType == LoadType.BODYWEIGHT && (record.loadGrams ?: 1) <= 0)
-                    val unratedWork = allowUnratedWork && !record.position.isWarmup &&
-                        record.position.clusterPart == null && record.reps.size == 1 && record.reps.single() > 0 &&
-                        record.rating == null && log.estimatedRir == null
                     checkBackup(record.reps.isNotEmpty() && record.loadGrams != null &&
-                        (unratedWork || record.position.isWarmup == (record.rating == null)))
+                        (record.position.isWarmup == (record.rating == null)))
                 } else checkBackup(record.reps.isEmpty() && record.loadGrams == null && record.rating == null)
             }
             dao.pain(row.id).forEach { token(it.event().position) }

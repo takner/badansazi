@@ -775,7 +775,7 @@ export function Session({ a, stopped, draft }: {
               <small>
                 ست ثبت نشد. {e.nameFa} · {shown(state, e, draft.loadGrams)}{' '}
                 {loadLabel(state, e.loadType, draft.loadGrams, e)} · {fa(draft.reps)} تکرار
-                {'rating' in draft && draft.rating && ' · ' + ratings[draft.rating]}
+                {'rating' in draft && ' · ' + ratings[draft.rating]}
               </small>
             )}
           </aside>

@@ -453,7 +453,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             }
             "logWarmup" -> gym.logWarmup(position(), grams(), reps())
             "logClusterPart" -> gym.logClusterPart(position(), grams(), reps())
-            "logSet" -> RoomSessions(store).logWebSet(position(), grams(), reps(), if (c.rating == null) null else rating()).also { result ->
+            "logSet" -> gym.logSet(position(), grams(), reps(), rating()).also { result ->
                 // Reserve the offer in the same browser transaction. Ignoring the strip
                 // still spends this rest, and reopening cannot reset the visit budget.
                 if (result is LogResult.Saved) gym.active.first()?.let { active ->

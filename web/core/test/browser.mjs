@@ -2221,7 +2221,7 @@ test('backup restores web preferences together without a schedule or new schema'
   assert.ok(!('schedule' in fresh.getState().onboarding))
 })
 
-test('unrated web work keeps null effort and the plan estimate follows a running edit', async t=>{
+test('unrated web work is refused and the plan estimate follows a running edit', async t=>{
   const port=await indexedDBPort('no-effort')
   const c=await connect(port,server().transport)
   t.after(()=>c.close())
@@ -2230,15 +2230,16 @@ test('unrated web work keeps null effort and the plan estimate follows a running
   await warm(c)
   const estimate=()=>c.getState().active.preview.durationMinutes.split('..').map(Number)
   const before=estimate()
-  const logged=await c.dispatch({...entry(c),rating:null})
-  assert.equal(logged.type,'Saved')
-  assert.equal(c.getState().timer.totalSeconds,90)
+  const saved=await port.load()
+  const {rating,...missing}=entry(c)
+  for (const command of [missing,{...missing,rating:null}]) {
+    assert.equal((await c.dispatch(command)).cause,'INVALID_INPUT')
+    assert.deepEqual(await port.load(),saved)
+  }
+  assert.equal((await c.dispatch({...missing,rating:'OK'})).type,'Saved')
   const record=c.getState().active.records.at(-1)
-  assert.equal(record.rating,null)
-  assert.equal(record.estimatedRir,null)
+  assert.equal(record.rating,'OK')
   assert.deepEqual(estimate(),before)
-  assert.equal((await inspect(c,snapshot((await port.load()).rows,now()))).type,'Valid')
-  await c.dispatch({type:'cancelImport'})
   const edit=rating=>c.dispatch({type:'editSet',setId:record.id,loadGrams:20000,reps:[8],rating})
   await edit('EASY')
   const easy=estimate()

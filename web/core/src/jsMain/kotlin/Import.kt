@@ -71,7 +71,7 @@ fun stage(raw: dynamic, manifest: String, entries: dynamic): dynamic {
     }
     checkBackup(consumed == fields.getValue("sha256").jsonObject.keys && parts == (counts["PhotoPart"] ?: 0))
     db.legacyImages = version < 5
-    GymStore(db, training, Clock.system(ZoneOffset.UTC)).validateBackup(allowUnratedWork = true)
+    GymStore(db, training, Clock.system(ZoneOffset.UTC)).validateBackup()
     val app = fields.getValue("appVersionCode").jsonPrimitive.int
     checkBackup(app > 0)
     val created = Instant.parse(fields.getValue("createdAt").jsonPrimitive.content)

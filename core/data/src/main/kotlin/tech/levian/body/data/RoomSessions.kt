@@ -121,10 +121,6 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
     private enum class Action { NORMAL, WARMUP, PART, LAST }
     override suspend fun logSet(at: SetPosition, loadGrams: Int, reps: Int, rating: SetRating) =
         log(at, loadGrams, reps, rating, Action.NORMAL)
-    suspend fun logWebSet(at: SetPosition, loadGrams: Int, reps: Int, rating: SetRating?): LogResult {
-        require(store.flexibleVisits)
-        return log(at, loadGrams, reps, rating, Action.NORMAL)
-    }
     override suspend fun logWarmup(at: SetPosition, loadGrams: Int, reps: Int) =
         log(at, loadGrams, reps, null, Action.WARMUP)
     override suspend fun logClusterPart(at: SetPosition, loadGrams: Int, reps: Int) =
