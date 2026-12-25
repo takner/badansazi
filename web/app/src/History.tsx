@@ -205,7 +205,7 @@ export function Summary({ item, history }: { item: SessionSummary; history: bool
   const [painId, setPainId] = useState<number>()
   // The navigation entry is a snapshot. Read back corrections, including synced ones.
   const x = state.history.find((visit) => visit.id === item.id) ?? item
-  const painRecord = x.records.find((r) => r.id === painId && !r.correctedRating)
+  const painRecord = x.records.find((r) => r.id === painId)
   const complete = x.status === 'COMPLETED',
     partial = x.unfinishedCluster
   const metrics = [
@@ -308,7 +308,7 @@ export function Summary({ item, history }: { item: SessionSummary; history: bool
           ))}
         </section>
       </main>
-      {painRecord && <Pain closed record={painRecord} close={() => setPainId(undefined)} />}
+      {painRecord && <Pain record={painRecord} close={() => setPainId(undefined)} />}
       <Dock>
         <button className="primary" onClick={history ? back : home}>
           {history ? s.summary_back_history : w.backToday}

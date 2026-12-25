@@ -1425,7 +1425,7 @@ test('expired offline visit keeps edits after reload and returns to Today withou
   assert.equal(host.rows().filter(x=>x.table==='ActiveCursor').length,0)
 })
 
-for (const closed of [false,true]) test(closed ? 'closed visit needs a connected retry for late pain' : 'late pain persists offline on a previously expired visit', async t=>{
+for (const closed of [false,true]) test(closed ? 'closed visit needs a connected retry for late pain' : 'expired visit stops the lift offline and needs a connected retry', async t=>{
   const host=await site(t), p=await setup(host)
   await input(p).fill('۲۰')
   await tap(p,s.rating_hard)
@@ -1453,20 +1453,25 @@ for (const closed of [false,true]) test(closed ? 'closed visit needs a connected
   await expect(p.getByRole('dialog')).toContainText('این حرکت تا بررسی دوباره پیشنهاد نمی‌شود.')
   await tap(p,s.area_elbow)
   await p.locator('dialog textarea').fill('  نمونه  ')
+  const queued = (await local(p)).outbox
   await tap(p,'ثبت درد')
-  if (closed) {
-    await expect(p.getByText(w.connection)).toBeInViewport()
-    await expect(p.locator('dialog textarea')).toHaveValue('  نمونه  ')
-    await expect(button(p,s.area_elbow)).toHaveAttribute('aria-pressed','true')
-    assert.equal((await local(p)).outbox.length,0)
-    await online(p)
-    await synced(p,host)
-    assert.equal(host.rows().filter(r=>r.table==='PainRow').length,0)
-    await tap(p,'ثبت درد')
-    await expect(p.getByRole('dialog')).toHaveCount(0,{timeout:20000})
-    await synced(p,host)
-    await p.context().setOffline(true)
-  } else await expect(p.getByText(w.connection)).toHaveCount(0)
+  await expect(p.getByRole('alert')).toHaveText(w.painUnconfirmed)
+  await expect(p.getByRole('alert')).toBeInViewport()
+  await expect(p.locator('dialog textarea')).toHaveValue('  نمونه  ')
+  await expect(button(p,s.area_elbow)).toHaveAttribute('aria-pressed','true')
+  const stopped = await local(p)
+  assert.deepEqual(stopped.outbox.slice(0,-1),queued)
+  assert.deepEqual(stopped.outbox.at(-1).changes.map(c=>c.table),['ExercisePain'])
+  assert.ok(stopped.rows.some(c=>c.table==='ExercisePain' && c.row.status==='NEEDS_CHECK'))
+  assert.ok(!stopped.rows.some(c=>c.table==='PainRow'))
+  await online(p)
+  await synced(p,host)
+  assert.equal(host.rows().filter(r=>r.table==='PainRow').length,0)
+  await tap(p,'ثبت درد')
+  await expect(p.locator('dialog textarea')).toHaveCount(0,{timeout:20000})
+  if (closed) await expect(p.getByRole('dialog')).toHaveCount(0)
+  await synced(p,host)
+  await p.context().setOffline(true)
   await expect(rows).toContainText('· درد')
   await expect(rows).not.toContainText(s.rating_hard)
   await expect(await reopen()).toContainText('· درد')
@@ -1570,4 +1575,59 @@ for (const form of ['health', 'pain']) test('restorePending keeps the refused ' 
     assert.deepEqual(workSets(rows).filter(c => c.row.status === 'DONE'), [first])
     await expect(p.locator('.ratings')).toHaveCount(0)
   }
+})
+
+for (const theme of ['light','dark']) test('late pain survives a lost history response in '+theme, async t=>{
+  const host = await site(t), p = await setup(host)
+  await p.setViewportSize({width:360,height:640})
+  await p.emulateMedia({colorScheme:theme})
+  await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    document.documentElement.style.fontSize = '130%'
+  }))
+  await p.evaluate(() => { document.documentElement.style.fontSize = '130%' })
+  await step(p,'۲۵')
+  await tap(p,s.timer_skip)
+  await finish(p)
+  await synced(p,host)
+  const first = allSets(host).find(c=>!JSON.parse(c.row.token).isWarmup).row
+  await tap(p,w.backToday)
+  await tap(p,s.home_nav_history)
+  await p.locator('.history').first().tap()
+  await tap(p,s.pain_button)
+  await tap(p,s.area_elbow)
+  await p.locator('dialog textarea').fill('نمونه')
+  await p.evaluate(loseReply=>{
+    const send = window.fetch.bind(window)
+    window.fetch = async (url,options)=>{
+      if (url!=='/api/sync') return send(url,options)
+      if (window.acceptedPain) throw Error('lost read')
+      const tx = JSON.parse(options.body).transactions.find(x=>x.changes.some(c=>c.table==='PainRow'))
+      const response = await send(url,options)
+      if (tx && (await response.clone().json()).applied.includes(tx.id)) {
+        window.acceptedPain = true
+        if (loseReply) throw Error('lost reply')
+      }
+      return response
+    }
+  },theme==='light')
+  await tap(p,'ثبت درد')
+  const alert = p.getByRole('alert')
+  await expect(alert).toHaveText('این حرکت متوقف شد. ثبت درد در تاریخچه کامل نشد. وصل که شدی دوباره بزن.')
+  await expect(alert).toBeInViewport({ratio:1})
+  await expect(button(p,'ثبت درد')).toBeInViewport({ratio:1})
+  await expect(p.locator('dialog textarea')).toHaveValue('نمونه')
+  await expect(button(p,s.area_elbow)).toHaveAttribute('aria-pressed','true')
+  assert.equal(await p.evaluate(()=>window.acceptedPain),true)
+  await shot(p,'late-stop-'+theme)
+  await p.context().setOffline(true)
+  await p.reload()
+  await p.locator('.start').waitFor()
+  await expect(p.locator('.pick[data-exercise="'+first.exerciseId+'"]')).toHaveCount(0)
+  const stopped = (await local(p)).rows.find(c=>c.table==='ExercisePain' && c.key===first.exerciseId)
+  assert.equal(stopped.row.status,'NEEDS_CHECK')
+  await shot(p,'late-reopened-'+theme)
+  await online(p)
+  await expect.poll(async ()=>(await local(p)).rows.filter(c=>c.table==='PainRow').length).toBe(1)
+  await synced(p,host)
+  assert.equal(host.rows().filter(c=>c.table==='PainRow').length,1)
 })

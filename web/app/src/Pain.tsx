@@ -7,7 +7,7 @@ import { Choices, Sheet, useApp } from './ui'
 
 type Props = { close: () => void } & (
   | { exercise: string; at: SetPosition; choose: (items: Exercise[]) => void; record?: never }
-  | { record: SetRecord; closed?: boolean }
+  | { record: SetRecord; saved?: () => void }
 )
 
 export function Pain(props: Props) {
@@ -60,7 +60,6 @@ export function Pain(props: Props) {
       {record ? (
         <SaveButton
           className="red"
-          closed={props.closed}
           command={{
             type: 'editSet',
             setId: record.id,
@@ -68,7 +67,7 @@ export function Pain(props: Props) {
             area: area ?? undefined,
             noteFa: note.trim() || null,
           }}
-          done={close}
+          done={props.saved ?? close}
         >
           ثبت درد
         </SaveButton>

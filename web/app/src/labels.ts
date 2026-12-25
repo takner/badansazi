@@ -179,6 +179,7 @@ export function failure(result: Result, command?: Command) {
         label('backup_fail_' + result.cause) ??
         (
           {
+            PAIN_UNCONFIRMED: w.painUnconfirmed,
             NEEDS_CONNECTION: w.connection,
             VISIT_EXPIRED: w.visitExpired,
             OTHER_DEVICE_ACTIVE: w.other,
