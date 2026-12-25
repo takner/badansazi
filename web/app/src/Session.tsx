@@ -3,7 +3,6 @@ import { ExtraScreen, Posture } from './Extras'
 import { useState, useEffect, useMemo } from 'react'
 import type {
   ActiveSession,
-  BodyArea,
   Command,
   Exercise,
   PlannedSlot,
@@ -29,6 +28,7 @@ import {
 import { clock, fa, grams, count, kg } from './input'
 import { Choices, Dock, Icon, Numeric, Sheet, useApp } from './ui'
 import { Cues } from './History'
+import { Pain } from './Pain'
 import { Picture } from './Picture'
 import { names } from './Muscles'
 import './set.css'
@@ -37,57 +37,6 @@ import { w } from './web'
 
 type Panel = 'pain' | 'skip' | 'sets' | SetRecord | Exercise[] | null
 const ratings: Record<SetRating, string> = { EASY: s.rating_easy, OK: s.rating_ok, HARD: s.rating_hard }
-function Pain({
-  close,
-  submit,
-  exercise,
-}: {
-  close: () => void
-  submit: (area: BodyArea, note: string) => void
-  exercise: Exercise
-}) {
-  const [area, set] = useState<BodyArea>('SHOULDER'),
-    [note, write] = useState('')
-  return (
-    <Sheet close={close} title={fmt(s.pain_sheet_title, exercise.nameFa)}>
-      <section className="danger">
-        <b>{s.pain_sheet_warning_title}</b>
-        بقیهٔ ست‌های این حرکت را متوقف می‌کنیم و وزنه را بالا نمی‌بریم. اگر حرکت جایگزین مجاز باشد، نشانت
-        می‌دهیم.
-      </section>
-      <b>{s.pain_sheet_pick_area}</b>
-      <Choices
-        value={area}
-        pick={set}
-        items={{
-          NECK: s.area_neck,
-          SHOULDER: s.area_shoulder,
-          ELBOW: s.area_elbow,
-          WRIST: s.area_wrist,
-          CHEST: s.area_chest,
-          UPPER_BACK: s.area_upper_back,
-          LOWER_BACK: s.area_lower_back,
-          HIP: s.area_hip,
-          KNEE: s.area_knee,
-          ANKLE: s.area_ankle,
-          OTHER: s.area_other,
-        }}
-      />
-      <label>
-        {s.pain_sheet_note_label}
-        <textarea
-          placeholder={s.pain_sheet_note_placeholder}
-          value={note}
-          onChange={(e) => write(e.target.value)}
-        />
-      </label>
-      <button className="red" onClick={() => submit(area, note)}>
-        {s.pain_sheet_submit}
-      </button>
-      <small>{s.pain_sheet_footer}</small>
-    </Sheet>
-  )
-}
 function useLoadStep(
   exercise: Exercise,
   equipmentId: string,
@@ -158,7 +107,16 @@ function Help({ exercise, load }: { exercise: Exercise; load: string }) {
     </small>
   ) : null
 }
-function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
+function Edit({
+  record: r,
+  close,
+  expired = false,
+}: {
+  record: SetRecord
+  close: () => void
+  expired?: boolean
+}) {
+  const [pain, showPain] = useState(false)
   const { state, send } = useApp()
   const e = state.catalog[r.exerciseId].exercise
   const [load, setLoad] = useState(shown(state, e, r.loadGrams)),
@@ -172,6 +130,7 @@ function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
       if (await send({ type: 'editSet', setId: r.id, loadGrams, reps, rating })) close()
     }
   }
+  if (pain) return <Pain record={r} close={() => showPain(false)} />
   return (
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
       {bodyweightOnly(e) ? (
@@ -218,6 +177,12 @@ function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
         )
       })}
       <Choices items={ratings} value={rating} pick={setRating} />
+      {expired && (
+        <button className="danger" onClick={() => showPain(true)}>
+          <Icon name="AlertTriangle" />
+          {s.pain_button}
+        </button>
+      )}
       <button
         className="primary"
         disabled={!rating || loadGrams === null || reps.includes(null)}
@@ -652,7 +617,9 @@ function RecordedSets({
             {!r.position.isWarmup && 'ست ' + fa(r.position.setIndex + 1) + ' · '}
             {recordText(r, state)}
           </span>
-          {!r.position.isWarmup && <button onClick={() => edit(r)}>{s.edit_btn}</button>}
+          {!r.position.isWarmup && !r.correctedRating && (
+            <button onClick={() => edit(r)}>{s.edit_btn}</button>
+          )}
         </section>
       ))}
     </Sheet>
@@ -663,6 +630,8 @@ export function ExpiredVisit({ a }: { a: ActiveSession }) {
   const { send, home, busy } = useApp()
   const [panel, set] = useState<'sets' | SetRecord | null>(null)
   const day = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(new Date(a.startedAt))
+  const selected =
+    panel && panel !== 'sets' ? a.records.find((r) => r.id === panel.id && !r.correctedRating) : undefined
   const saved = a.records.some((r) => r.status === 'DONE')
   return (
     <main className="expired-visit">
@@ -690,8 +659,8 @@ export function ExpiredVisit({ a }: { a: ActiveSession }) {
           </button>
         )}
       </section>
-      {panel === 'sets' && <RecordedSets a={a} close={() => set(null)} edit={set} includeWarmups />}
-      {panel && panel !== 'sets' && <Edit record={panel} close={() => set('sets')} />}
+      {panel && !selected && <RecordedSets a={a} close={() => set(null)} edit={set} includeWarmups />}
+      {selected && <Edit expired record={selected} close={() => set('sets')} />}
     </main>
   )
 }
@@ -810,7 +779,7 @@ export function Session({ a }: { a: ActiveSession }) {
       {left > 0 && at && slot && !target && <Rest a={a} edit={set} />}
       {panel === 'pain' && at && e && (
         <Pain
-          exercise={e}
+          exercise={e.nameFa}
           close={close}
           submit={(area, note) => submit({ type: 'reportPain', at, area, noteFa: note.trim() || null })}
         />

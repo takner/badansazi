@@ -60,7 +60,7 @@ export function recordText(r: SetRecord, state: CoreState, last = false) {
     r.loadGrams === null
       ? ''
       : shown(state, state.catalog[r.exerciseId]?.exercise, r.loadGrams) + ' ' + s.unit_kg_short
-  const rating = r.rating ? label('rating_' + r.rating) : ''
+  const rating = r.correctedRating === 'PAIN' ? 'درد' : r.rating ? label('rating_' + r.rating) : ''
   if (assisted(state.catalog[r.exerciseId]?.exercise)) {
     const help = shown(state, state.catalog[r.exerciseId].exercise, r.loadGrams) + ' کیلو کمک'
     return last

@@ -7,6 +7,7 @@ import { s, fmt, label, exerciseName, recordText, equipmentName, repsText, loadL
 import { date, fa, minutes } from './input'
 import { Dock, Header, Icon, useApp, type Page } from './ui'
 import { w } from './web'
+import { Pain } from './Pain'
 import { Picture } from './Picture'
 
 export function Cues({ exercise }: { exercise: Exercise }) {
@@ -274,8 +275,12 @@ export function History() {
     </>
   )
 }
-export function Summary({ item: x, history }: { item: SessionSummary; history: boolean }) {
+export function Summary({ item, history }: { item: SessionSummary; history: boolean }) {
   const { state, go, back, home } = useApp()
+  const [painId, setPainId] = useState<number>()
+  // The navigation entry is a snapshot. Read back corrections, including synced ones.
+  const x = state.history.find((visit) => visit.id === item.id) ?? item
+  const painRecord = x.records.find((r) => r.id === painId && !r.correctedRating)
   const complete = x.status === 'COMPLETED',
     partial = x.unfinishedCluster
   const metrics = [
@@ -365,14 +370,20 @@ export function Summary({ item: x, history }: { item: SessionSummary; history: b
               {x.records
                 .filter((r) => r.exerciseId === id)
                 .map((r) => (
-                  <div key={r.id} className="record">
-                    {recordText(r, state)}
+                  <div key={r.id} className="record row">
+                    <span className="grow">{recordText(r, state)}</span>
+                    {r.status === 'DONE' && !r.position.isWarmup && !r.correctedRating && (
+                      <button className="subtle pain late-pain" onClick={() => setPainId(r.id)}>
+                        {s.pain_button}
+                      </button>
+                    )}
                   </div>
                 ))}
             </div>
           ))}
         </section>
       </main>
+      {painRecord && <Pain record={painRecord} close={() => setPainId(undefined)} />}
       <Dock>
         <button className="primary" onClick={history ? back : home}>
           {history ? s.summary_back_history : w.backToday}
