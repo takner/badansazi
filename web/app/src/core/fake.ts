@@ -88,7 +88,7 @@ export function snapshot(scene: Scenario): CoreState {
     doneWorkSets: 1, workReps: 7, skippedPainSets: 0 }
   const fresh = gate.type === 'NeedsScreening'
   return {
-    restoreRevision: 'demo-1', restoreNeedsExport: !fresh,
+    restorePending: false, restoreRevision: 'demo-1', restoreNeedsExport: !fresh,
     onboarding: fresh ? { currentStep: 'DISCLAIMER', disclaimer: null, profile: null, health: null, gym: null, style: null }
       : { currentStep: 'COMPLETE', disclaimer: { type: 'Disclaimer', acceptedAt: now },
         profile: { type: 'Profile', goal: 'PERFORMANCE', ageYears: 30, experience: 'BEGINNER', durationMinutes: 40,

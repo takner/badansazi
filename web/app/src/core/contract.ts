@@ -416,6 +416,7 @@ export interface SyncStatus {
   otherDeviceActive: boolean
 }
 export interface CoreState {
+  restorePending: boolean
   restoreDropped?: boolean
   restoreRevision: string
   restoreNeedsExport: boolean

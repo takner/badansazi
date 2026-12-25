@@ -48,6 +48,7 @@ async function setup(t,legacy=false,sameNumber=false) {
       now:()=>new Date(d.time).toISOString(),transport:async req=>{
         if (d.offline || (d.interrupt && req.transactions.length)) throw Error('offline')
         await d.before?.(req)
+        if (d.unauthorized) return {status:401}
         let data
         try { data = atomic(db,()=>post(db,req,'review')) }
         catch(e) { if(!e.status) throw e; return {status:e.status,data:{error:e.message}} }
@@ -76,6 +77,8 @@ test('race reset: an offline confirmation cannot silently lose the restored sets
   assert.equal((await confirm(b)).cause,'NEEDS_CONNECTION')
   assert.equal((await b.port.load()).outbox.length,0)
   b.offline=false
+  assert.equal((await confirm(b)).cause,'NEEDS_CONNECTION')
+  await flush(b)
   await act(a,'setMuscleLevel',{muscle:'LATS',level:2}); await flush(a)
   assert.equal((await confirm(b)).cause,'EXPORT_OUTDATED')
   assert.equal(count('SetLog'),0)
@@ -291,4 +294,66 @@ test('a queued finish uses late history already uploaded by the displaced holder
     assert.equal(visit.doneWorkSets,6)
     assert.equal(visit.status,'COMPLETED')
   }
+})
+
+for (const cut of ['reply','read','before post']) test('pending restore survives offline reload and login: '+cut, async t=>{
+  const {a,open,set,count} = await visit(t)
+  await inspect(a,fixture('v7'))
+  const edit = {setId:set.id,loadGrams:30000,reps:[8],rating:'OK'}
+  const previous = await a.port.load()
+  const interrupt = () => { a.offline=true; throw Error('offline') }
+  a.before = q => {
+    if (q.restore && q.transactions.length && cut==='before post') interrupt()
+  }
+  a.after = q => {
+    if (cut==='reply' && q.restore && q.transactions.length || cut==='read' && !q.restore) interrupt()
+  }
+  assert.equal((await confirm(a)).cause,'NEEDS_CONNECTION')
+  assert.equal(count('SetLog'),cut==='before post' ? previous.rows.filter(c=>c.table==='SetLog').length : 0)
+  a.before=a.after=null
+  await open(a)
+  for (const type of ['editSet','deleteSet','finish','start','restore','updateHealth','dismissRestoreNotice'])
+    assert.equal((await act(a,type,edit)).cause,'NEEDS_CONNECTION',type)
+  assert.equal(a.core.getState().restorePending,true)
+  assert.equal(active(a).records.at(-1).id,set.id)
+  tick(a,13)
+  await act(a,'refresh')
+  await open(a)
+  const locked=await a.port.load()
+  assert.ok(locked.meta.receipt)
+  assert.deepEqual(locked.outbox,[])
+  assert.deepEqual(locked.rows,previous.rows)
+  a.offline=false
+  a.unauthorized=true
+  assert.equal((await act(a,'sync')).type,'Failed')
+  assert.equal(a.core.getState().sync.status,'LOGIN_EXPIRED')
+  assert.equal(a.core.getState().restorePending,true)
+  a.unauthorized=false
+  tick(a,-13)
+  assert.equal((await act(a,'loginSync')).type,'Ok')
+  assert.equal(a.core.getState().restorePending,false)
+  assert.ok(!(await a.port.load()).meta.receipt)
+  if (cut==='before post') {
+    assert.deepEqual((await a.port.load()).rows,previous.rows)
+    assert.equal((await act(a,'editSet',edit)).type,'Saved')
+  } else assert.equal(active(a),null)
+})
+
+test('the receipt blocks writes during the final request and the log read', async t=>{
+  const {a,set} = await visit(t)
+  await inspect(a,fixture('v7'))
+  const attempts=[]
+  a.before = q => {
+    if (q.restore || attempts.length) {
+      attempts.push([a.core.getState().restorePending, act(a,'deleteSet',{setId:set.id})])
+    }
+  }
+  assert.equal((await confirm(a)).type,'Restored')
+  assert.ok(attempts.length>=2)
+  for (const [pending,result] of attempts) {
+    assert.equal(pending,true)
+    assert.equal((await result).cause,'NEEDS_CONNECTION')
+  }
+  assert.equal(a.core.getState().restorePending,false)
+  assert.deepEqual((await a.port.load()).outbox,[])
 })
