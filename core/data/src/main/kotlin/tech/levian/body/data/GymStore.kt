@@ -14,6 +14,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     val flexibleVisits: Boolean = false,
     // The browser invalidates this on every change outside the active workout.
     internal val closedCache: MutableMap<String, List<SessionSummary>>? = null,
+    // A visit's monotonic write timestamp is not the date for recovery or weekly credit.
+    private val planningTime: () -> Instant = clock::instant,
 ) {
     val dao = db.gym()
     fun step(): OnboardingStep = onboarding().currentStep.let {
@@ -177,7 +179,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     // authority to accept a swap after another device changes the history.
     fun swapDay(inputs: PlanInputs): MuscleDay? = if (!flexibleVisits) null else
         MuscleDay(data.exercises, data.healthRules, inputs, history(),
-            dao.priorities().associate { it.muscle to it.level }, clock.instant(), clock.zone)
+            dao.priorities().associate { it.muscle to it.level }, planningTime(), clock.zone)
 
     fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
         val options = planner.substitutes(plan, order, inputs)

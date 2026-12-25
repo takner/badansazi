@@ -64,8 +64,9 @@ private fun SessionSummary.summary(rows: List<ExtraRow>, pending: List<PainRow>)
 
 internal val training by lazy { TrainingData.load(Context().assets) }
 
-private class Browser(val db: GymDatabase, val clock: Clock) {
-    val store = GymStore(db, training, clock, flexibleVisits = true, closedCache = mutableMapOf())
+private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () -> Instant) {
+    val store = GymStore(db, training, clock, flexibleVisits = true, closedCache = mutableMapOf(),
+        planningTime = planningTime)
     val gym = GymRepositories(store)
     private val machines = machineGear(Context(), training)
 
@@ -534,7 +535,7 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dy
         override fun getZone() = zone?.let(ZoneId::of) ?: ZoneId.systemDefault()
         override fun withZone(zone: ZoneId) = fixed(instant(), zone)
     }
-    val browser = Browser(db, clock)
+    val browser = Browser(db, clock) { Instant.parse(now()) }
     db.deviceNumber = device
     db.millis = { clock.instant().toEpochMilli() }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

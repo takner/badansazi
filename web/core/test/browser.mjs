@@ -2545,3 +2545,21 @@ test('seeded web swaps recheck gear, health, recovery and both weekly budgets',a
   }
   assert.ok(blocked && accepted && refused)
 })
+
+test('a stale recovery offer is checked again on acceptance',async t=>{
+  const v = await loadVisit(t,'stale-recovery')
+  const exerciseId = 'face_pull'
+  await v.start([pick('REAR_DELT',exerciseId)])
+  await v.work(10000)
+  await v.work(10000)
+  await v.finish()
+  v.days(2)
+  const row = [pick('UPPER_BACK','seated_cable_row')]
+  assert.equal((await v.send(begin(row))).type,'Started')
+  assert.ok((await v.send(substitutes)).exercises.some(e=>e.id===exerciseId))
+  // The clock is corrected while the swap sheet is open.
+  const at = v.active().position
+  v.days(-1)
+  assert.notEqual((await v.send({type:'swap',at,exerciseId})).type,'Saved')
+  assert.equal(v.active().currentSlot.exercise.id,'seated_cable_row')
+})
