@@ -60,7 +60,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
                 plan = plan.replace(store.adjusted(replacement, plan.deload))
             }
             if (swaps.isNotEmpty()) plan = plan.copy(warmup = store.warmup(plan, inputs))
-            plan = store.initialCeilings(plan.copy(deloadOffer = null), inputs)
+            plan = plan.copy(deloadOffer = null)
             val id = dao.insert(Workout(startedAt = clock.instant().toString(), type = plan.type, variant = plan.variant, plan = plan.pack(),
                 plannedWorkSets = plan.slots.sumOf { it.plannedSets }))
             dao.insert(ActiveCursor(sessionId = id, position = initial(id, plan.slots.first(), plan.warmup != null).pack()))
@@ -275,7 +275,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val allowed = store.planner.replacement(plan, at.slotOrder, exerciseId, inputs)
             ?: return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
         val replacement = store.adjusted(allowed, plan.deload)
-        var changed = store.initialCeilings(plan.replace(replacement), inputs, at)
+        var changed = plan.replace(replacement)
         if (at.isWarmup) changed = changed.copy(warmup = store.warmup(changed, inputs))
         val point = when {
             at.isWarmup -> initial(at.sessionId, replacement, changed.warmup != null).copy(revision = at.revision + 1)

@@ -35,10 +35,6 @@ function needsExport(rows) {
   return false
 }
 
-function markExpired(change) {
-  const {row} = change
-  return {...change,row:{...row,plan:JSON.stringify({...JSON.parse(row.plan),visitExpired:true})}}
-}
 const clearCursor = {table:'ActiveCursor',key:'1',row:null}
 const live = row => row?.status === 'ACTIVE' && row.endedAt == null
 const parentKey = sessionId => identity({table:'Workout',key:String(sessionId)})
@@ -46,9 +42,12 @@ const parentKey = sessionId => identity({table:'Workout',key:String(sessionId)})
 // Cursor ownership chooses the plan. Both devices can lower a signed
 // ceiling for that visit, including when more assistance is needed.
 function mergeVisit(winner, other) {
-  if (!live(winner?.row) || !live(other?.row)) return winner
+  return live(other?.row) ? mergeFacts(winner, JSON.parse(other.row.plan)) : winner
+}
+
+function mergeFacts(winner, incoming) {
+  if (!live(winner?.row)) return winner
   const plan = JSON.parse(winner.row.plan)
-  const incoming = JSON.parse(other.row.plan)
   let changed = false
   if (incoming.visitExpired && !plan.visitExpired) {
     plan.visitExpired = true
@@ -101,7 +100,7 @@ export async function createCore({
   rows.track()
   let outbox = loaded.outbox
   core.resetId(rows.lastId(committed, meta.lastId))
-  let state, preview, confirmedRestore, syncing, closed = false
+  let state, preview, resolvedRestore, syncing, closed = false
   let timer
   function scheduleExpiry(snapshot) {
     clearTimeout(timer)
@@ -135,7 +134,7 @@ export async function createCore({
       try { fn(state) } catch { /* A view exception cannot turn a committed write into a failed one. */ }
     }
   }
-  await refresh()
+  if ((await refresh()).type !== 'Ok') throw Error('Cannot load visit')
 
   function serialize(action) {
     const next = queue.then(() => closed ? failed('UNAVAILABLE') : action())
@@ -181,6 +180,42 @@ export async function createCore({
     return JSON.stringify([...answers].sort())
   }
 
+  // Overlay observations before rendering, including a reload under the
+  // restore lock. Only the same live visit in the new log can inherit them.
+  async function render(activeOnly, sync) {
+    let before, workout
+    const held = meta.observed
+    if (held && rows.lookup('ActiveCursor','1').row?.sessionId === held.id) {
+      before = rows.lookup('Workout',String(held.id))
+      workout = mergeFacts(before,held)
+      if (workout !== before) rows.apply([workout])
+    }
+    const snapshot = {...state,...publicValue(await core.state(activeOnly))}
+    const active = snapshot.active
+    const lowered = active?.loweredCeilings
+    if (lowered) {
+      delete active.loweredCeilings
+      active.preview.loadCeilings = {...active.preview.loadCeilings,...lowered}
+    }
+    const expired = active?.expired && !active.preview.visitExpired
+    let observed
+    if (expired || lowered) {
+      if (expired) active.preview.visitExpired = true
+      observed = {id:active.id,visitExpired:active.expired,loadCeilings:active.preview.loadCeilings}
+      before ??= rows.lookup('Workout',String(active.id))
+      workout = mergeFacts(before,observed)
+      if (workout !== before) rows.apply([workout])
+    }
+    if (sync && workout !== before) {
+      const entry = transaction([workout],now(),Math.max(meta.revision,sync.pending.at(-1)?.index ?? 0))
+      entry.observation = true
+      entry.priorWorkout = before
+      sync.pending.push(entry)
+      sync.replace.push(entry)
+    }
+    return {snapshot,observed}
+  }
+
   // SQLite is private to this queue. Pre-render inside the transaction, publish
   // only on IDB completion, and discard all changes on exception or abort.
   async function atomic(action, sync, activeOnly = false, command = null) {
@@ -189,6 +224,19 @@ export async function createCore({
     let saving = false
     try {
       const result = publicValue(await action())
+      const observationOnly = !rows.dirty()
+      const {snapshot,observed} = sync && observationOnly && !meta.receipt
+        ? {snapshot:state} : await render(activeOnly,sync)
+      if (meta.receipt && !sync) {
+        // Locked reads must never alter rows or enqueue a transaction.
+        if (observed) {
+          saving = true
+          await saveMeta({observed})
+        }
+        raw.run('ROLLBACK')
+        publish(snapshot)
+        return result
+      }
       const changes = rows.delta(committed)
       // Kotlin revokes prior approvals when answers change. Send that row
       // even when it did not differ from this device's unapproved baseline.
@@ -209,8 +257,6 @@ export async function createCore({
         const status = committed.get(identity({table:'ExercisePain',key:row.exerciseId}))
         if (status) changes.push(status)
       }
-      const snapshot = sync && !changes.length ? state
-        : { ...state, ...publicValue(await core.state(activeOnly)) }
       const cursor = changes.find(c => c.table === 'ActiveCursor')
       const next = { ...meta, revision: meta.revision + 1, lastId: rows.lastId(changes.filter(c => c.row), core.lastId()),
         owner: cursor ? (cursor.row ? meta.deviceId : null) : meta.owner, ...sync?.meta }
@@ -223,7 +269,7 @@ export async function createCore({
         // Keep the precise question answered, even for reports with the same wall clock.
         entry.painBasis = changes.filter(c => c.table === 'ExercisePain').map(c =>
           [c.key, painEvents(c.key, committed)])
-        if (command?.type === 'expire') entry.expiry = true
+        if (observed && observationOnly) entry.observation = true
         const workout = changes.find(c => c.table === 'Workout')
         if (workout) entry.priorWorkout = committed.get(identity(workout))
         entry.created = changes.filter(c => c.row && ['Workout','SetLog','PainRow'].includes(c.table)
@@ -259,15 +305,7 @@ export async function createCore({
     'finishExtra','skipExtra','swap','skipSlot','adjust','skip','answerDrop','takeOver'])
   const expired = () => state.active && !state.active.preview.visitExpired &&
     (state.active.expired || Date.parse(now()) >= Date.parse(state.active.expiresAt))
-  async function refresh() {
-    const next = publicValue(await core.state(false))
-    if (!meta.receipt && next.active?.expired && !next.active.preview.visitExpired) {
-      const fact = markExpired(committed.get(parentKey(next.active.id)))
-      return atomic(() => { rows.apply([fact]); return ok }, null, false, {type:'expire'})
-    }
-    publish(next)
-    return ok
-  }
+  function refresh() { return atomic(() => ok) }
   const reads = new Set(['refresh','cancelImport','inspect','substitutes','loadStep','planDay'])
   const locked = c => meta.receipt && !reads.has(c.type)
   async function local(c) {
@@ -387,9 +425,10 @@ export async function createCore({
       for (let c of mapped) {
         const id = identity(c)
         const prior = view.get(id)
-        if (entry.expiry) {
+        if (c.table === 'Workout' && (entry.observation || entry.expiry)) {
           const current = latest.get(id) ?? entry.priorWorkout
-          if (live(current?.row) && !JSON.parse(current.row.plan).visitExpired) keep.push(markExpired(current))
+          const merged = mergeVisit(current,c)
+          if (merged !== current) keep.push(merged)
           continue
         }
         if (c.table === 'Workout') {
@@ -479,7 +518,7 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { meta: { cursor, format, restoreRevision, restoreDropped, receipt: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const batch = { meta: { cursor, format, restoreRevision, restoreDropped, receipt: null, observed: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     return atomic(async () => {
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
@@ -559,22 +598,14 @@ export async function createCore({
       do {
         const start = meta
         const restoring = start.receipt
-        if (restoring && confirmedRestore !== restoring.id) {
+        if (restoring && resolvedRestore !== restoring.id) {
           const accepted = await receipt(transport, start)
           if (meta.receipt !== restoring) continue
-          if (!accepted) {
-            await serialize(async () => {
-              if (meta.receipt !== restoring) return
-              await saveMeta({receipt:null})
-              publish()
-            })
-            continue
-          }
-          confirmedRestore = restoring.id
-          preview = null
+          resolvedRestore = restoring.id
+          if (accepted) preview = null
         }
-        // A committed restore unlocks only in the IndexedDB transaction
-        // that installs the complete log, even after a reload or login.
+        // A receipt resolves the request, never the local snapshot. Even a
+        // rejection can mean the server was erased or rolled back.
         const startingCursor = start.cursor
         const reset = !!(start.reset || restoring)
         const page = await exchangePages(transport, {...start,reset}, pull ? [] : outbox)
@@ -677,12 +708,12 @@ export async function createCore({
           await saveMeta(update)
           publish()
         })
+        if (meta.receipt) resolvedRestore = meta.receipt.id
         if (cause) return failed(cause)
-        confirmedRestore = meta.receipt.id
         preview = null
         return {type:'Restored',info:source.info}
       })
-      if (result.type === 'Restored' && (await synchronize()).type !== 'Ok') return failed('NEEDS_CONNECTION')
+      if (meta.receipt && (await synchronize()).type !== 'Ok') return failed('NEEDS_CONNECTION')
       return result
     } catch (error) {
       if (error.status === 401) status = 'LOGIN_EXPIRED'

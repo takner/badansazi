@@ -97,7 +97,8 @@ export function rowStore(db, schema) {
     for (const { table, row } of rows.values()) if (tables.get(table)?.auto) last = Math.max(last, row.id)
     return last
   }
-  return { read, lookup, apply, lastId, track, delta }
+  const dirty = () => db.exec('SELECT 1 FROM dirty LIMIT 1').length !== 0
+  return { read, lookup, apply, lastId, track, dirty, delta }
 }
 
 export function diff(before, after) {

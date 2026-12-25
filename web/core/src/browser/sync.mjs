@@ -63,19 +63,14 @@ export async function uploadRestore(transport, meta, changes, at, saveMeta) {
       reply = await transport({deviceId,cursor,schema:7,guarded:true,restore,upload,transactions:[{id,at,changes}]})
     } catch (error) {
       if (!final) throw error
-      if (!await receipt(transport,{...meta,receipt:restore})) {
-        await saveMeta({receipt:null})
-        throw error
-      }
-      reply = {status:200,data:{applied:[restore.id]}}
+      return await receipt(transport,{...meta,receipt:restore}) ? undefined : 'NEEDS_CONNECTION'
     }
-    // Only a definitive rejection can unlock the old snapshot here.
-    if (final && [400,409,413].includes(reply.status)) await saveMeta({receipt:null})
     if (reply.status === 401) throw Object.assign(Error('Login expired'), {status:401})
     if (reply.status === 409) return 'EXPORT_OUTDATED'
     if (reply.status === 413) return 'TOO_LARGE'
+    if (reply.status === 400) return 'NEEDS_CONNECTION'
     if (reply.status !== 200 || !(final ? reply.data.applied.includes(restore.id) : reply.data.staged))
-      return 'NEEDS_CONNECTION'
+      throw Error('Missing upload acknowledgement')
   }
 }
 

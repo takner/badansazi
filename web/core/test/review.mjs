@@ -340,6 +340,8 @@ for (const cut of ['reply','read','before post']) test('pending restore survives
   assert.equal(a.core.getState().restorePending,false)
   assert.ok(!(await a.port.load()).meta.receipt)
   if (cut==='before post') {
+    const workout=previous.rows.find(c=>c.table==='Workout').row
+    workout.plan=JSON.stringify({...JSON.parse(workout.plan),visitExpired:true})
     assert.deepEqual((await a.port.load()).rows,previous.rows)
     assert.equal((await act(a,'editSet',edit)).type,'Saved')
   } else assert.equal(active(a),null)
@@ -508,15 +510,116 @@ for (const swap of [false,true]) test('late pain stays with the removed set, swa
   for (const d of [a,b]) assert.equal(d.core.getState().history[0].records.find(r=>r.id===replacement.id).correctedRating,'PAIN')
 })
 
-test('a negative probe unlocks immediately even if the following ordinary sync fails',async t=>{
-  const {a,set} = await visit(t)
+for (const outcome of ['negative','erased',400,409,413])
+test('restore lock survives interrupted full read after '+outcome,async t=>{
+  const {a,set,db,open} = await visit(t)
+  const previous = await a.port.load()
+  await inspect(a,fixture('v7'))
+  const reads = []
+  a.before = q => {
+    if (!q.restore) {
+      reads.push(q.cursor)
+      throw Error('interrupted read')
+    }
+    if (typeof outcome==='number') a.rejection={status:outcome,data:{error:'restore_outdated'}}
+  }
+  if (typeof outcome==='number') {
+    assert.equal((await confirm(a)).type,'Failed')
+    a.rejection=null
+  } else {
+    if (outcome==='negative') a.offline=true
+    else a.after = () => { a.offline=true; throw Error('lost reply') }
+    assert.equal((await confirm(a)).cause,'NEEDS_CONNECTION')
+    if (outcome==='erased') db.exec('DELETE FROM heads; DELETE FROM changes; DELETE FROM transactions')
+    a.offline=false
+    a.after=null
+    await open(a)
+    assert.equal((await act(a,'loginSync')).type,'Failed')
+  }
+  await open(a)
+  assert.equal(a.core.getState().restorePending,true)
+  assert.deepEqual(reads,[0])
+  const edit={setId:set.id,loadGrams:30000,reps:[8],rating:'OK'}
+  assert.equal((await act(a,'editSet',edit)).cause,'NEEDS_CONNECTION')
+  const locked=await a.port.load()
+  assert.deepEqual(locked.rows,previous.rows)
+  assert.deepEqual(locked.outbox,[])
+  a.before=null
+  await flush(a)
+  assert.equal(a.core.getState().restorePending,false)
+  if (outcome==='erased') assert.deepEqual((await a.port.load()).rows,[])
+  else assert.equal((await act(a,'editSet',edit)).type,'Saved')
+})
+
+test('expiry observed under a pending restore survives rewind and a negative receipt',async t=>{
+  const {a,open} = await visit(t)
+  const previous = await a.port.load()
   await inspect(a,fixture('v7'))
   a.offline=true
   assert.equal((await confirm(a)).cause,'NEEDS_CONNECTION')
+  tick(a,12+30/3600)
+  await open(a)
+  assert.equal(active(a).expired,true)
+  const locked = await a.port.load()
+  assert.deepEqual(locked.rows,previous.rows)
+  assert.deepEqual(locked.outbox,[])
+  tick(a,-1/60)
+  await open(a)
+  assert.equal(active(a).expired,true)
   a.offline=false
-  a.after = q => { if (q.restore) a.offline=true }
-  assert.equal((await act(a,'sync')).type,'Failed')
-  assert.equal(a.core.getState().restorePending,false)
-  assert.equal((await act(a,'editSet',{setId:set.id,loadGrams:30000,reps:[8],rating:'OK'})).type,'Saved')
-  assert.equal((await a.port.load()).outbox.length,1)
+  const commits=[]
+  const commit=a.port.commit
+  a.port.commit=async change=>{ await commit(change); commits.push(await a.port.load()) }
+  await flush(a)
+  const installed=commits.find(c=>!c.meta.receipt)
+  assert.equal(JSON.parse(installed.rows.find(c=>c.table==='Workout').row.plan).visitExpired,true)
+  assert.equal(installed.outbox.length,1)
+  await open(a)
+  assert.equal((await a.core.dispatch(entry(a.core))).cause,'VISIT_EXPIRED')
+})
+
+for (const locked of [false,true])
+test('warm-up reductions bind every planned lift before publication, locked '+locked,async t=>{
+  const {a,open,db} = await setup(t)
+  await onboard(a.core)
+  const assist={muscle:'LATS',exerciseIds:['assisted_pull_up']}
+  for (const [pick,grams] of [[press,60000],[assist,-20000]]) {
+    assert.equal((await begin(a,pick)).type,'Started')
+    await work(a,grams)
+    assert.equal((await act(a,'finish')).type,'Finished')
+  }
+  tick(a,14*24-30/3600)
+  assert.equal((await act(a,'start',{variant:'FULL',picks:[press,assist],confirmedSameDay:true})).type,'Started')
+  await flush(a)
+  assert.ok(active(a).position.isWarmup)
+  assert.equal(active(a).preview.loadCeilings,undefined)
+  if (locked) {
+    await inspect(a,fixture('v7'))
+    a.offline=true
+    assert.equal((await confirm(a)).cause,'NEEDS_CONNECTION')
+  }
+  const prior = await a.port.load()
+  tick(a,1/60)
+  const commit = a.port.commit
+  a.port.commit = async () => { throw Error('aborted commit') }
+  assert.equal((await act(a,'refresh')).cause,'SAVE_FAILED')
+  assert.equal(active(a).preview.loadCeilings,undefined)
+  assert.deepEqual(await a.port.load(),prior)
+  a.port.commit = commit
+  assert.equal((await act(a,'refresh')).type,'Ok')
+  const limits = active(a).preview.loadCeilings
+  assert.equal(limits.machine_chest_press,50000)
+  assert.ok(limits.assisted_pull_up < -20000)
+  const stored = await a.port.load()
+  if (locked) {
+    assert.deepEqual(stored.rows,prior.rows)
+    assert.deepEqual(stored.outbox,[])
+  } else assert.equal(stored.outbox.length,1)
+  tick(a,-1/60)
+  await open(a)
+  assert.deepEqual(active(a).preview.loadCeilings,limits)
+  assert.deepEqual(await a.port.load(),stored)
+  a.offline=false
+  await flush(a)
+  assert.deepEqual(JSON.parse(db.prepare("SELECT plan FROM Workout WHERE status='ACTIVE'").get().plan).loadCeilings,limits)
 })
