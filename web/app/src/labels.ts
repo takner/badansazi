@@ -60,7 +60,7 @@ export function recordText(r: SetRecord, state: CoreState, last = false) {
     r.loadGrams === null
       ? ''
       : shown(state, state.catalog[r.exerciseId]?.exercise, r.loadGrams) + ' ' + s.unit_kg_short
-  const rating = r.rating ? label('rating_' + r.rating) : ''
+  const rating = r.correctedRating === 'PAIN' ? 'درد' : r.rating ? label('rating_' + r.rating) : ''
   if (assisted(state.catalog[r.exerciseId]?.exercise)) {
     const help = shown(state, state.catalog[r.exerciseId].exercise, r.loadGrams) + ' کیلو کمک'
     return last
@@ -109,6 +109,10 @@ export function reason(r: Reason, state: CoreState) {
   const cycle = r.args.find((a) => a.type === 'Cycle')?.cause
   const tag = r.args.find((a) => a.type === 'Limit')?.tag
   switch (r.code) {
+    case 'START_ESTIMATE':
+      return w.estimate
+    case 'START_TOO_HEAVY':
+      return w.heavyMinimum
     case 'PLANNED':
       return 'طبق برنامهٔ امروز'
     case 'SUBSTITUTED':

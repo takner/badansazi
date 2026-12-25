@@ -90,6 +90,7 @@ for (const [width, height] of [
         await check('day type')
         await close()
         await tap('.home-round')
+        await expect(page.locator('.drill .video')).toHaveText(w.searchVideo)
         await check('home round')
         await tap('.return')
         await tap('.add')
@@ -119,6 +120,9 @@ for (const [width, height] of [
         await check('history and home log')
         await tap('.history')
         await check('visit details')
+        await click(s.pain_button)
+        await check('pain correction')
+        await close()
         await click(s.summary_back_history)
         await nav(3)
         await check('settings')
@@ -184,11 +188,12 @@ for (const [width, height] of [
           st.catalog.demo.exercise.youtube = { type: 'Verified', videoId: e.youtubeVideoId }
           window.stage!(st)
         })
-        await page.route('https://**', (route) => route.fulfill({ body: '' }))
+        await page.route(/^https:/, (route) => route.fulfill({ body: '' }))
         await tap('.stage')
-        await click(s.session_youtube_btn)
-        await page.locator('.media a').waitFor()
+        await click(w.video)
+        await page.getByRole('link', { name: s.youtube_open_external }).waitFor()
         await check('video and external link')
+        await close()
         await tap('.return')
         await page.evaluate(() => {
           window.alternatives = ['sample_0_1']
@@ -210,6 +215,7 @@ for (const [width, height] of [
             { move, kind },
           )
           await page.locator('.drill').waitFor()
+          await expect(page.locator('.drill .video')).toHaveText(w.searchVideo)
           await check(kind)
         }
         await scene('normal')
@@ -235,6 +241,7 @@ for (const [width, height] of [
           window.stage!(st)
         }, move)
         await page.locator('.posture').waitFor()
+        await expect(page.locator('.posture .video')).toHaveText(w.searchVideo)
         await check('rest with posture')
         const posture = page.locator('.posture')
         const before = await posture.boundingBox()

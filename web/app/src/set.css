@@ -10,13 +10,13 @@
   margin-inline: calc(-1 * var(--gutter));
   border-radius: 0 0 28px 28px;
   background: var(--surface);
-  padding: 0 var(--gutter) 14px;
+  padding: 0 var(--gutter) 6px;
   gap: 0;
 }
-.name { min-height: 48px; align-content: center; text-align: center; font-size: 1.375rem; }
+.name { min-height: 48px; align-content: center; text-align: center; font-size: var(--title); line-height: 1.4; }
 .stage-info {
   position: absolute;
-  top: 58px;
+  bottom: 12px;
   left: var(--gutter);
   color: var(--muted);
   display: grid;
@@ -95,10 +95,11 @@
 .timer strong { font-size: 2.5rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .timer progress { height: 6px; border-radius: 8px; overflow: hidden; margin-bottom: 4px; }
 .timer .row:last-child:not(:has(.soft)) button { background: none; font-size: var(--caption); }
+.warmup-count button { display: none; }
 .cardio { font-size: var(--caption); flex-direction: row; background: var(--tint); padding: 12px; }
 .cardio p { font-size: var(--caption); color: var(--accent); }
 .cardio button { background: transparent; padding: 0; }
-.swap { flex-direction: row; padding: 10px; gap: 8px; }
+.swap { flex-direction: column; padding: 10px; gap: 8px; }
 .swap p { font-size: var(--caption); }
 .swap .picture { flex: none; width: 22%; height: 76px; }
 .swap .primary { min-height: 48px; font-size: var(--body); }
@@ -119,3 +120,45 @@
 .edit-label { flex: none; }
 aside.retired { background: var(--raised); }
 .stepper.fixed { justify-content: center; align-items: center; gap: 6px; }
+
+.video { width: 100%; padding: 5px 8px; font-size: var(--caption); line-height: 1.4; }
+.video small { flex: none; font-size: inherit; color: inherit; font-weight: 500; }
+.video:disabled small { flex: 0 1 auto; }
+.visit-guide { position: relative; }
+.visit-guide .video { flex: 1; }
+.tips-toggle { padding-inline: 10px; font-size: var(--caption); }
+.tips-toggle[aria-expanded=true] { background: var(--surface); }
+.visit-tips { padding-block-start: 6px; line-height: 1.5; }
+.visit-tips[data-folded] { position: absolute; visibility: hidden; width: 100%; bottom: 0; }
+.visit-tips small { border-inline-start: 3px solid var(--gold); padding-inline-start: 8px; }
+.entry .stage .picture { height: clamp(128px, 100dvh - 20rem - 300px, 275px); }
+.shell:has(.entry) footer:not(.timer) { gap: 6px; }
+.first-load { line-height: 1.4; margin-inline: -8px; }
+@media (max-height: 1100px) {
+  .entry > .cardio { display: none; }
+  .warmup-count button { display: flex; font-size: var(--caption); padding-inline: 6px; }
+  .warmup-count b { font-size: var(--caption); }
+}
+@media (max-height: 730px) {
+  .entry .stage .picture, .entry:has(.cardio) .stage .picture { height: 17dvh; }
+  .entry .stage {
+    flex-direction: row;
+    align-items: center;
+    padding-block: 4px;
+    gap: 8px;
+  }
+  .entry .stage .name { flex: 1; font-size: 1rem; text-align: start; }
+  .entry .stage .picture { width: 36%; }
+  .entry .stage-info { position: static; flex: none; }
+  .sessionBar .grow { line-height: 1.35; }
+  .entry .stepper { padding: 5px; }
+  .stepper b, .cardio, .stepper small { font-size: var(--caption); line-height: 1.35; }
+  .stepper .grid { margin-top: 4px; }
+  .stepper input { font-size: 2rem; }
+  .entry:has(.cardio) { gap: 4px; }
+  .cardio { padding: 6px 10px; }
+  .sessionBar .current-muscle { display: inline; }
+  .shell:has(.entry) footer:not(.timer) { padding-top: 4px; gap: 2px; }
+  .ratings button { min-height: 56px; }
+  .shell:has(.entry) footer small { line-height: 1.35; }
+}

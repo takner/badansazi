@@ -1,9 +1,9 @@
+import { SaveButton } from './SaveButton'
 import { available, upcoming } from './availability'
 import { ExtraScreen, Posture } from './Extras'
 import { useState, useEffect, useMemo } from 'react'
 import type {
   ActiveSession,
-  BodyArea,
   Command,
   Exercise,
   PlannedSlot,
@@ -28,7 +28,8 @@ import {
 } from './labels'
 import { clock, fa, grams, count, kg } from './input'
 import { Choices, Dock, Icon, Numeric, Sheet, useApp } from './ui'
-import { Cues } from './History'
+import { Video, VisitGuide } from './Video'
+import { Pain } from './Pain'
 import { Picture } from './Picture'
 import { names } from './Muscles'
 import './set.css'
@@ -37,57 +38,6 @@ import { w } from './web'
 
 type Panel = 'pain' | 'skip' | 'sets' | SetRecord | Exercise[] | null
 const ratings: Record<SetRating, string> = { EASY: s.rating_easy, OK: s.rating_ok, HARD: s.rating_hard }
-function Pain({
-  close,
-  submit,
-  exercise,
-}: {
-  close: () => void
-  submit: (area: BodyArea, note: string) => void
-  exercise: Exercise
-}) {
-  const [area, set] = useState<BodyArea>('SHOULDER'),
-    [note, write] = useState('')
-  return (
-    <Sheet close={close} title={fmt(s.pain_sheet_title, exercise.nameFa)}>
-      <section className="danger">
-        <b>{s.pain_sheet_warning_title}</b>
-        بقیهٔ ست‌های این حرکت را متوقف می‌کنیم و وزنه را بالا نمی‌بریم. اگر حرکت جایگزین مجاز باشد، نشانت
-        می‌دهیم.
-      </section>
-      <b>{s.pain_sheet_pick_area}</b>
-      <Choices
-        value={area}
-        pick={set}
-        items={{
-          NECK: s.area_neck,
-          SHOULDER: s.area_shoulder,
-          ELBOW: s.area_elbow,
-          WRIST: s.area_wrist,
-          CHEST: s.area_chest,
-          UPPER_BACK: s.area_upper_back,
-          LOWER_BACK: s.area_lower_back,
-          HIP: s.area_hip,
-          KNEE: s.area_knee,
-          ANKLE: s.area_ankle,
-          OTHER: s.area_other,
-        }}
-      />
-      <label>
-        {s.pain_sheet_note_label}
-        <textarea
-          placeholder={s.pain_sheet_note_placeholder}
-          value={note}
-          onChange={(e) => write(e.target.value)}
-        />
-      </label>
-      <button className="red" onClick={() => submit(area, note)}>
-        {s.pain_sheet_submit}
-      </button>
-      <small>{s.pain_sheet_footer}</small>
-    </Sheet>
-  )
-}
 function useLoadStep(
   exercise: Exercise,
   equipmentId: string,
@@ -158,8 +108,17 @@ function Help({ exercise, load }: { exercise: Exercise; load: string }) {
     </small>
   ) : null
 }
-function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
-  const { state, send } = useApp()
+function Edit({
+  record: r,
+  close,
+  expired = false,
+}: {
+  record: SetRecord
+  close: () => void
+  expired?: boolean
+}) {
+  const [pain, showPain] = useState(false)
+  const { state, busy } = useApp()
   const e = state.catalog[r.exerciseId].exercise
   const [load, setLoad] = useState(shown(state, e, r.loadGrams)),
     [values, setValues] = useState(r.reps.map(fa)),
@@ -167,11 +126,7 @@ function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
   const { step, suggestion, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
   const [deleting, set] = useState(false)
   const reps = values.map(count)
-  async function save() {
-    if (rating && loadGrams != null && reps.every((v) => v != null)) {
-      if (await send({ type: 'editSet', setId: r.id, loadGrams, reps, rating })) close()
-    }
-  }
+  if (pain) return <Pain record={r} close={() => showPain(false)} />
   return (
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
       {bodyweightOnly(e) ? (
@@ -218,24 +173,31 @@ function Edit({ record: r, close }: { record: SetRecord; close: () => void }) {
         )
       })}
       <Choices items={ratings} value={rating} pick={setRating} />
-      <button
+      {expired && (
+        <button className="danger" onClick={() => showPain(true)}>
+          <Icon name="AlertTriangle" />
+          {s.pain_button}
+        </button>
+      )}
+      <SaveButton
         className="primary"
-        disabled={!rating || loadGrams === null || reps.includes(null)}
-        onClick={save}
+        command={
+          rating && loadGrams != null && reps.every((v) => v != null)
+            ? { type: 'editSet', setId: r.id, loadGrams, reps, rating }
+            : null
+        }
+        done={close}
       >
         {s.edit_set_save}
-      </button>
+      </SaveButton>
       {deleting ? (
         <div className="grid cols2">
-          <button
-            className="red"
-            onClick={async () => {
-              if (await send({ type: 'deleteSet', setId: r.id })) close()
-            }}
-          >
+          <SaveButton className="red" command={{ type: 'deleteSet', setId: r.id }} done={close}>
             {s.edit_set_delete}
+          </SaveButton>
+          <button disabled={busy} onClick={() => set(false)}>
+            {s.cancel}
           </button>
-          <button onClick={() => set(false)}>{s.cancel}</button>
         </div>
       ) : (
         <button onClick={() => set(true)}>{s.edit_set_delete}</button>
@@ -381,14 +343,7 @@ function Entry({
   const [load, setLoad] = useState(shown(state, e, target.loadGrams)),
     [raw, setRaw] = useState(fa(target.reps))
   const [dismissed, dismiss] = useState(false)
-  useEffect(() => {
-    function reveal() {
-      const field = document.activeElement
-      if (field?.matches('.entry input')) field.scrollIntoView({ block: 'nearest' })
-    }
-    window.addEventListener('resize', reveal)
-    return () => window.removeEventListener('resize', reveal)
-  }, [])
+  const [showCardio, setShowCardio] = useState(false)
   const reps = count(raw),
     locked = a.pendingClusterReps.length > 0
   const prior = useMemo(() => {
@@ -414,6 +369,16 @@ function Entry({
     warm = a.preview.warmup,
     question = target.dropQuestion
   const { step, suggestion, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
+  const start = target.reason.code === 'START_ESTIMATE' || target.reason.code === 'START_TOO_HEAVY'
+  const cardioPlan = at.isWarmup && at.setIndex === 0 && !dismissed && warm && (
+    <section className="row cardio">
+      <div className="grow">
+        <b>اول گرم کن</b>
+        <p>{cardio(warm)}</p>
+      </div>
+      <button onClick={() => dismiss(true)}>{s.session_warmup_cardio_skip}</button>
+    </section>
+  )
   const next = upcoming(a)
   const meaning = loadLabel(state, e.loadType, loadGrams, e, gear?.barWeightGrams)
   return (
@@ -430,6 +395,7 @@ function Entry({
           </span>
           <Picture id={e.id} motion />
         </button>
+        <VisitGuide exercise={state.catalog[e.id]?.exercise ?? e} />
         {part != null && pattern ? (
           <div className="cluster row">
             <b className="grow">
@@ -442,9 +408,17 @@ function Entry({
             ))}
           </div>
         ) : at.isWarmup ? (
-          <b className="accent">
-            گرم‌کردن {fa(at.setIndex + 1)} از {fa(warm?.ramp.length ?? slot.plannedSets)}
-          </b>
+          <div className="row warmup-count">
+            <b className="accent grow">
+              گرم‌کردن {fa(at.setIndex + 1)} از {fa(warm?.ramp.length ?? slot.plannedSets)}
+            </b>
+            {cardioPlan && (
+              <button className="soft" onClick={() => setShowCardio(true)}>
+                اول {fa(warm.cardioMinutes)} دقیقه هوازی
+                <Icon name="Info" />
+              </button>
+            )}
+          </div>
         ) : (
           <div className="row set-count">
             <b className="grow">
@@ -455,14 +429,11 @@ function Entry({
             ))}
           </div>
         )}
-        {at.isWarmup && warm && at.setIndex === 0 && !dismissed && (
-          <section className="row cardio">
-            <div className="grow">
-              <b>اول گرم کن</b>
-              <p>{cardio(warm)}</p>
-            </div>
-            <button onClick={() => dismiss(true)}>{s.session_warmup_cardio_skip}</button>
-          </section>
+        {cardioPlan}
+        {cardioPlan && showCardio && (
+          <Sheet title={s.session_warmup_cardio_title} close={() => setShowCardio(false)}>
+            {cardioPlan}
+          </Sheet>
         )}
         {question && (
           <section>
@@ -545,6 +516,11 @@ function Entry({
             )
           })}
         </div>
+        {start && (
+          <small className="center first-load">
+            {target.loadGrams == null ? w.heavyMinimum : reason(target.reason, state)}
+          </small>
+        )}
         {!locked && suggestion}
         <Help exercise={e} load={load} />
         {e.loadType === 'BODYWEIGHT' && !assisted(e) && !bodyweightOnly(e) && !locked && (
@@ -574,16 +550,11 @@ function Entry({
         <div className="reason">
           {last ? (
             <b>{recordText(last, state, true)}</b>
-          ) : !last && at.setIndex === 0 ? (
+          ) : at.setIndex === 0 ? (
             <b>{s.session_first_log_title}</b>
           ) : null}
-          <small>{reason(target.reason, state)}</small>
+          {!start && <small>{reason(target.reason, state)}</small>}
         </div>
-        {!at.isWarmup && (
-          <section>
-            <Cues exercise={e} />
-          </section>
-        )}
         <FinishButton title={s.session_finish_btn} />
       </main>
       {left > 0 ? <Rest a={a} edit={edit} /> : <Log at={at} slot={slot} loadGrams={loadGrams} reps={reps} />}
@@ -618,6 +589,7 @@ function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
           <h3>{choice.nameFa}</h3>
         </div>
       </div>
+      <Video source={choice} />
       <button
         className="primary"
         disabled={busy}
@@ -652,7 +624,9 @@ function RecordedSets({
             {!r.position.isWarmup && 'ست ' + fa(r.position.setIndex + 1) + ' · '}
             {recordText(r, state)}
           </span>
-          {!r.position.isWarmup && <button onClick={() => edit(r)}>{s.edit_btn}</button>}
+          {!r.position.isWarmup && !r.correctedRating && (
+            <button onClick={() => edit(r)}>{s.edit_btn}</button>
+          )}
         </section>
       ))}
     </Sheet>
@@ -660,9 +634,11 @@ function RecordedSets({
 }
 
 export function ExpiredVisit({ a }: { a: ActiveSession }) {
-  const { send, home, busy } = useApp()
+  const { home } = useApp()
   const [panel, set] = useState<'sets' | SetRecord | null>(null)
   const day = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(new Date(a.startedAt))
+  const selected =
+    panel && panel !== 'sets' ? a.records.find((r) => r.id === panel.id && !r.correctedRating) : undefined
   const saved = a.records.some((r) => r.status === 'DONE')
   return (
     <main className="expired-visit">
@@ -672,16 +648,15 @@ export function ExpiredVisit({ a }: { a: ActiveSession }) {
         </span>
         <h1>تمرین {day} باز مانده بود.</h1>
         {saved && <p>ست‌هایی که زدی ذخیره شده‌اند.</p>}
-        <button
+        <SaveButton
           className="primary"
-          disabled={busy}
-          onClick={async () => {
-            const result = await send({ type: 'finish' })
-            if (result?.type === 'Finished') home()
+          command={{ type: 'finish' }}
+          done={(result) => {
+            if (result.type === 'Finished') home()
           }}
         >
           {w.closeVisit}
-        </button>
+        </SaveButton>
         {saved && (
           <button className="subtle accent" onClick={() => set('sets')}>
             {a.records.some((r) => r.status === 'DONE' && !r.position.isWarmup)
@@ -690,8 +665,8 @@ export function ExpiredVisit({ a }: { a: ActiveSession }) {
           </button>
         )}
       </section>
-      {panel === 'sets' && <RecordedSets a={a} close={() => set(null)} edit={set} includeWarmups />}
-      {panel && panel !== 'sets' && <Edit record={panel} close={() => set('sets')} />}
+      {panel && !selected && <RecordedSets a={a} close={() => set(null)} edit={set} includeWarmups />}
+      {selected && <Edit expired record={selected} close={() => set('sets')} />}
     </main>
   )
 }
@@ -810,7 +785,7 @@ export function Session({ a }: { a: ActiveSession }) {
       {left > 0 && at && slot && !target && <Rest a={a} edit={set} />}
       {panel === 'pain' && at && e && (
         <Pain
-          exercise={e}
+          exercise={e.nameFa}
           close={close}
           submit={(area, note) => submit({ type: 'reportPain', at, area, noteFa: note.trim() || null })}
         />

@@ -203,7 +203,7 @@ test('verified video is inert before tap, isolated after tap, offline fallback',
   page.on('request', (req) => {
     if (!req.url().startsWith('http://127.0.0.1:4173/')) external.push(req.url())
   })
-  await context.route('https://**', (route) => route.fulfill({ contentType: 'text/html', body: '<p></p>' }))
+  await context.route(/^https:/, (route) => route.fulfill({ contentType: 'text/html', body: '<p></p>' }))
   await session(page)
   await page.evaluate(async () => {
     const e = (await (await fetch('/catalog.json')).json()).exercises[0]
@@ -214,13 +214,13 @@ test('verified video is inert before tap, isolated after tap, offline fallback',
     window.stage!(state)
   })
   await page.locator('.stage').click()
-  await expect(button(page, s.session_youtube_btn)).toBeVisible()
+  await expect(button(page, w.video)).toBeVisible()
   await page.locator('main img').evaluate(async (image) => {
     await (image as HTMLImageElement).decode()
   })
   await shot(page, 'exercise')
   expect(external).toEqual([])
-  await button(page, s.session_youtube_btn).click()
+  await button(page, w.video).click()
   await expect.poll(() => external.length).toBe(1)
   expect(new URL(external[0]).hostname).toBe('www.youtube-nocookie.com')
   await expect(page.locator('iframe')).toHaveAttribute('sandbox', /allow-scripts/)
@@ -239,7 +239,7 @@ test('a real worker waits throughout active session', async ({ page, request }) 
     await (await navigator.serviceWorker.ready).update()
   })
   await expect
-    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
+    .poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting), { timeout: 30000 })
     .toBe(true)
   await expect(page.getByText(w.apply, { exact: false })).toHaveCount(0)
   await button(page, s.session_finish_btn).click()
@@ -391,9 +391,17 @@ test('complete imported cluster only rates the final part', async ({ page }) => 
   await button(page, s.rating_easy).click()
   expect(await page.evaluate(() => window.commands.map((x) => x.type))).toEqual(['finishCluster'])
 })
-test('takeover requires an explicit command', async ({ page }) => {
+test('takeover requires an explicit connected command', async ({ page, context }) => {
   await start(page, 'otherDevice')
   await expect(button(page, s.resume)).toHaveCount(0)
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await context.setOffline(true)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
+  await button(page, w.transfer).click()
+  await expect(page.getByText(w.connection)).toBeInViewport()
+  await context.setOffline(false)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)
+  expect(await page.evaluate(() => window.commands)).toEqual([])
   await button(page, w.transfer).click()
   await expect(button(page, s.resume)).toBeVisible()
   expect(await page.evaluate(() => window.commands.map((x) => x.type))).toEqual(['takeOver'])

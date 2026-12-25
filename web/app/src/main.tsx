@@ -1,3 +1,4 @@
+import { SaveButton } from './SaveButton'
 import { HomeRoundScreen } from './Extras'
 import { useBack } from './back'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -185,6 +186,10 @@ function Shell({
         publish(core.getState())
         home()
         return
+      }
+      if (result.type === 'Failed' && result.cause === 'NEEDS_CONNECTION') {
+        publish(core.getState())
+        return result
       }
       // Backup must also revoke the local confirmation when a write races the tap.
       if (command.type === 'restore' && result.type === 'Failed' && result.cause === 'EXPORT_OUTDATED') {
@@ -386,7 +391,7 @@ function Shell({
         {sync.otherDeviceActive && !ended && (
           <aside>
             {w.other}
-            <button onClick={() => send({ type: 'takeOver' })}>{w.transfer}</button>
+            <SaveButton command={{ type: 'takeOver' }}>{w.transfer}</SaveButton>
           </aside>
         )}
         {sync.ready && state.restoreDropped && page === 'root' && (

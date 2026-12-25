@@ -86,8 +86,18 @@ export function Header({ title, sub }: { title: string; sub?: string }) {
 export function Dock({ children }: { children: ReactNode }) {
   return <footer>{children}</footer>
 }
-export function Sheet({ children, title, close }: { children: ReactNode; title: string; close: () => void }) {
-  useBack('sheet', true, close)
+export function Sheet({
+  children,
+  title,
+  close,
+  layer = 'sheet',
+}: {
+  layer?: 'sheet' | 'player'
+  children: ReactNode
+  title: string
+  close: () => void
+}) {
+  useBack(layer, true, close)
   const ref = useRef<HTMLDialogElement>(null)
   const drag = useRef<number | null>(null)
   function release(y?: number) {
