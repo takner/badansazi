@@ -637,7 +637,8 @@ class RealRoomEndToEndTest {
                 val ex = slot.exercise
                 assertEquals(3, slot.plannedSets)
                 assertNull(slot.clusterPattern)
-                if (ex.id == "hanging_leg_raise") assertTrue(ex.youtube is YoutubeLink.Search)
+                if (ex.id in setOf("leg_press", "dumbbell_overhead_triceps_extension", "bench_dumbbell_skull_crusher"))
+                    assertTrue(ex.youtube is YoutubeLink.Search)
                 else assertTrue("Expected verified YouTube video for ${ex.id}", ex.youtube is YoutubeLink.Verified)
                 assertTrue("Expected non-empty Persian cues for ${ex.id}", ex.cuesFa.isNotEmpty())
 

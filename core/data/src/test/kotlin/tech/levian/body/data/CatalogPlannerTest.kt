@@ -340,7 +340,7 @@ class CatalogPlannerTest {
             data.exercises.filterNot { it.autoLoad }.map { it.id }.toSet())
         for (exercise in data.exercises) {
             if (exercise.youtube is YoutubeLink.Search) {
-                assertTrue(exercise.dayOnly || exercise.id == "hanging_leg_raise")
+                assertTrue(exercise.dayOnly || exercise.id in setOf("leg_press", "dumbbell_overhead_triceps_extension", "bench_dumbbell_skull_crusher"))
                 val query = java.net.URLEncoder.encode(exercise.nameEn + " proper form", "UTF-8")
                 assertEquals(YoutubeLink.Search("https://www.youtube.com/results?search_query=$query"), exercise.youtube)
                 continue
