@@ -285,6 +285,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val assessment = training.healthRules.assess(health)
         val inputs = store.inputs()
         val today = decision(inputs, closed)
+        val preferences = store.visitPreferences()
         val mode = variant ?: user.profile?.let { defaultVariant(it.durationMinutes) } ?: SessionVariant.FULL
         picks = picks?.let(today::enabled)
         val selected = if (store.step() != OnboardingStep.COMPLETE) null else
@@ -298,7 +299,8 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 val reason = if (available) null else Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
                 json("focus" to type.name, "available" to available, "reason" to reason.wire())
             }.toTypedArray()
-            json("focusOptions" to options, "trainedDays" to today.trainedDays.wire(), "daysInRow" to today.daysInRow,
+            json("isFreeDay" to (preferences.freeDay == LocalDate.now(clock).dayOfWeek),
+                "focusOptions" to options, "trainedDays" to today.trainedDays.wire(), "daysInRow" to today.daysInRow,
                 "advice" to it.advice.name, "focus" to it.focus.name,
                 "extras" to blocks.wire(), "variant" to mode.name, "daysSinceSession" to today.daysSinceSession,
                 "lastSessionAt" to today.lastSessionAt?.toString(),
@@ -307,7 +309,8 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         }
         fun step(answer: OnboardingAnswer?) = answer.wire()
         return json(
-            "preferredLifts" to store.visitPreferences().preferredLifts.wire(),
+            "freeDay" to preferences.freeDay?.name,
+            "preferredLifts" to preferences.preferredLifts.wire(),
             "onboarding" to json("currentStep" to store.step().name, "disclaimer" to step(user.disclaimer),
                 "profile" to step(user.profile), "health" to step(user.health), "gym" to step(user.gym),
                 "style" to step(user.style)),
@@ -391,6 +394,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "setExtras" -> store.transaction {
                 val kind = ExtraKind.valueOf(c.kind)
                 store.dao.put(ExtraRow(0, kind.name, decode<Boolean>(c.on).toString(), false, clock.instant().toString()))
+            }
+            "setFreeDay" -> store.transaction {
+                val day = if (c.day == null) null else DayOfWeek.valueOf(c.day as String)
+                store.savePreferences(store.visitPreferences().copy(freeDay = day))
             }
             "preferSwap" -> {
                 val active = requireNotNull(gym.active.first())

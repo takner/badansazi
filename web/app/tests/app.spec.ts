@@ -766,3 +766,27 @@ for (const theme of ['light','dark'] as const) test('skip confirmation opens swa
   await button(page,s.sub_sheet_select).click()
   expect(await page.evaluate(()=>window.commands.map(c=>c.type))).toEqual(['substitutes','swap'])
 })
+
+for (const theme of ['light','dark'] as const) test('weekly rest remains optional at 130% '+theme,async({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await start(page,'home')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    window.scripted=[{...state,freeDay:'MONDAY',day:{...state.day!,isFreeDay:true}}]
+  })
+  await button(page,s.home_nav_settings).click()
+  await expect(button(page,'بدون روز ثابت')).toHaveAttribute('aria-pressed','true')
+  await button(page,'دوشنبه').click()
+  await expect(button(page,'دوشنبه')).toHaveAttribute('aria-pressed','true')
+  expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'setFreeDay',day:'MONDAY'})
+  await shot(page,'monday-'+theme)
+  await button(page,s.preview_back).click()
+  await expect(page.getByText('امروز روز استراحت توست')).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('dir','rtl')
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
+  await shot(page,'free-'+theme)
+  await page.locator('.start').click()
+  expect(await page.evaluate(()=>window.commands.at(-1)?.type)).toBe('start')
+})

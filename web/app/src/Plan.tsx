@@ -570,7 +570,12 @@ function Today({ day }: { day: DayPlan }) {
             <i />
           </SaveButton>
         </div>
-        <Headline days={day.daysSinceSession} />
+        {day.isFreeDay ? (
+          <>
+            <h1>امروز روز استراحت توست</h1>
+            <small>اگر دوست داری، می‌توانی تمرین کنی.</small>
+          </>
+        ) : <Headline days={day.daysSinceSession} />}
         <RecentVisits day={day} />
         <Figure view="today" choose={choose} />
       </div>
@@ -578,7 +583,6 @@ function Today({ day }: { day: DayPlan }) {
       <NewEquipment />
       {!deferTip && priorityTip}
       <Preparation plan={day.preview} />
-      {!!day.preview.slots.length && <small>زمان برنامه با استراحت مناسب حساب شده است. بین ست‌ها بسته به سختی ست، آسان ۶۰، مناسب ۹۰ و سنگین ۱۲۰ ثانیه استراحت داری.</small>}
       {!hasExercises ? (
         <Empty />
       ) : (
@@ -639,6 +643,7 @@ function Today({ day }: { day: DayPlan }) {
           عضلهٔ دیگر
         </button>
       )}
+      {!!day.preview.slots.length && <small>زمان برنامه با استراحت مناسب حساب شده است. بین ست‌ها بسته به سختی ست، آسان ۶۰، مناسب ۹۰ و سنگین ۱۲۰ ثانیه استراحت داری.</small>}
       {warm && (
         <section>
           <h3>

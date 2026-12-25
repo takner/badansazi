@@ -157,7 +157,9 @@ export interface DayMuscle {
   picked: string[]
 }
 
+export type Weekday = 'SATURDAY' | 'SUNDAY' | 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY'
 export interface DayPlan {
+  isFreeDay?: boolean
   trainedDays: string[]
   daysInRow: number
   advice: DayAdvice
@@ -419,6 +421,7 @@ export interface SyncStatus {
   otherDeviceActive: boolean
 }
 export interface CoreState {
+  freeDay?: Weekday | null
   preferredLifts?: Partial<Record<MusclePart, string>>
   restorePending: boolean
   restoreDropped?: boolean
@@ -470,6 +473,7 @@ export type Command =
   | { type: 'loadStep'; equipmentId: string; fromGrams: number; up: boolean }
   | { type: 'setMuscleLevel'; muscle: BodyMuscle; level: MuscleLevel }
   | { type: 'resetMuscleLevels' }
+  | { type: 'setFreeDay'; day: Weekday | null }
   | { type: 'preferSwap'; at: SetPosition; exerciseId: string }
   | { type: 'clearPreference'; part: MusclePart }
   | { type: 'finishExtra'; id: string; easy: boolean }

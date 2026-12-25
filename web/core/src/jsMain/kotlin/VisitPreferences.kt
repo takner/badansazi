@@ -1,5 +1,6 @@
 package tech.levian.body.data
 
+import java.time.DayOfWeek
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import tech.levian.body.model.*
@@ -8,6 +9,7 @@ import tech.levian.body.model.*
  * Merely opening an older profile never writes it or changes its schedule. */
 @Serializable
 internal data class VisitPreferences(
+    val freeDay: DayOfWeek? = null,
     val preferredLifts: Map<MusclePart, String> = emptyMap(),
 )
 
