@@ -1621,3 +1621,31 @@ test('all lifts and moves expose their checked video metadata or a teaching sear
     }
   }
 })
+
+test('first loads in the day preview, a swap and a minimum above the allowance', async t=>{
+  const c=await connect(await indexedDBPort('preview-load'),server().transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  await c.dispatch(planDay(press))
+  const day=c.getState().day
+  const choice=day.muscles[0].suggestions.find(x=>x.exerciseId==='machine_chest_press')
+  assert.equal(choice.lastLoadGrams,null)
+  assert.equal(choice.startLoadGrams,15000)
+  assert.equal(day.preview.warmup.ramp[0].loadGrams,5000)
+  assert.equal((await c.dispatch(begin(press))).type,'Started')
+  const active=()=>c.getState().active
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  assert.equal((await c.dispatch({type:'swap',at:active().position,exerciseId:'dumbbell_bench_press'})).type,'Saved')
+  await warm(c)
+  assert.equal(active().target.loadGrams,5000)
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  await c.dispatch({type:'finish'})
+  const items=c.getState().equipment.map(g=>g.type==='chest_machine'?{...g,minGrams:25000}:g)
+  assert.equal((await c.dispatch({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type,'Ok')
+  assert.equal((await c.dispatch(begin(press))).type,'Started')
+  assert.equal(active().target.loadGrams,null)
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  await warm(c)
+  assert.equal(active().target.loadGrams,null)
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+})
