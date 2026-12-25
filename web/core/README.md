@@ -21,7 +21,8 @@ under the test task's build directory from synthetic records.
   foreground timer can count down from `endsAt`. Reopen on a time zone change.
 - Dispatch `inspect` with a local ArrayBuffer and password. Only validated rows
   stay in the preview. Show the skipped photo count. Obtain confirmation and,
-  for an existing workout, download the export before dispatching `restore`.
+  when `restoreNeedsExport` is true, download the export and pass its revision as
+  `exportedRevision` when dispatching `restore`. See [connection rules](../../docs/WEB.md#when-a-connection-is-needed).
   Dispatch `cancelImport` on dismissal.
 - `close()` releases the database. Reopen after a conflicting tab commits.
   A stale revision fails the write, leaving durable rows and the outbox intact.
@@ -40,7 +41,8 @@ after IndexedDB commits the row delta, outbox and metadata together.
 sql.js runs those queries in memory using same-origin WebAssembly. Temporary
 SQLite triggers track changed keys, including deletes. During active set entry
 the adapter refreshes only session state and reuses closed workout inputs.
-An import can enqueue several ordered transactions in a single local commit.
+A confirmed import goes directly to the server. Only the receipt ID and revision
+can survive a lost response. Read the accepted log before publishing new rows.
 Oversized individual changes fail before publication.
 js-joda and its zone database implement java.time. fflate reads ZIP entries after
 WebCrypto authentication. esbuild bundles local dependencies. fake-indexeddb is
