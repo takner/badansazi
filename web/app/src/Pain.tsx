@@ -1,7 +1,8 @@
-import { SaveButton } from './SaveButton'
+import { Refusal, SaveButton } from './SaveButton'
 import { useState } from 'react'
-import type { BodyArea, Exercise, SetPosition, SetRecord } from './core/contract'
-import { s, fmt, exerciseName } from './labels'
+import type { BodyArea, Exercise, PainEvent, SetPosition, SetRecord } from './core/contract'
+import { w } from './web'
+import { s, fmt, label, exerciseName } from './labels'
 import { fa } from './input'
 import { Choices, Sheet, useApp } from './ui'
 
@@ -9,6 +10,11 @@ type Props = { close: () => void } & (
   | { exercise: string; at: SetPosition; choose: (items: Exercise[]) => void; record?: never }
   | { record: SetRecord; saved?: () => void }
 )
+
+export function canReportPain(record: SetRecord, events: PainEvent[]) {
+  const event = events.find((e) => e.correctedSetId === record.id)
+  return event ? event.pending : !record.correctedRating
+}
 
 export function Pain(props: Props) {
   const { state, busy } = useApp()
@@ -20,20 +26,17 @@ export function Pain(props: Props) {
   )
   const event = visit?.painEvents.find((e) => e.correctedSetId === record?.id)
   const stored = event?.pending ? undefined : event
-  // A background confirmation can fill untouched fields, never replace a draft.
-  const [picked, set] = useState<BodyArea>()
-  const [draft, write] = useState<string>()
-  const area = picked ?? stored?.area ?? (record ? null : 'SHOULDER')
-  const note = draft ?? stored?.noteFa ?? ''
+  const [refused, setRefused] = useState(false)
+  const locked = !!stored || refused
+  const [area, set] = useState<BodyArea | null>(record ? null : 'SHOULDER')
+  const [note, write] = useState('')
   const name = record ? exerciseName(state, record.exerciseId) : props.exercise
   return (
     <Sheet close={close} title={fmt(s.pain_sheet_title, name)}>
       {record ? (
         <>
           <b>ست {fa(record.position.setIndex + 1)}</b>
-          <small>
-            {event ? 'تغییر ناحیه یا توضیح، گزارش همین ست را اصلاح می‌کند.' : 'این حرکت تا بررسی دوباره پیشنهاد نمی‌شود.'}
-          </small>
+          <small>این حرکت تا بررسی دوباره پیشنهاد نمی‌شود.</small>
         </>
       ) : (
         <section className="danger">
@@ -46,7 +49,7 @@ export function Pain(props: Props) {
       <Choices
         value={area}
         pick={(value) => {
-          if (!busy) set(value)
+          if (!busy && !locked) set(value)
         }}
         items={{
           NECK: s.area_neck,
@@ -67,12 +70,17 @@ export function Pain(props: Props) {
         <textarea
           placeholder={s.pain_sheet_note_placeholder}
           value={note}
-          readOnly={busy}
+          readOnly={busy || locked}
           onChange={(e) => write(e.target.value)}
         />
       </label>
 
-      {record ? (
+      {locked ? (
+        <>
+          <button className="red" disabled>ثبت درد</button>
+          <Refusal message={fmt(w.painAlreadySaved, stored ? label('area_' + stored.area) : 'نامشخص')} />
+        </>
+      ) : record ? (
         <SaveButton
           className="red"
           command={{
@@ -80,8 +88,9 @@ export function Pain(props: Props) {
             setId: record.id,
             rating: 'PAIN',
             area: area ?? undefined,
-            noteFa: draft === undefined ? stored?.noteFa ?? null : draft.trim() || null,
+            noteFa: note.trim() || null,
           }}
+          refused={(cause) => setRefused(cause === 'PAIN_ALREADY_SAVED')}
           done={props.saved ?? close}
         >
           ثبت درد
