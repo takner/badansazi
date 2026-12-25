@@ -35,10 +35,11 @@ const shot = async (p, name) => {
 const input = p => p.getByRole('textbox', { name: s.session_weight_header })
 const viewport = { width: 360, height: 800 }
 const options = { viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 1, timezoneId: 'UTC' }
-async function site(t) {
+async function site(t,old) {
+  let factory = old ? (await import(join(old,'server/dist/server.js'))).createApp : createApp
   const work = mkdtempSync(join(tmpdir(), 'training-live-'))
   const dir = join(work, 'data'), root = join(work, 'app')
-  cpSync('dist', root, { recursive: true })
+  cpSync(old ? join(old,'app/dist') : 'dist', root, { recursive: true })
   const key = join(work, 'key.pem'), cert = join(work, 'cert.pem')
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
     '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost',
@@ -56,7 +57,7 @@ async function site(t) {
     await once(server, 'listening')
     port = server.address().port
     origin = 'https://127.0.0.1:' + port
-    app = createApp({ origin, dir, root, send: async () => {} })
+    app = factory({ origin, dir, root, send: async () => {} })
   }
   async function stop() {
     server.closeAllConnections()
@@ -101,7 +102,13 @@ async function site(t) {
     return app.db.prepare('SELECT "table",key,row FROM current_rows').all()
       .map(({ table, key, row }) => ({ table, key, row: JSON.parse(row) }))
   }
-  return { origin, password, dir, root, requests, logs, start, stop, device, login, rows, get db() { return app.db } }
+  async function upgrade() {
+    await stop()
+    factory = createApp
+    cpSync('dist',root,{recursive:true})
+    await start()
+  }
+  return { upgrade, origin, password, dir, root, requests, logs, start, stop, device, login, rows, get db() { return app.db } }
 }
 
 async function local(p) {
@@ -132,7 +139,7 @@ async function synced(p, host) {
   assert.deepEqual(sorted(data.rows), sorted(host.rows()))
   return data
 }
-async function onboard(p, answer = 'no') {
+async function onboard(p, answer = 'no', legacy) {
   await p.getByRole('checkbox').check()
   await tap(p, s.onb_disclaimer_accept)
   await tap(p, s.onb_next)
@@ -148,6 +155,12 @@ async function onboard(p, answer = 'no') {
   if (answer !== 'no') return
   await tap(p, s.load_both_hands)
   await tap(p, s.equip_save_changes)
+  if(legacy){
+    await tap(p,legacy.onb_next)
+    await tap(p,legacy.onb_finish)
+    await button(p,legacy.home_start_preview).waitFor()
+    return
+  }
   await p.getByText(s.onb_style_title,{exact:true}).waitFor()
   await expect(p.getByText('روزها و ساعت معمول تمرین')).toHaveCount(0)
   await tap(p, w.saveToday)
@@ -1290,4 +1303,76 @@ test('a second device receiving two sets revokes an already confirmed export', a
   await expect(restoreButton).toBeDisabled()
   const {rows} = await synced(b,host)
   for (const set of added) assert.deepEqual(rows.find(x => x.table === set.table && x.key === set.key),set)
+})
+
+// Use a separately built release so the upgrade exercises the old shell, worker,
+// IndexedDB and server format. No changes are made to the supplied release.
+if (process.env.OFFLINE_STARTS) test('one-tap release upgrade and 100 offline starts at 4x CPU slowdown', async t => {
+  const old = resolve(process.env.RELEASE_ROOT, 'web')
+  const { default: labels } = await import(join(old, 'app/src/generated/strings.ts'))
+  const host = await site(t,old), p = await host.device()
+  await host.login(p)
+  await onboard(p,'no',labels)
+  const before = await synced(p,host)
+  await p.evaluate(async () => { await navigator.serviceWorker.ready })
+  await host.upgrade()
+  const throttle = async page => {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:4})
+  }
+  await throttle(p)
+  const times = { update: [], single: [], paired: [] }
+  async function measure(page,group) {
+    const begin = performance.now()
+    try {
+      await page.reload({waitUntil:'commit',timeout:30000})
+      await page.locator('.start').waitFor({timeout:30000})
+      const ms = Math.round(performance.now()-begin)
+      times[group].push(ms)
+      if(ms >= 8000) t.diagnostic(JSON.stringify({group,ms,resources:await page.evaluate(() =>
+        performance.getEntriesByType('resource').filter(r=>r.duration>500).map(r=>[r.name.split('/').pop(),r.duration]))}))
+    } catch (e) {
+      t.diagnostic(await page.locator('body').innerText({timeout:1500}).catch(()=> 'No document'))
+      throw e
+    }
+    await expect(page.locator('body')).not.toContainText('سرور')
+  }
+  for(let i=0;i<10;i++){
+    if(i) appendFileSync(join(host.root,'sw.js'),'\n// release '+i+'\n')
+    await p.evaluate(async () => {
+      await (await navigator.serviceWorker.ready).update()
+      window.dispatchEvent(new Event('online'))
+    })
+    const update = p.getByText(w.apply,{exact:false})
+    await update.waitFor({timeout:30000})
+    if(!i) await expect(p.locator('body')).toContainText('سرور')
+    await Promise.all([p.waitForEvent('framenavigated',{predicate:f=>f===p.mainFrame(),timeout:30000}),update.tap()])
+    await p.locator('.start').waitFor({timeout:30000})
+    await expect(p.locator('body')).not.toContainText('سرور')
+    await p.context().setOffline(true)
+    await measure(p,'update')
+    if(i!==9) await p.context().setOffline(false)
+  }
+  // Part of a home round is still queued on this phone.
+  await p.locator('.home-round').tap()
+  await tap(p,'انجام شد')
+  await expect.poll(async ()=>(await local(p)).outbox.length).toBeGreaterThan(0)
+  const saved = await local(p)
+  for(let i=0;i<40;i++) await measure(p,'single')
+  const sibling = await p.context().newPage()
+  await throttle(sibling)
+  await sibling.goto(host.origin)
+  for(let i=0;i<25;i++) await Promise.all([measure(p,'paired'),measure(sibling,'paired')])
+  for(const page of [p,sibling]){
+    const current=await local(page)
+    assert.deepEqual(current.outbox,saved.outbox)
+    assert.deepEqual(sorted(current.rows),sorted(saved.rows))
+  }
+  assert.deepEqual(sorted(host.rows()), sorted(before.rows))
+  for(const [group,samples] of Object.entries(times)) {
+    samples.sort((a,b)=>a-b)
+    const at = q=>samples[Math.ceil(q*samples.length)-1]
+    t.diagnostic(JSON.stringify({group,n:samples.length,median:at(.5),p95:at(.95),max:at(1),over8:samples.filter(t=>t>=8000).length}))
+  }
+  assert.equal(Object.values(times).flat().length,100)
 })
