@@ -24,7 +24,7 @@ import { Setup } from './Setup'
 import { Health } from './Health'
 import { Home } from './Plan'
 import { Muscles } from './Muscles'
-import { Session } from './Session'
+import { ExpiredVisit, Session } from './Session'
 import { Catalog, Detail, History, Summary } from './History'
 
 const tabs = [
@@ -59,8 +59,20 @@ function Shell({
   useEffect(() => {
     if (workerError) notify(workerError)
   }, [workerError])
-  const page = stack.at(-1)!
+  const [rejectedVisit, rejectVisit] = useState<number>()
+  const requested = stack.at(-1)!
   const { sync, active, gate } = state
+  const ended = active && (active.expired || active.id === rejectedVisit)
+  const page =
+    ended && (requested === 'active' || (typeof requested === 'object' && 'visit' in requested))
+      ? 'root'
+      : requested
+  useEffect(() => {
+    if (requested !== page) setStack(['root'])
+  }, [requested, page])
+  useEffect(() => {
+    if (rejectedVisit !== active?.id) rejectVisit(undefined)
+  }, [active?.id, rejectedVisit])
   const mismatch = sync.status === 'SCHEMA_CONFLICT'
   const refused = sync.pending > 0 && (sync.status === 'ERROR' || sync.status === 'TOO_LARGE')
   const go = (next: Page) => {
@@ -119,6 +131,12 @@ function Shell({
         if (navigator.onLine) syncNow()
       }
     }
+    function notification(e: MessageEvent) {
+      if (e.data !== 'open-rest') return
+      setStack(['root'])
+      refresh()
+    }
+    navigator.serviceWorker?.addEventListener('message', notification)
     document.addEventListener('visibilitychange', visible)
     window.addEventListener('online', syncNow)
     // A visible tab may stay open while another device edits screening.
@@ -126,6 +144,7 @@ function Shell({
       if (!document.hidden && navigator.onLine) syncNow()
     }, 30000)
     return () => {
+      navigator.serviceWorker?.removeEventListener('message', notification)
       document.removeEventListener('visibilitychange', visible)
       window.removeEventListener('online', syncNow)
       clearInterval(poll)
@@ -141,7 +160,7 @@ function Shell({
     const retry = setTimeout(syncNow, 10000)
     return () => clearTimeout(retry)
   }, [sync.status, syncNow])
-  const training = !!active && !sync.otherDeviceActive && gate.type === 'Open'
+  const training = !!active && !ended && !sync.otherDeviceActive && gate.type === 'Open'
   useWake(training)
   const left = useTimer(
     training ? state.timer : { type: 'Idle' },
@@ -161,6 +180,12 @@ function Shell({
     announce('')
     try {
       const result = await core.dispatch(command)
+      if (result.type === 'Failed' && result.cause === 'VISIT_EXPIRED') {
+        rejectVisit(active?.id)
+        publish(core.getState())
+        home()
+        return
+      }
       // Backup must also revoke the local confirmation when a write races the tap.
       if (command.type === 'restore' && result.type === 'Failed' && result.cause === 'EXPORT_OUTDATED') {
         publish(core.getState())
@@ -313,6 +338,7 @@ function Shell({
         break
     }
     if (state.onboarding.currentStep !== 'COMPLETE') return <Setup />
+    if (active && ended && !sync.otherDeviceActive) return <ExpiredVisit key={active.id} a={active} />
     return <Home />
   }
   return (
@@ -361,6 +387,19 @@ function Shell({
           <aside>
             {w.other}
             <button onClick={() => send({ type: 'takeOver' })}>{w.transfer}</button>
+          </aside>
+        )}
+        {sync.ready && state.restoreDropped && page === 'root' && (
+          <aside className="row restore-notice" role="note">
+            <span className="grow">{w.restoreDropped}</span>
+            <button
+              className="bare"
+              aria-label="بستن پیام"
+              disabled={busy}
+              onClick={() => send({ type: 'dismissRestoreNotice' })}
+            >
+              <Icon name="Close" />
+            </button>
           </aside>
         )}
         {sync.ready && mismatch && version}

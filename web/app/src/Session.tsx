@@ -629,6 +629,68 @@ function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
   )
 }
 
+function RecordedSets({
+  a,
+  close,
+  edit,
+  includeWarmups = false,
+}: {
+  a: ActiveSession
+  close: () => void
+  edit: (r: SetRecord) => void
+  includeWarmups?: boolean
+}) {
+  const { state } = useApp()
+  const rows = a.records.filter((r) => r.status === 'DONE' && (includeWarmups || !r.position.isWarmup))
+  return (
+    <Sheet title={s.edit_list_title} close={close}>
+      {!rows.length && <p>{s.edit_list_empty}</p>}
+      {rows.map((r) => (
+        <section key={r.id}>
+          <b>{exerciseName(state, r.exerciseId)}</b>
+          {recordText(r, state)}
+          {!r.position.isWarmup && <button onClick={() => edit(r)}>{s.edit_btn}</button>}
+        </section>
+      ))}
+    </Sheet>
+  )
+}
+
+export function ExpiredVisit({ a }: { a: ActiveSession }) {
+  const { send, home, busy } = useApp()
+  const [panel, set] = useState<'sets' | SetRecord | null>(null)
+  const day = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(new Date(a.startedAt))
+  const saved = a.records.some((r) => r.status === 'DONE')
+  return (
+    <main className="expired-visit">
+      <section>
+        <span className="visit-icon">
+          <Icon name="History" />
+        </span>
+        <h1>تمرین {day} باز مانده بود.</h1>
+        {saved && <p>ست‌هایی که زدی ذخیره شده‌اند.</p>}
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={async () => {
+            const result = await send({ type: 'finish' })
+            if (result?.type === 'Finished') home()
+          }}
+        >
+          {w.closeVisit}
+        </button>
+        {saved && (
+          <button className="subtle accent" onClick={() => set('sets')}>
+            {w.checkSets}
+          </button>
+        )}
+      </section>
+      {panel === 'sets' && <RecordedSets a={a} close={() => set(null)} edit={set} includeWarmups />}
+      {panel && panel !== 'sets' && <Edit record={panel} close={() => set('sets')} />}
+    </main>
+  )
+}
+
 export function Session({ a }: { a: ActiveSession }) {
   const { state, send, home, left, prefs, go } = useApp()
   const [panel, set] = useState<Panel>(null)
@@ -643,7 +705,6 @@ export function Session({ a }: { a: ActiveSession }) {
   const swap = () =>
     at && submit({ type: 'substitutes', sessionType: preview.type, slotOrder: at.slotOrder, swaps: {} })
   const skip = () => at && submit({ type: 'skipSlot', at })
-  const work = a.records.filter((r) => !r.position.isWarmup && r.status === 'DONE')
   // The core owns eligibility, timing and order, even across reloads.
   const extra = a.extras.find((item) => item.state === 'OPEN')
   if (extra)
@@ -757,18 +818,7 @@ export function Session({ a }: { a: ActiveSession }) {
           </button>
         </Sheet>
       )}
-      {panel === 'sets' && (
-        <Sheet title={s.edit_list_title} close={close}>
-          {!work.length && <p>{s.edit_list_empty}</p>}
-          {work.map((r) => (
-            <section key={r.id}>
-              <b>{exerciseName(state, r.exerciseId)}</b>
-              {recordText(r, state)}
-              <button onClick={() => set(r)}>{s.edit_btn}</button>
-            </section>
-          ))}
-        </Sheet>
-      )}
+      {panel === 'sets' && <RecordedSets a={a} close={close} edit={set} />}
       {panel &&
         typeof panel === 'object' &&
         (Array.isArray(panel) ? (

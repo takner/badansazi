@@ -29,6 +29,7 @@ const scenes: Record<Scenario, string> = {
   normal: s.rating_ok,
   cluster: s.session_cluster_last_hint,
   resting: s.timer_skip,
+  expired: w.closeVisit,
   pain: s.session_awaiting_pain_title,
   unavailable: s.log_fail_exercise_unavailable,
   otherDevice: w.transfer,

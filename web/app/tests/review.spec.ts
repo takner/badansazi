@@ -469,3 +469,58 @@ test('a file from an older server or a different snapshot never enables restore'
     await expect(button(page, s.backup_confirm_restore_button)).toBeDisabled()
   }
 })
+
+test('an expired visit only offers saved sets and a direct return to Today', async ({ page }) => {
+  await open(page, 'expired')
+  await page.reload()
+  await expect(button(page, w.closeVisit)).toBeVisible()
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    st.active!.startedAt = '2026-12-20T12:00:00Z'
+    window.stage!(st)
+  })
+  await expect(page.getByText('تمرین یکشنبه باز مانده بود.')).toBeVisible()
+  await expect(page.locator('.resume,.entry,.posture,[role=timer],.drill')).toHaveCount(0)
+  await button(page, w.checkSets).tap()
+  await button(page, s.edit_btn).tap()
+  await page.getByRole('textbox', { name: s.session_weight_header }).fill('۶')
+  await page.evaluate(() => {
+    window.scripted = [window.snapshot!()]
+  })
+  await button(page, s.edit_set_save).tap()
+  await expect(page.getByText(s.edit_list_title)).toBeVisible()
+  await page.goBack()
+  await button(page, w.closeVisit).tap()
+  await expect(page.locator('.start')).toBeVisible()
+  await expect(page.getByText(s.summary_title)).toHaveCount(0)
+  expect(await page.evaluate(() => window.commands)).toEqual([
+    expect.objectContaining({ type: 'editSet', loadGrams: 6000 }),
+    { type: 'finish' },
+  ])
+})
+
+test('expiry in a command or a rest notification leaves no path back to lifting', async ({ page }) => {
+  await open(page, 'normal')
+  await button(page, s.resume).tap()
+  await page.evaluate(() => (window.expireOnSave = true))
+  await button(page, s.rating_ok).tap()
+  await expect(button(page, w.closeVisit)).toBeVisible()
+  await expect(page.locator('.entry,.resume,[role=alert]')).toHaveCount(0)
+  await button(page, s.home_nav_settings).tap()
+  await page.evaluate(() =>
+    navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: 'open-rest' })),
+  )
+  await expect(button(page, w.closeVisit)).toBeVisible()
+  await expect(button(page, w.checkSets)).toHaveCount(0)
+})
+
+test('a dropped restore is explained until dismissed without attempting another restore', async ({
+  page,
+}) => {
+  await open(page)
+  await page.evaluate(() => window.stage!({ ...window.snapshot!(), restoreDropped: true }))
+  await expect(page.getByText(w.restoreDropped)).toBeVisible()
+  await button(page, 'بستن پیام').tap()
+  await expect(page.getByText(w.restoreDropped)).toHaveCount(0)
+  expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'dismissRestoreNotice' }])
+})
