@@ -365,14 +365,16 @@ export async function createCore({
         foreignCursor = deviceId !== meta.deviceId
       }
     }
-    // Concurrent offline starts have different workout IDs. Close our local
-    // workout with the shared session controller before installing the winner.
-    // Validate authority before touching the local visit. In particular
-    // a stale server cursor cannot displace a real offline workout.
-    if (serverSession != null && !live((latest.get(parentKey(serverSession)) ?? committed.get(parentKey(serverSession)))?.row)
-        && latest.has(parentKey(serverSession))) {
-      serverSession = owner = null
-      foreignCursor = false
+    // A cursor is authoritative only with a live parent. If our own
+    // finish is still queued, use the parent from before that finish.
+    if (serverSession != null) {
+      const id = parentKey(serverSession)
+      const before = outbox.find(e => e.priorWorkout?.row?.id === serverSession)?.priorWorkout
+      const parent = latest.get(id) ?? (reset ? null : before ?? committed.get(id))
+      if (!live(parent?.row)) {
+        serverSession = owner = null
+        foreignCursor = false
+      }
     }
     // An old device may already have uploaded an edit after an undo.
     // Repair the server as well as the local view, even after a lost ACK.
@@ -398,7 +400,6 @@ export async function createCore({
     // Rebase owner events independently of cursor authority. Only the winning
     // cursor can change a live plan, its receipts, or its automatic finish skips.
     // Durable logs keep their own identity. Completion beats an open/skip snapshot.
-
     const displaced = foreignCursor && serverSession && localId && !affected.has(String(localId)) &&
       remaining.some(entry => entry.changes.some(c => c.table === 'Workout' && c.key === String(state.active?.id)))
     const view = new Map(committed)
