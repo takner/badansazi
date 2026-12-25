@@ -189,9 +189,10 @@ for (const [width, height] of [
         })
         await page.route('https://**', (route) => route.fulfill({ body: '' }))
         await tap('.stage')
-        await click(s.session_youtube_btn)
+        await click(w.video)
         await page.locator('.media a').waitFor()
         await check('video and external link')
+        await close()
         await tap('.return')
         await page.evaluate(() => {
           window.alternatives = ['sample_0_1']

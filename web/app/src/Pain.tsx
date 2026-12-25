@@ -1,3 +1,4 @@
+import { SaveButton } from './SaveButton'
 import { useState } from 'react'
 import type { BodyArea, SetRecord } from './core/contract'
 import { s, fmt, exerciseName } from './labels'
@@ -5,29 +6,16 @@ import { fa } from './input'
 import { Choices, Sheet, useApp } from './ui'
 
 type Props = { close: () => void } & (
-  { exercise: string; submit: (area: BodyArea, note: string) => void; record?: never } | { record: SetRecord }
+  | { exercise: string; submit: (area: BodyArea, note: string) => void; record?: never }
+  | { record: SetRecord; closed?: boolean }
 )
 
 export function Pain(props: Props) {
-  const { state, send, busy } = useApp()
+  const { state, busy } = useApp()
   const { close, record } = props
   const [area, set] = useState<BodyArea | null>(record ? null : 'SHOULDER')
   const [note, write] = useState('')
   const name = record ? exerciseName(state, record.exerciseId) : props.exercise
-  async function save() {
-    if (!record) {
-      if (area) props.submit(area, note)
-      return
-    }
-    const result = await send({
-      type: 'editSet',
-      setId: record.id,
-      rating: 'PAIN',
-      area: area ?? undefined,
-      noteFa: note.trim() || null,
-    })
-    if (result?.type === 'Saved') close()
-  }
   return (
     <Sheet close={close} title={fmt(s.pain_sheet_title, name)}>
       {record ? (
@@ -69,9 +57,26 @@ export function Pain(props: Props) {
         />
       </label>
 
-      <button className="red" disabled={busy} onClick={save}>
-        {record ? 'ثبت درد' : s.pain_sheet_submit}
-      </button>
+      {record ? (
+        <SaveButton
+          className="red"
+          closed={props.closed}
+          command={{
+            type: 'editSet',
+            setId: record.id,
+            rating: 'PAIN',
+            area: area ?? undefined,
+            noteFa: note.trim() || null,
+          }}
+          done={close}
+        >
+          ثبت درد
+        </SaveButton>
+      ) : (
+        <button className="red" disabled={busy} onClick={() => area && props.submit(area, note)}>
+          {s.pain_sheet_submit}
+        </button>
+      )}
       {!record && <small>{s.pain_sheet_footer}</small>}
     </Sheet>
   )

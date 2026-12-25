@@ -98,7 +98,7 @@
 .cardio { font-size: var(--caption); flex-direction: row; background: var(--tint); padding: 12px; }
 .cardio p { font-size: var(--caption); color: var(--accent); }
 .cardio button { background: transparent; padding: 0; }
-.swap { flex-direction: row; padding: 10px; gap: 8px; }
+.swap { flex-direction: column; padding: 10px; gap: 8px; }
 .swap p { font-size: var(--caption); }
 .swap .picture { flex: none; width: 22%; height: 76px; }
 .swap .primary { min-height: 48px; font-size: var(--body); }
@@ -119,3 +119,33 @@
 .edit-label { flex: none; }
 aside.retired { background: var(--raised); }
 .stepper.fixed { justify-content: center; align-items: center; gap: 6px; }
+
+.video { width: 100%; padding: 5px 8px; font-size: var(--caption); line-height: 1.4; }
+.video small { flex: none; font-size: inherit; color: inherit; font-weight: 500; }
+.video:disabled small { flex: 0 1 auto; }
+.visit-guide { position: relative; }
+.visit-guide .video { flex: 1; }
+.tips-toggle { padding-inline: 10px; font-size: var(--caption); }
+.tips-toggle[aria-expanded=true] { background: var(--surface); }
+.visit-tips { padding-block-start: 6px; line-height: 1.5; }
+.visit-tips[data-folded] { position: absolute; visibility: hidden; width: 100%; bottom: 0; }
+.visit-tips small { border-inline-start: 3px solid var(--gold); padding-inline-start: 8px; }
+.stage { padding-bottom: 6px; }
+.stage .name { font-size: var(--title); line-height: 1.4; }
+.stage-info { top: auto; bottom: 12px; }
+.entry .stage .picture { height: clamp(128px, 100dvh - 20rem - 300px, 275px); }
+.shell:has(.entry) footer:not(.timer) { gap: 6px; }
+@media (max-height: 730px) {
+  .entry .stage .picture, .entry:has(.cardio) .stage .picture { height: 17dvh; }
+  .entry .stage { padding-bottom: 2px; }
+  .entry .stepper { padding: 5px; }
+  .stepper b, .cardio, .stepper small { font-size: var(--caption); line-height: 1.35; }
+  .stepper .grid { margin-top: 4px; }
+  .stepper input { font-size: 2rem; }
+  .entry:has(.cardio) { gap: 4px; }
+  .cardio { padding: 6px 10px; }
+  .sessionBar .current-muscle { display: inline; }
+  .shell:has(.entry) footer:not(.timer) { padding-top: 4px; gap: 2px; }
+  .ratings button { min-height: 56px; }
+  .shell:has(.entry) footer small { line-height: 1.35; }
+}

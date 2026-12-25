@@ -186,6 +186,10 @@ function Shell({
         home()
         return
       }
+      if (result.type === 'Failed' && String(result.cause) === 'NEEDS_CONNECTION') {
+        publish(core.getState())
+        return result
+      }
       // Backup must also revoke the local confirmation when a write races the tap.
       if (command.type === 'restore' && result.type === 'Failed' && result.cause === 'EXPORT_OUTDATED') {
         publish(core.getState())

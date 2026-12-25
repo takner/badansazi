@@ -1,3 +1,4 @@
+import { SaveButton } from './SaveButton'
 import { available, upcoming } from './availability'
 import { ExtraScreen, Posture } from './Extras'
 import { useState, useEffect, useMemo } from 'react'
@@ -27,7 +28,7 @@ import {
 } from './labels'
 import { clock, fa, grams, count, kg } from './input'
 import { Choices, Dock, Icon, Numeric, Sheet, useApp } from './ui'
-import { Cues } from './History'
+import { Video, VisitGuide } from './Video'
 import { Pain } from './Pain'
 import { Picture } from './Picture'
 import { names } from './Muscles'
@@ -117,7 +118,7 @@ function Edit({
   expired?: boolean
 }) {
   const [pain, showPain] = useState(false)
-  const { state, send } = useApp()
+  const { state, busy } = useApp()
   const e = state.catalog[r.exerciseId].exercise
   const [load, setLoad] = useState(shown(state, e, r.loadGrams)),
     [values, setValues] = useState(r.reps.map(fa)),
@@ -125,11 +126,6 @@ function Edit({
   const { step, suggestion, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
   const [deleting, set] = useState(false)
   const reps = values.map(count)
-  async function save() {
-    if (rating && loadGrams != null && reps.every((v) => v != null)) {
-      if (await send({ type: 'editSet', setId: r.id, loadGrams, reps, rating })) close()
-    }
-  }
   if (pain) return <Pain record={r} close={() => showPain(false)} />
   return (
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
@@ -183,24 +179,25 @@ function Edit({
           {s.pain_button}
         </button>
       )}
-      <button
+      <SaveButton
         className="primary"
-        disabled={!rating || loadGrams === null || reps.includes(null)}
-        onClick={save}
+        command={
+          rating && loadGrams != null && reps.every((v) => v != null)
+            ? { type: 'editSet', setId: r.id, loadGrams, reps, rating }
+            : null
+        }
+        done={close}
       >
         {s.edit_set_save}
-      </button>
+      </SaveButton>
       {deleting ? (
         <div className="grid cols2">
-          <button
-            className="red"
-            onClick={async () => {
-              if (await send({ type: 'deleteSet', setId: r.id })) close()
-            }}
-          >
+          <SaveButton className="red" command={{ type: 'deleteSet', setId: r.id }} done={close}>
             {s.edit_set_delete}
+          </SaveButton>
+          <button disabled={busy} onClick={() => set(false)}>
+            {s.cancel}
           </button>
-          <button onClick={() => set(false)}>{s.cancel}</button>
         </div>
       ) : (
         <button onClick={() => set(true)}>{s.edit_set_delete}</button>
@@ -379,6 +376,7 @@ function Entry({
     warm = a.preview.warmup,
     question = target.dropQuestion
   const { step, suggestion, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
+  const start = String(target.reason.code) === 'START_ESTIMATE'
   const next = upcoming(a)
   const meaning = loadLabel(state, e.loadType, loadGrams, e, gear?.barWeightGrams)
   return (
@@ -395,6 +393,7 @@ function Entry({
           </span>
           <Picture id={e.id} motion />
         </button>
+        <VisitGuide exercise={e} />
         {part != null && pattern ? (
           <div className="cluster row">
             <b className="grow">
@@ -510,6 +509,11 @@ function Entry({
             )
           })}
         </div>
+        {start && (
+          <small className="center first-load">
+            {target.loadGrams == null ? w.heavyMinimum : w.estimate}
+          </small>
+        )}
         {!locked && suggestion}
         <Help exercise={e} load={load} />
         {e.loadType === 'BODYWEIGHT' && !assisted(e) && !bodyweightOnly(e) && !locked && (
@@ -536,18 +540,15 @@ function Entry({
           )
         )}
         {actions}
-        <div className="reason">
-          {last ? (
-            <b>{recordText(last, state, true)}</b>
-          ) : !last && at.setIndex === 0 ? (
-            <b>{s.session_first_log_title}</b>
-          ) : null}
-          <small>{reason(target.reason, state)}</small>
-        </div>
-        {!at.isWarmup && (
-          <section>
-            <Cues exercise={e} />
-          </section>
+        {!start && (
+          <div className="reason">
+            {last ? (
+              <b>{recordText(last, state, true)}</b>
+            ) : !last && at.setIndex === 0 ? (
+              <b>{s.session_first_log_title}</b>
+            ) : null}
+            <small>{reason(target.reason, state)}</small>
+          </div>
         )}
         <FinishButton title={s.session_finish_btn} />
       </main>
@@ -583,6 +584,7 @@ function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
           <h3>{choice.nameFa}</h3>
         </div>
       </div>
+      <Video source={choice} />
       <button
         className="primary"
         disabled={busy}
@@ -627,7 +629,7 @@ function RecordedSets({
 }
 
 export function ExpiredVisit({ a }: { a: ActiveSession }) {
-  const { send, home, busy } = useApp()
+  const { home } = useApp()
   const [panel, set] = useState<'sets' | SetRecord | null>(null)
   const day = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(new Date(a.startedAt))
   const selected =
@@ -641,16 +643,15 @@ export function ExpiredVisit({ a }: { a: ActiveSession }) {
         </span>
         <h1>تمرین {day} باز مانده بود.</h1>
         {saved && <p>ست‌هایی که زدی ذخیره شده‌اند.</p>}
-        <button
+        <SaveButton
           className="primary"
-          disabled={busy}
-          onClick={async () => {
-            const result = await send({ type: 'finish' })
-            if (result?.type === 'Finished') home()
+          command={{ type: 'finish' }}
+          done={(result) => {
+            if (result.type === 'Finished') home()
           }}
         >
           {w.closeVisit}
-        </button>
+        </SaveButton>
         {saved && (
           <button className="subtle accent" onClick={() => set('sets')}>
             {a.records.some((r) => r.status === 'DONE' && !r.position.isWarmup)

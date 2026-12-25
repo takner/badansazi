@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ActiveSession, Extra, ExtraKind } from './core/contract'
+import { Video } from './Video'
 import { w } from './web'
 import { alarm } from './browser'
 import { clock, fa, kg } from './input'
@@ -171,7 +172,8 @@ export function HomeRoundScreen() {
 }
 
 export function Posture({ item }: { item: NonNullable<ActiveSession['restMove']> }) {
-  const { busy, send } = useApp()
+  const { busy, send, state } = useApp()
+  const move = state.moves?.find((m) => m.id === item.moveId)
   const name = useMove(item)
   const strip = useRef<HTMLDivElement>(null)
   const height = useRef(0)
@@ -193,27 +195,30 @@ export function Posture({ item }: { item: NonNullable<ActiveSession['restMove']>
     return () => observer.disconnect()
   }, [item.confirmOnly])
   return (
-    <div ref={strip} className="posture row">
-      {!item.confirmOnly && <Picture id={item.moveId} picture={item.picture} />}
-      <span className="grow">
-        {name}
-        <small>{item.confirmOnly ? 'انجامش دادی؟' : amount(item)}</small>
-      </span>
-      <button
-        className="soft"
-        disabled={busy}
-        onClick={() => send({ type: 'finishExtra', id: item.id, easy: false })}
-      >
-        انجام شد
-      </button>
-      <button
-        className="bare"
-        aria-label="امروز نه"
-        disabled={busy}
-        onClick={() => send({ type: 'skipExtra', id: item.id })}
-      >
-        <Icon name="Close" />
-      </button>
+    <div ref={strip} className="posture">
+      <div className="row">
+        {!item.confirmOnly && <Picture id={item.moveId} picture={item.picture} />}
+        <span className="grow">
+          {name}
+          <small>{item.confirmOnly ? 'انجامش دادی؟' : amount(item)}</small>
+        </span>
+        <button
+          className="soft"
+          disabled={busy}
+          onClick={() => send({ type: 'finishExtra', id: item.id, easy: false })}
+        >
+          انجام شد
+        </button>
+        <button
+          className="bare"
+          aria-label="امروز نه"
+          disabled={busy}
+          onClick={() => send({ type: 'skipExtra', id: item.id })}
+        >
+          <Icon name="Close" />
+        </button>
+      </div>
+      {!item.confirmOnly && <Video source={move ?? { nameFa: name }} />}
     </div>
   )
 }
@@ -261,6 +266,7 @@ export function ExtraScreen({
         <section>
           <Picture id={item.moveId} picture={item.picture} motion />
           <PictureHint item={item} />
+          <Video source={move ?? state.catalog[item.moveId]?.exercise ?? { nameFa: name }} />
           <h1>{name}</h1>
           <b>
             {item.sets > 1 && fa(item.sets) + ' نوبت · '}

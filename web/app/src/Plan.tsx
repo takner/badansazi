@@ -1,8 +1,10 @@
+import { SaveButton } from './SaveButton'
 import { available } from './availability'
 import { ExtraList, HomeCard } from './Extras'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type {
   BodyMuscle,
+  Result,
   DayFocus,
   DayMuscle,
   DayPlan,
@@ -17,6 +19,7 @@ import { Gate, Notices } from './Health'
 import { w } from './web'
 import { ago, Figure, Level, MuscleSheet, names, partNames } from './Muscles'
 import { Picture } from './Picture'
+import { Video } from './Video'
 import './plan.css'
 
 export function cardio(plan: WarmupPlan) {
@@ -35,14 +38,12 @@ export function cardio(plan: WarmupPlan) {
 }
 export function FinishButton({ title }: { title: string }) {
   const {
-    send,
     state: { active: a },
     go,
     home,
   } = useApp()
   const [confirm, set] = useState(false)
-  async function finish() {
-    const result = await send({ type: 'finish' })
+  function finish(result: Result) {
     if (result?.type === 'Finished') {
       if (result.summary) go({ summary: result.summary })
       else home()
@@ -51,13 +52,19 @@ export function FinishButton({ title }: { title: string }) {
   if (!a) return null
   return (
     <>
-      <button onClick={() => (a.hasUnfinishedWork ? set(true) : finish())}>{title}</button>
+      {a.hasUnfinishedWork ? (
+        <button onClick={() => set(true)}>{title}</button>
+      ) : (
+        <SaveButton command={{ type: 'finish' }} done={finish}>
+          {title}
+        </SaveButton>
+      )}
       {confirm && (
         <Sheet title={s.finish_session_title} close={() => set(false)}>
           <p>{fmt(s.finish_session_body, a.doneWorkSets, a.plannedWorkSets)}</p>
-          <button className="primary" onClick={finish}>
+          <SaveButton className="primary" command={{ type: 'finish' }} done={finish}>
             {s.finish_session_confirm}
-          </button>
+          </SaveButton>
           <button onClick={() => set(false)}>{s.finish_session_continue}</button>
         </Sheet>
       )}
@@ -101,18 +108,21 @@ export function Substitutes({
         <small>{fmt(s.sub_sheet_count, items.length)}</small>
       )}
       {items.map((e) => (
-        <section className="row swap" key={e.id}>
-          <Picture id={e.id} />
-          <div className="grow">
-            <h3>{e.nameFa}</h3>
-            <p>
-              {equipmentName(state, e.equipmentType)} · {fmt(s.session_reps_range, e.repMin, e.repMax)}
-            </p>
-            <small>{loadLabel(state, e.loadType, null, e)}</small>
+        <section className="swap" key={e.id}>
+          <div className="row">
+            <Picture id={e.id} />
+            <div className="grow">
+              <h3>{e.nameFa}</h3>
+              <p>
+                {equipmentName(state, e.equipmentType)} · {fmt(s.session_reps_range, e.repMin, e.repMax)}
+              </p>
+              <small>{loadLabel(state, e.loadType, null, e)}</small>
+            </div>
+            <button className="primary chip" onClick={() => choose(e)}>
+              {s.sub_sheet_select}
+            </button>
           </div>
-          <button className="primary chip" onClick={() => choose(e)}>
-            {s.sub_sheet_select}
-          </button>
+          <Video source={e} />
         </section>
       ))}
       {skip && <button onClick={skip}>{s.sub_sheet_skip_slot}</button>}

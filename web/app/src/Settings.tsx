@@ -1,3 +1,4 @@
+import { SaveButton } from './SaveButton'
 import { ExtraSettings } from './Extras'
 import { useState, useEffect, useRef } from 'react'
 import { api, HttpError } from './api'
@@ -215,7 +216,7 @@ export function Backup() {
   const [file, setFile] = useState<{ revision: string | null; confirmed: boolean } | 'outdated' | null>(null)
   const [working, setWorking] = useState(false)
   const exportStep = useRef<HTMLElement>(null)
-  const needsExport = state.restoreNeedsExport !== false
+  const needsExport = state.restoreNeedsExport !== false || file === 'outdated'
   const pending = state.sync.pending > 0
   const unverified = !!file && file !== 'outdated' && !file.revision
   const outdated =
@@ -284,18 +285,14 @@ export function Backup() {
                   {w.confirm}
                 </label>
               )}
-              <button
+              <SaveButton
                 className="primary"
                 disabled={
-                  working || busy || pending || outdated || unverified || (needsExport && !current?.confirmed)
+                  working || pending || outdated || unverified || (needsExport && !current?.confirmed)
                 }
-                onClick={async () => {
-                  const r = await send({
-                    type: 'restore',
-                    confirmed: true,
-                    exportedRevision: current?.revision ?? null,
-                  })
-                  if (r?.type === 'Failed' && r.cause === 'EXPORT_OUTDATED') setFile('outdated')
+                command={{ type: 'restore', confirmed: true, exportedRevision: current?.revision ?? null }}
+                done={(r) => {
+                  if (r.type === 'Failed' && r.cause === 'EXPORT_OUTDATED') setFile('outdated')
                   if (r?.type === 'Restored') {
                     home()
                     notify(s.backup_restore_success_title)
@@ -303,8 +300,11 @@ export function Backup() {
                 }}
               >
                 {s.backup_confirm_restore_button}
+              </SaveButton>
+              <small>برگرداندن پشتیبان فقط با اینترنت انجام می‌شود.</small>
+              <button disabled={busy} onClick={() => send({ type: 'cancelImport' })}>
+                {s.cancel}
               </button>
-              <button onClick={() => send({ type: 'cancelImport' })}>{s.cancel}</button>
             </>
           ) : (
             <form

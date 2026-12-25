@@ -1,6 +1,7 @@
 import { available, upcoming } from './availability'
 import { ExtraList } from './Extras'
-import { useState, useEffect } from 'react'
+import { Video } from './Video'
+import { useState } from 'react'
 import { Figure, names } from './Muscles'
 import type { BodyMuscle, Exercise, SessionSummary } from './core/contract'
 import { s, fmt, label, exerciseName, recordText, equipmentName, repsText, loadLabel, shown } from './labels'
@@ -10,7 +11,7 @@ import { w } from './web'
 import { Pain } from './Pain'
 import { Picture } from './Picture'
 
-export function Cues({ exercise }: { exercise: Exercise }) {
+function Cues({ exercise }: { exercise: Exercise }) {
   return (
     <div className="cues">
       <b>{s.exercise_detail_cues_title}</b>
@@ -21,87 +22,11 @@ export function Cues({ exercise }: { exercise: Exercise }) {
   )
 }
 function Media({ exercise: e }: { exercise: Exercise }) {
-  const [playing, setPlaying] = useState(false),
-    [loaded, setLoaded] = useState(false),
-    [slow, setSlow] = useState(false)
-  const [online, setOnline] = useState(navigator.onLine)
-  const video = e.youtube.type === 'Verified' ? e.youtube.videoId : null
-  const external =
-    e.youtube.type === 'Search'
-      ? e.youtube.url
-      : 'https://www.youtube.com/watch?v=' + encodeURIComponent(e.youtube.videoId)
-  useEffect(() => {
-    const update = () => {
-      setOnline(navigator.onLine)
-      setLoaded(false)
-    }
-    window.addEventListener('online', update)
-    window.addEventListener('offline', update)
-    return () => {
-      window.removeEventListener('online', update)
-      window.removeEventListener('offline', update)
-    }
-  }, [])
-  useEffect(() => {
-    if (!playing || !online || loaded) return
-    const id = setTimeout(() => setSlow(true), 6500)
-    return () => clearTimeout(id)
-  }, [playing, online, loaded])
-  function open() {
-    if (!video && online) {
-      if (/^https:\/\/www\.youtube\.com\/results\?/.test(external))
-        window.open(external, '_blank', 'noopener,noreferrer')
-      return
-    }
-    setPlaying(true)
-  }
   return (
     <section className="media">
       <Picture id={e.id} motion alt={e.nameFa} />
+      <Video source={e} />
       <Cues exercise={e} />
-      {!playing ? (
-        <button className="soft chip" onClick={open}>
-          <Icon name="Play" />
-          {video ? s.session_youtube_btn : s.youtube_search_short}
-        </button>
-      ) : (
-        <>
-          {!online ? (
-            <aside>
-              {s.youtube_iframe_offline_title}
-              <small>{s.youtube_iframe_offline_body}</small>
-            </aside>
-          ) : (
-            video && (
-              <>
-                {!loaded && <p role="status">{slow ? w.slow : s.youtube_iframe_loading}</p>}
-                <iframe
-                  title={s.session_youtube_verified_label}
-                  sandbox="allow-scripts allow-same-origin allow-presentation"
-                  allow="autoplay; encrypted-media; fullscreen"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  src={'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(video) + '?autoplay=1'}
-                  onLoad={() => setLoaded(true)}
-                />
-              </>
-            )
-          )}
-          {/^https:\/\/www\.youtube\.com\//.test(external) && (
-            <a href={external} target="_blank" rel="noopener noreferrer">
-              {s.youtube_open_external}
-            </a>
-          )}
-          <button
-            onClick={() => {
-              setPlaying(false)
-              setLoaded(false)
-              setSlow(false)
-            }}
-          >
-            {s.keypad_close}
-          </button>
-        </>
-      )}
     </section>
   )
 }
@@ -383,7 +308,7 @@ export function Summary({ item, history }: { item: SessionSummary; history: bool
           ))}
         </section>
       </main>
-      {painRecord && <Pain record={painRecord} close={() => setPainId(undefined)} />}
+      {painRecord && <Pain closed record={painRecord} close={() => setPainId(undefined)} />}
       <Dock>
         <button className="primary" onClick={history ? back : home}>
           {history ? s.summary_back_history : w.backToday}

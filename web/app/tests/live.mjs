@@ -570,7 +570,7 @@ test('video is tap-only, with a real verified embed', async t => {
   await privacy(p,host)
   if (!process.env.LIVE_VIDEO) await p.route('https://www.youtube-nocookie.com/**', route => route.abort())
   await p.locator('.stage').tap()
-  await tap(p,s.session_youtube_btn)
+  await tap(p,w.video)
   await p.locator('iframe').waitFor()
   await expect.poll(() => host.requests.some(r => r.url.startsWith('https://www.youtube-nocookie.com/embed/'))).toBe(true)
   if (process.env.LIVE_VIDEO) {
