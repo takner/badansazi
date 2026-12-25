@@ -30,6 +30,7 @@ export interface PersistencePort {
   close?(): void
 }
 export interface SyncRequest {
+  restore?: { id: string; revision: string }
   deviceId: string
   schema: 7
   guarded?: boolean
