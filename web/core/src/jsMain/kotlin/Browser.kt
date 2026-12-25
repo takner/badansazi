@@ -35,8 +35,14 @@ private fun String.tag() = json("type" to this)
 private fun PainEvent.matches(set: SetRecord): Boolean =
     if (correctedSetId != null) correctedSetId == set.id else position == set.position
 
-private fun showPain(view: dynamic, records: List<SetRecord>, events: List<PainEvent>) {
+private fun showPain(view: dynamic, records: List<SetRecord>, events: List<PainEvent>, pending: List<PainRow>) {
     if (events.isEmpty()) return
+    events.forEachIndexed { index, event ->
+        event.correctedSetId?.let { id ->
+            view.painEvents[index].correctedSetId = id.toDouble()
+            if (pending.any { it.id == -id }) view.painEvents[index].pending = true
+        }
+    }
     records.forEachIndexed { index, set ->
         if (set.status == SetStatus.DONE && events.any { it.matches(set) }) {
             view.records[index].correctedRating = "PAIN"
@@ -46,9 +52,9 @@ private fun showPain(view: dynamic, records: List<SetRecord>, events: List<PainE
     }
 }
 
-private fun SessionSummary.summary(rows: List<ExtraRow>): dynamic {
+private fun SessionSummary.summary(rows: List<ExtraRow>, pending: List<PainRow>): dynamic {
     val result = wire()
-    showPain(result, records, painEvents)
+    showPain(result, records, painEvents, pending)
     result.extras = rows.map { it.detail.unpack<Extra>() }.wire()
     result.doneWorkSets = doneWorkSets
     result.workReps = workReps
@@ -136,7 +142,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             }
         }
         requireNotNull(store.closedCache).apply { clear(); putAll(byExercise) }
-        return closed.map { it.summary(rows[it.id].orEmpty()) }.toTypedArray()
+        return closed.map { it.summary(rows[it.id].orEmpty(), db.pendingPain) }.toTypedArray()
     }
 
     private fun disabled(rows: List<ExtraRow>) = rows.filter { it.sessionId == 0L && it.detail == "false" }
@@ -220,7 +226,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val active = gym.active.first()
         val session = active?.wire()
         if (active != null) {
-            showPain(session, active.records, active.painEvents)
+            showPain(session, active.records, active.painEvents, db.pendingPain)
             val expires = lastEntry(active, rows).plus(EngineConfig.resumeConfirmationAfter)
             session.expiresAt = expires.toString()
             session.expired = active.preview.visitExpired || clock.instant() >= expires
@@ -310,7 +316,14 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             val expires = lastEntry(active, store.dao.extras()).plus(EngineConfig.resumeConfirmationAfter)
             if (!active.preview.visitExpired && clock.instant() < expires) return LogResult.Failed(LogFailure.WRONG_ACTION)
         }
-        if (store.dao.pain(log.sessionId).any { it.event().matches(set) }) return LogResult.Saved(set.position)
+        val existing = db.confirmed.pain(log.sessionId).firstOrNull { it.event().matches(set) }
+        if (existing != null) {
+            if (existing.id != -id || existing.exerciseId != log.exerciseId) return LogResult.Failed(LogFailure.WRONG_ACTION)
+            if (!precaution && (existing.area != area || existing.noteFa != note)) {
+                db.execSQL("UPDATE PainRow SET area=?, noteFa=? WHERE id=?", arrayOf(area, note, existing.id))
+            }
+            return LogResult.Saved(set.position)
+        }
         // The local stop owns recurrence. Attaching the history later must
         // never repeat the report or undo an intervening answer.
         if (precaution) {
@@ -436,7 +449,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 picks = null
                 focus = null
                 variant = null
-                return json("type" to "Finished", "summary" to finished?.summary(store.dao.extras().filter { it.sessionId == finished.id }))
+                return json("type" to "Finished", "summary" to finished?.summary(store.dao.extras().filter { it.sessionId == finished.id }, db.pendingPain))
             }
             "refresh", "takeOver" -> Unit
             else -> error("Unknown command")
@@ -480,6 +493,7 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dy
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     return json(
         "tables" to schema.map { json("name" to it.name, "keys" to it.keys.toTypedArray(), "auto" to it.auto) }.toTypedArray(),
+        "setStops" to { stops: dynamic -> db.setStops(decode(stops)) },
         "state" to { activeOnly: Boolean -> scope.promise { browser.state(activeOnly) } },
         "reportPain" to { prior: dynamic, at: String ->
             val state = if (prior == null) PainState() else

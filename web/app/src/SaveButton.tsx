@@ -11,7 +11,9 @@ export function Refusal({ message, pain }: { message: string; pain?: boolean }) 
   }, [message])
   return message ? (
     <small ref={note} role="alert" className="connection-note">
-      {pain && message !== s.storage_fail_pain && message !== w.painUnconfirmed && <b>درد ثبت نشد. </b>}
+      {pain && message !== s.storage_fail_pain && message !== w.painUnconfirmed && message !== w.painRetry && (
+        <b>درد ثبت نشد. </b>
+      )}
       <span>{message}</span>
     </small>
   ) : null

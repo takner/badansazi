@@ -11,17 +11,29 @@ type Props = { close: () => void } & (
 )
 
 export function Pain(props: Props) {
-  const { state } = useApp()
+  const { state, busy } = useApp()
   const { close, record } = props
-  const [area, set] = useState<BodyArea | null>(record ? null : 'SHOULDER')
-  const [note, write] = useState('')
+  const visit = record && (
+    state.active?.id === record.position.sessionId
+      ? state.active
+      : state.history.find((x) => x.id === record.position.sessionId)
+  )
+  const event = visit?.painEvents.find((e) => e.correctedSetId === record?.id)
+  const stored = event?.pending ? undefined : event
+  // A background confirmation can fill untouched fields, never replace a draft.
+  const [picked, set] = useState<BodyArea>()
+  const [draft, write] = useState<string>()
+  const area = picked ?? stored?.area ?? (record ? null : 'SHOULDER')
+  const note = draft ?? stored?.noteFa ?? ''
   const name = record ? exerciseName(state, record.exerciseId) : props.exercise
   return (
     <Sheet close={close} title={fmt(s.pain_sheet_title, name)}>
       {record ? (
         <>
           <b>ست {fa(record.position.setIndex + 1)}</b>
-          <small>این حرکت تا بررسی دوباره پیشنهاد نمی‌شود.</small>
+          <small>
+            {event ? 'تغییر ناحیه یا توضیح، گزارش همین ست را اصلاح می‌کند.' : 'این حرکت تا بررسی دوباره پیشنهاد نمی‌شود.'}
+          </small>
         </>
       ) : (
         <section className="danger">
@@ -33,7 +45,9 @@ export function Pain(props: Props) {
       <b>{record ? 'ناحیهٔ درد (اختیاری)' : s.pain_sheet_pick_area}</b>
       <Choices
         value={area}
-        pick={set}
+        pick={(value) => {
+          if (!busy) set(value)
+        }}
         items={{
           NECK: s.area_neck,
           SHOULDER: s.area_shoulder,
@@ -53,6 +67,7 @@ export function Pain(props: Props) {
         <textarea
           placeholder={s.pain_sheet_note_placeholder}
           value={note}
+          readOnly={busy}
           onChange={(e) => write(e.target.value)}
         />
       </label>
@@ -65,7 +80,7 @@ export function Pain(props: Props) {
             setId: record.id,
             rating: 'PAIN',
             area: area ?? undefined,
-            noteFa: note.trim() || null,
+            noteFa: draft === undefined ? stored?.noteFa ?? null : draft.trim() || null,
           }}
           done={props.saved ?? close}
         >

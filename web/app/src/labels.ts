@@ -179,7 +179,7 @@ export function failure(result: Result, command?: Command) {
         label('backup_fail_' + result.cause) ??
         (
           {
-            PAIN_UNCONFIRMED: w.painUnconfirmed,
+            PAIN_UNCONFIRMED: 'stopped' in result && result.stopped === false ? w.painRetry : w.painUnconfirmed,
             NEEDS_CONNECTION: w.connection,
             VISIT_EXPIRED: w.visitExpired,
             OTHER_DEVICE_ACTIVE: w.other,

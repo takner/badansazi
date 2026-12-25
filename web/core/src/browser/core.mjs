@@ -226,7 +226,14 @@ export async function createCore({
     try {
       const result = publicValue(await action())
       const observationOnly = !rows.dirty()
-      const {snapshot,observed} = sync && observationOnly && !meta.receipt
+      // Render the very same stops that will survive this commit, including
+      // a brand new local stop before it enters the queue.
+      const stop = command?.precaution && result.type === 'Saved' ? command : null
+      const stops = pendingStops(sync?.meta.painStops, sync?.pending)
+      if (stop) stops[stop.setId] = stop.exerciseId
+      core.setStops(stops)
+      const {snapshot,observed} = sync && observationOnly && !meta.receipt &&
+          JSON.stringify(stops) === JSON.stringify(pendingStops())
         ? {snapshot:state} : await render(activeOnly,sync)
       if (meta.receipt && !sync) {
         // Locked reads must never alter rows or enqueue a transaction.
@@ -259,12 +266,17 @@ export async function createCore({
         if (status) changes.push(status)
       }
       // Even a second set with the same time and status needs its own identity.
-      const stop = command?.precaution && result.type === 'Saved' ? command : null
       if (stop && !changes.some(c => c.table === 'ExercisePain' && c.key === stop.exerciseId))
         changes.push(rows.lookup('ExercisePain',stop.exerciseId))
       const cursor = changes.find(c => c.table === 'ActiveCursor')
       const next = { ...meta, revision: meta.revision + 1, lastId: rows.lastId(changes.filter(c => c.row), core.lastId()),
         owner: cursor ? (cursor.row ? meta.deviceId : null) : meta.owner, ...sync?.meta }
+      // The set can disappear locally before its stop is acknowledged.
+      // Drop only the link, never the exercise caution.
+      if (next.painStops && (sync || command?.type === 'deleteSet' || command?.type === 'undo')) {
+        next.painStops = {...next.painStops}
+        for (const id in next.painStops) if (!rows.lookup('SetLog',id).row) delete next.painStops[id]
+      }
       const entry = !sync && changes.length
         ? transaction(changes, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))
         : null
@@ -303,6 +315,7 @@ export async function createCore({
       return result
     } catch (error) {
       raw.run('ROLLBACK')
+      core.setStops(pendingStops())
       core.invalidate()
       core.resetId(last)
       if (saving) await catchUp().catch(() => {})
@@ -365,13 +378,20 @@ export async function createCore({
     return atomic(() => core.dispatch(c), null, activeOnly, c)
   }
 
+  function pendingStops(stops = meta.painStops, queue = outbox) {
+    const pending = {...stops}
+    for (const entry of queue) for (const c of entry.changes) {
+      if (c.painSet) pending[c.painSet] = c.key
+      if (c.table === 'SetLog' && !c.row) delete pending[c.key]
+    }
+    return pending
+  }
+
   // A queued stop, its accepted log entry and its eventual PainRow all
   // name the same negative event ID, including in an offline answer's basis.
   function painEvents(exercise, view, stops = meta.painStops, queue = outbox) {
     const events = new Set()
-    for (const [id,key] of Object.entries(stops ?? {})) if (key === exercise) events.add(String(-id))
-    for (const entry of queue) for (const c of entry.changes)
-      if (c.painSet && c.key === exercise) events.add(String(-c.painSet))
+    for (const [id,key] of Object.entries(pendingStops(stops,queue))) if (key === exercise) events.add(String(-id))
     for (const c of view.values()) if (c.table === 'PainRow' && c.row?.exerciseId === exercise)
       events.add(c.key)
     return [...events].sort()
@@ -395,6 +415,7 @@ export async function createCore({
     const painStops = reset ? {} : {...meta.painStops}
     for (const { table, key, row, deviceId, painSet } of changes) {
       if (painSet) painStops[painSet] = key
+      if (table === 'SetLog' && !row) delete painStops[key]
       if (table === 'PainRow' && row?.id < 0) delete painStops[-row.id]
       if (table === 'ExercisePain' && !row)
         for (const id in painStops) if (painStops[id] === key) delete painStops[id]
@@ -750,6 +771,13 @@ export async function createCore({
     })
     if (late && result.type === 'Failed') return unavailable
     if (result.type !== 'Failed' && (await synchronize()).type !== 'Ok') return unavailable
+    if (late) {
+      // The guarded write may have been superseded before the confirming read.
+      const saved = committed.get(identity({table:'PainRow',key:String(-request.setId)}))?.row
+      if (saved?.sessionId !== request.visit || saved.exerciseId !== request.exerciseId ||
+          saved.createdAt !== request.loggedAt || saved.area !== (c.area ?? 'OTHER') ||
+          saved.noteFa !== (c.noteFa ?? null)) return unavailable
+    }
     return result
   }
 
@@ -805,11 +833,17 @@ export async function createCore({
       return c.type === 'sync' ? synchronize() : serialize(() => local(c))
         .then(async result => {
           if (result.type !== 'Online') return result
-          try { return await online(c,result) }
+          let outcome
+          try { outcome = await online(c,result) }
           catch (error) {
-            if (correcting.has(result)) return failed('PAIN_UNCONFIRMED')
-            throw error
+            if (!correcting.has(result)) throw error
+            outcome = failed('PAIN_UNCONFIRMED')
           } finally { correcting.delete(result) }
+          if (outcome.cause === 'PAIN_UNCONFIRMED') {
+            const lift = committed.get(identity({table:'ExercisePain',key:result.exerciseId}))?.row
+            outcome.stopped = ['NEEDS_CHECK','SUSPENDED'].includes(lift?.status)
+          }
+          return outcome
         })
     },
     close() { closed = true; clearTimeout(timer); listeners.clear(); return queue.then(() => { raw.close(); port.close?.() }) },

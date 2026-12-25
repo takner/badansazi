@@ -712,6 +712,7 @@ test('late pain stop survives '+cut+' and a restart before retry',async t=>{
   assert.equal(seen,cut!=='offline')
   if (cut===401) assert.equal(a.core.getState().sync.status,'LOGIN_EXPIRED')
   assert.equal(count('PainRow'),cut==='install'?1:0)
+  assert.equal(a.core.getState().history[0].painEvents.length,1)
   assertBlocked(a,exerciseId)
   a.offline = true
   a.before = a.after = a.rejection = null
@@ -726,6 +727,7 @@ test('late pain stop survives '+cut+' and a restart before retry',async t=>{
   await flush(a,b)
   assertBlocked(b,exerciseId)
   assert.equal(count('PainRow'),cut==='install'?1:0)
+  assert.equal(a.core.getState().history[0].painEvents.length,1)
   for (let i=0;i<2;i++) assert.equal((await pain(a,id)).type,'Saved')
   assert.equal(count('PainRow'),1)
   assert.equal(count("changes WHERE \"table\"='PainRow'"),1)
@@ -892,4 +894,189 @@ test('late pain is durable before even the first read, including on a foreign ru
   assert.equal(active(a).target,null)
   assert.equal(count('PainRow'),1)
   assert.equal(a.core.getState().sync.otherDeviceActive,false)
+})
+
+const markPain = (d,id,area,noteFa) => act(d,'editSet',{setId:id,rating:'PAIN',area,noteFa})
+function cutHistory(d,cut) {
+  d.before = req=>{
+    if (cut==='request' && req.transactions.some(x=>x.changes.some(c=>c.table==='PainRow')))
+      throw Error('lost request')
+  }
+  d.after = (req,res)=>{
+    const tx = req.transactions.find(x=>x.changes.some(c=>c.table==='PainRow'))
+    if (tx && res.applied.includes(tx.id)) {
+      d.offline = true
+      if (cut==='reply') throw Error('lost reply')
+    }
+  }
+}
+
+for (const prior of [false,true]) test('pending pain blocks home display and a stale completion, prior '+prior,async t=>{
+  const {a,b,open,count} = await setup(t)
+  await onboard(a.core)
+  if (prior) {
+    await begin(a)
+    const old = await work(a,25000)
+    await act(a,'finish')
+    assert.equal((await markPain(a,old.id,'ELBOW','first')).type,'Saved')
+    tick(a,72); tick(b,72)
+    await open(a)
+    await act(a,'answerStillInPain',{exerciseId:old.exerciseId,yes:false})
+  }
+  assert.equal((await begin(a)).type,'Started')
+  const set = await work(a)
+  await act(a,'finish')
+  await flush(a,b)
+  const id = a.core.getState().home.moves[0].id
+  if (prior) cutHistory(a,'read')
+  else a.offline = true
+  assert.equal((await markPain(a,set.id,'LOWER_BACK','second')).cause,'PAIN_UNCONFIRMED')
+  assert.equal(count('PainRow'),prior?2:0)
+  if (!prior) await act(a,'answerStillInPain',{exerciseId:set.exerciseId,yes:false})
+  const immediate = a.core.getState().home
+  await open(a)
+  assert.equal((await act(a,'finishExtra',{id,easy:true})).type,'Failed')
+  assert.equal(immediate,null)
+  assert.equal(a.core.getState().home,null)
+  assert.equal(a.core.getState().history[0].painEvents.length,1)
+  assert.equal((await a.port.load()).rows.filter(c=>c.table==='PainRow').length,prior?1:0)
+  if (!prior) {
+    a.offline = false
+    await flush(a,b)
+    assert.equal(b.core.getState().home,null)
+    assert.equal((await act(b,'finishExtra',{id,easy:true})).type,'Failed')
+    assert.equal(count("ExercisePain WHERE status='RETURNING'"),1)
+    tick(b,24)
+    await open(b)
+    assert.ok(b.core.getState().home)
+  } else {
+    tick(a,24)
+    await open(a)
+    assert.equal(a.core.getState().home,null)
+  }
+})
+
+for (const cut of ['request','reply','read','background']) test('late pain edit after lost '+cut,async t=>{
+  const {a,b,first,open,db,count} = await closedPress(t)
+  const {id,exerciseId} = first
+  cutHistory(a,cut)
+  assert.equal((await markPain(a,id,'ELBOW','first')).cause,'PAIN_UNCONFIRMED')
+  assert.equal(count('PainRow'),cut==='request'?0:1)
+  a.before = a.after = null
+  await open(a)
+  await act(a,'answerStillInPain',{exerciseId,yes:false})
+  a.offline = true
+  assert.deepEqual(await markPain(a,id,'ELBOW','first'),{type:'Failed',cause:'PAIN_UNCONFIRMED',stopped:false})
+  a.offline = false
+  if (cut==='background') await flush(a)
+  const retry = ()=>markPain(a,id,'LOWER_BACK','second')
+  assert.equal((await retry()).type,'Saved')
+  const read = ()=>db.prepare('SELECT * FROM PainRow').get()
+  assert.equal(read().area,'LOWER_BACK')
+  assert.equal(read().noteFa,'second')
+  assert.equal(read().id,-id)
+  assert.equal(read().createdAt,first.loggedAt)
+  assert.equal((await retry()).type,'Saved')
+  assert.equal(count('changes WHERE "table"=\'PainRow\''),cut==='request'?1:2)
+  assert.equal((await markPain(a,id,'LOWER_BACK',null)).type,'Saved')
+  assert.equal(read().noteFa,null)
+  assert.equal(count('PainRow'),1)
+  assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
+  assert.equal(count("ExercisePain WHERE status='RETURNING'"),1)
+  await flush(b)
+  for (const d of [a,b]) {
+    await open(d)
+    const events = d.core.getState().history[0].painEvents
+    assert.equal(events.length,1)
+    assert.equal(events[0].area,'LOWER_BACK')
+    assert.equal(events[0].noteFa,null)
+  }
+})
+
+for (const kind of ['STRETCH','POSTURE']) test('pending pain closes active '+kind+' on the owning device',async t=>{
+  const {a,b,open,count} = await setup(t)
+  await onboard(a.core)
+  assert.equal((await act(a,'start',{variant:'FULL',picks:kind==='STRETCH'?[press]:null,confirmedSameDay:true})).type,'Started')
+  while (active(a).position && !(kind==='POSTURE' && active(a).restMove)) {
+    assert.equal((await a.core.dispatch(entry(a.core))).type,'Saved')
+    if (kind==='STRETCH' || !active(a).restMove) await act(a,'skip')
+  }
+  const offer = ()=>kind==='STRETCH' ? active(a).extras.find(e=>e.kind===kind && e.state==='OPEN') : active(a).restMove
+  const {id} = offer()
+  const first = active(a).records.find(r=>!r.position.isWarmup)
+  await flush(a,b)
+  cutHistory(b,'request')
+  assert.equal((await pain(b,first.id)).cause,'PAIN_UNCONFIRMED')
+  await flush(a)
+  assert.equal(count('PainRow'),0)
+  assert.equal(active(a).painEvents.length,1)
+  assert.ok(!offer())
+  await open(a)
+  assert.ok(!offer())
+  assert.equal((await act(a,'finishExtra',{id,easy:true})).type,'Failed')
+})
+
+test('deleting a pending set clears its marker but retains the lift caution',async t=>{
+  const {a,b,first,open,count} = await closedPress(t)
+  a.offline = true
+  assert.equal((await pain(a,first.id)).cause,'PAIN_UNCONFIRMED')
+  a.offline = false
+  assert.equal((await act(a,'deleteSet',{setId:first.id})).type,'Saved')
+  await flush(b)
+  for (const d of [a,b]) {
+    await open(d)
+    assert.deepEqual((await d.port.load()).meta.painStops,{})
+    assertBlocked(d,first.exerciseId)
+  }
+  assert.equal(count('PainRow'),0)
+})
+
+test('a competing edit before readback cannot confirm different pain details',async t=>{
+  const {a,b,first,db,count} = await closedPress(t)
+  assert.equal((await pain(a,first.id)).type,'Saved')
+  a.after = async req=>{
+    if (req.transactions.some(x=>x.changes.some(c=>c.table==='PainRow')))
+      assert.equal((await markPain(b,first.id,'ELBOW','peer')).type,'Saved')
+  }
+  const edit = ()=>markPain(a,first.id,'ELBOW','mine')
+  assert.equal((await edit()).cause,'PAIN_UNCONFIRMED')
+  assert.equal(db.prepare('SELECT noteFa FROM PainRow').get().noteFa,'peer')
+  a.after = null
+  assert.equal((await edit()).type,'Saved')
+  assert.equal(db.prepare('SELECT noteFa FROM PainRow').get().noteFa,'mine')
+  assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
+})
+
+test('offline deletion in an expired visit removes an acknowledged stop marker immediately',async t=>{
+  const {a,b,set,open,count} = await visit(t)
+  tick(a,13)
+  await open(a)
+  cutHistory(a,'request')
+  assert.equal((await pain(a,set.id)).cause,'PAIN_UNCONFIRMED')
+  assert.equal((await a.port.load()).meta.painStops[set.id],set.exerciseId)
+  a.offline = true
+  assert.equal((await act(a,'deleteSet',{setId:set.id})).type,'Saved')
+  await open(a)
+  assert.deepEqual((await a.port.load()).meta.painStops,{})
+  assert.equal(active(a).painEvents.length,0)
+  a.offline = false
+  await flush(a,b)
+  assert.equal(count("ExercisePain WHERE status='NEEDS_CHECK'"),1)
+  assert.deepEqual((await b.port.load()).meta.painStops,{})
+})
+
+for (const cut of ['request','reply','read']) test('interrupted edit needs exact confirmation after lost '+cut,async t=>{
+  const {a,first,open,count} = await closedPress(t)
+  assert.equal((await pain(a,first.id)).type,'Saved')
+  cutHistory(a,cut)
+  const edit = ()=>markPain(a,first.id,'ELBOW','replacement')
+  assert.equal((await edit()).cause,'PAIN_UNCONFIRMED')
+  assert.equal(count("PainRow WHERE area='ELBOW'"),cut==='request'?0:1)
+  await open(a)
+  a.offline = false
+  a.before = a.after = null
+  assert.equal((await edit()).type,'Saved')
+  assert.equal(a.core.getState().history[0].painEvents[0].noteFa,'replacement')
+  assert.equal(count('changes WHERE "table"=\'PainRow\''),2)
+  assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
 })
