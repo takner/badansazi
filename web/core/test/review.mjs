@@ -34,13 +34,13 @@ async function work(d,loadGrams=20000) {
   } while(true)
 }
 
-async function setup(t,legacy=false) {
+async function setup(t,legacy=false,sameNumber=false) {
   const db = new DatabaseSync(':memory:')
   let post = legacy ? (await old('server/dist/sync.js')).sync : sync
   let create = legacy ? (await old('core/build/dist/core.mjs')).createCore : createCore
   ;(legacy ? (await old('server/dist/database.js')).migrate : migrate)(db)
   db.exec("INSERT INTO sessions VALUES ('review',9007199254740991)")
-  const devices = [11,22,33].map(deviceNumber=>({deviceNumber,name:crypto.randomUUID(),time:Date.parse(now())}))
+  const devices = [11,sameNumber?11:22,33].map(deviceNumber=>({deviceNumber,name:crypto.randomUUID(),time:Date.parse(now())}))
   async function open(d) {
     await d.core?.close()
     d.port = await indexedDBPort(d.name)
@@ -131,22 +131,27 @@ for(const name of ['restorepain','orphan']) test(name+' after interrupted legacy
   }
 })
 
-async function visit(t) {
-  const env = await setup(t)
+async function visit(t,sameNumber=false) {
+  const env = await setup(t,false,sameNumber)
   const {a,b} = env
   await onboard(a.core); await start(a); tick(a,0.24)
   env.set = await work(a); await flush(a,b)
   return env
 }
-test('wrongset: a displaced position carries its own correction',async t=>{
-  const {a,b} = await visit(t)
+for(const collision of [false,true]) test('wrongset: pain follows a displaced set, same ID '+collision,async t=>{
+  const {a,b,db} = await visit(t,collision)
   tick(a,0.24)
   const set = await work(a,25000)
-  tick(b,0.7); await act(b,'takeOver'); await work(b,30000); await flush(b)
+  tick(b,collision?0.48:0.7)
+  assert.equal((await act(b,'takeOver')).type,'Ok')
+  const other=await work(b,30000)
+  assert.equal(other.id===set.id,collision)
+  await flush(b)
   tick(a,15); await act(a,'refresh')
   assert.equal((await pain(a,set.id)).type,'Saved')
   await flush(a,b,a)
   for(const d of [a,b]) assert.deepEqual(active(d).records.filter(r=>r.correctedRating).map(r=>r.loadGrams),[25000])
+  assert.equal(db.prepare('SELECT loadGrams FROM SetLog s JOIN PainRow p ON s.id=-p.id AND s.token=p.token').get().loadGrams,25000)
 })
 for(const mode of ['pain','late','late2']) test('twin '+mode,async t=>{
   const {a,b,count,set} = await visit(t)
