@@ -192,7 +192,11 @@ async function work(p, warmupLoad) {
     if (await button(p, s.timer_skip).count()) await tap(p, s.timer_skip)
     await p.locator('footer button').first().waitFor()
     if (await p.locator('.drill').count()) {
+      // One tap skips every open move of this block, saved one at a time.
+      const block = await p.locator('header').first().innerText()
       await tap(p,'امروز نه')
+      await p.waitForFunction(old => !document.querySelector('.drill') ||
+        document.querySelector('header').innerText !== old, block)
       continue
     }
     if (await button(p, s.rating_ok).count()) return
