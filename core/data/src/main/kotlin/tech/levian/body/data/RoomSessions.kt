@@ -281,9 +281,11 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val inputs = store.inputs()
         val allowed = store.planner.replacement(plan, at.slotOrder, exerciseId, inputs)
             ?: return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
-        if (store.swapDay(inputs)?.readyForSwap(allowed.exercise) == false)
-            return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
-        val replacement = store.adjusted(allowed, plan.deload)
+        val adjusted = store.adjusted(allowed, plan.deload)
+        val day = store.swapDay(inputs)
+        val replacement = if (day == null) adjusted else day.fitSwap(plan.slots, adjusted,
+            dao.sets(at.sessionId).map(SetLog::record), at)
+            ?: return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
         var changed = plan.replace(replacement)
         if (at.isWarmup) changed = changed.copy(warmup = store.warmup(changed, inputs))
         val point = when {

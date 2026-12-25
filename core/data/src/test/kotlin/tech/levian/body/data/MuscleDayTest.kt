@@ -762,6 +762,28 @@ class MuscleDayTest {
         }
     }
 
+    @Test fun swapsIncludeOtherSlotsAndTheWholeBodyBudget() {
+        fun slot(id: String, n: Int, order: Int = 0): PlannedSlot {
+            val lift = catalog.getValue(id)
+            return PlannedSlot(order, lift, lift.equipmentType, n, null, 90, null, Reason(ReasonCode.PLANNED), lift.muscle)
+        }
+        val original = slot("cable_front_raise", 3)
+        val press = slot("machine_shoulder_press", 3)
+        val arms = slot("rope_triceps_pushdown", 15)
+        val today = engine(history = listOf(session(-2, listOf(arms))))
+        assertEquals(2, today.fitSwap(listOf(original), press)?.plannedSets)
+        assertNull(today.fitSwap(listOf(original, slot("smith_incline_press", 2, 1)), press))
+
+        // Seven muscles with no helper credit, plus one more direct lift.
+        val week = listOf("cable_lateral_raise", "rope_triceps_pushdown", "seated_leg_curl",
+            "standing_calf_raise", "seated_dumbbell_wrist_curl", "cable_terminal_knee_extension",
+            "cable_external_rotation").mapIndexed { i, id -> slot(id, 15, i) }
+        fun remaining(n: Int) = engine(history = listOf(session(-3, week + slot("dumbbell_front_raise", n, 7))))
+        val raise = slot("dumbbell_front_raise", 3)
+        assertEquals(2, remaining(3).fitSwap(listOf(original), raise)?.plannedSets)
+        assertNull(remaining(4).fitSwap(listOf(original), raise))
+    }
+
     @Test fun thirdSetFollowsRemainingNeedAfterTwoSets() {
         val today = engine()
         val picks = listOf("smith_incline_press", "machine_lateral_raise", "face_pull",

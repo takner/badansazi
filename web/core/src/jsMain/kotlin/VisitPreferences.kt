@@ -30,6 +30,7 @@ internal fun ActiveSession.swapParts(store: GymStore): Set<MusclePart> {
     val slot = currentSlot ?: return emptySet()
     if (slot.reason.code != ReasonCode.SUBSTITUTED || target == null || awaitingPainDecision) return emptySet()
     val lift = slot.exercise
-    if (store.swapDay(store.inputs())?.readyForSwap(lift) != true) return emptySet()
+    val day = store.swapDay(store.inputs()) ?: return emptySet()
+    if (day.fitSwap(preview.slots, slot, records, position)?.plannedSets != slot.plannedSets) return emptySet()
     return lift.parts.filterTo(mutableSetOf()) { it.parent == lift.muscle }
 }

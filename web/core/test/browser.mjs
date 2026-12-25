@@ -2327,3 +2327,25 @@ for (const path of ['cards','list','swap','pain','keep']) test('review 2: recove
     assert.ok(!result.exercises.some(e=>e.id===exerciseId))
   }
 })
+
+for (const sets of [15,16]) test('review 3: swap charges the whole week including '+sets+' triceps sets',async t=>{
+  const v = await loadVisit(t,'week-cap-'+sets)
+  for (const n of [6,6,sets-12]) {
+    await v.start([pick('TRICEPS','rope_triceps_pushdown','overhead_cable_triceps_extension')])
+    for (let i=0;i<n;i++) await v.work(15000)
+    await v.finish()
+    v.days(n===6?2:1)
+  }
+  const exerciseId = 'machine_shoulder_press'
+  const row = [pick('FRONT_DELT','cable_front_raise')]
+  await v.send(planDay(row))
+  const day = v.core.getState().day
+  const cards = day.muscles.find(m=>m.muscle==='FRONT_DELT').suggestions
+  assert.ok(!cards.some(s=>s.exerciseId===exerciseId))
+  await v.send(begin(row))
+  const options = (await v.send(substitutes)).exercises
+  assert.equal(options.some(e=>e.id===exerciseId),sets===15)
+  const result = await v.send({type:'swap',at:v.active().position,exerciseId})
+  assert.equal(result.type==='Saved',sets===15)
+  if (sets===15) assert.equal(v.active().currentSlot.plannedSets,2)
+})

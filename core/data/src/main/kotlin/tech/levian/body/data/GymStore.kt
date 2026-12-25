@@ -182,7 +182,13 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
         val options = planner.substitutes(plan, order, inputs)
         val day = swapDay(inputs) ?: return options
-        return options.filter(day::readyForSwap)
+        val cursor = dao.cursor()
+        val at = cursor?.position?.unpack<SetPosition>()
+        val records = cursor?.let { dao.sets(it.sessionId).map(SetLog::record) }.orEmpty()
+        return options.filter { exercise ->
+            val slot = planner.replacement(plan, order, exercise.id, inputs) ?: return@filter false
+            day.fitSwap(plan.slots, adjusted(slot, plan.deload), records, at) != null
+        }
     }
 
     fun history() = dao.closed().map(::summary)
