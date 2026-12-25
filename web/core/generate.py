@@ -97,7 +97,7 @@ with (out/'Bindings.kt').open('w') as f:
 # Run the same test bodies as suspending Node cases. Android graphics, SAF, file
 # erasure and Room migration tests remain in Robolectric.
 files = sorted((root/'engine/src/test').rglob('*Test.kt'))
-for name in ['MuscleDayTest','SessionRecoveryTest','CatalogPlannerTest','FirstTrainingWeekTest','FoodAndReminderStorageTest',
+for name in ['StartLoadTest','MuscleDayTest','SessionRecoveryTest','CatalogPlannerTest','FirstTrainingWeekTest','FoodAndReminderStorageTest',
              'FoodCatalogTest','ProgressStorageTest','BundledMediaTest']:
     files.append(next((root/'data/src/test').rglob(name+'.kt')))
 with (tests/'Suite.kt').open('w') as suite:

@@ -251,13 +251,27 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
 
     private val muscles = data.exercises.associate { it.id to it.primaryMuscle }
 
+    private fun startProfile(inputs: PlanInputs): StartProfile? {
+        if (!flexibleVisits) return null
+        val person = profile().profile?.unpack<OnboardingAnswer.Profile>()
+        val now = clock.instant()
+        val weight = db.progress().measurements().asSequence()
+            .filter { it.kind == MeasureKind.WEIGHT && it.value > 0 }
+            .map { it.measurement() }.filter { it.at <= now }.maxByOrNull { it.at }?.value
+        return StartProfile(weight ?: person?.bodyWeightGrams, person?.ageYears, person?.experience,
+            inputs.screening, inputs.pain.values.any { it.status != PainStatus.ACTIVE })
+    }
+
     fun warmup(plan: SessionPreview, inputs: PlanInputs): WarmupPlan? {
         val first = plan.slots.firstOrNull() ?: return null
         val gear = inputs.equipment.single { it.id == first.equipmentId }
         val working = progressionTarget(first, 0, first.clusterPattern?.let { 0 }, comparableHistory(first.exercise.id),
             gear, clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
-            inputs.pain[first.exercise.id], plan.deload, zone = clock.zone)
-        return planner.warmupForLoad(plan, inputs, working?.loadGrams)
+            inputs.pain[first.exercise.id], plan.deload, zone = clock.zone, start = startProfile(inputs))
+        val warmup = planner.warmupForLoad(plan, inputs, working?.loadGrams) ?: return null
+        return if (working?.reason?.code == ReasonCode.START_TOO_HEAVY)
+            warmup.copy(ramp = warmup.ramp.map { it.copy(reason = working.reason) })
+        else warmup
     }
     fun target(cursor: ActiveCursor, plan: SessionPreview,
         activeRecords: List<SetRecord> = dao.sets(cursor.sessionId).map(SetLog::record), inputs: PlanInputs = inputs()): SetTarget? {
@@ -281,7 +295,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams?.let(BodyweightMode::of) else null
         return progressionTarget(slot, at.setIndex, at.clusterPart, comparableHistory(slot.exercise.id), gear,
             clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
-            inputs.pain[slot.exercise.id], plan.deload, cursor.pendingLoad, answer?.choice, mode, activeRecords, clock.zone)
+            inputs.pain[slot.exercise.id], plan.deload, cursor.pendingLoad, answer?.choice, mode, activeRecords, clock.zone, startProfile(inputs))
     }
 
     // Only read prior work for this exercise on the one-tap logging/render path.

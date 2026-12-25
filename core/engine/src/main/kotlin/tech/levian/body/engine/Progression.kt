@@ -52,7 +52,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     gear: Equipment, now: Instant, allowIncrease: Boolean, pain: PainState? = null,
     deload: DeloadCause? = null, pendingLoad: Int? = null, dropChoice: DropChoice? = null,
     bodyweightMode: BodyweightMode? = null, activeRecords: List<SetRecord> = emptyList(),
-    zone: ZoneId = ZoneOffset.UTC): SetTarget? {
+    zone: ZoneId = ZoneOffset.UTC, start: StartProfile? = null): SetTarget? {
     val lift = slot.exercise
     val pattern = slot.clusterPattern
     if (!gear.available || gear.id != slot.equipmentId || gear.type != lift.equipmentType) return null
@@ -108,14 +108,24 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         }
     }
     if (reducedVisit || limits.isNotEmpty()) loadCeiling = (limits + active.mapNotNull { it.loadGrams }).minOrNull()
+    fun firstLog(): SetTarget {
+        if (start == null || latestExecution != null || active.isNotEmpty() || pattern != null || reducedVisit)
+            return target(null, min, ReasonCode.FIRST_LOG)
+        val load = start.estimate(lift, gear)
+        return target(load, min, if (load == null) ReasonCode.START_TOO_HEAVY else ReasonCode.START_ESTIMATE)
+    }
     fun calibration(): SetTarget {
         val seed = clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload)
         val previous = active.lastOrNull()?.loadGrams
         if (previous != null && seed.allowsCarryOver(previous) && pain?.status != PainStatus.RETURNING &&
             (mode == null || mode.matches(previous)) &&
-            (lift.loadType != LoadType.BODYWEIGHT || previous >= 0 || roundDown(gear, -1) != null))
-            return target(previous, min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
-        return seed ?: target(null, min, ReasonCode.FIRST_LOG)
+            (lift.loadType != LoadType.BODYWEIGHT || previous >= 0 || roundDown(gear, -1) != null)) {
+            val load = if (start != null && latestExecution == null && pattern == null && seed == null && !reducedVisit)
+                followingLoad(gear, active.last(), previous, allowIncrease && lift.loadType != LoadType.BODYWEIGHT)
+            else previous
+            return target(load, min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
+        }
+        return seed ?: firstLog()
     }
     if (assistance) {
         val last = latestExecution?.work.orEmpty()
@@ -124,7 +134,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         val returning = pain?.status == PainStatus.RETURNING || latestExecution?.painful == true
         val drop = maxOf(if (returning) EngineConfig.painReturnDropPercent else 0,
             if (deload != null) EngineConfig.deloadDropPercent else 0, absence?.second ?: 0)
-        val base = listOfNotNull(actual, active.mapNotNull { it.loadGrams }.minOrNull()).minOrNull() ?: return target(null, min, ReasonCode.FIRST_LOG)
+        val base = listOfNotNull(actual, active.mapNotNull { it.loadGrams }.minOrNull()).minOrNull() ?: return firstLog()
         val held = roundDown(gear, minOf(0, base).toLong()) ?: return target(null, min, ReasonCode.FIRST_LOG)
         // Apply reductions once to the last execution. Also respect any easier manual
         // setting this session and give at least one more step after a hard set.
