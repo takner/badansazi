@@ -137,7 +137,19 @@ object EngineConfig {
         BodyMuscle.CALVES -> isolationReps
         else -> if (ex.compound) pressReps else isolationReps
     }
-    internal val preferredEquipmentByPart = mapOf(MusclePart.UPPER_CHEST to "dumbbell")
+
+    // Web visit preferences. An unspecified pattern applies to both kinds of place.
+    internal class Tool(val type: String, val compound: Boolean? = null)
+    internal val preferredEquipmentByPart = mapOf(
+        MusclePart.UPPER_CHEST to listOf(Tool("dumbbell")),
+        MusclePart.FRONT_DELT to listOf(
+            Tool("dumbbell", compound = true),
+            Tool("cable", compound = false),
+            Tool("dumbbell", compound = false),
+        ),
+        MusclePart.SIDE_DELT to listOf(Tool("dumbbell"), Tool("cable")),
+    )
+
     val needWeights = listOf(4, 3, 2, 1)
     const val coverageDays = 7
     const val partDays = 14

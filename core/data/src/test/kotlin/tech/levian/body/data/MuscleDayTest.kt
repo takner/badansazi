@@ -468,6 +468,48 @@ class MuscleDayTest {
         assertEquals(listOf(smith, cable), pair(day(limited(isolation.tags), press)))
     }
 
+    @Test fun shoulderToolsFollowThePlaceAndNeverReopenAnExcludedLift() {
+        val front = BodyMuscle.FRONT_DELT
+        val side = BodyMuscle.SIDE_DELT
+        val press = "seated_dumbbell_shoulder_press"
+        val machinePress = "machine_shoulder_press"
+        val lateral = "dumbbell_lateral_raise"
+        val machineSide = "machine_lateral_raise"
+        val cableSide = "cable_lateral_raise"
+        val cableFront = "cable_front_raise"
+        val dbFront = "dumbbell_front_raise"
+        fun without(vararg tools: String) = base.copy(equipment = fullGym.filterNot { it.type in tools })
+        fun painful(vararg ids: String) = base.copy(pain = ids.associateWith { PainState(PainStatus.SUSPENDED) })
+        fun check(inputs: PlanInputs, expectedFront: String?, expectedSide: String?) {
+            val today = engine(inputs)
+            val slots = today.select(full, null)!!.slots
+            for ((muscle, expected) in listOf(front to expectedFront, side to expectedSide)) {
+                val options = today.statuses[muscle.ordinal].exerciseIds.filter { catalog.getValue(it).muscle == muscle }
+                assertTrue(options.none { it in inputs.pain || catalog.getValue(it).careful != null })
+                if (expected == null) assertTrue(options.isEmpty())
+                assertEquals(muscle.name, expected, slots.singleOrNull { it.targetMuscle == muscle }?.exercise?.id)
+            }
+        }
+        check(base, press, lateral)
+        check(without("dumbbell"), machinePress, cableSide)
+        check(without("cable"), press, lateral)
+        check(without("cable", "dumbbell"), machinePress, machineSide)
+        check(painful(press), machinePress, lateral)
+        check(painful(lateral), press, cableSide)
+        check(painful(lateral, cableSide), press, machineSide)
+        check(painful(press, machinePress, "plate_loaded_shoulder_press"), cableFront, lateral)
+        check(painful(press, machinePress, "plate_loaded_shoulder_press", cableFront), dbFront, lateral)
+        check(painful(press, machinePress, "plate_loaded_shoulder_press", cableFront, dbFront,
+            lateral, cableSide, machineSide), null, null)
+        check(limited(setOf(BioTag.AXIAL)), machinePress, lateral)
+        val noPress = limited(setOf(BioTag.OVERHEAD))
+        check(noPress, cableFront, lateral)
+        check(noPress.copy(equipment = without("cable").equipment), dbFront, lateral)
+        val closed = engine(base.copy(screening = HealthScreening(HealthAnswers())))
+        assertTrue(closed.statuses[front.ordinal].exerciseIds.isEmpty())
+        assertTrue(closed.statuses[side.ordinal].exerciseIds.isEmpty())
+    }
+
     @Test fun upperChestFourWeeksWithMondayFree() {
         for (gym in listOf(oldGym, fullGym, withoutSix)) {
             val inputs = base.copy(equipment = gym)
@@ -477,6 +519,8 @@ class MuscleDayTest {
             val halfSets = BodyMuscle.entries.associateWith { 0 }.toMutableMap()
             val minutes = mutableListOf<IntRange>()
             val upper = mutableListOf<String>()
+            val front = mutableListOf<String>()
+            val side = mutableListOf<String>()
             for (day in 0 until 28) {
                 if (day % 7 == 2) continue // Saturday origin, Monday off
                 val today = engine(inputs, history, time(day))
@@ -502,6 +546,8 @@ class MuscleDayTest {
                     assertTrue(ex.id, today.statuses[direct.ordinal].ready)
                     assertNull(ex.careful)
                     if (direct == BodyMuscle.UPPER_CHEST) upper += ex.id
+                    if (direct == BodyMuscle.FRONT_DELT) front += ex.id
+                    if (direct == BodyMuscle.SIDE_DELT) side += ex.id
                     for (m in ex.helpers + direct) {
                         val credit = slot.plannedSets * (if (m == direct) 2 else 1)
                         halfSets[m] = halfSets.getValue(m) + credit
@@ -517,6 +563,10 @@ class MuscleDayTest {
             assertEquals(24, history.size)
             assertEquals(List(12) { "incline_dumbbell_press" }, upper)
             assertEquals(72, halfSets.getValue(BodyMuscle.UPPER_CHEST))
+            assertEquals(9, front.size)
+            assertEquals(7, front.count { it == "seated_dumbbell_shoulder_press" })
+            assertEquals(2, front.count { it == "cable_front_raise" })
+            assertEquals(List(12) { "dumbbell_lateral_raise" }, side)
             // Preserve the default gym's lowest weekly coverage in each priority tier.
             fun minWeekly(level: Int) = halfSets.filterKeys { it.defaultLevel == level }.values.min() / (4.0 * 2)
             assertTrue(minWeekly(1) >= 9.0)

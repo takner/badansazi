@@ -149,12 +149,12 @@ class MuscleDay(
             // The place still determines whether to take a press or an isolation.
             fun equipmentRank(ex: Exercise): Int {
                 val part = ex.parts.firstOrNull { it.parent == muscle && it in Config.preferredEquipmentByPart }
-                    ?: return 2
-                return when {
-                    preferredLifts[part] == ex.id -> 0
-                    Config.preferredEquipmentByPart[part] == ex.equipmentType -> 1
-                    else -> 2
+                    ?: return Int.MAX_VALUE
+                if (preferredLifts[part] == ex.id) return -1
+                val rank = Config.preferredEquipmentByPart.getValue(part).indexOfFirst { tool ->
+                    tool.type == ex.equipmentType && (tool.compound == null || tool.compound == ex.compound)
                 }
+                return if (rank < 0) Int.MAX_VALUE else rank
             }
             val ranked = options.sortedWith(compareBy<Exercise> { it.muscle != muscle }
                 .thenBy { ex -> parts.indexOfFirst { it.part in ex.parts }.let { if (it < 0) Int.MAX_VALUE else it } }
