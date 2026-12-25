@@ -1,0 +1,166 @@
+// Independent review at 46b1ce8. Run from web/core after building the server.
+import '../build/node_modules/fake-indexeddb/auto/index.mjs'
+import { createCore, indexedDBPort } from '../build/dist/core.mjs'
+import { answers, entry, now, onboard, zone } from './training.mjs'
+import { DatabaseSync } from 'node:sqlite'
+import { migrate, atomic } from '../../server/dist/database.js'
+import { sync } from '../../server/dist/sync.js'
+import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+const release = process.env.RELEASE_ROOT
+const old = path => import(pathToFileURL(release + '/web/' + path))
+const act = (d,type,fields) => d.core.dispatch({type,...fields})
+const active = d => d.core.getState().active
+const tick = (d,hours) => d.time += hours*3600000
+const start = d => act(d,'start',{variant:'SHORT',swaps:{},picks:null,confirmedSameDay:true})
+const pain = (d,setId) => act(d,'editSet',{setId,rating:'PAIN',area:'SHOULDER'})
+const inspect = (d,file) => act(d,'inspect',{file,password:'synthetic-fixture'})
+const confirm = d => act(d,'restore',{confirmed:true,exportedRevision:d.core.getState().restoreRevision})
+const fixture = name => readFileSync('../../core/data/src/test/resources/fixtures/'+name+'.bsbak')
+const parity = name => readFileSync('../../core/data/build/parity/testDebugUnitTest/'+name+'.bsbak')
+async function flush(...devices) {
+  for(const d of devices) assert.equal((await act(d,'sync')).type,'Ok')
+}
+async function work(d,loadGrams=20000) {
+  do {
+    const command = entry(d.core)
+    assert.equal((await d.core.dispatch({...command,loadGrams})).type,'Saved')
+    await act(d,'skip')
+    if (!command.at.isWarmup) return active(d).records.at(-1)
+  } while(true)
+}
+
+async function setup(t,legacy=false) {
+  const db = new DatabaseSync(':memory:')
+  let post = legacy ? (await old('server/dist/sync.js')).sync : sync
+  let create = legacy ? (await old('core/build/dist/core.mjs')).createCore : createCore
+  ;(legacy ? (await old('server/dist/database.js')).migrate : migrate)(db)
+  db.exec("INSERT INTO sessions VALUES ('review',9007199254740991)")
+  const devices = [11,22,33].map(deviceNumber=>({deviceNumber,name:crypto.randomUUID(),time:Date.parse(now())}))
+  async function open(d) {
+    await d.core?.close()
+    d.port = await indexedDBPort(d.name)
+    d.core = await create({port:d.port,autoSync:false,zone,deviceNumber:d.deviceNumber,
+      now:()=>new Date(d.time).toISOString(),transport:async req=>{
+        if (d.offline || (d.interrupt && req.transactions.length)) throw Error('offline')
+        await d.before?.(req)
+        let data
+        try { data = atomic(db,()=>post(db,req,'review')) }
+        catch(e) { if(!e.status) throw e; return {status:e.status,data:{error:e.message}} }
+        await d.after?.(req,data)
+        return {status:200,data}
+      }})
+  }
+  t.after(async()=>{for(const d of devices) await d.core?.close(); db.close()})
+  const [a,b,c] = devices
+  await open(a); await open(b)
+  const upgrade = async()=>{ migrate(db); post=sync; create=createCore; await open(a); await open(b) }
+  const count = table => db.prepare('SELECT count(*) n FROM '+table).get().n
+  return {a,b,c,db,open,upgrade,count}
+}
+
+test('race reset: an offline confirmation cannot silently lose the restored sets',async t=>{
+  const {a,b,c,open,count} = await setup(t)
+  await flush(a)
+  await inspect(a,parity('cluster'))
+  assert.equal((await confirm(a)).type,'Restored')
+  await flush(a,b)
+  await inspect(a,fixture('v7'))
+  await confirm(a); await flush(a,b)
+  await inspect(b,parity('cluster'))
+  b.offline=true
+  assert.equal((await confirm(b)).cause,'NEEDS_CONNECTION')
+  assert.equal((await b.port.load()).outbox.length,0)
+  b.offline=false
+  await act(a,'setMuscleLevel',{muscle:'LATS',level:2}); await flush(a)
+  assert.equal((await confirm(b)).cause,'EXPORT_OUTDATED')
+  assert.equal(count('SetLog'),0)
+  await flush(b)
+  assert.equal((await confirm(b)).type,'Restored')
+  await open(c)
+  for(const d of [a,b,c]) {
+    await act(d,'loginSync')
+    assert.equal((await d.port.load()).rows.filter(r=>r.table==='SetLog').length,36)
+  }
+  assert.equal(count('SetLog'),36)
+})
+
+for(const name of ['restorepain','orphan']) test(name+' after interrupted legacy pull',{skip:!release},async t=>{
+  const {a,b,upgrade,count} = await setup(t,true)
+  await onboard(a.core,true); await flush(a,b)
+  if(name==='restorepain') {
+    await inspect(a,fixture('v6'))
+    assert.equal((await act(a,'restore',{confirmed:true,exportDownloaded:true})).type,'Restored')
+    await start(b); await work(b); await act(b,'finish')
+    await act(b,'updateHealth',{answers:{...answers,currentPain:'YES'}})
+  } else for(const d of [a,b]) { await start(d); await work(d) }
+  await flush(b)
+  a.interrupt=true
+  assert.equal((await act(a,'sync')).type,'Failed')
+  a.interrupt=false
+  await upgrade(); await flush(a,b)
+  assert.equal(a.core.getState().restoreDropped,name==='restorepain')
+  if(name==='restorepain') {
+    assert.equal(count('EquipmentRow'),25)
+    assert.equal(a.core.getState().screening.answers.currentPain,'YES')
+    assert.equal(a.core.getState().onboarding.currentStep,'COMPLETE')
+  } else {
+    await act(b,'finish'); await flush(b,a)
+    assert.equal(count('SetLog'),4)
+    assert.equal(a.core.getState().history.length,2)
+    assert.equal(count("Workout WHERE status='ACTIVE'"),0)
+  }
+})
+
+async function visit(t) {
+  const env = await setup(t)
+  const {a,b} = env
+  await onboard(a.core); await start(a); tick(a,0.24)
+  env.set = await work(a); await flush(a,b)
+  return env
+}
+test('wrongset: a displaced position carries its own correction',async t=>{
+  const {a,b} = await visit(t)
+  tick(a,0.24)
+  const set = await work(a,25000)
+  tick(b,0.7); await act(b,'takeOver'); await work(b,30000); await flush(b)
+  tick(a,15); await act(a,'refresh')
+  assert.equal((await pain(a,set.id)).type,'Saved')
+  await flush(a,b,a)
+  for(const d of [a,b]) assert.deepEqual(active(d).records.filter(r=>r.correctedRating).map(r=>r.loadGrams),[25000])
+})
+for(const mode of ['pain','late','late2']) test('twin '+mode,async t=>{
+  const {a,b,count,set} = await visit(t)
+  if(mode!=='pain') {
+    tick(a,4.8)
+    for(let i=0;i<5;i++) await work(a,25000)
+  }
+  const last = active(a).records.at(-1).loggedAt
+  for(const d of [a,b]) {tick(d,24);await act(d,'refresh')}
+  if(mode==='pain') for(const d of [a,b]) assert.equal((await pain(d,set.id)).type,'Saved')
+  if(mode==='late2') await flush(a,b)
+  await act(b,'finish'); await flush(b,a,b,a)
+  if(mode==='pain') {
+    assert.equal(count('PainRow'),1)
+    assert.equal(count("ExercisePain WHERE status='SUSPENDED'"),0)
+  } else for(const d of [a,b]) {
+    const visit=d.core.getState().history[0]
+    assert.equal(visit.endedAt,last)
+    assert.equal(visit.status,'COMPLETED')
+  }
+})
+for(const expired of [true,false]) test('basic clock rollback, expired '+expired,async t=>{
+  const {a,open,set} = await visit(t)
+  if(expired) {tick(a,12); await act(a,'refresh'); assert.ok(active(a).expired)}
+  tick(a,-14); await open(a)
+  const result = await a.core.dispatch(entry(a.core))
+  if(expired) assert.equal(result.cause,'VISIT_EXPIRED')
+  else {
+    assert.equal(result.type,'Saved')
+    assert.ok(Date.parse(active(a).records.at(-1).loggedAt)>=Date.parse(set.loggedAt))
+  }
+  assert.ok(Date.parse((await act(a,'finish')).summary.endedAt)>=Date.parse(set.loggedAt))
+})
