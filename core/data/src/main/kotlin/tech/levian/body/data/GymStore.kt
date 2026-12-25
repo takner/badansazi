@@ -173,6 +173,18 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             Instant.parse(row.endedAt), row.plannedWorkSets, sets.map(SetLog::record),
             pain.map(PainRow::event), row.unfinishedCluster?.unpack(), plan.slots, plan.deload, plan.dropAnswers)
     }
+    // Rebuild inside the requesting transaction. A displayed list is never
+    // authority to accept a swap after another device changes the history.
+    fun swapDay(inputs: PlanInputs): MuscleDay? = if (!flexibleVisits) null else
+        MuscleDay(data.exercises, data.healthRules, inputs, history(),
+            dao.priorities().associate { it.muscle to it.level }, clock.instant(), clock.zone)
+
+    fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
+        val options = planner.substitutes(plan, order, inputs)
+        val day = swapDay(inputs) ?: return options
+        return options.filter(day::readyForSwap)
+    }
+
     fun history() = dao.closed().map(::summary)
     fun deload(): DeloadState {
         // Week counts need the actual working dates, even for visits closed much later.

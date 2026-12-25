@@ -26,9 +26,10 @@ internal fun GymStore.savePreferences(value: VisitPreferences) {
     dao.put(current.copy(trainingStyle = updated.toString()))
 }
 
-internal fun ActiveSession.swapParts(): Set<MusclePart> {
+internal fun ActiveSession.swapParts(store: GymStore): Set<MusclePart> {
     val slot = currentSlot ?: return emptySet()
     if (slot.reason.code != ReasonCode.SUBSTITUTED || target == null || awaitingPainDecision) return emptySet()
     val lift = slot.exercise
+    if (store.swapDay(store.inputs())?.readyForSwap(lift) != true) return emptySet()
     return lift.parts.filterTo(mutableSetOf()) { it.parent == lift.muscle }
 }

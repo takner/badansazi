@@ -274,13 +274,15 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             skipRemaining(at, slot, SetStatus.SKIPPED_PAIN, now)
             dao.update(ActiveCursor(sessionId = at.sessionId, position = at.copy(revision = at.revision + 1).pack(), awaitingPain = true))
         }
-        store.planner.substitutes(plan, at.slotOrder, store.inputs())
+        store.substitutes(plan, at.slotOrder, store.inputs())
     }
 
     override suspend fun swap(at: SetPosition, exerciseId: String) = atPosition(at) { cursor, plan, _ ->
         val inputs = store.inputs()
         val allowed = store.planner.replacement(plan, at.slotOrder, exerciseId, inputs)
             ?: return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
+        if (store.swapDay(inputs)?.readyForSwap(allowed.exercise) == false)
+            return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
         val replacement = store.adjusted(allowed, plan.deload)
         var changed = plan.replace(replacement)
         if (at.isWarmup) changed = changed.copy(warmup = store.warmup(changed, inputs))

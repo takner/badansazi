@@ -1,5 +1,5 @@
 import { SaveButton, useCommand } from './SaveButton'
-import { available } from './availability'
+import { alternativeAvailable, available } from './availability'
 import { ExtraList, HomeCard } from './Extras'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type {
@@ -98,7 +98,7 @@ export function Substitutes({
   close: () => void
 }) {
   const { state } = useApp()
-  const items = options.filter((e) => !e.careful && available(state, e.id))
+  const items = options.filter((e) => !e.careful && alternativeAvailable(state, e.id))
   return (
     <Sheet title={fmt(s.sub_sheet_title_muscle, names[current.muscle])} close={close}>
       <b className="accent">{fmt(s.sub_sheet_current_label, current.nameFa)}</b>
@@ -487,7 +487,7 @@ function Today({ day }: { day: DayPlan }) {
     const suggestions = group.suggestions.filter(
       ({ exerciseId: id }) =>
         status?.exerciseIds.includes(id) &&
-        available(state, id) &&
+        alternativeAvailable(state, id) &&
         !groups.some((m) => m.picked.includes(id)),
     )
     if (status?.level && !status.blocked && suggestions.length)
@@ -717,7 +717,7 @@ function Option({
   const open = () => go({ exercise: id })
   const cancel = () => clearTimeout(timer.current)
   useEffect(() => cancel, [])
-  if (!available(state, id)) return null
+  if (!(picked ? available : alternativeAvailable)(state, id)) return null
   const part = item.parts?.[0] ?? e.parts?.[0]
   const sets = picked && state.day?.preview.slots.find(slot => slot.exercise.id === id)?.plannedSets
   return (

@@ -363,6 +363,12 @@ class MuscleDay(
         return picks.map { DayPick(it.key, it.value) }
     }
 
+    /** A helper option still trains its own primary muscle directly. */
+    fun readyForSwap(exercise: Exercise): Boolean {
+        val muscle = byId[exercise.id]?.muscle ?: return false
+        return statuses[muscle.ordinal].let { it.ready && it.level > 0 && exercise.id in it.exerciseIds }
+    }
+
     /** Forget disabled choices, including helpers selected under a different muscle. */
     fun enabled(picks: List<DayPick>) = picks.filter { it.muscle !in off }.map { pick ->
         pick.copy(exerciseIds = pick.exerciseIds.filter { byId[it]?.muscle !in off })
@@ -424,7 +430,7 @@ class MuscleDay(
             for (id in status.exerciseIds) {
                 if (shown.size >= Config.suggestions) break
                 val ex = byId.getValue(id)
-                if (statuses[requireNotNull(ex.muscle).ordinal].level == 0) continue
+                if (!readyForSwap(ex)) continue
                 if (picks == null && focusOfDay != DayFocus.KNEE_AND_BACK && ex.muscle in legs) continue
                 if (occupied.add(id)) shown += id
             }

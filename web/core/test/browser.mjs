@@ -2293,3 +2293,37 @@ test('review 1: accepted deload cannot override a longer absence', async t=>{
   assert.equal(v.active().target.loadGrams,24000)
   assert.equal(v.active().preview.loadCeilings.lat_pulldown,24000)
 })
+
+for (const path of ['cards','list','swap','pain','keep']) test('review 2: recovering helper on '+path,async t=>{
+  const v = await loadVisit(t,'recover-'+path)
+  await v.start([pick('REAR_DELT','face_pull')])
+  await v.work(10000)
+  await v.work(10000)
+  await v.finish()
+  v.days(path==='keep'?2:1)
+  if (path==='cards') for (const gear of v.core.getState().equipment.filter(g=>['dumbbell','t_bar_row_machine'].includes(g.type)))
+    await v.send({type:'updateEquipment',item:{...gear,available:false}})
+  const row = [pick('UPPER_BACK','seated_cable_row')]
+  await v.send(planDay(row))
+  const exerciseId = 'face_pull'
+  if (path==='cards') {
+    const group = v.core.getState().day.muscles.find(m=>m.muscle==='UPPER_BACK')
+    assert.ok(!group.suggestions.some(s=>s.exerciseId===exerciseId))
+    // The owner may explicitly pick yesterday's muscle with the existing warning.
+    return v.start([pick('REAR_DELT',exerciseId)])
+  }
+  await v.send(begin(row))
+  const at = ()=>v.active().position
+  if (path==='keep') {
+    await v.saved({type:'swap',at:at(),exerciseId})
+    v.days(-1)
+    await v.send({type:'refresh'})
+    assert.equal(v.active().canPrefer,false)
+    assert.notEqual((await v.send({type:'preferSwap',at:at(),exerciseId})).type,'Ok')
+  } else if (path==='swap') {
+    assert.notEqual((await v.send({type:'swap',at:at(),exerciseId})).type,'Saved')
+  } else {
+    const result = await v.send(path==='pain' ? painAt(v.core,'SHOULDER') : substitutes)
+    assert.ok(!result.exercises.some(e=>e.id===exerciseId))
+  }
+})

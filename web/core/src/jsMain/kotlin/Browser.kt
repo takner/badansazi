@@ -258,7 +258,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             if (reserved != null) session.restMove.confirmOnly = offer == null
             session.restOfferUntil = offer?.let { restOfferUntil(it, active.timer as TimerState.Running).toString() }
             session.currentSlot = active.currentSlot.wire()
-            val swapped = active.swapParts()
+            val swapped = active.swapParts(store)
             session.canPrefer = swapped.isNotEmpty() && store.visitPreferences().let { prefs ->
                 swapped.any { prefs.preferredLifts[it] != active.currentSlot?.exercise?.id }
             }
@@ -403,7 +403,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "preferSwap" -> {
                 val active = requireNotNull(gym.active.first())
                 val slot = requireNotNull(active.currentSlot)
-                val parts = active.swapParts()
+                val parts = active.swapParts(store)
                 require(parts.isNotEmpty() && active.position == position() && slot.exercise.id == c.exerciseId)
                 require(store.planner.canPerform(slot, store.inputs()))
                 store.transaction {
