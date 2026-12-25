@@ -793,6 +793,29 @@ class MuscleDayTest {
                 val ceiling = minOf(limit, if (signed) grams - step * (percent / 5) else grams * (100 - percent) / 100)
                 val expected = (ceiling / step * step).takeUnless { !signed && it == 0 }
                 assertEquals("$id $trial $grams $days $step $limit", expected, target.loadGrams)
+                if (percent > 0) assertEquals(ceiling, target.visitLimitGrams)
+
+                // Keep the raw signed limit across heavier entries, corrections and
+                // a rewind past the absence boundary. Each set gets a different grid.
+                var saved = target.visitLimitGrams ?: limit
+                val work = mutableListOf<SetRecord>()
+                val today = session(0, listOf(slot))
+                for (index in 1 until slot.plannedSets) {
+                    val nextStep = steps[(trial + index) % steps.size]
+                    val changed = gear.copy(stepGrams = nextStep, minGrams = if (signed) -120000 / nextStep * nextStep else 0)
+                    val heavy = if (id == "assisted_pull_up") 0 else saved + nextStep
+                    val set = today.records[index-1].copy(loadGrams = heavy, suggestedLoadGrams = expected,
+                        reasonCode = target.reason.code)
+                    work += set
+                    for (edit in listOf(heavy, heavy - 1)) {
+                        work[work.lastIndex] = set.copy(loadGrams = edit)
+                        val next = progressionTarget(slot, index, null, history, changed, time(-1), true,
+                            pain, cycle, activeRecords = work, start = web, visitCeiling = saved)!!
+                        val cap = minOf(saved, edit)
+                        next.loadGrams?.let { assertTrue("$id $trial $index $it > $cap", it <= cap) }
+                        saved = minOf(cap, next.visitLimitGrams ?: cap)
+                    }
+                }
             }
         }
     }
