@@ -540,8 +540,10 @@ test('Android-import omits photos and preserves completed sets when replacing a 
       slot.equipmentId = squat.equipmentId
       const changes = [{...workout,row:{...workout.row,plan:JSON.stringify(plan)}}]
       const index = meta.revision + 1
+      // Like 2ae90e3, mark an edit with an empty creation list. An
+      // unmarked legacy snapshot is treated as a dropped restore.
       await port.commit({changes,meta:{...meta,revision:index},
-        append:{changes,index,id:crypto.randomUUID(),at:new Date().toISOString(),priorWorkout:workout}})
+        append:{changes,index,created:[],id:crypto.randomUUID(),at:new Date().toISOString(),priorWorkout:workout}})
     }
     port.close()
   })
@@ -736,6 +738,8 @@ test('erase on A invalidates B even when replacement data is beyond its cursor',
   assert.deepEqual(readdirSync(join(host.dir,'backups')),[])
   assert.deepEqual(await a.evaluate(() => indexedDB.databases()),[])
   await host.login(a,false)
+  // Both clients see the same still-open synthetic visit.
+  await b.clock.setFixedTime(new Date('2026-03-21T02:00:00Z'))
   await importAndroid(a,'cluster')
   assert.ok((await synced(a,host)).meta[0].cursor > old)
   const onServer = new Set(host.rows().map(r => JSON.stringify([r.table,r.key])))
