@@ -83,17 +83,29 @@ fun SessionPreview.estimatedMinutes(extras: List<Extra>, records: List<SetRecord
 
 /** Preserve the exercise order and two working sets per lift. Longer custom
  * visits keep their chosen volume and show the full duration. */
-fun SessionPreview.fitVisit(extras: List<Extra>, groups: List<DayMuscle>): SessionPreview {
+fun SessionPreview.fitVisit(extras: List<Extra>, statuses: List<MuscleStatus>): SessionPreview {
     var plan = this
-    val levels = groups.associate { it.muscle to it.level }
     if (variant == SessionVariant.FULL && slots.size <= EngineConfig.visitLifts) {
-        val trim = slots.sortedWith(compareByDescending<PlannedSlot> { levels[it.targetMuscle] ?: 0 }
-            .thenByDescending { it.order })
-        for (slot in trim) {
-            val range = plan.estimatedMinutes(extras)
-            if (range.last <= EngineConfig.maxVisitMinutes && range.first + range.last <= 2 * EngineConfig.visitMinutes) break
-            if (slot.plannedSets <= EngineConfig.recoverySets) continue
-            plan = plan.copy(slots = plan.slots.map { if (it == slot) it.copy(plannedSets = it.plannedSets - 1) else it })
+        // Reserve two sets everywhere. Spend the remaining time on the largest
+        // weekly shortfalls, counting today's direct and helper work as we go.
+        val counts = statuses.associate { it.muscle to it.weekHalfSets }.toMutableMap()
+        plan = copy(slots = slots.map { slot ->
+            val sets = minOf(slot.plannedSets, EngineConfig.recoverySets)
+            slot.exercise.credit(counts, sets)
+            slot.copy(plannedSets = sets)
+        })
+        val remaining = slots.filter { it.plannedSets > EngineConfig.recoverySets }.toMutableList()
+        while (remaining.isNotEmpty()) {
+            fun status(slot: PlannedSlot) = statuses[requireNotNull(slot.exercise.muscle).ordinal]
+            fun missing(slot: PlannedSlot) = status(slot).let { it.targetHalfSets - counts.getValue(it.muscle) }
+            val next = remaining.minWith(compareBy<PlannedSlot> { missing(it) <= 0 }
+                .thenBy { status(it).level }.thenByDescending { missing(it) })
+            val longer = plan.copy(slots = plan.slots.map { if (it.order == next.order) next else it })
+            val range = longer.estimatedMinutes(extras)
+            if (range.last > EngineConfig.maxVisitMinutes || range.first + range.last > 2 * EngineConfig.visitMinutes) break
+            plan = longer
+            next.exercise.credit(counts, next.plannedSets - EngineConfig.recoverySets)
+            remaining.remove(next)
         }
     }
     return plan.copy(durationMinutes = plan.estimatedMinutes(extras),

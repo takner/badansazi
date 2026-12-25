@@ -35,7 +35,7 @@ data class DaySelection(val muscles: List<DayMuscle>, val slots: List<PlannedSlo
 private val quick = setOf(BodyMuscle.UPPER_ABS, BodyMuscle.LOWER_ABS, BodyMuscle.OBLIQUES,
     BodyMuscle.CALVES, BodyMuscle.FOREARMS)
 
-private fun Exercise.credit(counts: MutableMap<BodyMuscle, Int>, sets: Int) {
+internal fun Exercise.credit(counts: MutableMap<BodyMuscle, Int>, sets: Int) {
     fun add(m: BodyMuscle, half: Int) { counts[m] = (counts[m] ?: 0) + sets * half }
     add(requireNotNull(muscle), Config.directHalfSets)
     helpers.forEach { add(it, Config.helperHalfSets) }
@@ -226,14 +226,19 @@ class MuscleDay(
         return minOf(count, limit)
     }
 
-    private fun suggested(focus: DayFocus, count: Int): List<DayPick> {
+    private fun suggested(focus: DayFocus, count: Int, prioritize: Boolean, automatic: Boolean): List<DayPick> {
         val projected = volume.toMutableMap()
         val chosen = mutableListOf<Exercise>()
         val picks = mutableMapOf<BodyMuscle, List<String>>()
         val knee = focus == DayFocus.KNEE_AND_BACK
         val available = budget(count, knee)
         val template = turns(focus)
-        val fixed = placesFor(template, available)
+        // On an automatic visit a due priority muscle can borrow a place
+        // from another split. An explicit focus keeps its own exercise pool.
+        val pool = if (prioritize && automatic) (template + BodyMuscle.entries.filter { it !in legs }).distinct()
+            else template.distinct()
+        val priorities = pool.filter { statuses[it.ordinal].level in 1..2 }
+        val fixed = if (prioritize) pool else placesFor(template, available)
         val cap = Config.maxWeeklyMuscleSets * Config.directHalfSets
         val cost = Config.ordinarySets * Config.directHalfSets
         val help = Config.ordinarySets * Config.helperHalfSets
@@ -304,17 +309,42 @@ class MuscleDay(
             ex.credit(projected, Config.ordinarySets)
         }
         // Even on short days, use a freed opening for a ready press or pull before isolations.
-        if (!knee && room()) {
-            template.firstOrNull { option(it)?.compound == true }?.let { add(it) }
+        if (!knee && room()) template.firstOrNull { option(it)?.compound == true }?.let(::add)
+        if (prioritize) {
+            if (knee) for (m in listOf(QUADS, KNEE_QUADS, HAMSTRINGS)) if (room()) add(m)
+            fun missing(m: BodyMuscle) = statuses[m.ordinal].targetHalfSets - (projected[m] ?: 0)
+            fun oldest(m: BodyMuscle) = statuses[m.ordinal].parts.filter { it.blocked == null }
+                .maxOfOrNull { partAge(it.part) } ?: 0
+            while (room()) {
+                // Half credit can fill a weekly target without ever working a
+                // specific part. Break ties between overdue parts by their age.
+                val next = priorities.filter {
+                    val due = if (it in picks) it == KNEE_QUADS && missing(it) >= cost / 2
+                        else missing(it) > 0 || oldest(it) >= Config.coverageDays
+                    due && option(it) != null
+                }.minWithOrNull(compareBy<BodyMuscle> { statuses[it.ordinal].level }
+                    .thenByDescending { oldest(it).takeIf { age -> age >= Config.coverageDays } ?: 0 }
+                    .thenByDescending { missing(it) }
+                    .thenByDescending { oldest(it) }) ?: break
+                add(next)
+            }
+            // Rotate spare places, including muscles outside the day's split
+            // when recovery leaves no exercise in the template.
+            while (room()) {
+                val next = pool.filter { it !in picks && option(it) != null }
+                    .maxWithOrNull(compareBy<BodyMuscle> { oldest(it) }
+                        .thenBy { it in template }.thenBy { missing(it) }) ?: break
+                add(next)
+            }
+        } else {
+            val pending = fixed.toMutableList()
+            // Settle this spare before choosing the chest turn. A mid-chest fly cannot slide to third.
+            if (focus == DayFocus.SHOULDERS_ARMS && available == Config.dayMuscles &&
+                pending.any { (it == REAR_DELT || it == INNER_ARM) && option(it) == null } && option(UPPER_CHEST) != null)
+                pending.add(1, UPPER_CHEST)
+            chosen.firstOrNull()?.muscle?.let { pending.remove(it) }
+            for (muscle in pending) if (room()) add(muscle)
         }
-        val pending = fixed.toMutableList()
-        // Settle this spare before choosing the chest turn. A mid-chest fly cannot slide to third.
-        if (focus == DayFocus.SHOULDERS_ARMS && available == Config.dayMuscles &&
-            pending.any { (it == REAR_DELT || it == INNER_ARM) && option(it) == null } && option(UPPER_CHEST) != null)
-            pending.add(1, UPPER_CHEST)
-        chosen.firstOrNull()?.muscle?.let { pending.remove(it) }
-        for (muscle in pending) if (room()) add(muscle)
-        val pool = template.toSet()
         fun deficit(m: BodyMuscle): Double {
             val s = statuses[m.ordinal]
             if (s.level <= 2 && s.parts.any { it.blocked == null && partAge(it.part) >= Config.coverageDays } && m !in picks)
@@ -356,10 +386,10 @@ class MuscleDay(
 
     /** Other stale picks reject the entire request. An explicit empty list stays empty. */
     fun select(variant: SessionVariant, picks: List<DayPick>?, focus: DayFocus? = null,
-        capacity: Int = Config.visitLifts): DaySelection? {
+        capacity: Int? = null): DaySelection? {
         if (filters.health.gate != TrainingGate.Open) return null
         val short = variant == SessionVariant.SHORT
-        val count = if (short || daysInRow >= Config.restAfter) Config.shortSlots else capacity
+        val count = if (short || daysInRow >= Config.restAfter) Config.shortSlots else capacity ?: Config.visitLifts
         val order = rotation()
         val requested = focus?.takeUnless { it == DayFocus.CUSTOM }
         val candidates = if (requested != null) listOf(requested) else buildList {
@@ -370,7 +400,8 @@ class MuscleDay(
         }.distinct()
         var focusOfDay = if (picks == null && requested != null) requested else DayFocus.CUSTOM
         val chosen = picks?.let(::enabled) ?: candidates.firstNotNullOfOrNull { type ->
-            val proposed = suggested(type, if (type == DayFocus.KNEE_AND_BACK) maxOf(count, Config.smallerSlots) else count)
+            val proposed = suggested(type, if (type == DayFocus.KNEE_AND_BACK) maxOf(count, Config.smallerSlots) else count,
+                prioritize = capacity == null && !short && daysInRow < Config.restAfter, automatic = requested == null)
             if (type == DayFocus.KNEE_AND_BACK &&
                 proposed.filter { it.muscle in legs }.sumOf { it.exerciseIds.size } < Config.kneeExercises) return@firstNotNullOfOrNull null
             if (proposed.isEmpty() && type != focus) return@firstNotNullOfOrNull null

@@ -511,12 +511,13 @@ class MuscleDayTest {
                     warmup = selection.slots.firstOrNull()?.let(::rampFor))
                 val policy = Extras(data.moves, data.healthRules, inputs, history, extras, emptySet(), time(d), zone)
                 val blocks = policy.plan(preview)
-                val fitted = if (compact) preview.fitVisit(blocks, selection.muscles) else preview
+                val fitted = if (compact) preview.fitVisit(blocks, today.statuses) else preview
                 val plan = selection.copy(slots = fitted.slots)
                 if (compact) {
                     sizes += plan.slots.size
                     durations += fitted.durationMinutes
                     assertTrue(label, plan.slots.size <= 5 && fitted.durationMinutes.last <= 70)
+                    assertTrue(label, fitted.durationMinutes.first + fitted.durationMinutes.last <= 130)
                     assertEquals(today.daysInRow >= 6, plan.advice == DayAdvice.REST_ADVISED)
                     assertFalse(plan.advice == DayAdvice.SMALLER_DAY)
                 }
@@ -643,12 +644,32 @@ class MuscleDayTest {
                     totals.sumOf { it[m] ?: 0 } / 16.0
                 }.average()
             }
-            val wait = work.filterKeys { it.parent.defaultLevel > 0 }.mapValues { (_, days) ->
+            val waits = work.filterKeys { it.parent.defaultLevel > 0 }.mapValues { (_, days) ->
                 (listOf(0) + days + totals.size).zipWithNext().maxOf { it.second - it.first }
-            }.maxBy { it.value }
+            }
+            val wait = waits.maxBy { it.value }
+            val important = BodyMuscle.entries.filter { it.defaultLevel in 1..2 }
+            val perMuscle = important.associateWith { m -> totals.drop(14).sumOf { it[m] ?: 0 } / 12.0 }
+            val overall = important.associateWith { m -> totals.sumOf { it[m] ?: 0 } / 16.0 }
+            val longest = waits.filterKeys { it.parent in important }.maxBy { it.value }
+            if (!mixed && tag == null && visitsPerWeek in 3..6) {
+                assertTrue("$label $byLevel", byLevel.zipWithNext().all { (higher, lower) -> higher >= lower })
+                if (visitsPerWeek >= 4) assertTrue("$label $longest", longest.value <= 14)
+                if (visitsPerWeek >= 5) assertTrue("$label $average", average.values.min() >= 8.5)
+            }
+            if (!mixed && tag == null && visitsPerWeek == 6) {
+                // Use unrounded effective sets per muscle, both with and without
+                // the opening fortnight. No averaging across strong and weak muscles.
+                for (m in important) {
+                    val goal = if (m.defaultLevel == 1) 8.5 else 6.0
+                    assertTrue("$label $m $perMuscle", perMuscle.getValue(m) >= goal)
+                    assertTrue("$label $m $overall", overall.getValue(m) >= goal)
+                }
+                assertTrue("$label $rolling", rolling.values.min() >= 8.5)
+            }
             return "$label lifts=${sizes.average()} range=${sizes.min()}..${sizes.max()} minutes=${durations.minOf { it.first }}..${durations.maxOf { it.last }} " +
                 "mean=${durations.map { it.first + it.last }.average()/2} levels=$byLevel lowest=${average.values.min()*10}% " +
-                "rolling=${rolling.values.min()*10}% wait=$wait"
+                "rolling=${rolling.values.min()*10}% wait=$wait priorityWait=$longest perMuscle=$perMuscle overall=$overall"
         }
         val late = gaps.filter { (p,v) ->
             when (p.parent.defaultLevel) {
@@ -739,6 +760,35 @@ class MuscleDayTest {
             val plan = engine(history = listOf(prior)).select(full, null, focus)!!
             assertTrue(plan.slots.first().exercise.compound)
         }
+    }
+
+    @Test fun thirdSetFollowsRemainingNeedAfterTwoSets() {
+        val today = engine()
+        val picks = listOf("smith_incline_press", "machine_lateral_raise", "face_pull",
+            "hammer_curl", "standing_cable_crunch").map { id ->
+            DayPick(requireNotNull(catalog.getValue(id).muscle), listOf(id))
+        }
+        val slots = today.select(full, picks)!!.slots
+        val preview = SessionPreview(SessionType.UPPER_A, full, slots, emptyList(), emptyList(), 0..0,
+            warmup = rampFor(slots.first()))
+        val extras = List(5) { Extra("s$it", ExtraKind.STRETCH, "s$it", 2, seconds = 30) } +
+            Extra("speed", ExtraKind.SPEED, "speed", 3, reps = 5, perSide = false, restSeconds = 90)
+        fun third(rear: Int, side: Int): BodyMuscle? {
+            val status = today.statuses.map { s -> s.copy(weekHalfSets = when (s.muscle) {
+                BodyMuscle.UPPER_CHEST -> 18
+                BodyMuscle.SIDE_DELT -> side
+                BodyMuscle.REAR_DELT -> rear
+                BodyMuscle.UPPER_ABS -> 6
+                else -> 0
+            }) }
+            val plan = preview.fitVisit(extras, status)
+            assertTrue(plan.durationMinutes.last <= 70)
+            assertTrue(plan.slots.all { it.plannedSets in 2..3 })
+            return plan.slots.single { it.plannedSets == 3 }.exercise.muscle
+        }
+        assertEquals(BodyMuscle.REAR_DELT, third(12, 14))
+        assertEquals(BodyMuscle.SIDE_DELT, third(14, 12))
+        assertEquals(BodyMuscle.INNER_ARM, third(16, 16))
     }
 
     @Test fun estimatesIncludeStrengthRestsRampAndExtraBlocks() {

@@ -142,7 +142,7 @@ object EngineConfig {
     const val partDays = 14
     const val helperRecoverySets = 6
     const val visitLifts = 5
-    const val visitMinutes = 60
+    const val visitMinutes = 65
     const val maxVisitMinutes = 70
     const val preparationMinutes = 20
     val setSeconds = 60..100
