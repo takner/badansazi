@@ -127,7 +127,7 @@ function Edit({
   const { step, suggestion, note, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
   const [deleting, set] = useState(false)
   const reps = values.map(count)
-  if (pain) return <Pain record={r} close={() => showPain(false)} />
+  if (pain) return <Pain record={r} saved={close} close={r.correctedRating ? close : () => showPain(false)} />
   return (
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
       {bodyweightOnly(e) ? (
@@ -654,7 +654,7 @@ export function ExpiredVisit({ a, children }: { a: ActiveSession; children?: Rea
   const [panel, set] = useState<'sets' | SetRecord | null>(null)
   const day = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(new Date(a.startedAt))
   const selected =
-    panel && panel !== 'sets' ? a.records.find((r) => r.id === panel.id && !r.correctedRating) : undefined
+    panel && panel !== 'sets' ? a.records.find((r) => r.id === panel.id) : undefined
   const saved = a.records.some((r) => r.status === 'DONE')
   return (
     <main className="expired-visit">

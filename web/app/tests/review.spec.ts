@@ -673,7 +673,7 @@ test('restore waits for a connected tap, then requires a fresh export on a serve
   await expect(page.getByText(s.backup_restore_success_title, { exact: false })).toBeVisible()
 })
 
-test('a remote expired visit keeps the edit and pain forms offline and never queues a write', async ({
+test('a remote expired visit dispatches only the local pain stop offline and keeps both drafts', async ({
   page, context,
 }) => {
   await open(page, 'expired')
@@ -702,18 +702,20 @@ test('a remote expired visit keeps the edit and pain forms offline and never que
   await button(page, s.pain_button).tap()
   await button(page, s.area_knee).tap()
   await dialog.locator('textarea').fill('نمونه')
+  expect(await page.evaluate(() => window.commands)).toEqual([])
+  await page.evaluate(() => (window.nextFailure = 'PAIN_UNCONFIRMED'))
   await button(page, 'ثبت درد').tap()
-  await expect(dialog.getByText(w.connection)).toBeInViewport()
+  await expect(dialog.getByRole('alert')).toHaveText(w.painUnconfirmed)
+  await expect(dialog.getByText(w.painUnconfirmed)).toBeInViewport()
   await context.setOffline(false)
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)
   await expect(dialog.locator('textarea')).toHaveValue('نمونه')
   await expect(button(page, s.area_knee)).toHaveAttribute('aria-pressed', 'true')
-  expect(await page.evaluate(() => window.commands)).toEqual([])
+  const correction = { type: 'editSet', setId: 1, rating: 'PAIN', area: 'KNEE', noteFa: 'نمونه' }
+  expect(await page.evaluate(() => window.commands)).toEqual([correction])
   await page.evaluate(() => (window.nextFailure = 'NEEDS_CONNECTION'))
   await button(page, 'ثبت درد').tap()
   await expect(dialog.getByText(w.connection)).toBeInViewport()
   await expect(dialog.locator('textarea')).toHaveValue('نمونه')
-  expect(await page.evaluate(() => window.commands)).toEqual([
-    { type: 'editSet', setId: 1, rating: 'PAIN', area: 'KNEE', noteFa: 'نمونه' },
-  ])
+  expect(await page.evaluate(() => window.commands)).toEqual([correction, correction])
 })

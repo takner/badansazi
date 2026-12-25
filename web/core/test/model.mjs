@@ -23,13 +23,13 @@ function replica() {
       if(!rebase) for(const tx of transactions) {
         if(seen.has(tx.id)) continue
         seen.add(tx.id)
-        for(const {insert,...change} of tx.changes) {
+        for(const {insert,painSet,...change} of tx.changes) {
           if(change.table==='SetLog') {
             if(!change.row) deleted.add(change.key)
             else if(insert || restore) deleted.delete(change.key)
             else if(deleted.has(change.key)) continue
           }
-          log.push({...change,seq:log.length+1,deviceId,receipt:tx.id})
+          log.push({...change,painSet,seq:log.length+1,deviceId,receipt:tx.id})
           if(change.row) heads.set(key(change),change)
           else heads.delete(key(change))
         }
@@ -282,10 +282,17 @@ async function scenario(seed) {
       }
       b.online=false
       const unchanged=await b.port.load()
-      for(const type of ['finish','editSet','deleteSet'])
+      for(const type of ['finish','deleteSet'])
         assert.equal((await send(b,type,correction)).cause,'NEEDS_CONNECTION')
       assert.deepEqual(await b.port.load(),unchanged)
-      b.online=true
+      for(const d of [a,b]) {
+        assert.equal((await send(d,'editSet',correction)).cause,'PAIN_UNCONFIRMED')
+        const {rows,outbox}=await d.port.load()
+        assert.ok(!rows.some(c=>c.table==='PainRow'))
+        assert.ok(outbox.some(e=>e.changes.some(c=>c.painSet===set.id)))
+        assert.ok(rows.some(c=>c.table==='ExercisePain' && c.row.status==='NEEDS_CHECK'))
+      }
+      a.online=b.online=true
       for(const d of random(2)?[a,b]:[b,a])
         assert.equal((await send(d,'editSet',correction)).type,'Saved')
       pains.add(set.loggedAt)

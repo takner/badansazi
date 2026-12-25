@@ -11,7 +11,7 @@ export function Refusal({ message, pain }: { message: string; pain?: boolean }) 
   }, [message])
   return message ? (
     <small ref={note} role="alert" className="connection-note">
-      {pain && message !== s.storage_fail_pain && <b>درد ثبت نشد. </b>}
+      {pain && message !== s.storage_fail_pain && message !== w.painUnconfirmed && <b>درد ثبت نشد. </b>}
       <span>{message}</span>
     </small>
   ) : null
@@ -36,7 +36,6 @@ export function useCommand(pain = false) {
 
 export function SaveButton({
   command,
-  closed,
   done,
   refused,
   children,
@@ -44,7 +43,6 @@ export function SaveButton({
   ...props
 }: Omit<ComponentProps<'button'>, 'onClick'> & {
   command: Command | (() => Command) | null
-  closed?: boolean
   done?: (result: Success) => void
   refused?: (cause?: Failure) => void
 }) {
@@ -57,7 +55,8 @@ export function SaveButton({
     if (!command || busy || waiting) return
     const action = typeof command === 'function' ? command() : command
     const remote = state.sync.otherDeviceActive && ['editSet', 'deleteSet', 'finish', 'takeOver'].includes(action.type)
-    if ((action.type === 'restore' || closed || remote) && !navigator.onLine) {
+    const latePain = action.type === 'editSet' && action.rating === 'PAIN'
+    if (!latePain && (action.type === 'restore' || remote) && !navigator.onLine) {
       report(w.connection)
       return
     }

@@ -57,7 +57,12 @@ const migrations = [
   // 004. No changes to existing log entries, heads or staged uploads.
   views(true),
   // 005. Negative restore receipts are operational, like incomplete uploads.
-  `CREATE TABLE cancelled_restore (id TEXT PRIMARY KEY) STRICT;`
+  `CREATE TABLE cancelled_restore (id TEXT PRIMARY KEY) STRICT;`,
+  // 006. Link a precaution to its eventual history event without changing Room rows.
+  `ALTER TABLE changes ADD COLUMN painSet INTEGER;
+   DROP VIEW current_rows;
+   CREATE VIEW current_rows AS SELECT c.seq,c.tx,c."table",c.key,c.row,t.deviceId FROM heads h
+     JOIN changes c ON h.seq=c.seq JOIN transactions t ON c.tx=t.id;`
 ]
 
 export function atomic<T>(db: DB, operation: () => T): T {

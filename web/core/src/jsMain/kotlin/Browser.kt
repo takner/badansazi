@@ -301,26 +301,25 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "history" to history, "summary" to history.firstOrNull())
     }
 
-    private suspend fun correctPain(id: Long, area: BodyArea, note: String?): LogResult {
+    private suspend fun correctPain(id: Long, area: BodyArea, note: String?, precaution: Boolean, foreign: Boolean): LogResult {
         val log = store.dao.record(id) ?: return LogResult.Failed(LogFailure.UNKNOWN_SET)
         val set = log.record()
         if (set.status != SetStatus.DONE || set.position.isWarmup) return LogResult.Failed(LogFailure.WRONG_ACTION)
         val active = gym.active.first()
-        if (active?.id == log.sessionId) {
+        if (!foreign && active?.id == log.sessionId) {
             val expires = lastEntry(active, store.dao.extras()).plus(EngineConfig.resumeConfirmationAfter)
             if (!active.preview.visitExpired && clock.instant() < expires) return LogResult.Failed(LogFailure.WRONG_ACTION)
         }
-        // Use the set's time for recurrence and expiry. Repeated submissions
-        // of this correction are one event, not a second pain episode.
-        store.transaction {
-            if (store.dao.pain(log.sessionId).none { it.event().matches(set) }) {
-                // Positive IDs belong to reports during training. A negative ID names the corrected set.
-                store.dao.insert(PainRow(id = -id, sessionId = log.sessionId, token = log.token, exerciseId = log.exerciseId,
-                    area = area, noteFa = note, createdAt = log.loggedAt))
-                store.changePain(log.exerciseId) { it.report(set.loggedAt) }
-            }
+        if (store.dao.pain(log.sessionId).any { it.event().matches(set) }) return LogResult.Saved(set.position)
+        // The local stop owns recurrence. Attaching the history later must
+        // never repeat the report or undo an intervening answer.
+        if (precaution) {
+            store.changePain(log.exerciseId) { it.report(set.loggedAt) }
+        } else {
+            store.dao.insert(PainRow(id = -id, sessionId = log.sessionId, token = log.token, exerciseId = log.exerciseId,
+                area = area, noteFa = note, createdAt = log.loggedAt))
+            closeExtras(log.sessionId)
         }
-        closeExtras(log.sessionId)
         return LogResult.Saved(set.position)
     }
 
@@ -414,7 +413,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "undo" -> gym.undo(position())
             "editSet" -> if (c.rating == "PAIN")
                 correctPain(setId(), if (c.area == null) BodyArea.OTHER else decode(c.area),
-                    if (c.noteFa == null) null else decode(c.noteFa))
+                    if (c.noteFa == null) null else decode(c.noteFa), c.precaution == true, c.foreign == true)
             else gym.editSet(setId(), grams(), decode(c.reps), rating())
             "deleteSet" -> gym.deleteSet(setId())
             "swap" -> gym.swap(position(), c.exerciseId)
@@ -482,6 +481,12 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dy
     return json(
         "tables" to schema.map { json("name" to it.name, "keys" to it.keys.toTypedArray(), "auto" to it.auto) }.toTypedArray(),
         "state" to { activeOnly: Boolean -> scope.promise { browser.state(activeOnly) } },
+        "reportPain" to { prior: dynamic, at: String ->
+            val state = if (prior == null) PainState() else
+                PainState(PainStatus.valueOf(prior.status), (prior.lastEvent as String?)?.let(Instant::parse))
+            val next = state.report(Instant.parse(at))
+            json("status" to next.status.name, "lastEvent" to next.lastEvent?.toString())
+        },
         "invalidate" to { browser.store.closedCache?.clear() },
         "reclose" to { id: Double -> RoomSessions(browser.store).reclose(id.toLong()).endedAt },
         "dispatch" to { command: dynamic -> scope.promise {

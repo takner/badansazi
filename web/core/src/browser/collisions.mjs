@@ -20,6 +20,10 @@ export function collisions(entries, incoming, last, latest) {
   }
   function remap(change) {
     if (!ids.size) return change
+    if (change.painSet) {
+      const painSet = idFor('SetLog',change.painSet)
+      return painSet === change.painSet ? change : {...change,painSet}
+    }
     const {table, key, row} = change
     const id = ids.get(identity(change))
     const receipt = table === 'LogReceipt' ? JSON.parse(key) : null

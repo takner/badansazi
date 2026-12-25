@@ -18,13 +18,13 @@ test('migrations from empty and 001 keep rows, reject newer DB and enforce forei
     INSERT INTO heads VALUES('ProfileRow','1',1)`)
   db.close()
   db = openDatabase(dir)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 6)
   assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal')
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1)
   assert.throws(() => db.exec("INSERT INTO timer VALUES(1,'missing',0)"))
   migrate(db)
   assert.equal(db.prepare('SELECT id FROM ProfileRow').get().id, 1)
-  db.exec('PRAGMA user_version=6')
+  db.exec('PRAGMA user_version=7')
   assert.throws(() => migrate(db))
   db.close()
 })
@@ -127,7 +127,7 @@ test('schema 7 priority changes and tombstones survive snapshots and older logs 
   assert.equal(db.prepare('SELECT count(*) n FROM MusclePriority').get().n, 0)
   restore(db, dir, '2026-01-02.sqlite')
   assert.equal(db.prepare('SELECT level FROM MusclePriority').get().level, 1)
-  for (const version of [2, 3, 4]) {
+  for (const version of [2, 3, 4, 5]) {
     const file = '2025-01-0' + version + '.sqlite'
     const snapshot = new DatabaseSync(join(dir, 'backups', file))
     migrate(snapshot, version)
@@ -139,4 +139,18 @@ test('schema 7 priority changes and tombstones survive snapshots and older logs 
     assert.equal(db.prepare('SELECT id FROM ProfileRow').get().id, 1)
     assert.equal(db.prepare('SELECT count(*) n FROM MusclePriority').get().n, 0)
   }
+})
+
+test('a late pain stop retains its set identity across a snapshot and a peer pull', async t => {
+  const { db, backup, clock, dir, login, sync } = await fixture(t)
+  const a = await login()
+  const stop = { table:'ExercisePain', key:'x', painSet:42,
+    row:{ exerciseId:'x', status:'NEEDS_CHECK', lastEvent:'2026-01-01T00:00:00Z' } }
+  for (const bad of [{ ...set(42), painSet:42 }, { ...stop, painSet:-1 }, { ...stop, painSet:'42' }])
+    assert.equal((await sync(a, batch([tx(bad)]))).status, 400)
+  assert.equal((await sync(a, batch([tx(stop)]))).data.cursor, 1)
+  clock.at += day
+  backup()
+  restore(db, dir, '2026-01-02.sqlite')
+  assert.deepEqual((await sync(await login(), batch([], 0, 'b'))).data.changes, [{ ...stop, seq:1, deviceId:'a' }])
 })
