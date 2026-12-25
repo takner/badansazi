@@ -394,10 +394,13 @@ test('complete imported cluster only rates the final part', async ({ page }) => 
 test('takeover requires an explicit connected command', async ({ page, context }) => {
   await start(page, 'otherDevice')
   await expect(button(page, s.resume)).toHaveCount(0)
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await context.setOffline(true)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
   await button(page, w.transfer).click()
   await expect(page.getByText(w.connection)).toBeInViewport()
   await context.setOffline(false)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)
   expect(await page.evaluate(() => window.commands)).toEqual([])
   await button(page, w.transfer).click()
   await expect(button(page, s.resume)).toBeVisible()

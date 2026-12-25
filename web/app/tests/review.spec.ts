@@ -637,11 +637,14 @@ test('restore waits for a connected tap, then requires a fresh export on a serve
   const confirm = page.getByRole('checkbox')
   await confirm.check()
   const restore = button(page, s.backup_confirm_restore_button)
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await context.setOffline(true)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
   await restore.tap()
   await expect(page.getByText(w.connection)).toBeInViewport()
   await expect(confirm).toBeChecked()
   await context.setOffline(false)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)
   await page.evaluate(() => {
     window.holdWrite = true
     window.nextFailure = 'NEEDS_CONNECTION'
@@ -679,7 +682,9 @@ test('a remote expired visit keeps the edit and pain forms offline and never que
     st.sync.otherDeviceActive = true
     window.stage!(st)
   })
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await context.setOffline(true)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
   const note = page.getByText(w.connection)
   await button(page, w.closeVisit).tap()
   await expect(note).toBeInViewport()
@@ -700,6 +705,7 @@ test('a remote expired visit keeps the edit and pain forms offline and never que
   await button(page, 'ثبت درد').tap()
   await expect(dialog.getByText(w.connection)).toBeInViewport()
   await context.setOffline(false)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)
   await expect(dialog.locator('textarea')).toHaveValue('نمونه')
   await expect(button(page, s.area_knee)).toHaveAttribute('aria-pressed', 'true')
   expect(await page.evaluate(() => window.commands)).toEqual([])
