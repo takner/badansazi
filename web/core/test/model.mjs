@@ -364,7 +364,7 @@ async function scenario(seed) {
 test('three replicas converge without losing owner events',async()=>{
   const seeds = new Set(Array.from({length:count},(_,i)=>first+i))
   // Keep regressions from long SQLite runs in the everyday gate.
-  if(!process.env.MODEL_COUNT) for(const seed of [125,167,210,215,402,621,790]) seeds.add(seed)
+  if(!process.env.MODEL_COUNT) for(const seed of [125,167,210,215,287,402,621,790]) seeds.add(seed)
   for(const seed of seeds) {
     await scenario(seed)
     if(seed%10===0 && process.env.MODEL_COUNT) console.log('three through',seed)
