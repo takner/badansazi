@@ -184,6 +184,7 @@ test('a focused load remains visible as cues fold for the keyboard and rotation'
   for (const [width, height] of [[412, 480], [915, 412], [412, 915]]) {
     await page.setViewportSize({ width, height })
     await expect(page.locator('.visit-tips')).toBeVisible({ visible: height === 915 })
+    await expect(page.locator('.fields')).toBeInViewport({ ratio: 1 })
     await expect(input).toBeInViewport({ ratio: 1 })
     await expect(input).toHaveValue('۶')
     await expect(button(page, s.rating_ok)).toBeInViewport({ ratio: 1 })
