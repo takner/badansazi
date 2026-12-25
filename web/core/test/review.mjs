@@ -1028,3 +1028,19 @@ test('deleting a pending set clears its marker but retains the lift caution',asy
   }
   assert.equal(count('PainRow'),0)
 })
+
+test('a competing edit before readback cannot confirm different pain details',async t=>{
+  const {a,b,first,db,count} = await closedPress(t)
+  assert.equal((await pain(a,first.id)).type,'Saved')
+  a.after = async req=>{
+    if (req.transactions.some(x=>x.changes.some(c=>c.table==='PainRow')))
+      assert.equal((await markPain(b,first.id,'ELBOW','peer')).type,'Saved')
+  }
+  const edit = ()=>markPain(a,first.id,'ELBOW','mine')
+  assert.equal((await edit()).cause,'PAIN_UNCONFIRMED')
+  assert.equal(db.prepare('SELECT noteFa FROM PainRow').get().noteFa,'peer')
+  a.after = null
+  assert.equal((await edit()).type,'Saved')
+  assert.equal(db.prepare('SELECT noteFa FROM PainRow').get().noteFa,'mine')
+  assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
+})

@@ -765,6 +765,13 @@ export async function createCore({
     })
     if (late && result.type === 'Failed') return unavailable
     if (result.type !== 'Failed' && (await synchronize()).type !== 'Ok') return unavailable
+    if (late) {
+      // The guarded write may have been superseded before the confirming read.
+      const saved = committed.get(identity({table:'PainRow',key:String(-request.setId)}))?.row
+      if (saved?.sessionId !== request.visit || saved.exerciseId !== request.exerciseId ||
+          saved.createdAt !== request.loggedAt || saved.area !== (c.area ?? 'OTHER') ||
+          saved.noteFa !== (c.noteFa ?? null)) return unavailable
+    }
     return result
   }
 
