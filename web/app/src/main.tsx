@@ -1,3 +1,4 @@
+import { SaveButton } from './SaveButton'
 import { HomeRoundScreen } from './Extras'
 import { useBack } from './back'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -390,7 +391,7 @@ function Shell({
         {sync.otherDeviceActive && !ended && (
           <aside>
             {w.other}
-            <button onClick={() => send({ type: 'takeOver' })}>{w.transfer}</button>
+            <SaveButton command={{ type: 'takeOver' }}>{w.transfer}</SaveButton>
           </aside>
         )}
         {sync.ready && state.restoreDropped && page === 'root' && (

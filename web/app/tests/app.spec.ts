@@ -391,9 +391,14 @@ test('complete imported cluster only rates the final part', async ({ page }) => 
   await button(page, s.rating_easy).click()
   expect(await page.evaluate(() => window.commands.map((x) => x.type))).toEqual(['finishCluster'])
 })
-test('takeover requires an explicit command', async ({ page }) => {
+test('takeover requires an explicit connected command', async ({ page, context }) => {
   await start(page, 'otherDevice')
   await expect(button(page, s.resume)).toHaveCount(0)
+  await context.setOffline(true)
+  await button(page, w.transfer).click()
+  await expect(page.getByText(w.connection)).toBeInViewport()
+  await context.setOffline(false)
+  expect(await page.evaluate(() => window.commands)).toEqual([])
   await button(page, w.transfer).click()
   await expect(button(page, s.resume)).toBeVisible()
   expect(await page.evaluate(() => window.commands.map((x) => x.type))).toEqual(['takeOver'])

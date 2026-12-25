@@ -662,6 +662,7 @@ test('restore waits for a connected tap, then requires a fresh export on a serve
   await expect(page.getByText(w.outdated)).toBeInViewport()
   await expect(restore).toBeDisabled()
   await expect(confirm).not.toBeChecked()
+  await page.evaluate(() => window.stage!({ ...window.snapshot!(), restoreNeedsExport: false }))
   await download(page)
   await expect(restore).toBeDisabled()
   await confirm.check()

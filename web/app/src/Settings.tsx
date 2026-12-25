@@ -216,7 +216,10 @@ export function Backup() {
   const [file, setFile] = useState<{ revision: string | null; confirmed: boolean } | 'outdated' | null>(null)
   const [working, setWorking] = useState(false)
   const exportStep = useRef<HTMLElement>(null)
-  const needsExport = state.restoreNeedsExport !== false || file === 'outdated'
+  // A server race also invalidates the empty-account exemption until the new
+  // export is confirmed, even if the next pull has not updated the flag yet.
+  const [reconfirm, setReconfirm] = useState(false)
+  const needsExport = state.restoreNeedsExport !== false || reconfirm
   const pending = state.sync.pending > 0
   const unverified = !!file && file !== 'outdated' && !file.revision
   const outdated =
@@ -224,7 +227,10 @@ export function Backup() {
   const current = file && file !== 'outdated' && !outdated && !unverified ? file : null
   useEffect(() => {
     if (!outdated && !unverified) return
-    if (outdated) setFile('outdated')
+    if (outdated) {
+      setReconfirm(true)
+      setFile('outdated')
+    }
     exportStep.current?.scrollIntoView({ block: 'start' })
   }, [outdated, unverified])
   async function download() {

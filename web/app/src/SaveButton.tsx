@@ -3,7 +3,7 @@ import type { Command, Result } from './core/contract'
 import { useApp } from './ui'
 import { w } from './web'
 
-type Write = Extract<Command, { type: 'restore' | 'editSet' | 'deleteSet' }> | { type: 'finish' }
+type Write = Extract<Command, { type: 'restore' | 'editSet' | 'deleteSet' }> | { type: 'finish' | 'takeOver' }
 
 // Keep the failure next to the exact action, even inside a modal. A retry is
 // always explicit, with the current field values and the latest revision.
@@ -17,7 +17,7 @@ export function SaveButton({
 }: {
   command: Write | null
   closed?: boolean
-  done: (result: Result) => void
+  done?: (result: Result) => void
   children: string
   className?: string
   disabled?: boolean
@@ -40,7 +40,7 @@ export function SaveButton({
     try {
       const result = await send(command)
       if (result?.type === 'Failed' && result.cause === 'NEEDS_CONNECTION') setRetry(true)
-      else if (result) done(result)
+      else if (result) done?.(result)
     } finally {
       setWaiting(false)
     }
