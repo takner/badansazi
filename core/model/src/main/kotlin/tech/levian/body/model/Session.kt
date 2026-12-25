@@ -39,6 +39,9 @@ data class SetRecord(
     val id: Long, val position: SetPosition, val exerciseId: String, val equipmentId: String,
     val loadType: LoadType, val loadGrams: Int?, val reps: List<Int>, val rating: SetRating?,
     val estimatedRir: Int?, val status: SetStatus, val loggedAt: Instant,
+    // Already persisted in SetLog. Only the engine needs these on a live read.
+    @kotlinx.serialization.Transient val suggestedLoadGrams: Int? = null,
+    @kotlinx.serialization.Transient val reasonCode: ReasonCode? = null,
 )
 
 fun SetRecord.isWorkingSetOf(slot: PlannedSlot): Boolean =

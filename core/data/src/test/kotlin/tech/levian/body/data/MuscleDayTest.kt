@@ -92,6 +92,10 @@ class MuscleDayTest {
                 activeRecords = work.take(index))!!.loadGrams!!
             assertTrue(load(1) < load(0))
             assertTrue("a manually heavier second set cannot cancel its reduction", load(2) <= load(1))
+            val recorded = work[0].copy(suggestedLoadGrams = 20000, reasonCode = ReasonCode.ABSENCE_RETURN)
+            val changedHistory = progressionTarget(slot, 1, null, history, gear, time(2), true,
+                activeRecords = listOf(recorded))
+            assertTrue("new history cannot cancel a saved limit", changedHistory!!.loadGrams!! <= 20000)
         }
     }
 

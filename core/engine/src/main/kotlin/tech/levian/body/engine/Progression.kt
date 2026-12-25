@@ -60,7 +60,10 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     require(setIndex in 0 until slot.plannedSets)
     val min = if (pattern == null) lift.repMin else pattern[requireNotNull(clusterPart)]
     var loadCeiling: Int? = null
-    fun capped(load: Int?) = load?.let { minOf(it, loadCeiling ?: it) }
+    fun capped(load: Int?): Int? {
+        val bound = loadCeiling ?: return load
+        return if (load != null && load > bound) roundDown(gear, bound.toLong()) else load
+    }
     fun target(load: Int?, reps: Int, code: ReasonCode, vararg args: ReasonArg) =
         SetTarget(capped(load), reps, pattern, Reason(code, args.toList()))
     val assistance = gear.type == ASSISTED_STATION
@@ -86,19 +89,25 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     val current = active.lastOrNull()?.takeIf { closedAt == null || it.loggedAt >= closedAt }
     val days = (current?.loggedAt ?: closedAt)?.let { Duration.between(it, now).toDays() }
     val absence = EngineConfig.absenceDrops.firstOrNull { days != null && days >= it.first }
-    // Reconstruct the first prescription at the time of the return. A
-    // harder manual load cannot cancel it. Signed assistance uses the same
-    // ordering: smaller numbers mean more help.
-    val first = active.firstOrNull()
     val resumed = (listOfNotNull(closedAt) + active.map { it.loggedAt }).zipWithNext().any { (a, b) ->
         Duration.between(a, b).toDays() >= EngineConfig.absenceDrops.minOf { it.first }
     }
-    if (first != null && (resumed || pain?.status == PainStatus.RETURNING || deload != null || latestExecution?.painful == true)) {
-        val initial = progressionTarget(slot, 0, clusterPart, history, gear, first.loggedAt, allowIncrease,
-            pain, deload, bodyweightMode = bodyweightMode, zone = zone)
-        val bound = listOfNotNull(initial?.loadGrams, active.mapNotNull { it.loadGrams }.minOrNull()).minOrNull()
-        loadCeiling = bound?.let { roundDown(gear, it.toLong()) }
+    // Each reduction is a ceiling, including one lower than the first.
+    // Signed assistance has the same ordering: smaller means more help.
+    val reducedVisit = resumed || pain?.status == PainStatus.RETURNING || deload != null || latestExecution?.painful == true
+    val limits = active.mapNotNull { record ->
+        when (record.reasonCode) {
+            ReasonCode.PAIN_RETURN, ReasonCode.PAIN_RETURN_AT_MINIMUM, ReasonCode.DELOAD,
+            ReasonCode.ABSENCE_RETURN, ReasonCode.BODYWEIGHT_MINIMUM -> record.suggestedLoadGrams
+            // Older records may lack the prescription. Reconstruct just
+            // this position with no active records, so no recursive replay.
+            null -> if (reducedVisit && record.position.setIndex in 0 until slot.plannedSets)
+                progressionTarget(slot, record.position.setIndex, clusterPart, history, gear, record.loggedAt,
+                    allowIncrease, pain, deload, bodyweightMode = bodyweightMode, zone = zone)?.loadGrams else null
+            else -> null
+        }
     }
+    if (reducedVisit || limits.isNotEmpty()) loadCeiling = (limits + active.mapNotNull { it.loadGrams }).minOrNull()
     fun calibration(): SetTarget {
         val seed = clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload)
         val previous = active.lastOrNull()?.loadGrams

@@ -57,7 +57,7 @@ internal data class SetLog(
     val suggestedLoadGrams: Int? = null, val suggestedReps: Int? = null, val reasonCode: ReasonCode? = null,
 ) {
     fun record() = SetRecord(id, token.unpack(), exerciseId, equipmentId, loadType, loadGrams, reps.unpack(),
-        rating, estimatedRir, status, java.time.Instant.parse(loggedAt))
+        rating, estimatedRir, status, java.time.Instant.parse(loggedAt), suggestedLoadGrams, reasonCode)
 }
 
 @Entity(indices = [Index("sessionId")], foreignKeys = [ForeignKey(entity = Workout::class, parentColumns = ["id"], childColumns = ["sessionId"], onDelete = ForeignKey.CASCADE)])
