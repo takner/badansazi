@@ -65,3 +65,30 @@ to the visible resume button, then five consecutive taps through IndexedDB
 commit and the timer appearing in the DOM. Both builds use the same 300-workout
 Android fixture and Chrome CPU throttling at 4x and 6x. Only this benchmark
 builds the old asm.js variant, in a disposable directory.
+
+### Sync regression runs
+
+After building the server and the Android parity fixtures, run these from
+`web/core`. The everyday SQLite run replays synthetic released queues when
+`RELEASE_ROOT` is unset.
+
+```sh
+MODEL_SQL=1 MODEL_COUNT=6 node --test test/review.mjs test/model.mjs
+```
+
+For the long runs, set `RELEASE_ROOT` to a built checkout of `2ae90e3`.
+Split the ranges across processes using `MODEL_FIRST` and the corresponding
+count. The upgrade model runs the released browser against the current SQLite
+sync transaction, adapting its schema number from 6 to 7.
+
+```sh
+MODEL_SQL=1 MODEL_FIRST=1 UPGRADE_COUNT=1000 node --test --test-name-pattern='interleaved upgrades' test/model.mjs
+MODEL_SQL=1 MODEL_FIRST=1 MODEL_COUNT=300 node --test --test-name-pattern='three replicas' test/model.mjs
+```
+
+To diagnose data already written by the old server, add `MODEL_RELEASE_SERVER=1`
+to the upgrade run. This uses the original schema 6 server through the last
+legacy write and checks for duplicate positions before migration. Seed 805
+reproduces a stale edit already accepted there after another device undid
+and replaced the set. The queue upgrade cannot safely infer which committed
+record the owner intended to keep.
