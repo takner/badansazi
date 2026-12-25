@@ -30,6 +30,8 @@ sealed interface TimerState {
 data class PainEvent(
     val position: SetPosition, val exerciseId: String, val area: BodyArea,
     val noteFa: String?, val createdAt: Instant,
+    // A late correction can outlive its set. The pain row already stores its identity.
+    @kotlinx.serialization.Transient val correctedSetId: Long? = null,
 )
 
 /** A completed cluster has one id, one rating and actual reps for each part.

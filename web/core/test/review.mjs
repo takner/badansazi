@@ -457,3 +457,49 @@ test('takeover merges the lower visit ceiling, first '+first+', assisted '+assis
   await flush(b,a)
   assert.equal(plan().loadCeilings,undefined)
 })
+
+for (const swap of [false,true]) test('late pain stays with the removed set, swap '+swap,async t=>{
+  const {a,b,db,open,count} = await setup(t)
+  await onboard(a.core)
+  await begin(a)
+  while (active(a).position.isWarmup) {
+    assert.equal((await a.core.dispatch(entry(a.core))).type,'Saved')
+    await act(a,'skip')
+  }
+  tick(a,0.01)
+  assert.equal((await a.core.dispatch({...entry(a.core),loadGrams:25000})).type,'Saved')
+  const original = active(a).records.at(-1)
+  await flush(a,b)
+  a.offline=true
+  tick(a,0.002)
+  assert.equal((await act(a,'undo',{at:active(a).undoPosition})).type,'Saved')
+  if (swap) assert.equal((await act(a,'swap',{at:active(a).position,exerciseId:'dumbbell_bench_press'})).type,'Saved')
+  const replacement = await work(a,30000)
+  assert.notEqual(original.id,replacement.id)
+  for (const d of [a,b]) tick(d,13)
+  await act(b,'refresh')
+  assert.equal((await pain(b,original.id)).type,'Saved')
+  await flush(b)
+  a.offline=false
+  await open(a)
+  await flush(a,b,a)
+  const check = visit => {
+    assert.equal(visit.painEvents.length,1)
+    assert.equal(visit.painEvents[0].exerciseId,original.exerciseId)
+    const set = visit.records.find(r=>r.id===replacement.id)
+    assert.equal(set.rating,'OK')
+    assert.equal(set.correctedRating,undefined)
+  }
+  for (const d of [a,b]) check(active(d))
+  check((await act(a,'finish')).summary)
+  await flush(a,b)
+  for (const d of [a,b]) {
+    await open(d)
+    check(d.core.getState().history[0])
+  }
+  assert.equal(db.prepare('SELECT id FROM PainRow').get().id,-original.id)
+  for (const d of [a,b]) assert.equal((await pain(d,replacement.id)).type,'Saved')
+  await flush(a,b)
+  assert.equal(count('PainRow'),2)
+  for (const d of [a,b]) assert.equal(d.core.getState().history[0].records.find(r=>r.id===replacement.id).correctedRating,'PAIN')
+})

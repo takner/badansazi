@@ -65,7 +65,8 @@ internal data class PainRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val sessionId: Long, val token: String,
     val exerciseId: String, val area: BodyArea, val noteFa: String?, val createdAt: String,
 ) {
-    fun event() = PainEvent(token.unpack(), exerciseId, area, noteFa, java.time.Instant.parse(createdAt))
+    fun event() = PainEvent(token.unpack(), exerciseId, area, noteFa, java.time.Instant.parse(createdAt),
+        correctedSetId = if (id < 0) -id else null)
 }
 
 @Entity(foreignKeys = [ForeignKey(entity = Workout::class, parentColumns = ["id"],
