@@ -727,7 +727,12 @@ function Option({
         {helper && <small>عضلهٔ کمکی</small>}
         {load != null && (
           <small>
-            {lastLoadGrams === null && 'شروع پیشنهادی '}{shown(state, e, load)} {assisted(e) ? 'کیلو کمک' : 'کیلو'}
+            {lastLoadGrams === null && 'شروع پیشنهادی '}
+            {load === 0 && e.loadType === 'BODYWEIGHT' && !assisted(e)
+              ? s.load_bodyweight
+              : <>{shown(state, e, load)} {assisted(e) ? 'کیلو کمک' : 'کیلو'}</>}
+            {lastLoadGrams === null && e.loadType === 'PER_HAND' && ' ' + loadLabel(state, e.loadType, load, e)}
+            {lastLoadGrams === null && e.loadType === 'PLATES_ADDED' && ' ' + s.load_plates_added_short}
           </small>
         )}
       </button>
