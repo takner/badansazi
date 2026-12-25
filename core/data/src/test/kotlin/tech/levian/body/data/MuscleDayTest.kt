@@ -77,6 +77,24 @@ class MuscleDayTest {
         }
     }
 
+    @Test fun laterReductionAlsoCapsTheRemainingWork() {
+        val slot = engine().select(full, listOf(DayPick(BodyMuscle.CHEST, listOf("machine_chest_press"))))!!.slots.single()
+        val gear = fullGym.single { it.id == slot.equipmentId }
+        val prior = session(0, listOf(slot))
+        val history = listOf(prior.copy(records = prior.records.map {
+            it.copy(loadGrams = if (it.position.setIndex == 1) 30000 else 50000)
+        }))
+        val work = session(2, listOf(slot)).records.map { it.copy(loadGrams = 40000) }
+        for (returning in listOf(true, false)) {
+            fun load(index: Int) = progressionTarget(slot, index, null, history, gear, time(2), true,
+                pain = PainState(PainStatus.RETURNING).takeIf { returning },
+                deload = DeloadCause.TRAINING_WEEKS.takeUnless { returning },
+                activeRecords = work.take(index))!!.loadGrams!!
+            assertTrue(load(1) < load(0))
+            assertTrue("a manually heavier second set cannot cancel its reduction", load(2) <= load(1))
+        }
+    }
+
     @Test fun openVisitAbsenceUsesLastComparableWork() {
         for ((id, expected) in listOf("assisted_pull_up" to -40000, "machine_chest_press" to 15000)) {
             val slot = engine().select(full, listOf(DayPick(requireNotNull(catalog.getValue(id).muscle), listOf(id))))!!.slots.single()
