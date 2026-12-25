@@ -50,3 +50,65 @@ test('schema 7 upgrade preserves the open visit, timer, offline work and setting
   assert.equal((await c.dispatch({type:'finish'})).type,'Finished')
   assert.equal(c.getState().history.length,2)
 })
+
+test('an older phone reads visit preferences intact until it replaces the training style', async t => {
+  const old = await import(pathToFileURL(resolve(process.env.RELEASE_ROOT, 'web/core/build/dist/core.mjs')))
+  const api = await fixture(t)
+  const cookie = await api.login()
+  const options = {transport:body=>api.sync(cookie,body),now,zone,autoSync:false}
+  const sync = async c => assert.equal((await c.dispatch({type:'sync'})).type,'Ok')
+  const port = await indexedDBPort('new-phone')
+  const current = await createCore({...options,port,deviceNumber:11})
+  t.after(()=>current.close())
+  await onboard(current)
+  await sync(current)
+  const open = async () => {
+    const port = await old.indexedDBPort('old-phone')
+    const c = await old.createCore({...options,port,deviceNumber:12})
+    return {c,port}
+  }
+  const first = await open()
+  await sync(first.c)
+  const picks = [{muscle:'SIDE_DELT',exerciseIds:['machine_lateral_raise']}]
+  assert.equal((await current.dispatch({type:'start',variant:'FULL',picks,confirmedSameDay:true})).type,'Started')
+  const exerciseId = 'dumbbell_lateral_raise'
+  const at = () => current.getState().active.position
+  assert.equal((await current.dispatch({type:'swap',at:at(),exerciseId})).type,'Saved')
+  assert.equal((await current.dispatch({type:'preferSwap',at:at(),exerciseId})).type,'Ok')
+  while (at().isWarmup) {
+    assert.equal((await current.dispatch(entry(current))).type,'Saved')
+    await current.dispatch({type:'skip'})
+  }
+  assert.equal((await current.dispatch(entry(current))).type,'Saved')
+  assert.equal((await current.dispatch({type:'finish'})).type,'Finished')
+  assert.equal((await current.dispatch({type:'setFreeDay',day:'MONDAY'})).type,'Ok')
+  await sync(current)
+
+  // Compare every persisted row independently of device-local ordering and cursors.
+  const rows = async p => Object.fromEntries((await p.load()).rows.map(({table,key,row})=>
+    [table+':'+key,table==='ProfileRow' ? {...row,trainingStyle:JSON.parse(row.trainingStyle)} : row]))
+  const expected = await rows(port)
+  const style = Object.entries(expected).find(([key])=>key.startsWith('ProfileRow:'))[1].trainingStyle
+  assert.deepEqual(style.visitPreferences,{freeDay:'MONDAY',preferredLifts:{SIDE_DELT:exerciseId}})
+  await sync(first.c)
+  assert.deepEqual(await rows(first.port),expected)
+  await first.c.close()
+
+  const reopened = await open()
+  t.after(()=>reopened.c.close())
+  assert.equal(reopened.c.getState().history.length,1)
+  assert.equal(reopened.c.getState().onboarding.style.bodyweight,true)
+  await sync(reopened.c)
+  assert.deepEqual(await rows(reopened.port),expected)
+  const step = {type:'TrainingStyle',bodyweight:false,clusters:false}
+  assert.equal((await reopened.c.dispatch({type:'save',step})).type,'Ok')
+  await sync(reopened.c)
+  await sync(current)
+  style.bodyweight = false
+  delete style.visitPreferences
+  assert.deepEqual(await rows(reopened.port),expected)
+  assert.deepEqual(await rows(port),expected)
+  assert.equal(current.getState().onboarding.style.bodyweight,false)
+  assert.equal(current.getState().freeDay,null)
+  assert.deepEqual(current.getState().preferredLifts,{})
+})
