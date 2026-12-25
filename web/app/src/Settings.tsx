@@ -28,7 +28,7 @@ export function Login({
   cancel,
   initial = '',
 }: {
-  done: () => void
+  done: (fail: (message: string) => void) => void | Promise<void>
   cancel?: () => void
   initial?: string
 }) {
@@ -55,7 +55,7 @@ export function Login({
             set(true)
             try {
               await api.login(password)
-              done()
+              await done(fail)
             } catch (e) {
               fail(httpMessage(e))
             } finally {
@@ -220,7 +220,11 @@ export function Settings() {
 export function Backup() {
   const { state, notify, home, busy } = useApp()
   const { submit, report, note } = useCommand()
-  const { importPreview: info, restoreRevision } = state
+  const { importPreview, restorePending, restoreRevision } = state
+  // The server can accept the upload but refuse the follow-up read. Keep
+  // the counts in view and retry only the receipt, never a second upload.
+  const [preview, remember] = useState(importPreview)
+  const info = importPreview ?? (restorePending ? preview : null)
   const [file, setFile] = useState<{ revision: string | null; confirmed: boolean } | 'outdated' | null>(null)
   const [working, setWorking] = useState(false)
   const [downloadError, downloadFail] = useState('')
@@ -295,7 +299,7 @@ export function Backup() {
                 <label className="row">
                   <input
                     type="checkbox"
-                    disabled={!current || working || busy}
+                    disabled={!current || working || busy || restorePending}
                     checked={current?.confirmed ?? false}
                     onChange={(e) => current && setFile({ ...current, confirmed: e.target.checked })}
                   />
@@ -306,9 +310,11 @@ export function Backup() {
                 key={String(outdated)}
                 className="primary"
                 disabled={
-                  working || pending || outdated || unverified || (needsExport && !current?.confirmed)
+                  working || (!restorePending && (pending || outdated || unverified || (needsExport && !current?.confirmed)))
                 }
-                command={{ type: 'restore', confirmed: true, exportedRevision: current?.revision ?? null }}
+                command={restorePending
+                  ? { type: 'sync' }
+                  : { type: 'restore', confirmed: true, exportedRevision: current?.revision ?? null }}
                 refused={(cause) => {
                   if (cause === 'EXPORT_OUTDATED') setFile('outdated')
                 }}
@@ -319,12 +325,14 @@ export function Backup() {
                   }
                 }}
               >
-                {s.backup_confirm_restore_button}
+                {restorePending ? w.retry : s.backup_confirm_restore_button}
               </SaveButton>
-              <small>برگرداندن پشتیبان فقط با اینترنت انجام می‌شود.</small>
-              <SaveButton disabled={busy} command={{ type: 'cancelImport' }}>
-                {s.cancel}
-              </SaveButton>
+              <small>{restorePending ? w.restorePending : 'برگرداندن پشتیبان فقط با اینترنت انجام می‌شود.'}</small>
+              {!restorePending && (
+                <SaveButton command={{ type: 'cancelImport' }} done={() => remember(null)}>
+                  {s.cancel}
+                </SaveButton>
+              )}
             </>
           ) : (
             <form
@@ -337,7 +345,8 @@ export function Backup() {
                 if (current) setFile({ ...current, confirmed: false })
                 try {
                   const file = await (data.get('file') as File).arrayBuffer()
-                  await submit({ type: 'inspect', file, password: String(data.get('key')) })
+                  const result = await submit({ type: 'inspect', file, password: String(data.get('key')) })
+                  if (result?.type === 'Valid') remember(result.info)
                 } catch {
                   report(s.backup_fail_file_unavailable)
                 } finally {

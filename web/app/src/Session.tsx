@@ -4,6 +4,7 @@ import { ExtraScreen, Posture } from './Extras'
 import { useState, useEffect, useMemo } from 'react'
 import type {
   ActiveSession,
+  Command,
   Exercise,
   PlannedSlot,
   SetPosition,
@@ -339,9 +340,8 @@ function Entry({
   target,
   actions,
   reportingPain,
-  stopped,
   edit,
-}: { actions: React.ReactNode; reportingPain: boolean; stopped: boolean; edit: (r: SetRecord) => void } & EntryProps) {
+}: { actions: React.ReactNode; reportingPain: boolean; edit: (r: SetRecord) => void } & EntryProps) {
   const { state, go, left } = useApp()
   const e = slot.exercise,
     gear = state.equipment.find((item) => item.id === slot.equipmentId),
@@ -376,15 +376,6 @@ function Entry({
     question = target.dropQuestion
   const { step, suggestion, note, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
   const start = target.reason.code === 'START_ESTIMATE' || target.reason.code === 'START_TOO_HEAVY'
-  if (stopped) return (
-    <ExpiredVisit a={a}>
-      <aside role="status">
-        {w.visitExpired}
-        <b> ثبت نشد</b>
-        <small>{e.nameFa} · {load} {loadLabel(state, e.loadType, loadGrams, e)} · {raw} تکرار</small>
-      </aside>
-    </ExpiredVisit>
-  )
   const cardioPlan = at.isWarmup && at.setIndex === 0 && !dismissed && warm && (
     <section className="row cardio">
       <div className="grow">
@@ -697,7 +688,11 @@ export function ExpiredVisit({ a, children }: { a: ActiveSession; children?: Rea
   )
 }
 
-export function Session({ a, stopped }: { a: ActiveSession; stopped: boolean }) {
+export function Session({ a, stopped, draft }: {
+  a: ActiveSession
+  stopped: boolean
+  draft?: Extract<Command, { loadGrams: number; reps: number }>
+}) {
   const { state, home, left, prefs, go } = useApp()
   const [panel, set] = useState<Panel>(null)
   const { position: at, currentSlot: slot, target, preview } = a
@@ -766,8 +761,19 @@ export function Session({ a, stopped }: { a: ActiveSession; stopped: boolean }) 
       </header>
       <progress aria-label={w.progress} max={a.plannedWorkSets || 1} value={a.doneWorkSets} />
       {a.painEvents.length > 0 && <small className="pause-note">{w.painPause}</small>}
-      {stopped && (!at || !slot || !target || a.awaitingPainDecision || extra) ? (
-        <ExpiredVisit a={a}><aside role="status">{w.visitExpired}</aside></ExpiredVisit>
+      {stopped ? (
+        <ExpiredVisit a={a}>
+          <aside role="status">
+            {w.visitExpired}
+            {draft && e && (
+              <small>
+                ست ثبت نشد. {e.nameFa} · {shown(state, e, draft.loadGrams)}{' '}
+                {loadLabel(state, e.loadType, draft.loadGrams, e)} · {fa(draft.reps)} تکرار
+                {'rating' in draft && ' · ' + ratings[draft.rating]}
+              </small>
+            )}
+          </aside>
+        </ExpiredVisit>
       ) : !at || !slot ? (
         <>
           <main className="empty">
@@ -811,7 +817,6 @@ export function Session({ a, stopped }: { a: ActiveSession; stopped: boolean }) 
           target={target}
           actions={actions}
           reportingPain={panel === 'pain'}
-          stopped={stopped}
           edit={set}
         />
       )}

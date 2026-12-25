@@ -3,7 +3,7 @@ import { HomeRoundScreen } from './Extras'
 import { useBack } from './back'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { Core } from './core/contract'
+import type { Command, Core } from './core/contract'
 import { openCore, eraseLocal } from './core'
 import { api, HttpError } from './api'
 import {
@@ -61,13 +61,16 @@ function Shell({
   useEffect(() => {
     if (workerError) notify(workerError)
   }, [workerError])
-  const [rejectedVisit, rejectVisit] = useState<number>()
+  const [rejectedVisit, rejectVisit] = useState<{
+    id: number
+    entry?: Extract<Command, { loadGrams: number; reps: number }>
+  }>()
   const requested = stack.at(-1)!
   const { sync, active, gate } = state
-  const ended = active && (active.expired || active.id === rejectedVisit)
+  const ended = active && (active.expired || active.id === rejectedVisit?.id)
   // Preserve a refused dialog, including an unsaved pain note, while
   // replacing the controls behind it with the expired visit.
-  const stopped = !!active && active.id === rejectedVisit && requested === 'active'
+  const stopped = !!active && active.id === rejectedVisit?.id && requested === 'active'
   const page =
     ended && !stopped && (requested === 'active' || (typeof requested === 'object' && 'visit' in requested))
       ? 'root'
@@ -76,7 +79,7 @@ function Shell({
     if (requested !== page) setStack(['root'])
   }, [requested, page])
   useEffect(() => {
-    if (rejectedVisit !== active?.id) rejectVisit(undefined)
+    if (rejectedVisit?.id !== active?.id) rejectVisit(undefined)
   }, [active?.id, rejectedVisit])
   const mismatch = sync.status === 'SCHEMA_CONFLICT'
   const refused = sync.pending > 0 && (sync.status === 'ERROR' || sync.status === 'TOO_LARGE')
@@ -116,7 +119,7 @@ function Shell({
     return () => mq.removeEventListener('change', apply)
   }, [prefs.theme])
   const background = useCallback(
-    (type: 'refresh' | 'sync' | 'loginSync') => {
+    (type: 'refresh' | 'sync') => {
       void core
         .dispatch({ type })
         .then((result) => {
@@ -188,7 +191,12 @@ function Shell({
       publish(updated)
       switch (result.type) {
         case 'Failed':
-          if (result.cause === 'VISIT_EXPIRED' && page === 'active') rejectVisit(active?.id)
+          if (result.cause === 'VISIT_EXPIRED' && page === 'active' && active) {
+            // Expiry removes the target from the snapshot. Keep the submitted
+            // numbers for display only, without reopening a path to logging.
+            const entry = 'at' in command && 'loadGrams' in command ? command : undefined
+            rejectVisit({ id: active.id, entry })
+          }
           refuse(failure(result, command) ?? w.storage, result.cause)
           return
         case 'ConfirmSameDay':
@@ -288,10 +296,11 @@ function Shell({
     if (page === 'login')
       return (
         <Login
-          done={() => {
-            setExpired(false)
-            background('loginSync')
-            home()
+          done={async (fail) => {
+            if (await send({ type: 'loginSync' }, fail)) {
+              setExpired(false)
+              home()
+            }
           }}
           cancel={back}
         />
@@ -343,7 +352,14 @@ function Shell({
         break
       case 'active':
         if (active && (training || stopped))
-          return <Session key={active.id + sessionBasis} a={active} stopped={stopped} />
+          return (
+            <Session
+              key={active.id + sessionBasis}
+              a={active}
+              stopped={stopped}
+              draft={stopped ? rejectedVisit?.entry : undefined}
+            />
+          )
         break
     }
     if (state.onboarding.currentStep !== 'COMPLETE') return <Setup />
