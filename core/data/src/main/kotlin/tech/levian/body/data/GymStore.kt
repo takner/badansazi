@@ -266,11 +266,11 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val first = plan.slots.firstOrNull() ?: return null
         val working = workingTarget(plan, inputs, first, 0)
         val warmup = planner.warmupForLoad(plan, inputs, working?.loadGrams) ?: return null
-        if (working == null || working.reason.code !in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY))
-            return warmup
+        val estimated = working?.reason?.code in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY)
+        if (!estimated && (!flexibleVisits || first.exercise.loadType != LoadType.MACHINE_STACK)) return warmup
         val steps = warmup.ramp.filterNot { first.exercise.loadType == LoadType.MACHINE_STACK && it.loadGrams == 0 }
         return warmup.copy(ramp = steps.ifEmpty { listOf(warmup.ramp.first().copy(loadGrams = null)) }
-            .map { it.copy(reason = working.reason) })
+            .map { if (estimated) it.copy(reason = requireNotNull(working).reason) else it })
     }
 
     // Preserve the saved positions for logging and undo even when fewer ramp steps now fit.

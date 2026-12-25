@@ -2248,3 +2248,48 @@ test('unrated web work is refused and the plan estimate follows a running edit',
   assert.deepEqual(estimate(),easy.map(n=>n+1))
   assert.equal(c.getState().timer.totalSeconds,120)
 })
+
+const latPicks = [pick('LATS','lat_pulldown')]
+async function latStep(v, stepGrams) {
+  const gear = v.core.getState().equipment.find(g=>g.type==='lat_pulldown_station')
+  assert.equal((await v.send({type:'updateEquipment',item:{...gear,stepGrams}})).type,'Ok')
+}
+for (const [step,expected] of [[4000,24000],[3700,22200],[100,24500],[5000,20000]]) {
+  test('review 1: pain plus sixty days on step '+step, async t=>{
+    const v = await loadVisit(t,'joint-limit-'+step)
+    await v.start(latPicks)
+    for (let i=0;i<3;i++) await v.work(35000)
+    await v.finish()
+    v.days(2)
+    await v.send(begin(latPicks))
+    await v.pain('SHOULDER',60)
+    await latStep(v,step)
+    await v.send(planDay(latPicks))
+    const ramp = v.core.getState().day.preview.warmup.ramp
+    assert.ok(ramp.every(s=>s.loadGrams==null || s.loadGrams<expected))
+    await v.start(latPicks)
+    assert.equal(v.active().target.loadGrams,expected)
+    assert.equal(v.active().preview.loadCeilings.lat_pulldown,expected)
+    await v.reopen()
+    assert.equal(v.active().target.loadGrams,expected)
+  })
+}
+
+test('review 1: accepted deload cannot override a longer absence', async t=>{
+  const v = await loadVisit(t,'deload-absence')
+  for (let visit=0;visit<18;visit++) {
+    await v.start(latPicks)
+    while (v.active().position) await v.work(35000)
+    await v.finish()
+    v.days(visit%3===2 ? 3 : 2)
+  }
+  await v.reopen()
+  const offer = v.core.getState().day.preview.deloadOffer
+  assert.ok(offer)
+  assert.equal((await v.send({type:'answerDeload',offer,accept:true})).type,'Ok')
+  v.days(60)
+  await latStep(v,4000)
+  await v.start(latPicks)
+  assert.equal(v.active().target.loadGrams,24000)
+  assert.equal(v.active().preview.loadCeilings.lat_pulldown,24000)
+})
