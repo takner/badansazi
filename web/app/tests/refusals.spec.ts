@@ -403,6 +403,17 @@ for (const colorScheme of ['light', 'dark'] as const) test.describe(colorScheme,
     await expect(page.getByText(w.invalid)).toBeInViewport({ ratio: 1 })
     await expect(page.getByLabel(w.password)).toHaveValue('fixture')
     await page.route('**/api/login', r => r.fulfill({ json: {} }))
+    await page.evaluate(() => {
+      const original = IDBFactory.prototype.open
+      IDBFactory.prototype.open = () => {
+        IDBFactory.prototype.open = original
+        throw new DOMException('', 'SecurityError')
+      }
+    })
+    await button(page, w.login).tap()
+    await expect(page.getByText(w.storage)).toBeInViewport({ ratio: 1 })
+    await expect(button(page, w.login)).toBeInViewport({ ratio: 1 })
+    await expect(page.getByLabel(w.password)).toHaveValue('fixture')
     await button(page, w.login).tap()
     await button(page, s.home_nav_settings).tap()
     await page.route('**/api/erase', r => r.fulfill({ status: 403 }))

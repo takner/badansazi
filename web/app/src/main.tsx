@@ -517,12 +517,12 @@ function App() {
       window.removeEventListener('pageshow', restored)
     }
   }, [core])
-  const prepare = useCallback(async (afterLogin = false) => {
+  const prepare = useCallback(async (afterLogin = false, report: (message: string) => void = fail) => {
     try {
       localStorage.setItem('owner', '1')
       set(await openCore(afterLogin))
     } catch {
-      fail(w.storage)
+      report(w.storage)
     }
   }, [])
   useEffect(() => {
@@ -555,10 +555,7 @@ function App() {
     return (
       <Login
         initial={error}
-        done={() => {
-          ask(false)
-          void prepare(true)
-        }}
+        done={(report) => prepare(true, report)}
       />
     )
   return (
