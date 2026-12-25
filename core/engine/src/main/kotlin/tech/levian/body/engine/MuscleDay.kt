@@ -44,7 +44,7 @@ private fun Exercise.credit(counts: MutableMap<BodyMuscle, Int>, sets: Int) {
 /** A snapshot for a single local date. Both preview and start construct one from current inputs. */
 class MuscleDay(
     private val catalog: List<Exercise>, rules: HealthRules, inputs: PlanInputs,
-    history: List<SessionSummary>, levels: Map<BodyMuscle, Int>, now: Instant, private val zone: ZoneId,
+    private val history: List<SessionSummary>, levels: Map<BodyMuscle, Int>, private val now: Instant, private val zone: ZoneId,
 ) {
     private val off = inputs.disabledMuscles + BodyMuscle.entries.filter { (levels[it] ?: it.defaultLevel) == 0 }
     private val filters = Filters(inputs.copy(web = true, disabledMuscles = off), rules.assess(inputs.screening))
@@ -326,6 +326,22 @@ class MuscleDay(
     fun enabled(picks: List<DayPick>) = picks.filter { it.muscle !in off }.map { pick ->
         pick.copy(exerciseIds = pick.exerciseIds.filter { byId[it]?.muscle !in off })
     }.filter { it.exerciseIds.isNotEmpty() }
+
+    // Only enrich the rendered selection, not every candidate considered by the day planner.
+    fun startingLoads(groups: List<DayMuscle>, profile: StartProfile?, deload: DeloadCause?): List<DayMuscle> {
+        if (profile == null || deload != null) return groups
+        return groups.map { group ->
+            group.copy(suggestions = group.suggestions.map { item ->
+                if (item.lastLoadGrams != null) item else {
+                    val lift = byId.getValue(item.exerciseId)
+                    val slot = daySlot(0, group.muscle, lift, filters, Reason(ReasonCode.PLANNED))
+                    val first = progressionTarget(slot, 0, null, history, requireNotNull(filters.equipment(lift)), now,
+                        filters.health.allowClustersAndLoadIncrease, filters.inputs.pain[lift.id], zone = zone, start = profile)
+                    item.copy(startLoadGrams = first?.takeIf { it.reason.code == ReasonCode.START_ESTIMATE }?.loadGrams)
+                }
+            })
+        }
+    }
 
     /** Other stale picks reject the entire request. An explicit empty list stays empty. */
     fun select(variant: SessionVariant, picks: List<DayPick>?, focus: DayFocus? = null): DaySelection? {

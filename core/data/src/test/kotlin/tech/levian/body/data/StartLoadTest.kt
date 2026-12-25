@@ -47,8 +47,10 @@ class StartLoadTest {
             for (kg in 35..140) {
                 val result = first(id, person.copy(weightGrams = kg * 1000))
                 val raw = percent * minOf(kg, if (percent < 0) kg else 90) * 10
-                val expected = (gear.minGrams..gear.maxGrams step gear.stepGrams).lastOrNull { it <= raw }
-                    ?: gear.minGrams.takeIf { raw > 0 && it * 100 <= raw * 120 }
+                val grid = gear.minGrams..gear.maxGrams step gear.stepGrams
+                val minimum = grid.first { it != 0 || lift.loadType != LoadType.MACHINE_STACK }
+                val expected = grid.lastOrNull { it in minimum..raw }
+                    ?: minimum.takeIf { raw > 0 && it * 100 <= raw * 120 }
                 assertEquals("$id $kg", expected, result.loadGrams)
                 val load = result.loadGrams
                 if (load == null) {
@@ -97,6 +99,20 @@ class StartLoadTest {
             assertEquals(-60000, first(id, person.copy(ageYears = 50, unresolvedPain = true)).loadGrams)
             assertNull(first(id, gear = equipment(id).copy(minGrams = -45000)).loadGrams)
         }
+    }
+
+    @Test fun zeroOriginStacksRequireARealSettingWithinTwentyPercent() {
+        val id = "cable_lateral_raise"
+        val gear = equipment(id)
+        assertEquals(ReasonCode.START_TOO_HEAVY, first(id).reason.code)
+        assertNull(first("cable_external_rotation").loadGrams)
+        assertEquals(5000, first("low_to_high_cable_fly").loadGrams)
+        assertEquals(2880, first(id, gear = gear.copy(stepGrams = 2880)).loadGrams)
+        assertNull(first(id, gear = gear.copy(stepGrams = 2881)).loadGrams)
+        assertEquals(2500, first(id, gear = gear.copy(extraLoadsGrams = listOf(2500))).loadGrams)
+        assertNull(first(id, gear = gear.copy(maxGrams = 0)).loadGrams)
+        assertEquals(0, first("plate_loaded_chest_press", person.copy(weightGrams = 20000)).loadGrams)
+        assertEquals(0, first("pull_up").loadGrams)
     }
 
     @Test fun actualLoadAndExistingRulesTakePriority() {

@@ -251,7 +251,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
 
     private val muscles = data.exercises.associate { it.id to it.primaryMuscle }
 
-    private fun startProfile(inputs: PlanInputs): StartProfile? {
+    fun startProfile(inputs: PlanInputs): StartProfile? {
         if (!flexibleVisits) return null
         val person = profile().profile?.unpack<OnboardingAnswer.Profile>()
         val now = clock.instant()
@@ -269,9 +269,11 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             gear, clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
             inputs.pain[first.exercise.id], plan.deload, zone = clock.zone, start = startProfile(inputs))
         val warmup = planner.warmupForLoad(plan, inputs, working?.loadGrams) ?: return null
-        return if (working?.reason?.code == ReasonCode.START_TOO_HEAVY)
-            warmup.copy(ramp = warmup.ramp.map { it.copy(reason = working.reason) })
-        else warmup
+        if (working == null || working.reason.code !in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY))
+            return warmup
+        val steps = warmup.ramp.filterNot { first.exercise.loadType == LoadType.MACHINE_STACK && it.loadGrams == 0 }
+        return warmup.copy(ramp = steps.ifEmpty { listOf(warmup.ramp.first().copy(loadGrams = null)) }
+            .map { it.copy(reason = working.reason) })
     }
     fun target(cursor: ActiveCursor, plan: SessionPreview,
         activeRecords: List<SetRecord> = dao.sets(cursor.sessionId).map(SetLog::record), inputs: PlanInputs = inputs()): SetTarget? {

@@ -30,7 +30,11 @@ data class StartProfile(val weightGrams: Int?, val ageYears: Int?, val experienc
         // Keep the fraction until after the lightest-setting test, including its exact boundary.
         val scaled = minOf(weight, EngineConfig.startWeightCapGrams).toLong() * percent * experienceFactor * age * health
         val scale = 100_000_000L
-        val floor = if (lift.loadType == LoadType.TOTAL) gear.barWeightGrams ?: 0 else 0
+        val floor = when (lift.loadType) {
+            LoadType.TOTAL -> gear.barWeightGrams ?: 0
+            LoadType.MACHINE_STACK -> 1 // Zero is the grid origin, not a selectable plate.
+            else -> 0
+        }
         roundDown(gear, scaled / scale)?.takeIf { it >= floor }?.let { return it }
         return nextUp(gear, floor - 1)?.takeIf {
             it.toLong() * scale * 100 <= scaled * (100 + EngineConfig.startMinimumTolerancePercent)
