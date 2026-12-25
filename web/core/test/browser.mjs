@@ -2563,3 +2563,16 @@ test('a stale recovery offer is checked again on acceptance',async t=>{
   assert.notEqual((await v.send({type:'swap',at,exerciseId})).type,'Saved')
   assert.equal(v.active().currentSlot.exercise.id,'seated_cable_row')
 })
+
+test('a return below a positive stack minimum explains the blank working load',async t=>{
+  const v = await loadVisit(t,'return-below-stack-min')
+  await v.start(latPicks)
+  await v.work(5000)
+  await v.finish()
+  v.days(60)
+  const station = v.core.getState().equipment.find(g=>g.type==='lat_pulldown_station')
+  assert.equal((await v.send({type:'updateEquipment',item:{...station,minGrams:5000}})).type,'Ok')
+  await v.start(latPicks)
+  assert.equal(v.active().target.loadGrams,null)
+  assert.equal(v.active().target.reason.code,'START_TOO_HEAVY')
+})

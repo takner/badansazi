@@ -297,7 +297,9 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     }
 
     val suggestion = propose().withCeiling(gear, bound)
-    if (start != null && lift.loadType == LoadType.MACHINE_STACK && suggestion.loadGrams == 0)
-        return target(null, min, ReasonCode.START_TOO_HEAVY)
+    if (start != null && lift.loadType == LoadType.MACHINE_STACK) {
+        val belowMinimum = suggestion.loadGrams == null && (bound != null || suggestion.reason.code.reducesVisitLoad())
+        if (suggestion.loadGrams == 0 || belowMinimum) return target(null, min, ReasonCode.START_TOO_HEAVY)
+    }
     return suggestion
 }
