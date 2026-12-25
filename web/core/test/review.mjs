@@ -2,6 +2,8 @@
 import '../build/node_modules/fake-indexeddb/auto/index.mjs'
 import { createCore, indexedDBPort } from '../build/dist/core.mjs'
 import { answers, entry, now, onboard, zone } from './training.mjs'
+import { snapshot } from './snapshot.mjs'
+import { legacyGroups } from '../src/browser/legacy.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { migrate, atomic } from '../../server/dist/database.js'
 import { sync } from '../../server/dist/sync.js'
@@ -48,6 +50,7 @@ async function setup(t,legacy=false,sameNumber=false) {
       now:()=>new Date(d.time).toISOString(),transport:async req=>{
         if (d.offline || (d.interrupt && req.transactions.length)) throw Error('offline')
         await d.before?.(req)
+        if (d.rejection) return d.rejection
         let data
         try { data = atomic(db,()=>post(db,req,'review')) }
         catch(e) { if(!e.status) throw e; return {status:e.status,data:{error:e.message}} }
@@ -76,6 +79,8 @@ test('race reset: an offline confirmation cannot silently lose the restored sets
   assert.equal((await confirm(b)).cause,'NEEDS_CONNECTION')
   assert.equal((await b.port.load()).outbox.length,0)
   b.offline=false
+  assert.equal((await confirm(b)).cause,'NEEDS_CONNECTION')
+  await flush(b)
   await act(a,'setMuscleLevel',{muscle:'LATS',level:2}); await flush(a)
   assert.equal((await confirm(b)).cause,'EXPORT_OUTDATED')
   assert.equal(count('SetLog'),0)
@@ -291,4 +296,227 @@ test('a queued finish uses late history already uploaded by the displaced holder
     assert.equal(visit.doneWorkSets,6)
     assert.equal(visit.status,'COMPLETED')
   }
+})
+
+for (const cut of ['reply','read','before post']) test('pending restore survives offline reload and login: '+cut, async t=>{
+  const {a,open,set,count} = await visit(t)
+  await inspect(a,fixture('v7'))
+  const edit = {setId:set.id,loadGrams:30000,reps:[8],rating:'OK'}
+  const previous = await a.port.load()
+  const interrupt = () => { a.offline=true; throw Error('offline') }
+  a.before = q => {
+    if (q.restore && q.transactions.length && cut==='before post') interrupt()
+  }
+  a.after = q => {
+    if (cut==='reply' && q.restore && q.transactions.length || cut==='read' && !q.restore) interrupt()
+  }
+  assert.equal((await confirm(a)).cause,'NEEDS_CONNECTION')
+  assert.equal(count('SetLog'),cut==='before post' ? previous.rows.filter(c=>c.table==='SetLog').length : 0)
+  a.before=a.after=null
+  await open(a)
+  for (const type of ['editSet','deleteSet','finish','start','restore','updateHealth','dismissRestoreNotice'])
+    assert.equal((await act(a,type,edit)).cause,'NEEDS_CONNECTION',type)
+  assert.equal(a.core.getState().restorePending,true)
+  assert.equal(active(a).records.at(-1).id,set.id)
+  tick(a,13)
+  await act(a,'refresh')
+  await open(a)
+  const locked=await a.port.load()
+  assert.ok(locked.meta.receipt)
+  assert.deepEqual(locked.outbox,[])
+  assert.deepEqual(locked.rows,previous.rows)
+  a.offline=false
+  a.rejection={status:409,data:{error:'schema'}}
+  assert.equal((await act(a,'sync')).type,'Failed')
+  assert.equal(a.core.getState().restorePending,true)
+  assert.equal((await act(a,'editSet',edit)).cause,'NEEDS_CONNECTION')
+  a.rejection={status:401}
+  assert.equal((await act(a,'sync')).type,'Failed')
+  assert.equal(a.core.getState().sync.status,'LOGIN_EXPIRED')
+  assert.equal(a.core.getState().restorePending,true)
+  a.rejection=null
+  tick(a,-13)
+  assert.equal((await act(a,'loginSync')).type,'Ok')
+  assert.equal(a.core.getState().restorePending,false)
+  assert.ok(!(await a.port.load()).meta.receipt)
+  if (cut==='before post') {
+    assert.deepEqual((await a.port.load()).rows,previous.rows)
+    assert.equal((await act(a,'editSet',edit)).type,'Saved')
+  } else assert.equal(active(a),null)
+})
+
+test('the receipt blocks writes during the final request and the log read', async t=>{
+  const {a,set} = await visit(t)
+  await inspect(a,fixture('v7'))
+  const attempts=[]
+  a.before = q => {
+    if (q.restore || attempts.length) {
+      attempts.push([a.core.getState().restorePending, act(a,'deleteSet',{setId:set.id})])
+    }
+  }
+  assert.equal((await confirm(a)).type,'Restored')
+  assert.ok(attempts.length>=2)
+  for (const [pending,result] of attempts) {
+    assert.equal(pending,true)
+    assert.equal((await result).cause,'NEEDS_CONNECTION')
+  }
+  assert.equal(a.core.getState().restorePending,false)
+  assert.deepEqual((await a.port.load()).outbox,[])
+})
+
+for (const fresh of [false,true]) test('legacy restore without deletions, first setup '+fresh,{skip:!release},async t=>{
+  const {a,b,db,upgrade} = await setup(t,true)
+  if (fresh) await flush(a)
+  const base = fresh ? b : a
+  await onboard(base.core,true)
+  await flush(base)
+  const rows = (await base.port.load()).rows
+  assert.equal(rows.length,47)
+  const file = snapshot(rows,now(),6)
+  if (!fresh) {
+    tick(a,1)
+    await act(a,'updateHealth',{answers:{...answers,currentPain:'UNKNOWN'}})
+    await flush(a,b)
+  }
+  a.offline=true
+  assert.equal((await inspect(a,file)).type,'Valid')
+  assert.equal((await act(a,'restore',{confirmed:true,exportDownloaded:true})).type,'Restored')
+  const [entry] = (await a.port.load()).outbox
+  assert.ok(entry.changes.every(c=>c.row))
+  assert.equal(entry.changes.length,fresh ? 47 : 2)
+  tick(b,2)
+  await act(b,'updateHealth',{answers:{...answers,currentPain:'YES'}})
+  await flush(b)
+  const before=db.prepare('SELECT count(*) n FROM changes').get().n
+  a.offline=false
+  await upgrade()
+  await flush(a,b,a)
+  assert.equal(db.prepare('SELECT count(*) n FROM changes').get().n,before)
+  assert.equal(a.core.getState().restoreDropped,true)
+  for (const d of [a,b]) {
+    assert.equal(d.core.getState().screening.answers.currentPain,'YES')
+    assert.notEqual(d.core.getState().gate.type,'Open')
+    assert.equal(d.core.getState().sync.pending,0)
+  }
+})
+
+test('only a less cautious legacy entry against a newer foreign health row is dropped',()=>{
+  for (const [table,field,values] of [
+    ['AnswerRow','answer',['NO','UNKNOWN','YES']],
+    ['ExercisePain','status',['ACTIVE','RETURNING','NEEDS_CHECK','SUSPENDED']],
+  ]) {
+    const change = value => ({table,key:'x',row:{[field]:value}})
+    for (const old of values) for (const current of values) {
+      const entry = {id:'a',group:'both',changes:[change(old)]}
+      const head = {...change(current),seq:3,deviceId:'other'}
+      const groups = (base,device) => [...legacyGroups([entry],[head],base,device)]
+      assert.deepEqual(groups(2,'mine'),values.indexOf(old)<values.indexOf(current) ? ['both'] : [])
+      assert.deepEqual(groups(3,'mine'),[])
+      assert.deepEqual(groups(2,'other'),[])
+    }
+  }
+})
+
+const press = {muscle:'CHEST',exerciseIds:['machine_chest_press']}
+const begin = (d,pick=press) => act(d,'start',{variant:'FULL',picks:[pick],confirmedSameDay:true})
+for (const first of ['holder','displaced']) for (const assisted of [false,true])
+test('takeover merges the lower visit ceiling, first '+first+', assisted '+assisted,async t=>{
+  const pick = assisted ? {muscle:'LATS',exerciseIds:['assisted_pull_up']} : press
+  const lift = pick.exerciseIds[0]
+  const minimum = assisted ? -90000 : 10000
+  const {a,b,open,db} = await setup(t)
+  await onboard(a.core)
+  await begin(a,pick)
+  for (const value of assisted ? [-20000,-20000,-20000] : [60000,40000,60000]) await work(a,value)
+  await act(a,'finish')
+  for (const d of [a,b]) tick(d,30*24)
+  await begin(a,pick)
+  await work(a,assisted ? -50000 : 45000)
+  await flush(a,b)
+  const ceiling = d => active(d).preview.loadCeilings[lift]
+  async function lower(d,value) {
+    tick(d,0.05)
+    const low=await work(d,value)
+    assert.equal((await act(d,'deleteSet',{setId:low.id})).type,'Saved')
+    await open(d)
+    assert.equal(ceiling(d),value)
+  }
+  a.offline=true
+  await lower(a,minimum)
+  assert.equal((await act(b,'takeOver')).type,'Ok')
+  await lower(b,assisted ? -70000 : 30000)
+  a.offline=false
+  if (first==='holder') await flush(b)
+  await flush(a,b,a)
+  const plan = () => JSON.parse(db.prepare('SELECT plan FROM Workout WHERE id=?').get(id).plan)
+  const id=active(a).id
+  assert.equal(plan().loadCeilings[lift],minimum)
+  for (const d of [a,b]) {
+    await open(d)
+    assert.equal(ceiling(d),minimum)
+    assert.ok(active(d).target.loadGrams<=minimum)
+    assert.equal(d.core.getState().sync.otherDeviceActive,d===a)
+  }
+  assert.equal((await act(b,'finish')).type,'Finished')
+  await flush(b,a)
+  assert.equal(plan().loadCeilings,undefined)
+})
+
+for (const swap of [false,true]) test('late pain stays with the removed set, swap '+swap,async t=>{
+  const {a,b,db,open,count} = await setup(t)
+  await onboard(a.core)
+  await begin(a)
+  while (active(a).position.isWarmup) {
+    assert.equal((await a.core.dispatch(entry(a.core))).type,'Saved')
+    await act(a,'skip')
+  }
+  tick(a,0.01)
+  assert.equal((await a.core.dispatch({...entry(a.core),loadGrams:25000})).type,'Saved')
+  const original = active(a).records.at(-1)
+  await flush(a,b)
+  a.offline=true
+  tick(a,0.002)
+  assert.equal((await act(a,'undo',{at:active(a).undoPosition})).type,'Saved')
+  if (swap) assert.equal((await act(a,'swap',{at:active(a).position,exerciseId:'dumbbell_bench_press'})).type,'Saved')
+  const replacement = await work(a,30000)
+  assert.notEqual(original.id,replacement.id)
+  for (const d of [a,b]) tick(d,13)
+  await act(b,'refresh')
+  assert.equal((await pain(b,original.id)).type,'Saved')
+  await flush(b)
+  a.offline=false
+  await open(a)
+  await flush(a,b,a)
+  const check = visit => {
+    assert.equal(visit.painEvents.length,1)
+    assert.equal(visit.painEvents[0].exerciseId,original.exerciseId)
+    const set = visit.records.find(r=>r.id===replacement.id)
+    assert.equal(set.rating,'OK')
+    assert.equal(set.correctedRating,undefined)
+  }
+  for (const d of [a,b]) check(active(d))
+  check((await act(a,'finish')).summary)
+  await flush(a,b)
+  for (const d of [a,b]) {
+    await open(d)
+    check(d.core.getState().history[0])
+  }
+  assert.equal(db.prepare('SELECT id FROM PainRow').get().id,-original.id)
+  for (const d of [a,b]) assert.equal((await pain(d,replacement.id)).type,'Saved')
+  await flush(a,b)
+  assert.equal(count('PainRow'),2)
+  for (const d of [a,b]) assert.equal(d.core.getState().history[0].records.find(r=>r.id===replacement.id).correctedRating,'PAIN')
+})
+
+test('a negative probe unlocks immediately even if the following ordinary sync fails',async t=>{
+  const {a,set} = await visit(t)
+  await inspect(a,fixture('v7'))
+  a.offline=true
+  assert.equal((await confirm(a)).cause,'NEEDS_CONNECTION')
+  a.offline=false
+  a.after = q => { if (q.restore) a.offline=true }
+  assert.equal((await act(a,'sync')).type,'Failed')
+  assert.equal(a.core.getState().restorePending,false)
+  assert.equal((await act(a,'editSet',{setId:set.id,loadGrams:30000,reps:[8],rating:'OK'})).type,'Saved')
+  assert.equal((await a.port.load()).outbox.length,1)
 })

@@ -162,10 +162,10 @@ function Shell({
     return () => clearTimeout(retry)
   }, [sync.status, syncNow])
   const training = !!active && !ended && !sync.otherDeviceActive && gate.type === 'Open'
-  useWake(training)
+  useWake(training && !state.restorePending)
   const left = useTimer(
     training ? state.timer : { type: 'Idle' },
-    sync.otherDeviceActive || sync.status === 'LOGIN_EXPIRED' ? { ...prefs, notifications: 'OFF' } : prefs,
+    state.restorePending || sync.otherDeviceActive || sync.status === 'LOGIN_EXPIRED' ? { ...prefs, notifications: 'OFF' } : prefs,
     refresh,
     notify,
   )
@@ -388,7 +388,13 @@ function Shell({
             {w.expired} {w.login}
           </button>
         )}
-        {sync.otherDeviceActive && !ended && (
+        {state.restorePending && (page === 'root' || page === 'active') && (
+          <aside className="row restore-notice" role="status">
+            <span className="grow">{w.restorePending}</span>
+            <button onClick={syncNow} disabled={sync.status === 'SYNCING'}>{w.retry}</button>
+          </aside>
+        )}
+        {!state.restorePending && sync.otherDeviceActive && !ended && (
           <aside>
             {w.other}
             <SaveButton command={{ type: 'takeOver' }}>{w.transfer}</SaveButton>
@@ -409,7 +415,7 @@ function Shell({
         )}
         {sync.ready && mismatch && version}
         {sync.ready && syncNotice}
-        {sync.ready && !refused && ['OFFLINE', 'ERROR', 'TOO_LARGE'].includes(sync.status) && (
+        {sync.ready && !state.restorePending && !refused && ['OFFLINE', 'ERROR', 'TOO_LARGE'].includes(sync.status) && (
           <aside className="row">
             <Icon name="Info" />
             {w.syncLabels[sync.status]}

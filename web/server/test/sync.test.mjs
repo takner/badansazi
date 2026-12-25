@@ -224,3 +224,18 @@ test('restore compares the full revision under lock and replays a receipt before
   for (const transactions of [[],[part]]) assert.deepEqual((await post({...q,transactions})).data.applied,[part.id])
   assert.equal(db.prepare('SELECT count(*) n FROM changes').get().n,3)
 })
+
+test('a negative receipt after reload prevents a delayed final upload from committing', async t => {
+  const { sync, login, db } = await fixture(t)
+  const cookie = await login()
+  const post = q => sync(cookie, { guarded: true, ...q })
+  const part = tx(set(1))
+  const restore = { id: part.id, revision: '0' }
+  assert.deepEqual((await post({ ...batch(), restore })).data.applied, [])
+  const late = await post({ ...batch([part]), restore })
+  assert.equal(late.status, 409)
+  assert.equal(late.data.error, 'restore_outdated')
+  assert.equal(db.prepare('SELECT count(*) n FROM changes').get().n, 0)
+  const fresh = tx(set(2))
+  assert.deepEqual((await post({ ...batch([fresh]), restore: { ...restore, id: fresh.id } })).data.applied, [fresh.id])
+})

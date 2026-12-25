@@ -34,16 +34,16 @@ export async function post(body) {
     method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
-  return { status: response.status, data: response.ok ? await response.json() : null,
-    resetCursor: response.status === 409 && (await response.json()).error === 'reset_cursor' }
+  const data = response.ok || response.status === 409 ? await response.json() : null
+  return { status: response.status, data, resetCursor: response.status === 409 && data.error === 'reset_cursor' }
 }
 
 // Only the receipt can survive the confirmation. Neither the file nor its
 // changes can be sent by a later sync. Probe the same ID after a lost answer.
 export async function receipt(transport, {deviceId,cursor,receipt:restore}) {
   const reply = await transport({deviceId,cursor,schema:7,guarded:true,restore,transactions:[]})
-  if (reply.status === 409) return false
-  if (reply.status !== 200) throw Error('Receipt unavailable')
+  if (reply.status === 409 && reply.data?.error === 'restore_outdated') return false
+  if (reply.status !== 200) throw Object.assign(Error('Receipt unavailable'), {status:reply.status})
   return reply.data.applied.includes(restore.id)
 }
 
@@ -62,10 +62,16 @@ export async function uploadRestore(transport, meta, changes, at, saveMeta) {
     try {
       reply = await transport({deviceId,cursor,schema:7,guarded:true,restore,upload,transactions:[{id,at,changes}]})
     } catch (error) {
-      if (!final || !await receipt(transport,{...meta,receipt:restore})) throw error
+      if (!final) throw error
+      if (!await receipt(transport,{...meta,receipt:restore})) {
+        await saveMeta({receipt:null})
+        throw error
+      }
       reply = {status:200,data:{applied:[restore.id]}}
     }
-    if (final) await saveMeta({receipt:null})
+    // Only a definitive rejection can unlock the old snapshot here.
+    if (final && [400,409,413].includes(reply.status)) await saveMeta({receipt:null})
+    if (reply.status === 401) throw Object.assign(Error('Login expired'), {status:401})
     if (reply.status === 409) return 'EXPORT_OUTDATED'
     if (reply.status === 413) return 'TOO_LARGE'
     if (reply.status !== 200 || !(final ? reply.data.applied.includes(restore.id) : reply.data.staged))

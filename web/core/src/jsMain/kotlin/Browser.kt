@@ -32,11 +32,13 @@ private inline fun <reified T> decode(value: dynamic): T = JSON.stringify(value)
 private fun String.tag() = json("type" to this)
 // Pain is an event, never an effort rating or an RIR estimate. Match it to
 // the original set for display without destroying the completed work.
+private fun PainEvent.matches(set: SetRecord): Boolean =
+    if (correctedSetId != null) correctedSetId == set.id else position == set.position
+
 private fun showPain(view: dynamic, records: List<SetRecord>, events: List<PainEvent>) {
     if (events.isEmpty()) return
-    val positions = events.map { it.position }.toSet()
     records.forEachIndexed { index, set ->
-        if (set.status == SetStatus.DONE && set.position in positions) {
+        if (set.status == SetStatus.DONE && events.any { it.matches(set) }) {
             view.records[index].correctedRating = "PAIN"
             view.records[index].rating = null
             view.records[index].estimatedRir = null
@@ -307,7 +309,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         // Use the set's time for recurrence and expiry. Repeated submissions
         // of this correction are one event, not a second pain episode.
         store.transaction {
-            if (store.dao.pain(log.sessionId).none { it.token == log.token }) {
+            if (store.dao.pain(log.sessionId).none { it.event().matches(set) }) {
                 // Positive IDs belong to reports during training. A negative ID names the corrected set.
                 store.dao.insert(PainRow(id = -id, sessionId = log.sessionId, token = log.token, exerciseId = log.exerciseId,
                     area = area, noteFa = note, createdAt = log.loggedAt))

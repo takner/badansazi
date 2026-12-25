@@ -43,6 +43,27 @@ const clearCursor = {table:'ActiveCursor',key:'1',row:null}
 const live = row => row?.status === 'ACTIVE' && row.endedAt == null
 const parentKey = sessionId => identity({table:'Workout',key:String(sessionId)})
 
+// Cursor ownership chooses the plan. Both devices can lower a signed
+// ceiling for that visit, including when more assistance is needed.
+function mergeVisit(winner, other) {
+  if (!live(winner?.row) || !live(other?.row)) return winner
+  const plan = JSON.parse(winner.row.plan)
+  const incoming = JSON.parse(other.row.plan)
+  let changed = false
+  if (incoming.visitExpired && !plan.visitExpired) {
+    plan.visitExpired = true
+    changed = true
+  }
+  for (const [lift, grams] of Object.entries(incoming.loadCeilings ?? {})) {
+    if (grams < (plan.loadCeilings?.[lift] ?? Infinity)) {
+      plan.loadCeilings ??= {}
+      plan.loadCeilings[lift] = grams
+      changed = true
+    }
+  }
+  return changed ? {...winner,row:{...winner.row,plan:JSON.stringify(plan)}} : winner
+}
+
 export async function createCore({
   port = indexedDBPort(), transport = post, autoSync = true, afterLogin = false,
   zone = null, now = () => new Date().toISOString(),
@@ -66,7 +87,7 @@ export async function createCore({
   // A pre-upgrade snapshot can itself contain a dangling cursor. Never
   // render it, even offline or before SQLite checks foreign keys.
   const saved = loaded.rows.find(c => c.table === 'ActiveCursor')
-  if (saved && !loaded.rows.some(c => c.table === 'Workout' && c.row.id === saved.row.sessionId && live(c.row))) {
+  if (!meta.receipt && saved && !loaded.rows.some(c => c.table === 'Workout' && c.row.id === saved.row.sessionId && live(c.row))) {
     loaded.rows = loaded.rows.filter(c => c !== saved)
     const repair = transaction([clearCursor], now(), Math.max(meta.revision, loaded.outbox.at(-1)?.index ?? 0))
     meta = {...meta, revision:meta.revision+1, owner:null}
@@ -80,7 +101,7 @@ export async function createCore({
   rows.track()
   let outbox = loaded.outbox
   core.resetId(rows.lastId(committed, meta.lastId))
-  let state, preview, syncing, closed = false
+  let state, preview, confirmedRestore, syncing, closed = false
   let timer
   function scheduleExpiry(snapshot) {
     clearTimeout(timer)
@@ -106,7 +127,7 @@ export async function createCore({
     // export until all its transactions have been acknowledged.
     const restoreRevision = outbox.length || meta.reset ? 'pending:' + meta.revision
       : meta.restoreRevision ?? String(meta.cursor)
-    state = { ...snapshot, restoreDropped: !!meta.restoreDropped, restoreRevision, restoreNeedsExport: needsExport(committed), importPreview: preview?.info ?? null, sync: {
+    state = { ...snapshot, restorePending: !!meta.receipt, restoreDropped: !!meta.restoreDropped, restoreRevision, restoreNeedsExport: needsExport(committed), importPreview: preview?.info ?? null, sync: {
       status, pending: outbox.length, ready: meta.ready, otherDeviceActive: remote(),
     } }
     scheduleExpiry(snapshot)
@@ -240,14 +261,17 @@ export async function createCore({
     (state.active.expired || Date.parse(now()) >= Date.parse(state.active.expiresAt))
   async function refresh() {
     const next = publicValue(await core.state(false))
-    if (next.active?.expired && !next.active.preview.visitExpired) {
+    if (!meta.receipt && next.active?.expired && !next.active.preview.visitExpired) {
       const fact = markExpired(committed.get(parentKey(next.active.id)))
       return atomic(() => { rows.apply([fact]); return ok }, null, false, {type:'expire'})
     }
     publish(next)
     return ok
   }
+  const reads = new Set(['refresh','cancelImport','inspect','substitutes','loadStep','planDay'])
+  const locked = c => meta.receipt && !reads.has(c.type)
   async function local(c) {
+    if (locked(c)) return failed('NEEDS_CONNECTION')
     if (c.type === 'dismissRestoreNotice') {
       await saveMeta({restoreDropped:false})
       publish()
@@ -329,7 +353,7 @@ export async function createCore({
       }
     }
     let restoreDropped = !!meta.restoreDropped
-    const dropped = legacyGroups(outbox, changes, meta.cursor)
+    const dropped = legacyGroups(outbox, changes, meta.cursor, meta.deviceId)
     const remaining = outbox.filter(e => {
       if (!applied.has(e.id) && !dropped.has(e.group ?? e.id)) return true
       if (!applied.has(e.id)) restoreDropped = true
@@ -368,8 +392,16 @@ export async function createCore({
           if (live(current?.row) && !JSON.parse(current.row.plan).visitExpired) keep.push(markExpired(current))
           continue
         }
-        if (c.table === 'Workout' && live(c.row) && prior?.row && JSON.parse(prior.row.plan).visitExpired)
-          c = markExpired(c)
+        if (c.table === 'Workout') {
+          if (foreignCursor && affected.has(c.key)) {
+            const current = latest.get(id) ?? entry.priorWorkout ?? prior
+            const merged = mergeVisit(current,c)
+            if (merged !== current) keep.push(merged)
+            else if (current) latest.set(id,current)
+            continue
+          }
+          c = mergeVisit(c,prior)
+        }
         if (c.table === 'PainRow' && c.row?.id < 0) {
           const set = view.get(identity({table:'SetLog',key:String(-c.row.id)}))?.row
           if (set) c = {...c,row:{...c.row,token:set.token}}
@@ -388,10 +420,6 @@ export async function createCore({
         if (foreignCursor) {
           if (c.table === 'LogReceipt' && affected.has(String(JSON.parse(c.key)[0]))) {
             if (!latest.has(id)) latest.set(id,prior ?? {...c,row:null})
-            continue
-          }
-          if (c.table === 'Workout' && affected.has(c.key)) {
-            if (!latest.has(id) && (entry.priorWorkout || prior)) latest.set(id, entry.priorWorkout ?? prior)
             continue
           }
           if (c.table === 'ActiveCursor' &&
@@ -451,7 +479,7 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { meta: { cursor, format, restoreRevision, restoreDropped, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const batch = { meta: { cursor, format, restoreRevision, restoreDropped, receipt: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     return atomic(async () => {
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
@@ -525,18 +553,31 @@ export async function createCore({
     let pull = true
     try {
       await serialize(catchUp)
-      if (meta.receipt) {
-        const settled = await receipt(transport, meta)
-        if (settled) preview = null
-        await serialize(() => saveMeta({receipt:null}))
-      }
       // Older clients may already have pulled a tombstone and then
       // interrupted before upload. Rebuild from the entire log exactly once.
       if (!meta.reset && ((meta.ready && !meta.format) || outbox.some(e=>!e.format))) await markReset()
       do {
-        const startingCursor = meta.cursor
-        const reset = !!meta.reset
-        const page = await exchangePages(transport, meta, pull ? [] : outbox)
+        const start = meta
+        const restoring = start.receipt
+        if (restoring && confirmedRestore !== restoring.id) {
+          const accepted = await receipt(transport, start)
+          if (meta.receipt !== restoring) continue
+          if (!accepted) {
+            await serialize(async () => {
+              if (meta.receipt !== restoring) return
+              await saveMeta({receipt:null})
+              publish()
+            })
+            continue
+          }
+          confirmedRestore = restoring.id
+          preview = null
+        }
+        // A committed restore unlocks only in the IndexedDB transaction
+        // that installs the complete log, even after a reload or login.
+        const startingCursor = start.cursor
+        const reset = !!(start.reset || restoring)
+        const page = await exchangePages(transport, {...start,reset}, pull ? [] : outbox)
         if (page.status !== 200) {
           if (page.resetCursor && !reset) {
             await markReset()
@@ -557,7 +598,7 @@ export async function createCore({
           continue
         }
         const result = await serialize(() => {
-          if (meta.cursor !== startingCursor || reset !== !!meta.reset) return {type:'Retry'}
+          if (meta.cursor !== startingCursor || meta.reset !== start.reset || meta.receipt !== restoring) return {type:'Retry'}
           return reconcile(changes, applied, cursor, reset, restoreRevision)
         })
         if (result.type === 'Retry') { pull = true; continue }
@@ -573,7 +614,8 @@ export async function createCore({
       status = 'SYNCED'
       return ok
     } catch (error) {
-      status = error instanceof TooLarge ? 'TOO_LARGE' : 'OFFLINE'
+      status = ({401:'LOGIN_EXPIRED',409:'SCHEMA_CONFLICT'})[error.status] ??
+        (error instanceof TooLarge ? 'TOO_LARGE' : 'OFFLINE')
       return failed('SYNC_FAILED')
     } finally { publish() }
   }
@@ -590,7 +632,7 @@ export async function createCore({
     const unavailable = failed('NEEDS_CONNECTION')
     if ((await synchronize()).type !== 'Ok') return unavailable
     const result = await serialize(async () => {
-      if (outbox.length || meta.reset || await catchUp()) return unavailable
+      if (outbox.length || meta.reset || meta.receipt || await catchUp()) return unavailable
       const take = c.type === 'takeOver'
       if (take || c.type === 'finish') {
         if (state.active?.id !== visit) return failed('OTHER_DEVICE_ACTIVE')
@@ -623,21 +665,31 @@ export async function createCore({
     if (!source) return failed('PREVIEW_REQUIRED')
     if (!c.confirmed) return failed('CONFIRM_EXPORT_REQUIRED')
     const revision = state.restoreNeedsExport ? c.exportedRevision : state.restoreRevision
-    if (outbox.length || meta.reset || meta.receipt || syncing) {
+    if (outbox.length || meta.reset || syncing) {
       if ((await synchronize()).type !== 'Ok') return failed('NEEDS_CONNECTION')
     }
     try {
       const result = await serialize(async () => {
+        if (meta.receipt) return failed('NEEDS_CONNECTION')
         if (await catchUp() || preview !== source || outbox.length || revision !== state.restoreRevision)
           return failed('EXPORT_OUTDATED')
-        const cause = await uploadRestore(transport, meta, diff(committed, source.rows), now(), saveMeta)
+        const cause = await uploadRestore(transport, meta, diff(committed, source.rows), now(), async update => {
+          await saveMeta(update)
+          publish()
+        })
         if (cause) return failed(cause)
+        confirmedRestore = meta.receipt.id
         preview = null
         return {type:'Restored',info:source.info}
       })
       if (result.type === 'Restored' && (await synchronize()).type !== 'Ok') return failed('NEEDS_CONNECTION')
       return result
-    } catch (error) { return failed(error instanceof TooLarge ? 'TOO_LARGE' : 'NEEDS_CONNECTION') }
+    } catch (error) {
+      if (error.status === 401) status = 'LOGIN_EXPIRED'
+      else if (meta.receipt) status = 'OFFLINE'
+      publish()
+      return failed(error instanceof TooLarge ? 'TOO_LARGE' : 'NEEDS_CONNECTION')
+    }
   }
   async function loginSync() {
     await syncing
@@ -655,6 +707,7 @@ export async function createCore({
     subscribe(fn) { listeners.add(fn); fn(state); return () => listeners.delete(fn) },
     dispatch(c) {
       if (c.type === 'loginSync') return loginSync()
+      if (c.type !== 'sync' && locked(c)) return Promise.resolve(failed('NEEDS_CONNECTION'))
       if (c.type === 'restore') return restore(c)
       return c.type === 'sync' ? synchronize() : serialize(() => local(c))
         .then(result => result.type === 'Online' ? online(c,result.visit) : result)

@@ -1,12 +1,12 @@
-// Serialize a synthetic device's actual rows as an Android v7 archive.
+// Serialize a synthetic device's actual rows as an Android archive.
 // Exercise the public inspect/restore path, including authentication.
 import {readFileSync} from 'node:fs'
 import {createCipheriv,createHash,createHmac,pbkdf2Sync,randomBytes} from 'node:crypto'
 import {zipSync} from '../build/node_modules/fflate/esm/index.mjs'
 
-const {database}=JSON.parse(readFileSync('../../core/data/schemas/tech.levian.body.data.GymDatabase/7.json'))
 const digest=bytes=>createHash('sha256').update(bytes).digest()
-export function snapshot(rows,createdAt) {
+export function snapshot(rows,createdAt,schemaVersion=7) {
+  const {database}=JSON.parse(readFileSync('../../core/data/schemas/tech.levian.body.data.GymDatabase/'+schemaVersion+'.json'))
   const files={},recordCounts={},sha256={}
   for(const {tableName,fields} of database.entities) {
     const columns=fields.map(f=>f.columnName)
@@ -17,7 +17,7 @@ export function snapshot(rows,createdAt) {
     files[path]=Buffer.from(JSON.stringify([columns,...data]))
     sha256[path]=digest(files[path]).toString('hex')
   }
-  files['manifest.json']=Buffer.from(JSON.stringify({schemaVersion:7,appVersionCode:1,createdAt,recordCounts,sha256}))
+  files['manifest.json']=Buffer.from(JSON.stringify({schemaVersion,appVersionCode:1,createdAt,recordCounts,sha256}))
   const archive=zipSync(files)
   const salt=randomBytes(16),nonce=randomBytes(12)
   const master=pbkdf2Sync('synthetic-fixture',salt,600000,32,'sha256')
