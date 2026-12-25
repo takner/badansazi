@@ -657,3 +657,208 @@ for (const cut of ['reply','read']) test('late pain blocks offline after lost '+
   await open(a)
   assert.equal((await begin(a)).type,'NoAllowedExercises')
 })
+
+async function closedPress(t) {
+  const env = await setup(t)
+  const {a,b} = env
+  await onboard(a.core)
+  await begin(a)
+  const first = await work(a,25000)
+  const second = await work(a,25000)
+  assert.equal(second.exerciseId,first.exerciseId)
+  await act(a,'finish')
+  await flush(a,b)
+  tick(a,72); tick(b,72)
+  return {...env,first,second}
+}
+
+function assertBlocked(d,exerciseId) {
+  const {day,muscles} = d.core.getState()
+  assert.ok(day.preview.painFollowUps.some(p=>p.exerciseId===exerciseId && p.kind==='ASK_IF_STILL_IN_PAIN'))
+  const offered = [...muscles.flatMap(m=>m.exerciseIds), ...day.muscles.flatMap(m=>m.picked),
+    ...day.muscles.flatMap(m=>m.suggestions.map(s=>s.exerciseId)), ...day.preview.slots.map(s=>s.exercise.id)]
+  assert.ok(!offered.includes(exerciseId))
+}
+
+for (const cut of ['offline','stop request','stop reply','history request',401,409,'conflict','install'])
+test('late pain stop survives '+cut+' and a restart before retry',async t=>{
+  const {a,b,open,first,count} = await closedPress(t)
+  const {id,exerciseId} = first
+  let seen = false
+  a.offline = cut==='offline'
+  a.before = async req=>{
+    const changes = req.transactions.flatMap(x=>x.changes)
+    if (cut==='stop request' && changes.some(c=>c.painSet===id)) {
+      seen = true
+      throw Error('stop lost')
+    }
+    if (!changes.some(c=>c.table==='PainRow')) return
+    seen = true
+    if (cut==='history request') throw Error('event lost')
+    if (typeof cut==='number') a.rejection={status:cut}
+    if (cut==='conflict') {
+      await act(b,'setMuscleLevel',{muscle:'LATS',level:2})
+      await flush(b)
+    }
+    if (cut==='install') a.port.commit = async ()=>{throw Error('aborted read install')}
+  }
+  a.after = req=>{
+    if (cut==='stop reply' && req.transactions.some(x=>x.changes.some(c=>c.painSet===id))) {
+      seen = true
+      throw Error('stop reply lost')
+    }
+  }
+  assert.equal((await pain(a,id)).cause,'PAIN_UNCONFIRMED')
+  assert.equal(seen,cut!=='offline')
+  assert.equal(count('PainRow'),cut==='install'?1:0)
+  assertBlocked(a,exerciseId)
+  a.offline = true
+  a.before = a.after = a.rejection = null
+  await open(a)
+  assertBlocked(a,exerciseId)
+  assert.equal((await begin(a)).type,'NoAllowedExercises')
+  assert.equal((await act(a,'planDay',{variant:'FULL',picks:[press]})).cause,'INVALID_INPUT')
+  const {outbox,rows} = await a.port.load()
+  assert.ok(!outbox.flatMap(e=>e.changes).some(c=>c.table==='PainRow'))
+  assert.equal(rows.find(c=>c.table==='ExercisePain').row.lastEvent,first.loggedAt)
+  a.offline = false
+  await flush(a,b)
+  assertBlocked(b,exerciseId)
+  assert.equal(count('PainRow'),cut==='install'?1:0)
+  for (let i=0;i<2;i++) assert.equal((await pain(a,id)).type,'Saved')
+  assert.equal(count('PainRow'),1)
+  assert.equal(count("changes WHERE \"table\"='PainRow'"),1)
+  assert.equal(count("ExercisePain WHERE status='NEEDS_CHECK'"),1)
+})
+
+test('late pain aborts before any request on local failure and a running visit loses its target on commit',async t=>{
+  const {a,open,first} = await closedPress(t)
+  await begin(a)
+  await flush(a)
+  const before = await a.port.load()
+  const commit = a.port.commit
+  let calls = 0
+  a.before = ()=>{ calls++ }
+  a.port.commit = batch=>commit({...batch,append:{...batch.append,invalid(){}}})
+  assert.equal((await pain(a,first.id)).cause,'SAVE_FAILED')
+  assert.equal(calls,0)
+  assert.deepEqual(await a.port.load(),before)
+  assert.ok(active(a).target)
+  a.port.commit = commit
+  a.offline = true
+  const stale = entry(a.core)
+  assert.equal((await pain(a,first.id)).cause,'PAIN_UNCONFIRMED')
+  for (let i=0;i<2;i++) {
+    assert.equal(active(a).target,null)
+    assert.equal((await a.core.dispatch(stale)).cause,'EXERCISE_UNAVAILABLE')
+    await open(a)
+  }
+})
+
+test('a foreign late stop alone removes a live substitute without taking over or changing history',async t=>{
+  const {a,b,first,count,open} = await closedPress(t)
+  await begin(a,{muscle:'CHEST',exerciseIds:['dumbbell_bench_press']})
+  await flush(a,b)
+  const offers = async d=>(await act(d,'substitutes',{sessionType:'MUSCLE_DAY',slotOrder:0,swaps:{}}))
+    .exercises.map(e=>e.id)
+  assert.ok((await offers(b)).includes(first.exerciseId))
+  b.offline = true
+  assert.equal((await pain(b,first.id)).cause,'PAIN_UNCONFIRMED')
+  await open(b)
+  assert.ok(!(await offers(b)).includes(first.exerciseId))
+  b.offline = false
+  await flush(b,a)
+  assert.ok(!(await offers(a)).includes(first.exerciseId))
+  assert.equal(b.core.getState().sync.otherDeviceActive,true)
+  assert.equal(count('PainRow'),0)
+  assert.equal(count("ExercisePain WHERE status='NEEDS_CHECK'"),1)
+})
+
+for (const order of ['stop first','event first','answer first','lost reply'])
+test('late pain is one report across replicas and respects a later answer: '+order,async t=>{
+  const {a,b,open,first,count,db} = await closedPress(t)
+  const {id,exerciseId} = first
+  a.offline = order!=='lost reply'
+  if (!a.offline) a.after = req=>{
+    if (req.transactions.some(x=>x.changes.some(c=>c.table==='PainRow'))) {
+      a.offline = true
+      throw Error('lost reply')
+    }
+  }
+  assert.equal((await pain(a,id)).cause,'PAIN_UNCONFIRMED')
+  await open(a)
+  assertBlocked(a,exerciseId)
+  const clear = async d=>{
+    assert.equal((await act(d,'answerStillInPain',{exerciseId,yes:false})).type,'Ok')
+    assert.equal(d.core.getState().day.preview.painFollowUps.length,0)
+  }
+  if (order==='stop first') {
+    a.offline = false
+    await flush(a,b)
+    assert.equal(count('PainRow'),0)
+    assertBlocked(b,exerciseId)
+    await clear(b)
+    await flush(b)
+    await open(b)
+    assert.equal((await pain(b,id)).type,'Saved')
+  } else if (order==='event first') {
+    assert.equal((await pain(b,id)).type,'Saved')
+    await clear(b)
+    await flush(b)
+  } else {
+    await clear(a)
+    if (order==='answer first') assert.equal((await pain(b,id)).type,'Saved')
+  }
+  a.offline = false
+  a.after = null
+  await open(a)
+  assert.equal((await pain(a,id)).type,'Saved')
+  await flush(b,a)
+  assert.equal(count("changes WHERE \"table\"='PainRow'"),1)
+  assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
+  assert.equal(db.prepare('SELECT status FROM ExercisePain').get().status,'RETURNING')
+  for (const d of [a,b]) {
+    await open(d)
+    assert.equal(d.core.getState().day.preview.painFollowUps.length,0)
+    assert.equal(d.core.getState().history[0].painEvents.length,1)
+    assert.equal(d.core.getState().sync.pending,0)
+  }
+})
+
+for (const reverse of [false,true]) test('two distinct late stops suspend at the same clock, reversed '+reverse,async t=>{
+  const {a,b,open,first,second,count,db} = await closedPress(t)
+  assert.equal(first.loggedAt,second.loggedAt)
+  for (const [d,set] of [[a,first],[b,second]]) {
+    d.offline = true
+    assert.equal((await pain(d,set.id)).cause,'PAIN_UNCONFIRMED')
+    assertBlocked(d,set.exerciseId)
+    d.offline = false
+  }
+  const order = reverse ? [b,a] : [a,b]
+  await flush(...order,...order)
+  assert.equal(count('PainRow'),0)
+  assert.equal(db.prepare('SELECT status FROM ExercisePain').get().status,'SUSPENDED')
+  for (const d of order) {
+    await open(d)
+    assert.equal(d.core.getState().day.preview.painFollowUps[0].kind,'DISCUSS_REPEATED_PAIN_WITH_CLINICIAN')
+    for (const set of [second,first]) assert.equal((await pain(d,set.id)).type,'Saved')
+  }
+  assert.equal(count('PainRow'),2)
+  assert.equal(count('changes WHERE painSet IS NOT NULL'),2)
+  assert.equal(db.prepare('SELECT status FROM ExercisePain').get().status,'SUSPENDED')
+})
+
+test('a new late set outside the recurrence window asks again and its retry does not suspend',async t=>{
+  const {a,first,count} = await closedPress(t)
+  assert.equal((await pain(a,first.id)).type,'Saved')
+  await act(a,'answerStillInPain',{exerciseId:first.exerciseId,yes:false})
+  tick(a,15*24)
+  await begin(a)
+  const later = await work(a)
+  await act(a,'finish')
+  await flush(a)
+  for (let i=0;i<2;i++) assert.equal((await pain(a,later.id)).type,'Saved')
+  assert.equal(count('PainRow'),2)
+  assert.equal(count("ExercisePain WHERE status='NEEDS_CHECK'"),1)
+  assertBlocked(a,first.exerciseId)
+})
