@@ -203,7 +203,7 @@ test('verified video is inert before tap, isolated after tap, offline fallback',
   page.on('request', (req) => {
     if (!req.url().startsWith('http://127.0.0.1:4173/')) external.push(req.url())
   })
-  await context.route('https://**', (route) => route.fulfill({ contentType: 'text/html', body: '<p></p>' }))
+  await context.route(/^https:/, (route) => route.fulfill({ contentType: 'text/html', body: '<p></p>' }))
   await session(page)
   await page.evaluate(async () => {
     const e = (await (await fetch('/catalog.json')).json()).exercises[0]

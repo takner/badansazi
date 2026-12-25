@@ -343,6 +343,7 @@ function Entry({
   const [load, setLoad] = useState(shown(state, e, target.loadGrams)),
     [raw, setRaw] = useState(fa(target.reps))
   const [dismissed, dismiss] = useState(false)
+  const [showCardio, setShowCardio] = useState(false)
   useEffect(() => {
     function reveal() {
       const field = document.activeElement
@@ -377,6 +378,15 @@ function Entry({
     question = target.dropQuestion
   const { step, suggestion, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
   const start = target.reason.code === 'START_ESTIMATE' || target.reason.code === 'START_TOO_HEAVY'
+  const cardioPlan = at.isWarmup && at.setIndex === 0 && !dismissed && warm && (
+    <section className="row cardio">
+      <div className="grow">
+        <b>اول گرم کن</b>
+        <p>{cardio(warm)}</p>
+      </div>
+      <button onClick={() => dismiss(true)}>{s.session_warmup_cardio_skip}</button>
+    </section>
+  )
   const next = upcoming(a)
   const meaning = loadLabel(state, e.loadType, loadGrams, e, gear?.barWeightGrams)
   return (
@@ -393,7 +403,7 @@ function Entry({
           </span>
           <Picture id={e.id} motion />
         </button>
-        <VisitGuide exercise={e} />
+        <VisitGuide exercise={state.catalog[e.id]?.exercise ?? e} />
         {part != null && pattern ? (
           <div className="cluster row">
             <b className="grow">
@@ -406,9 +416,17 @@ function Entry({
             ))}
           </div>
         ) : at.isWarmup ? (
-          <b className="accent">
-            گرم‌کردن {fa(at.setIndex + 1)} از {fa(warm?.ramp.length ?? slot.plannedSets)}
-          </b>
+          <div className="row warmup-count">
+            <b className="accent grow">
+              گرم‌کردن {fa(at.setIndex + 1)} از {fa(warm?.ramp.length ?? slot.plannedSets)}
+            </b>
+            {cardioPlan && (
+              <button className="soft" onClick={() => setShowCardio(true)}>
+                اول {fa(warm.cardioMinutes)} دقیقه هوازی
+                <Icon name="Info" />
+              </button>
+            )}
+          </div>
         ) : (
           <div className="row set-count">
             <b className="grow">
@@ -419,14 +437,11 @@ function Entry({
             ))}
           </div>
         )}
-        {at.isWarmup && warm && at.setIndex === 0 && !dismissed && (
-          <section className="row cardio">
-            <div className="grow">
-              <b>اول گرم کن</b>
-              <p>{cardio(warm)}</p>
-            </div>
-            <button onClick={() => dismiss(true)}>{s.session_warmup_cardio_skip}</button>
-          </section>
+        {cardioPlan}
+        {cardioPlan && showCardio && (
+          <Sheet title={s.session_warmup_cardio_title} close={() => setShowCardio(false)}>
+            {cardioPlan}
+          </Sheet>
         )}
         {question && (
           <section>

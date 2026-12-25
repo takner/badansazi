@@ -5,12 +5,16 @@ import { s } from './labels'
 import { Icon, Sheet } from './ui'
 import { w } from './web'
 
-// Older saved exercises have verified IDs without a duration.
-type Source = { nameFa: string; youtube?: (YoutubeLink & { seconds?: number }) | null }
+type Source = { nameFa: string; nameEn?: string; youtube?: YoutubeLink | null }
 
 export function Video({ source }: { source: Source }) {
   const { youtube, nameFa } = source
-  const verified = youtube?.type === 'Verified' ? youtube : null
+  const verified = youtube?.type === 'Verified' && /^[\w-]{11}$/.test(youtube.videoId) ? youtube : null
+  const search =
+    youtube?.type === 'Search' && /^https:\/\/www\.youtube\.com\/results\?/.test(youtube.url)
+      ? youtube.url
+      : 'https://www.youtube.com/results?search_query=' +
+        encodeURIComponent(source.nameEn ? source.nameEn + ' proper form' : 'آموزش ' + nameFa)
   const [playing, play] = useState(false)
   const [online, connect] = useState(navigator.onLine)
   const [loaded, ready] = useState(false)
@@ -40,10 +44,6 @@ export function Video({ source }: { source: Source }) {
       play(true)
       return
     }
-    const search =
-      youtube?.type === 'Search' && /^https:\/\/www\.youtube\.com\/results\?/.test(youtube.url)
-        ? youtube.url
-        : 'https://www.youtube.com/results?search_query=' + encodeURIComponent('آموزش ' + nameFa)
     window.open(search, '_blank', 'noopener,noreferrer')
   }
   const title = verified ? w.video : w.searchVideo
@@ -88,6 +88,9 @@ export function Video({ source }: { source: Source }) {
                 >
                   {s.youtube_open_external}
                 </a>
+                <a href={search} target="_blank" rel="noopener noreferrer">
+                  {w.searchVideo}
+                </a>
               </>
             )}
           </div>
@@ -98,7 +101,7 @@ export function Video({ source }: { source: Source }) {
 }
 
 // Measure the translated text, actual dock and active font, including after rotation.
-// The hidden copy stays in the layout only for measurement, never in the tab order.
+// Folded cues stay measurable without taking up space or entering the tab order.
 export function VisitGuide({ exercise }: { exercise: Exercise }) {
   const guide = useRef<HTMLDivElement>(null)
   const [fits, setFits] = useState(false)
@@ -109,7 +112,8 @@ export function VisitGuide({ exercise }: { exercise: Exercise }) {
     const tips = box.querySelector<HTMLElement>('.visit-tips')!
     const fields = main.querySelector('.fields')!
     const measure = () => {
-      const bottom = fields.getBoundingClientRect().bottom + main.scrollTop
+      const last = main.querySelector('.first-load') ?? fields
+      const bottom = last.getBoundingClientRect().bottom + main.scrollTop
       const space = main.getBoundingClientRect().bottom - bottom
       setFits(space + box.offsetHeight >= box.querySelector('.video')!.clientHeight + tips.offsetHeight + 6)
     }

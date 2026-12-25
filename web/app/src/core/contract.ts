@@ -40,7 +40,7 @@ export type ReasonArg
   | { type: 'FewerRepsAllowed' }
 
 export type YoutubeLink
-  = { type: 'Verified'; videoId: string }
+  = { type: 'Verified'; videoId: string; seconds?: number }
   | { type: 'Search'; url: string }
 
 export type ExerciseMedia
@@ -122,6 +122,7 @@ export type DayWhy = 'FIRST_WHILE_FRESH' | 'AFTER_PRESSES' | 'AFTER_PULLS' | 'SM
 export interface HomeRound { minutes: number; moves: Extra[]; daysSince: number | null }
 export type ExtraKind = 'BALANCE' | 'SPEED' | 'STRETCH' | 'HOME' | 'POSTURE'
 export interface Move {
+  youtube?: YoutubeLink | null
   careful: Careful | null; cuesFa: string[]
   id: string; nameFa: string; kind: ExtraKind; muscles: BodyMuscle[]; tags: BioTag[]
 }
