@@ -24,6 +24,16 @@ function needsExport(rows) {
   return false
 }
 
+const format = 1
+// 2ae90e3 stamped ordinary actions with created (even edits got []).
+// Restore was the only snapshot diff. A legacy rebase could add an empty
+// created list to it, but never made a Workout deletion an ordinary action.
+function legacyRestore(e) {
+  return !e.format && (e.restore || e.group || !e.created ||
+    e.changes.some(c => c.table === 'Workout' && (!c.row ||
+      (!e.created.includes(identity(c)) && e.changes.some(x=>x.table==='ProfileRow')))))
+}
+
 const clearCursor = {table:'ActiveCursor',key:'1',row:null}
 const live = row => row?.status === 'ACTIVE' && row.endedAt == null
 const parentKey = sessionId => identity({table:'Workout',key:String(sessionId)})
@@ -40,7 +50,7 @@ function transactions(changes, split, at, index) {
     const bytes = encoder.encode(JSON.stringify(change)).length + 1
     if (bytes > budget || (!split && size + bytes > budget)) throw new TooLarge()
     if (!size || size + bytes > budget) {
-      entries.push({ id: crypto.randomUUID(), index: ++index, at, changes: [] })
+      entries.push({ format, id: crypto.randomUUID(), index: ++index, at, changes: [] })
       size = 0
     }
     entries.at(-1).changes.push(change)
@@ -119,7 +129,7 @@ export async function createCore({
     // export until all its transactions have been acknowledged.
     const restoreRevision = outbox.length || meta.reset ? 'pending:' + meta.revision
       : meta.restoreRevision ?? String(meta.cursor)
-    state = { ...snapshot, restoreRevision, restoreNeedsExport: needsExport(committed), importPreview: preview?.info ?? null, sync: {
+    state = { ...snapshot, restoreDropped: !!meta.restoreDropped, restoreRevision, restoreNeedsExport: needsExport(committed), importPreview: preview?.info ?? null, sync: {
       status, pending: outbox.length, ready: meta.ready, otherDeviceActive: remote(),
     } }
     scheduleExpiry(snapshot)
@@ -262,6 +272,13 @@ export async function createCore({
   }
 
   async function local(c) {
+    if (c.type === 'dismissRestoreNotice') {
+      const next = {...meta, restoreDropped:false, revision:meta.revision+1}
+      await port.commit({changes:[],meta:next})
+      meta = next
+      publish()
+      return ok
+    }
     if (c.type === 'cancelImport') { preview = null; publish(); return ok }
     if (c.type === 'refresh') {
       if (await catchUp()) return ok
@@ -314,6 +331,7 @@ export async function createCore({
     let owner = reset ? null : meta.owner
     let foreignCursor = false
     let serverSession = reset ? null : meta.serverSession ?? null
+    const deleted = new Set(changes.filter(c=>c.table==='SetLog' && !c.row).map(identity))
     const blocked = new Set()
     const affected = new Set()
     const incoming = new Set()
@@ -334,7 +352,20 @@ export async function createCore({
     }
     // Concurrent offline starts have different workout IDs. Close our local
     // workout with the shared session controller before installing the winner.
-    const remaining = outbox.filter(e => !applied.has(e.id))
+    // Validate authority before touching the local visit. In particular
+    // a stale server cursor cannot displace a real offline workout.
+    if (serverSession != null && !live((latest.get(parentKey(serverSession)) ?? committed.get(parentKey(serverSession)))?.row)
+        && latest.has(parentKey(serverSession))) {
+      serverSession = owner = null
+      foreignCursor = false
+    }
+    let restoreDropped = !!meta.restoreDropped
+    const remaining = outbox.filter(e => {
+      if (!applied.has(e.id) && !legacyRestore(e)) return true
+      if (!applied.has(e.id)) restoreDropped = true
+      remove.push(e.index)
+      return false
+    })
     const {workout, remap, painId} = collisions(remaining, incoming,
       rows.lastId(changes.filter(c => c.row), meta.lastId), latest)
     const localId = workout(state.active?.id)
@@ -355,8 +386,7 @@ export async function createCore({
     const unseenWork = new Set([...latest.values()].filter(c => c.row && incoming.has(identity(c)) &&
       ['SetLog','PainRow','ExtraRow'].includes(c.table)).map(c=>String(c.row.sessionId)))
     const accepted = new Set()
-    for (let entry of outbox) {
-      if (applied.has(entry.id)) { remove.push(entry.index); continue }
+    for (let entry of remaining) {
       const mapped = entry.changes.map(remap)
       const created = mapped.filter((_,i) => entry.created?.includes(identity(entry.changes[i]))).map(identity)
       const painBasis = entry.painBasis?.map(([key,events])=>[key,events.map(painId).sort()])
@@ -377,10 +407,15 @@ export async function createCore({
         }
         if (c.table === 'ScreeningRow' && entry.basis && entry.basis !== answerBasis(latest)) continue
         if (c.table === 'Workout' && created.includes(id) && !affected.has(c.key)) accepted.add(c.key)
-        // A deliberate undo wins over a delayed edit. A restore that also
-        // removed the visit is different: recover its unsent history below.
-        if (c.table === 'SetLog' && c.row && !created.includes(id) && latest.get(id)?.row === null &&
-            !reset && latest.get(identity({table:'Workout',key:String(c.row.sessionId)}))?.row !== null) continue
+        // Never confuse an explicit deletion with a missing server snapshot.
+        // An offline insert can be edited again within the same queue.
+        if (c.table === 'SetLog' && c.row && !created.includes(id) &&
+            (deleted.has(id) || (reset && !prior?.row))) continue
+        if (c.table === 'ActiveCursor' && c.row && !entry.restore) {
+          const parent = parentKey(c.row.sessionId)
+          const workout = mapped.find(x=>identity(x)===parent) ?? view.get(parent)
+          if (!live(workout?.row) && (serverSession != null || !live(committed.get(parent)?.row))) continue
+        }
         if (foreignCursor) {
           if (c.table === 'LogReceipt' && affected.has(String(JSON.parse(c.key)[0]))) {
             if (!latest.has(id)) latest.set(id,prior ?? {...c,row:null})
@@ -426,8 +461,8 @@ export async function createCore({
         keep.push(c)
       }
       if (!keep.length) { remove.push(entry.index); continue }
-      if (keep.length !== entry.changes.length || keep.some((c,i)=>c!==entry.changes[i])) {
-        entry = {...entry,changes:keep,created,painBasis,priorRows:entry.priorRows?.map(remap)}
+      if (!entry.format || keep.length !== entry.changes.length || keep.some((c,i)=>c!==entry.changes[i])) {
+        entry = {...entry,format,changes:keep,created,painBasis,priorRows:entry.priorRows?.map(remap)}
         replace.push(entry)
       }
       pending.push(entry)
@@ -437,7 +472,7 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { meta: { cursor, restoreRevision, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const batch = { meta: { cursor, restoreRevision, restoreDropped, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     return atomic(async () => {
       // A restored snapshot may predate a synced workout with unsent sets.
       // Replay just the required parent, never its already-synced set history.
@@ -549,6 +584,9 @@ export async function createCore({
     let pull = true
     try {
       await serialize(catchUp)
+      // Older clients may already have pulled a tombstone and then
+      // interrupted before upload. Rebuild from the entire log exactly once.
+      if (!meta.reset && outbox.some(e=>!e.format)) await markReset()
       exchangeLoop: do {
         const startingCursor = meta.cursor
         const sending = (pull ? [] : nextWrite()).map(({id,at,changes})=>({id,at,changes}))

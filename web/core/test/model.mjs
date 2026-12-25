@@ -209,3 +209,178 @@ test('three replicas converge without losing owner events',async()=>{
   if(!process.env.MODEL_COUNT) for(const seed of [125,167,210,215,402,621,790]) seeds.add(seed)
   for(const seed of seeds) await scenario(seed)
 })
+
+// Release builds are deliberately not shipped in the repository. For the
+// everyday gate replay small captured IndexedDB and server snapshots made
+// by the same driver against the unmodified 2ae90e3 browser bundle.
+import {gzipSync,gunzipSync} from 'node:zlib'
+import {writeFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+const release=process.env.RELEASE_ROOT
+const legacy=release && await import(pathToFileURL(release+'/web/core/build/dist/core.mjs'))
+const captureFile=new URL('./legacy-queues.json.gz',import.meta.url)
+const captured=legacy?{}:JSON.parse(gunzipSync(readFileSync(captureFile)))
+
+async function upgradeScenario(seed) {
+  let x=seed,tick=0
+  const random=n=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return Math.floor(x*n/4294967296)}
+  const clock=()=>new Date(Date.parse(now())+tick*1000).toISOString()
+  const server=await backend(), transcript=[], trace=[]
+  const devices=Array.from({length:1+seed%3},(_,i)=>({i}))
+  const send=(d,type,data={})=>d.core.dispatch({type,...data})
+  const active=d=>d.core.getState().active
+  const expected=new Map(),deleted=new Set(),pain=new Set(),done=new Set()
+  const name=d=>'release-'+seed+'-'+d.i
+  async function open(d,old){
+    await d.core?.close()
+    d.port=await indexedDBPort(name(d))
+    d.core=await (old?legacy.createCore:createCore)({port:d.port,autoSync:false,zone,now:clock,deviceNumber:21+d.i,
+      transport:async q=>{
+        if(d.offline || (d.pullOnly && q.transactions.length)) throw Error('offline')
+        // The old wire envelope used schema 6. Its tables are a subset of 7.
+        const req={...q,schema:7}
+        const data=server.post(req)
+        if(old && q.transactions.length) transcript.push(req)
+        if(d.lost && q.transactions.length){d.lost=false;throw Error('lost ack')}
+        return {status:200,data}
+      }})
+  }
+  async function log(d) {
+    if(!active(d)?.position) return
+    tick++
+    await send(d,'skip')
+    const command=entry(d.core)
+    if((await d.core.dispatch(command)).type==='Saved')
+      expected.set(clock(),{load:20000,reps:8})
+  }
+  async function edit(d) {
+    const record=active(d)?.records.find(r=>!r.position.isWarmup&&r.status==='DONE')
+    if(!record) return
+    if((await send(d,'editSet',{setId:record.id,loadGrams:25000,reps:[9],rating:'OK'})).type==='Saved')
+      if(!deleted.has(record.id)) expected.set(new Date(record.loggedAt).toISOString(),{load:25000,reps:9})
+  }
+  async function undo(d) {
+    const a=active(d)
+    if(!a?.undoPosition) return
+    if((await send(d,'undo',{at:a.undoPosition})).type==='Saved')
+      for(const r of a.records) if(!active(d).records.some(n=>n.id===r.id)) {
+        expected.delete(new Date(r.loggedAt).toISOString());deleted.add(r.id)
+      }
+  }
+  async function report(d) {
+    const at=active(d)?.position
+    if(!at) return
+    tick++
+    await send(d,'reportPain',{at,area:'SHOULDER',noteFa:null})
+    if(active(d)?.painEvents.some(p=>Date.parse(p.createdAt)===Date.parse(clock()))) pain.add(clock())
+  }
+  const start=d=>send(d,'start',{variant:'SHORT',confirmedSameDay:true,swaps:{},picks:null})
+  const sync=d=>send(d,'sync')
+  try {
+    const [a,b]=devices
+    if(legacy){
+      for(const d of devices) await open(d,true)
+      await onboard(a.core,true)
+      await sync(a)
+      for(let visit=0;visit<1+seed%2;visit++) {
+        tick++; await start(a)
+        while(active(a)?.position?.isWarmup) await log(a)
+        await log(a)
+        if(visit+1<1+seed%2){await send(a,'finish');await sync(a)}
+      }
+      await sync(a)
+      for(const d of devices.slice(1)) await sync(d)
+      a.offline=true
+      await edit(a);await sync(a)
+      if(b) {
+        await send(b,'takeOver');await sync(b)
+        if(random(2)){await undo(b);await log(b);await sync(b)}
+      }
+      for(const d of devices) {
+        tick++
+        if(random(2)) await log(d)
+        if(random(5)===0) await report(d)
+        if(random(2)) await send(d,'finish')
+        if(random(3)===0) {
+          await send(d,'inspect',{file:backup,password:'synthetic-fixture'})
+          d.restore=(await send(d,'restore',{confirmed:true,exportDownloaded:true})).type==='Restored'
+        }
+        d.offline=false
+        if(!d.restore && random(2)) {
+          d.pullOnly=!!random(2);d.lost=true;await sync(d)
+          d.pullOnly=false;d.lost=false
+        }
+      }
+      if(process.env.CAPTURE_QUEUES) captured[seed]={tick,x,transcript,expected:[...expected],deleted:[...deleted],pain:[...pain],
+        snapshots:await Promise.all(devices.map(async d=>({...await d.port.load(),restore:d.restore})))}
+    } else {
+      const saved=captured[seed]
+      tick=saved.tick;x=saved.x
+      for(const q of saved.transcript) server.post(q)
+      for(const [id,e] of saved.expected) expected.set(id,e)
+      for(const id of saved.deleted) deleted.add(id)
+      for(const at of saved.pain) pain.add(at)
+      for(const d of devices) {
+        const {rows,meta,outbox,restore}=saved.snapshots[d.i]
+        d.restore=restore
+        const port=await indexedDBPort(name(d))
+        await port.commit({changes:rows,meta:{...meta,revision:1},replace:outbox})
+        port.close()
+      }
+    }
+    const waiting=[...devices],ready=[]
+    while(waiting.length) {
+      const [d]=waiting.splice(random(waiting.length),1)
+      ready.push(d);trace.push(d.i)
+      await open(d,false)
+      await send(d,random(2)?'loginSync':'sync')
+      if(d.restore) {
+        assert.equal(d.core.getState().restoreDropped,true)
+        await open(d,false)
+        assert.equal(d.core.getState().restoreDropped,true)
+        await send(d,'dismissRestoreNotice')
+        assert.equal(d.core.getState().restoreDropped,false)
+      }
+      for(let i=random(6)+1;i>0;i--){
+        tick++
+        const peer=ready[random(ready.length)]
+        const op=random(9);trace.push(peer.i+'.'+op)
+        if(op===0) await send(peer,'takeOver')
+        else if(op===1) await send(peer,'finish')
+        else if(op===2) await edit(peer)
+        else if(op===3) await undo(peer)
+        else if(op===4) await report(peer)
+        else if(op===5) { peer.lost=true;await sync(peer);peer.lost=false }
+        else if(!active(peer)) await start(peer)
+        else if(op===6) {
+          const block=active(peer).extras.find(e=>e.state==='OPEN')
+          if(block && (await send(peer,'finishExtra',{id:block.id,easy:false})).type==='Ok') done.add(block.id)
+        } else await log(peer)
+      }
+    }
+    for(let i=0;i<3;i++) for(const d of devices) assert.equal((await sync(d)).type,'Ok')
+    const rows=ordered(server.rows())
+    const table=name=>rows.filter(r=>r.table===name).map(r=>r.row)
+    const logs=table('SetLog').filter(r=>r.status==='DONE')
+    assert.equal(new Set(logs.map(r=>r.token)).size,logs.length,'duplicate position')
+    for(const row of logs) {
+      assert.ok(!deleted.has(row.id),'resurrected set')
+      assert.deepEqual({load:row.loadGrams,reps:JSON.parse(row.reps)[0]},expected.get(new Date(row.loggedAt).toISOString()))
+    }
+    assert.deepEqual(logs.map(r=>new Date(r.loggedAt).toISOString()).sort(),[...expected.keys()].sort())
+    assert.deepEqual(table('PainRow').map(r=>new Date(r.createdAt).toISOString()).sort(),[...pain].sort())
+    for(const id of done) assert.ok(table('ExtraRow').some(r=>r.slot===id&&JSON.parse(r.detail).state==='DONE'))
+    assert.deepEqual(table('Workout').filter(r=>r.status==='ACTIVE').map(r=>r.id),table('ActiveCursor').map(r=>r.sessionId))
+    for(const d of devices){
+      const data=await d.port.load()
+      assert.equal(data.outbox.length,0)
+      assert.deepEqual(ordered(data.rows),rows)
+    }
+  } catch(error) {console.error('upgrade seed',seed,trace.join(' '));throw error}
+  finally {for(const d of devices) await d.core?.close();server.close?.()}
+}
+test('interleaved upgrades preserve legacy offline actions',async()=>{
+  const seeds=legacy?Array.from({length:Number(process.env.UPGRADE_COUNT??10)},(_,i)=>first+i):Object.keys(captured).map(Number)
+  for(const seed of seeds) await upgradeScenario(seed)
+  if(process.env.CAPTURE_QUEUES) writeFileSync(captureFile,gzipSync(JSON.stringify(captured)))
+})
