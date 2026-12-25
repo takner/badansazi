@@ -337,12 +337,17 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         activeRecords: List<SetRecord> = emptyList(), part: Int? = slot.clusterPattern?.let { 0 },
         pending: Int? = null, choice: DropChoice? = null, start: StartProfile? = startProfile(inputs)): SetTarget? {
         val gear = inputs.equipment.singleOrNull { it.id == slot.equipmentId } ?: return null
-        val mode = if (slot.exercise.loadType == LoadType.BODYWEIGHT)
-            activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams?.let(BodyweightMode::of) else null
+        val last = activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams
+        val mode = if (slot.exercise.loadType == LoadType.BODYWEIGHT) last?.let(BodyweightMode::of) else null
+        // A changed grid caps even an EASY calibration. The temporary cap
+        // disappears after a real entry on this grid. Keep any lower visit limit.
+        val saved = plan.loadCeilings[slot.exercise.id]
+        val limit = if (flexibleVisits && last != null && roundDown(gear, last.toLong()) != last)
+            minOf(last, saved ?: last) else saved
         return progressionTarget(slot, index, part, comparableHistory(slot.exercise.id), gear,
             clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
             inputs.pain[slot.exercise.id], plan.deload, pending, choice, mode, activeRecords, clock.zone,
-            start, plan.loadCeilings[slot.exercise.id])
+            start, limit)
     }
 
     // Only read prior work for this exercise on the one-tap logging/render path.

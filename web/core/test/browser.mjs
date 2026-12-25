@@ -2576,3 +2576,14 @@ test('a return below a positive stack minimum explains the blank working load',a
   assert.equal(v.active().target.loadGrams,null)
   assert.equal(v.active().target.reason.code,'START_TOO_HEAVY')
 })
+
+test('the web grid caps even an easy calibration when gear changes between sets',async t=>{
+  const v = await loadVisit(t,'easy-visit-grid')
+  await v.start(latPicks)
+  assert.equal(v.active().target.reason.code,'START_ESTIMATE')
+  await v.work(15000,'EASY')
+  await latStep(v,4000)
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,12000)
+  assert.equal(v.active().records.at(-1).loadGrams,15000)
+})
