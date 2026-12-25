@@ -2442,3 +2442,25 @@ test('review 6: swapping the upcoming lift retains the preceding rest and undo',
   await v.work(15000)
   assert.equal(v.active().currentSlot.exercise.id,'dumbbell_lateral_raise')
 })
+
+test('review 7: unknown preference keys cannot erase valid siblings on a style save',async t=>{
+  const port = await indexedDBPort('pref-unknown')
+  const c = await connect(port,server().transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  const rows = (await port.load()).rows
+  const row = rows.find(r=>r.table==='ProfileRow').row
+  const preferredLifts = {SIDE_DELT:'dumbbell_lateral_raise'}
+  for (const freeDay of ['MONDAY','FUNDAY']) {
+    const visitPreferences = {freeDay,preferredLifts:{UNKNOWN:'unknown',...preferredLifts}}
+    row.trainingStyle = JSON.stringify({...JSON.parse(row.trainingStyle),visitPreferences})
+    const fresh = await connect(await indexedDBPort("fresh-"+freeDay),server().transport)
+    t.after(()=>fresh.close())
+    await sync(fresh)
+    assert.equal((await inspect(fresh,snapshot(rows,now()))).type,'Valid')
+    assert.equal((await restore(fresh)).type,'Restored')
+    assert.equal((await fresh.dispatch({type:'save',step:{type:'TrainingStyle',bodyweight:false,clusters:false}})).type,'Ok')
+    assert.equal(fresh.getState().freeDay,freeDay==='MONDAY'?freeDay:null)
+    assert.deepEqual(fresh.getState().preferredLifts,preferredLifts)
+  }
+})

@@ -15,8 +15,18 @@ internal data class VisitPreferences(
 
 internal fun GymStore.visitPreferences(): VisitPreferences {
     val style = profile().trainingStyle ?: return VisitPreferences()
-    val saved = storage.parseToJsonElement(style).jsonObject["visitPreferences"] ?: return VisitPreferences()
-    return runCatching { storage.decodeFromJsonElement<VisitPreferences>(saved) }.getOrDefault(VisitPreferences())
+    val saved = storage.parseToJsonElement(style).jsonObject["visitPreferences"] as? JsonObject
+        ?: return VisitPreferences()
+    val day = DayOfWeek.values().firstOrNull { saved["freeDay"] == JsonPrimitive(it.name) }
+    val lifts = saved["preferredLifts"] as? JsonObject
+    val known = buildMap {
+        for (part in MusclePart.entries) {
+            val value = lifts?.get(part.name) as? JsonPrimitive ?: continue
+            if (value.isString && data.exercises.any { it.id == value.content &&
+                    it.muscle == part.parent && part in it.parts }) put(part, value.content)
+        }
+    }
+    return VisitPreferences(day, known)
 }
 
 internal fun GymStore.savePreferences(value: VisitPreferences) {
