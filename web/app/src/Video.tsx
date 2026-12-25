@@ -68,19 +68,21 @@ export function Video({ source }: { source: Source }) {
               </aside>
             ) : (
               <>
-                {!loaded && <p role="status">{slow ? w.slow : s.youtube_iframe_loading}</p>}
-                <iframe
-                  title={s.session_youtube_verified_label}
-                  sandbox="allow-scripts allow-same-origin allow-presentation"
-                  allow="autoplay; encrypted-media; fullscreen"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  src={
-                    'https://www.youtube-nocookie.com/embed/' +
-                    encodeURIComponent(verified.videoId) +
-                    '?autoplay=1'
-                  }
-                  onLoad={() => ready(true)}
-                />
+                <div className="video-frame">
+                  {!loaded && <p role="status">{slow ? w.slow : s.youtube_iframe_loading}</p>}
+                  <iframe
+                    title={s.session_youtube_verified_label}
+                    sandbox="allow-scripts allow-same-origin allow-presentation"
+                    allow="autoplay; encrypted-media; fullscreen"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    src={
+                      'https://www.youtube-nocookie.com/embed/' +
+                      encodeURIComponent(verified.videoId) +
+                      '?autoplay=1'
+                    }
+                    onLoad={() => ready(true)}
+                  />
+                </div>
                 <a
                   href={'https://www.youtube.com/watch?v=' + encodeURIComponent(verified.videoId)}
                   target="_blank"

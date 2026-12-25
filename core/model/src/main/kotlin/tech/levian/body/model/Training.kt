@@ -57,8 +57,15 @@ data class SetTarget(
     var visitLimitGrams: Int? = null
         private set
 
-    fun withVisitLimit(limit: Int?, shown: Int? = loadGrams): SetTarget =
-        copy(loadGrams = shown).also { it.visitLimitGrams = limit }
+    @kotlinx.serialization.Transient
+    var awaitingEntry: Boolean = false
+        private set
+
+    fun withVisitLimit(limit: Int?, shown: Int? = loadGrams, awaitingEntry: Boolean = false): SetTarget =
+        copy(loadGrams = shown).also {
+            it.visitLimitGrams = limit
+            it.awaitingEntry = awaitingEntry
+        }
 }
 
 @Serializable
