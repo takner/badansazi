@@ -3,14 +3,16 @@
 import { pictures } from './pictures'
 import { demo } from '../src/core/demo'
 import type { Scenario } from '../src/core/fake'
-import type { Core, CoreState, Command, OnboardingStep } from '../src/core/contract'
+import type { Core, CoreState, Command, Failure, OnboardingStep } from '../src/core/contract'
 
 declare global {
   interface Window {
     commands: Command[]
     delaySave?: number
     failSave?: boolean
-    nextFailure?: 'NEEDS_CONNECTION' | 'EXPORT_OUTDATED'
+    nextFailure?: Failure | 'throw'
+    confirmSameDay?: boolean
+    refuseExtra?: string
     completeWrite?: () => void
     holdWrite?: boolean
     expireOnSave?: boolean
@@ -42,18 +44,26 @@ export async function fixture(): Promise<Core> {
     },
     getState: () => state,
     async dispatch(c) {
-      if (c.type === 'sync' || c.type === 'refresh') return { type: 'Ok' }
+      if (c.type === 'refresh' || (c.type === 'sync' && !window.nextFailure)) return { type: 'Ok' }
+      if (c.type === 'start' && window.confirmSameDay && !c.confirmedSameDay)
+        return { type: 'ConfirmSameDay' }
       if (c.type !== 'inspect') window.commands.push(c)
       if (window.holdWrite) {
         window.holdWrite = false
         await new Promise<void>((resolve) => { window.completeWrite = resolve })
       }
+      if (c.type === 'skipExtra' && c.id === window.refuseExtra)
+        return { type: 'Failed', cause: 'NEEDS_CONNECTION' }
       if (window.nextFailure) {
         const cause = window.nextFailure
         window.nextFailure = undefined
+        if (cause === 'throw') throw new Error('Synthetic refusal')
         return { type: 'Failed', cause }
       }
-      if (c.type === 'logSet' && window.expireOnSave) return { type: 'Failed', cause: 'VISIT_EXPIRED' }
+      if (c.type === 'logSet' && window.expireOnSave) {
+        publish({ ...state, active: { ...state.active!, expired: true, target: null } })
+        return { type: 'Failed', cause: 'VISIT_EXPIRED' }
+      }
       if (c.type === 'logSet' && window.failSave) throw new DOMException('', 'QuotaExceededError')
       if (c.type === 'substitutes' && window.alternatives)
         return { type: 'Substitutes', exercises: window.alternatives.map((id) => state.catalog[id].exercise) }

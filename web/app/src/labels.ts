@@ -1,5 +1,5 @@
 import { loadEntry } from '../../core/index.mjs'
-import type { Equipment, CoreState, Exercise, LoadType, Reason, Result, SetRecord } from './core/contract'
+import type { Command, Equipment, CoreState, Exercise, LoadType, Reason, Result, SetRecord } from './core/contract'
 import s from './generated/strings'
 import { fa, kg } from './input'
 import { w } from './web'
@@ -139,14 +139,48 @@ export function reason(r: Reason, state: CoreState) {
   }
   return base
 }
-export function failure(result: Result) {
+export function failure(result: Result, command?: Command) {
   switch (result.type) {
     case 'Failed':
+      if (command?.type === 'planDay' && result.cause === 'INVALID_INPUT')
+        return 'این انتخاب جا نشد. اول یکی از حرکت‌ها را بردار.'
+      if (result.cause === 'SAVE_FAILED' && command) {
+        switch (command.type) {
+          case 'reportPain':
+          case 'answerStillInPain':
+          case 'reactivateManually':
+            return s.storage_fail_pain
+          case 'editSet':
+            return command.rating === 'PAIN' ? s.storage_fail_pain : s.log_fail_save_failed
+          case 'save':
+            return s.storage_fail_onboarding
+          case 'updateHealth':
+          case 'setMovementLimits':
+          case 'confirmClearance':
+            return s.storage_fail_health
+          case 'confirmNewEquipment':
+            return s.storage_fail_equipment
+          case 'adjust':
+          case 'skip':
+            return s.storage_fail_timer
+          case 'finish':
+            return s.storage_fail_finish
+          case 'logSet':
+          case 'logWarmup':
+          case 'logClusterPart':
+          case 'finishCluster':
+            return s.log_fail_save_failed
+          default:
+            return w.storage
+        }
+      }
       return (
         label('log_fail_' + result.cause) ??
         label('backup_fail_' + result.cause) ??
         (
           {
+            NEEDS_CONNECTION: w.connection,
+            VISIT_EXPIRED: w.visitExpired,
             OTHER_DEVICE_ACTIVE: w.other,
             INITIAL_SYNC_REQUIRED: w.first,
             CONFIRM_EXPORT_REQUIRED: w.replace,

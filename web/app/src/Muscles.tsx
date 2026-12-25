@@ -1,6 +1,7 @@
+import { SaveButton } from './SaveButton'
 import { available } from './availability'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { BodyMuscle, MusclePart, MuscleStatus } from './core/contract'
+import type { BodyMuscle, Command, MusclePart, MuscleStatus } from './core/contract'
 import { fa } from './input'
 import { reason } from './labels'
 import { Icon, Sheet, useApp } from './ui'
@@ -125,6 +126,8 @@ export function Level({ level }: { level: number }) {
 function half(n: number) {
   return fa(n / 2).replace('.', '٫')
 }
+export type PlanChange = { command: Extract<Command, { type: 'planDay' }>; done: () => void }
+
 export function MuscleSheet({
   item,
   close,
@@ -134,11 +137,11 @@ export function MuscleSheet({
 }: {
   item: MuscleStatus
   close: () => void
-  pick?: (id: string) => void
-  add?: () => void
-  remove?: () => void
+  pick?: (id: string) => PlanChange
+  add?: PlanChange
+  remove?: PlanChange
 }) {
-  const { state, send, go, busy } = useApp()
+  const { state, go, busy } = useApp()
   const { muscle, daysSince, weekHalfSets, targetHalfSets, blocked } = item
   const exerciseIds = item.exerciseIds.filter((id) => available(state, id))
   return (
@@ -170,28 +173,28 @@ export function MuscleSheet({
       </div>
       <div className="grid cols4 priorities">
         {levels.map((level) => (
-          <button
+          <SaveButton
             key={level}
             data-tone={level}
             aria-pressed={item.level === level}
             aria-label={'اولویت ' + fa(level)}
             disabled={busy}
-            onClick={() => send({ type: 'setMuscleLevel', muscle, level })}
+            command={{ type: 'setMuscleLevel', muscle, level }}
           >
             {fa(level)}
             {item.level === level && <Icon name="Check" />}
-          </button>
+          </SaveButton>
         ))}
       </div>
       {item.parts && (
-        <button
+        <SaveButton
           className="off"
           disabled={busy}
           aria-pressed={item.level === 0}
-          onClick={() => send({ type: 'setMuscleLevel', muscle, level: 0 })}
+          command={{ type: 'setMuscleLevel', muscle, level: 0 }}
         >
           خاموش
-        </button>
+        </SaveButton>
       )}
       {!!item.parts?.length && (
         <div className="parts">
@@ -209,14 +212,14 @@ export function MuscleSheet({
         </div>
       )}
       {item.level !== 0 && add && !blocked && exerciseIds.length > 0 && (
-        <button className="primary" disabled={busy} onClick={add}>
+        <SaveButton className="primary" disabled={busy} {...add}>
           به تمرین امروز اضافه کن
-        </button>
+        </SaveButton>
       )}
       {remove && (
-        <button disabled={busy} onClick={remove}>
+        <SaveButton disabled={busy} {...remove}>
           از تمرین امروز بردار
-        </button>
+        </SaveButton>
       )}
       {item.level !== 0 && (blocked || exerciseIds.length > 0) && (
         <>
@@ -232,15 +235,15 @@ export function MuscleSheet({
                   <Icon name="Next" />
                 </button>
                 {pick && !state.day?.muscles.some((m) => m.picked.includes(id)) && (
-                  <button
+                  <SaveButton
                     className="soft"
                     disabled={busy}
                     data-add={id}
-                    onClick={() => pick(id)}
+                    {...pick(id)}
                     aria-label={'اضافه کردن ' + state.catalog[id].exercise.nameFa}
                   >
                     <Icon name="Plus" />
-                  </button>
+                  </SaveButton>
                 )}
               </div>
             ))
@@ -253,7 +256,6 @@ export function MuscleSheet({
 export function Muscles() {
   const {
     state: { muscles },
-    send,
   } = useApp()
   const [recent, setRecent] = useState(false)
   const [selected, choose] = useState<BodyMuscle>()
@@ -313,14 +315,13 @@ export function Muscles() {
       {current && <MuscleSheet item={current} close={() => choose(undefined)} />}
       {reset && (
         <Sheet title="اولویت‌ها به حالت اول برگردند؟" close={() => ask(false)}>
-          <button
+          <SaveButton
             className="primary"
-            onClick={async () => {
-              if (await send({ type: 'resetMuscleLevels' })) ask(false)
-            }}
+            command={{ type: 'resetMuscleLevels' }}
+            done={() => ask(false)}
           >
             برگشت به پیش‌فرض
-          </button>
+          </SaveButton>
         </Sheet>
       )}
     </main>

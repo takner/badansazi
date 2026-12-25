@@ -1,3 +1,4 @@
+import { SaveButton } from './SaveButton'
 import { useState } from 'react'
 import type { BioTag, HealthAnswers, HealthAnswer, RedFlag, HealthTag, MovementLimits } from './core/contract'
 import { fmt, label, s } from './labels'
@@ -44,7 +45,6 @@ export function Notices() {
 export function Gate() {
   const {
     state: { gate, screening },
-    send,
     go,
   } = useApp()
   const answer = (v?: HealthAnswer) => (v ? ' (' + answers[v] + ')' : '')
@@ -62,9 +62,9 @@ export function Gate() {
             </b>
           ))}
           {gate.pregnancy && <b>• {tags.PREGNANCY}</b>}
-          <button className="primary" onClick={() => send({ type: 'confirmClearance', date: today() })}>
+          <SaveButton className="primary" command={{ type: 'confirmClearance', date: today() }}>
             {s.gate_blocked_confirm_clearance}
-          </button>
+          </SaveButton>
         </>
       ) : gate.type === 'NeedsSpecialistLimits' ? (
         <>
@@ -105,10 +105,12 @@ const sections: [string, Partial<Record<Key, string>>][] = [
 const keys = sections.flatMap(([, q]) => Object.keys(q) as Key[])
 export function Questionnaire({
   initial,
-  save,
+  onboarding,
+  done,
 }: {
   initial: HealthAnswers
-  save: (result: HealthAnswers) => void
+  onboarding?: boolean
+  done: () => void
 }) {
   const [data, set] = useState(initial)
   function get(k: Key) {
@@ -125,8 +127,7 @@ export function Questionnaire({
     set(updated)
   }
   const missing = keys.filter((k) => !get(k))
-  function submit() {
-    if (!missing.length) return save(data)
+  function showMissing() {
     const row = document.getElementById(missing[0])
     row?.querySelector('button')?.focus()
     row?.scrollIntoView({ block: 'center' })
@@ -163,9 +164,19 @@ export function Questionnaire({
         )
       })}
       <Dock>
-        <button className={missing.length ? '' : 'primary'} onClick={submit}>
-          {missing.length ? fmt(s.onb_health_remaining_button, missing.length) : s.onb_health_save_continue}
-        </button>
+        {missing.length ? (
+          <button onClick={showMissing}>{fmt(s.onb_health_remaining_button, missing.length)}</button>
+        ) : (
+          <SaveButton
+            className="primary"
+            command={onboarding
+              ? { type: 'save', step: { type: 'Health', answers: data } }
+              : { type: 'updateHealth', answers: data }}
+            done={done}
+          >
+            {s.onb_health_save_continue}
+          </SaveButton>
+        )}
       </Dock>
     </>
   )
@@ -183,7 +194,7 @@ const movements: BioTag[] = [
 function Limits({ initial }: { initial: MovementLimits }) {
   const [selected, set] = useState(initial.tags),
     [note, setNote] = useState(initial.noteFa ?? '')
-  const { send, back } = useApp()
+  const { back } = useApp()
   return (
     <>
       <div className="limit-list">
@@ -211,22 +222,18 @@ function Limits({ initial }: { initial: MovementLimits }) {
         />
       </label>
       <Dock>
-        <button
+        <SaveButton
           className="primary"
-          onClick={async () => {
-            if (
-              await send({
-                type: 'setMovementLimits',
-                tags: selected,
-                fromSpecialist: initial.fromSpecialist,
-                noteFa: note.trim() || null,
-              })
-            )
-              back()
+          command={{
+            type: 'setMovementLimits',
+            tags: selected,
+            fromSpecialist: initial.fromSpecialist,
+            noteFa: note.trim() || null,
           }}
+          done={back}
         >
           {s.limits_save}
-        </button>
+        </SaveButton>
       </Dock>
     </>
   )
@@ -235,7 +242,6 @@ export function Health({ page }: { page: string }) {
   const {
     state: { screening, gate },
     back,
-    send,
   } = useApp()
   const [tab, setTab] = useState(page === 'questions' ? 'q' : 'limits'),
     [source, setSource] = useState(page === 'specialist' ? 'specialist' : 'owner')
@@ -263,9 +269,7 @@ export function Health({ page }: { page: string }) {
           <Questionnaire
             key={JSON.stringify(screening.answers)}
             initial={screening.answers}
-            save={async (answers) => {
-              if (await send({ type: 'updateHealth', answers })) back()
-            }}
+            done={back}
           />
         ) : (
           <>

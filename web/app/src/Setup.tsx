@@ -1,3 +1,4 @@
+import { SaveButton } from './SaveButton'
 import { useBack } from './back'
 import { useState } from 'react'
 import type {
@@ -6,7 +7,6 @@ import type {
   Experience,
   GoalType,
   Muscle,
-  OnboardingAnswer,
   OnboardingStep,
 } from './core/contract'
 import { fmt, label, s } from './labels'
@@ -16,9 +16,9 @@ import { Gate, Notices, Questionnaire } from './Health'
 import { Picture } from './Picture'
 import { w } from './web'
 
-type Save = (step: OnboardingAnswer) => void
+type StepProps = { done: () => void; editing: boolean }
 const steps: OnboardingStep[] = ['DISCLAIMER', 'PROFILE', 'HEALTH', 'EQUIPMENT', 'TRAINING_STYLE']
-function Profile({ save, editing }: { save: Save; editing: boolean }) {
+function Profile({ done, editing }: StepProps) {
   const {
     state: {
       onboarding: { profile: p },
@@ -106,12 +106,12 @@ function Profile({ save, editing }: { save: Save; editing: boolean }) {
       </label>
       <small>{s.onb_weight_optional_note}</small>
       <Dock>
-        <button
+        <SaveButton
           className="primary"
-          disabled={ageYears === null || (!!weight && bodyWeightGrams === null)}
-          onClick={() =>
-            ageYears !== null &&
-            save({
+          disabled={!!weight && bodyWeightGrams === null}
+          command={ageYears === null ? null : {
+            type: 'save',
+            step: {
               type: 'Profile',
               goal,
               ageYears,
@@ -119,11 +119,12 @@ function Profile({ save, editing }: { save: Save; editing: boolean }) {
               durationMinutes: duration,
               bodyWeightGrams,
               focus: goal === 'MUSCLE_FOCUS' ? focus : null,
-            })
-          }
+            },
+          }}
+          done={done}
         >
           {editing ? 'ذخیرهٔ تغییرات' : s.onb_next}
-        </button>
+        </SaveButton>
       </Dock>
     </>
   )
@@ -266,8 +267,8 @@ function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => 
     </section>
   )
 }
-function Gym({ save, editing }: { save: Save; editing: boolean }) {
-  const { state, send, back, busy } = useApp()
+function Gym({ done, editing }: StepProps) {
+  const { state } = useApp()
   const [original] = useState(state.equipment)
   const [mode, setMode] = useState<DumbbellEntryMode>(state.onboarding.gym?.dumbbellMode ?? 'PER_HAND')
   const [items, set] = useState(
@@ -284,21 +285,8 @@ function Gym({ save, editing }: { save: Save; editing: boolean }) {
       />
     ))
   }
-  async function submit() {
-    const step = { type: 'Gym' as const, items, dumbbellMode: mode }
-    if (!fresh.length) return save(step)
-    // Submit only edits alongside new stations so untouched rows stay intact.
-    const existing = items.filter((item) => !original.includes(item))
-    if (
-      await send({
-        type: 'confirmNewEquipment',
-        items: fresh,
-        existing,
-        dumbbellMode: mode === state.onboarding.gym?.dumbbellMode ? undefined : mode,
-      })
-    )
-      back()
-  }
+  // Submit only edits alongside new stations so untouched rows stay intact.
+  const existing = items.filter((item) => !original.includes(item))
   return (
     <>
       {!!fresh.length && (
@@ -332,9 +320,18 @@ function Gym({ save, editing }: { save: Save; editing: boolean }) {
         ) : null
       })}
       <Dock>
-        <button className="primary" disabled={busy} onClick={submit}>
+        <SaveButton
+          className="primary"
+          command={fresh.length ? {
+            type: 'confirmNewEquipment',
+            items: fresh,
+            existing,
+            dumbbellMode: mode === state.onboarding.gym?.dumbbellMode ? undefined : mode,
+          } : { type: 'save', step: { type: 'Gym', items, dumbbellMode: mode } }}
+          done={done}
+        >
           {s.equip_save_changes}
-        </button>
+        </SaveButton>
       </Dock>
     </>
   )
@@ -342,7 +339,6 @@ function Gym({ save, editing }: { save: Save; editing: boolean }) {
 export function Setup({ edit }: { edit?: OnboardingStep }) {
   const {
     state: { onboarding: o, gate, screening, equipment, newEquipment },
-    send,
     go,
     back,
   } = useApp()
@@ -354,8 +350,7 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
   const title = edit === 'EQUIPMENT' ? s.equip_screen_title : label('onb_' + name + '_title')
   const blocked = !edit && index > 2 && gate.type !== 'Open'
   useBack('onboarding', !edit && index > 0 && !blocked, () => set(index - 1))
-  async function save(answer: OnboardingAnswer) {
-    if (!(await send({ type: 'save', step: answer }))) return
+  function done() {
     if (edit) back()
     else if (index < steps.length - 1) set(index + 1)
   }
@@ -411,31 +406,33 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
                 </label>
                 <button onClick={() => go('backup')}>{s.onb_restore_backup}</button>
                 <Dock>
-                  <button
+                  <SaveButton
                     className="primary"
                     disabled={!checked}
-                    onClick={() => save({ type: 'Disclaimer', acceptedAt: new Date().toISOString() })}
+                    command={() => ({ type: 'save', step: { type: 'Disclaimer', acceptedAt: new Date().toISOString() } })}
+                    done={done}
                   >
                     {s.onb_disclaimer_accept}
-                  </button>
+                  </SaveButton>
                 </Dock>
               </>
             ) : (
               <>
                 {!edit && step !== 'TRAINING_STYLE' && <p>{label('onb_' + name + '_subtitle')}</p>}
-                {step === 'PROFILE' && <Profile save={save} editing={!!edit} />}
+                {step === 'PROFILE' && <Profile done={done} editing={!!edit} />}
                 {step === 'HEALTH' && (
                   <>
                     <Notices />
                     <Questionnaire
                       key={JSON.stringify(screening.answers)}
                       initial={screening.answers}
-                      save={(answers) => save({ type: 'Health', answers })}
+                      onboarding
+                      done={done}
                     />
                   </>
                 )}
                 {step === 'EQUIPMENT' && (
-                  <Gym key={JSON.stringify([equipment, newEquipment])} save={save} editing={!!edit} />
+                  <Gym key={JSON.stringify([equipment, newEquipment])} done={done} editing={!!edit} />
                 )}
                 {step === 'TRAINING_STYLE' && (
                   <>
@@ -453,12 +450,13 @@ export function Setup({ edit }: { edit?: OnboardingStep }) {
                       toggle={() => toggle(!bodyweight)}
                     />
                     <Dock>
-                      <button
+                      <SaveButton
                         className="primary"
-                        onClick={() => save({ type: 'TrainingStyle', bodyweight, clusters: false })}
+                        command={{ type: 'save', step: { type: 'TrainingStyle', bodyweight, clusters: false } }}
+                        done={done}
                       >
                         {edit ? 'ذخیرهٔ تغییرات' : w.saveToday}
-                      </button>
+                      </SaveButton>
                     </Dock>
                   </>
                 )}

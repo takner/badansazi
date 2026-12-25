@@ -1,17 +1,17 @@
 import { SaveButton } from './SaveButton'
 import { useState } from 'react'
-import type { BodyArea, SetRecord } from './core/contract'
+import type { BodyArea, Exercise, SetPosition, SetRecord } from './core/contract'
 import { s, fmt, exerciseName } from './labels'
 import { fa } from './input'
 import { Choices, Sheet, useApp } from './ui'
 
 type Props = { close: () => void } & (
-  | { exercise: string; submit: (area: BodyArea, note: string) => void; record?: never }
+  | { exercise: string; at: SetPosition; choose: (items: Exercise[]) => void; record?: never }
   | { record: SetRecord; closed?: boolean }
 )
 
 export function Pain(props: Props) {
-  const { state, busy } = useApp()
+  const { state } = useApp()
   const { close, record } = props
   const [area, set] = useState<BodyArea | null>(record ? null : 'SHOULDER')
   const [note, write] = useState('')
@@ -73,9 +73,15 @@ export function Pain(props: Props) {
           ثبت درد
         </SaveButton>
       ) : (
-        <button className="red" disabled={busy} onClick={() => area && props.submit(area, note)}>
+        <SaveButton
+          className="red"
+          command={area && { type: 'reportPain', at: props.at, area, noteFa: note.trim() || null }}
+          done={(result) => {
+            if (result.type === 'Substitutes') props.choose(result.exercises)
+          }}
+        >
           {s.pain_sheet_submit}
-        </button>
+        </SaveButton>
       )}
       {!record && <small>{s.pain_sheet_footer}</small>}
     </Sheet>

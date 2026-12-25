@@ -3,7 +3,7 @@ import { HomeRoundScreen } from './Extras'
 import { useBack } from './back'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { Command, Core, Result } from './core/contract'
+import type { Command, Core } from './core/contract'
 import { openCore, eraseLocal } from './core'
 import { api, HttpError } from './api'
 import {
@@ -19,7 +19,7 @@ import {
 } from './browser'
 import { s, failure } from './labels'
 import { w } from './web'
-import { Context, Icon, type Page } from './ui'
+import { Context, Icon, type Page, type UI } from './ui'
 import { Login, Settings, Backup } from './Settings'
 import { Setup } from './Setup'
 import { Health } from './Health'
@@ -51,6 +51,7 @@ function Shell({
   const [error, notify] = useState(''),
     [busy, setBusy] = useState(false),
     [status, announce] = useState('')
+  const [refusal, showRefusal] = useState<UI['refusal']>()
   const [stack, setStack] = useState<Page[]>(['root'])
   // Lists returned by Kotlin are valid only for the inputs that produced them.
   const sessionBasis = JSON.stringify([state.screening, state.equipment, state.muscles.map((m) => m.level)])
@@ -60,19 +61,25 @@ function Shell({
   useEffect(() => {
     if (workerError) notify(workerError)
   }, [workerError])
-  const [rejectedVisit, rejectVisit] = useState<number>()
+  const [rejectedVisit, rejectVisit] = useState<{
+    id: number
+    entry?: Extract<Command, { loadGrams: number; reps: number }>
+  }>()
   const requested = stack.at(-1)!
   const { sync, active, gate } = state
-  const ended = active && (active.expired || active.id === rejectedVisit)
+  const ended = active && (active.expired || active.id === rejectedVisit?.id)
+  // Preserve a refused dialog, including an unsaved pain note, while
+  // replacing the controls behind it with the expired visit.
+  const stopped = !!active && active.id === rejectedVisit?.id && requested === 'active'
   const page =
-    ended && (requested === 'active' || (typeof requested === 'object' && 'visit' in requested))
+    ended && !stopped && (requested === 'active' || (typeof requested === 'object' && 'visit' in requested))
       ? 'root'
       : requested
   useEffect(() => {
     if (requested !== page) setStack(['root'])
   }, [requested, page])
   useEffect(() => {
-    if (rejectedVisit !== active?.id) rejectVisit(undefined)
+    if (rejectedVisit?.id !== active?.id) rejectVisit(undefined)
   }, [active?.id, rejectedVisit])
   const mismatch = sync.status === 'SCHEMA_CONFLICT'
   const refused = sync.pending > 0 && (sync.status === 'ERROR' || sync.status === 'TOO_LARGE')
@@ -112,7 +119,7 @@ function Shell({
     return () => mq.removeEventListener('change', apply)
   }, [prefs.theme])
   const background = useCallback(
-    (type: 'refresh' | 'sync' | 'loginSync') => {
+    (type: 'refresh' | 'sync') => {
       void core
         .dispatch({ type })
         .then((result) => {
@@ -169,10 +176,9 @@ function Shell({
     refresh,
     notify,
   )
-  async function send(command: Command): Promise<Result | undefined> {
-    if (locked.current) return
-    if (command.type === 'sync') {
-      syncNow()
+  const send: UI['send'] = async (command, refuse, confirmSameDay) => {
+    if (locked.current) {
+      refuse(w.retry)
       return
     }
     locked.current = true
@@ -181,44 +187,49 @@ function Shell({
     announce('')
     try {
       const result = await core.dispatch(command)
-      if (result.type === 'Failed' && result.cause === 'VISIT_EXPIRED') {
-        rejectVisit(active?.id)
-        publish(core.getState())
-        home()
-        return
-      }
-      if (result.type === 'Failed' && result.cause === 'NEEDS_CONNECTION') {
-        publish(core.getState())
-        return result
-      }
-      // Backup must also revoke the local confirmation when a write races the tap.
-      if (command.type === 'restore' && result.type === 'Failed' && result.cause === 'EXPORT_OUTDATED') {
-        publish(core.getState())
-        return result
-      }
-      const message = failure(result)
-      if (message) {
-        publish(core.getState())
-        notify(
-          command.type === 'planDay' && result.type === 'Failed' && result.cause === 'INVALID_INPUT'
-            ? 'این انتخاب جا نشد. اول یکی از حرکت‌ها را بردار.'
-            : message,
-        )
-        return
+      const updated = core.getState()
+      publish(updated)
+      switch (result.type) {
+        case 'Failed':
+          if (result.cause === 'VISIT_EXPIRED' && page === 'active' && active) {
+            // Expiry removes the target from the snapshot. Keep the submitted
+            // numbers for display only, without reopening a path to logging.
+            const entry = 'at' in command && 'loadGrams' in command ? command : undefined
+            rejectVisit({ id: active.id, entry })
+          }
+          refuse(failure(result, command) ?? w.storage, result.cause)
+          return
+        case 'ConfirmSameDay':
+          confirmSameDay?.()
+          return
+        case 'Ok':
+        case 'Saved':
+        case 'Started':
+        case 'AlreadyActive':
+        case 'Finished':
+        case 'Valid':
+        case 'Restored':
+        case 'Substitutes':
+        case 'LoadStep':
+          break
+        default:
+          refuse(failure(result) ?? w.storage)
+          return
       }
       if (['logSet', 'logWarmup', 'logClusterPart', 'finishCluster'].includes(command.type)) {
         if (result.type !== 'Saved') {
-          notify(s.log_fail_save_failed)
+          refuse(s.log_fail_save_failed)
           return
         }
         announce(w.saved)
       }
-      const updated = core.getState()
-      publish(updated)
-      if (command.type === 'planDay' && command.focus && updated.day?.focus !== command.focus) return
+      if (command.type === 'planDay' && command.focus && updated.day?.focus !== command.focus) {
+        refuse(s.choice_failed)
+        return
+      }
       return result
     } catch (e) {
-      notify(
+      refuse(
         e instanceof DOMException && e.name === 'QuotaExceededError' ? s.backup_fail_no_space : w.storage,
       )
     } finally {
@@ -254,7 +265,7 @@ function Shell({
         {w.syncLabels[sync.status]}
         <small>{w.retrySync}</small>
       </div>
-      <button onClick={syncNow}>{w.retry}</button>
+      <SaveButton command={{ type: 'sync' }}>{w.retry}</SaveButton>
     </aside>
   ) : null
   const version = (
@@ -285,10 +296,11 @@ function Shell({
     if (page === 'login')
       return (
         <Login
-          done={() => {
-            setExpired(false)
-            background('loginSync')
-            home()
+          done={async (fail) => {
+            if (await send({ type: 'loginSync' }, fail)) {
+              setExpired(false)
+              home()
+            }
           }}
           cancel={back}
         />
@@ -308,7 +320,7 @@ function Shell({
             <>
               <aside>{w.first}</aside>
               <p>{w.syncLabels[sync.status]}</p>
-              <button onClick={syncNow}>{w.retry}</button>
+              <SaveButton command={{ type: 'sync' }}>{w.retry}</SaveButton>
             </>
           )}
         </main>
@@ -339,7 +351,15 @@ function Shell({
         if (gate.type === 'Open' && !active && !sync.otherDeviceActive) return <HomeRoundScreen />
         break
       case 'active':
-        if (active && training) return <Session key={active.id + sessionBasis} a={active} />
+        if (active && (training || stopped))
+          return (
+            <Session
+              key={active.id + sessionBasis}
+              a={active}
+              stopped={stopped}
+              draft={stopped ? rejectedVisit?.entry : undefined}
+            />
+          )
         break
     }
     if (state.onboarding.currentStep !== 'COMPLETE') return <Setup />
@@ -351,6 +371,8 @@ function Shell({
       value={{
         state,
         send,
+        refusal,
+        showRefusal,
         go,
         back,
         home,
@@ -363,9 +385,9 @@ function Shell({
         signOut,
         change: (p) => {
           const next = { ...prefs, ...p }
-          setPrefs(next)
           try {
             localStorage.setItem('prefs', JSON.stringify(next))
+            setPrefs(next)
           } catch {
             notify(w.storage)
           }
@@ -391,7 +413,7 @@ function Shell({
         {state.restorePending && (page === 'root' || page === 'active') && (
           <aside className="row restore-notice" role="status">
             <span className="grow">{w.restorePending}</span>
-            <button onClick={syncNow} disabled={sync.status === 'SYNCING'}>{w.retry}</button>
+            <SaveButton command={{ type: 'sync' }} disabled={sync.status === 'SYNCING'}>{w.retry}</SaveButton>
           </aside>
         )}
         {!state.restorePending && sync.otherDeviceActive && !ended && (
@@ -403,14 +425,14 @@ function Shell({
         {sync.ready && state.restoreDropped && page === 'root' && (
           <aside className="row restore-notice" role="note">
             <span className="grow">{w.restoreDropped}</span>
-            <button
+            <SaveButton
               className="bare"
               aria-label="بستن پیام"
               disabled={busy}
-              onClick={() => send({ type: 'dismissRestoreNotice' })}
+              command={{ type: 'dismissRestoreNotice' }}
             >
               <Icon name="Close" />
-            </button>
+            </SaveButton>
           </aside>
         )}
         {sync.ready && mismatch && version}
@@ -436,7 +458,7 @@ function Shell({
             )
           ))}
         {render()}
-        {sync.ready && state.onboarding.currentStep === 'COMPLETE' && tabs.some(([key]) => key === page) && (
+        {sync.ready && state.onboarding.currentStep === 'COMPLETE' && (stopped || tabs.some(([key]) => key === page)) && (
           <nav aria-label="صفحه‌ها">
             {tabs.map(([key, icon, title]) => (
               <button
@@ -495,12 +517,12 @@ function App() {
       window.removeEventListener('pageshow', restored)
     }
   }, [core])
-  const prepare = useCallback(async (afterLogin = false) => {
+  const prepare = useCallback(async (afterLogin = false, report: (message: string) => void = fail) => {
     try {
       localStorage.setItem('owner', '1')
       set(await openCore(afterLogin))
     } catch {
-      fail(w.storage)
+      report(w.storage)
     }
   }, [])
   useEffect(() => {
@@ -533,10 +555,7 @@ function App() {
     return (
       <Login
         initial={error}
-        done={() => {
-          ask(false)
-          void prepare(true)
-        }}
+        done={(report) => prepare(true, report)}
       />
     )
   return (

@@ -75,9 +75,11 @@ async function site(t,old) {
     assert.deepEqual(errors, [])
   })
   await setPassword(app.db, password)
-  const browser = await chromium.launch(launch)
-  t.after(() => browser.close())
+  // A persistent profile already launches its own browser.
+  let browser
+  t.after(() => browser?.close())
   async function device(profile, offline = false) {
+    if (!profile) browser ??= await chromium.launch(launch)
     const context = profile
       ? await chromium.launchPersistentContext(join(work, profile), { ...launch, ...options, offline })
       : await browser.newContext(options)
@@ -1475,4 +1477,97 @@ for (const closed of [false,true]) test(closed ? 'closed visit needs a connected
   assert.equal(pain.length,1)
   assert.equal(pain[0].row.area,'ELBOW')
   assert.equal(pain[0].row.noteFa,'نمونه')
+})
+
+for (const form of ['health', 'pain']) test('restorePending keeps the refused ' + form + ' draft through a negative receipt', async t => {
+  const host = await site(t), p = await setup(host)
+  await p.setViewportSize({ width: 360, height: 640 })
+  await p.emulateMedia({ colorScheme: form === 'pain' ? 'dark' : 'light' })
+  await step(p, '۲۵')
+  const before = await synced(p, host)
+  const workSets = rows => rows.filter(c => c.table === 'SetLog' && !JSON.parse(c.row.token).isWarmup)
+  const [first] = workSets(before.rows)
+  assert.equal(first.row.loadGrams, 25000)
+  await tap(p, w.backToday)
+  await tap(p, s.home_nav_settings)
+  await tap(p, s.settings_item_backup_title)
+  await p.getByLabel(s.backup_pick_file_button).setInputFiles('../../core/data/src/test/resources/fixtures/v7.bsbak')
+  await p.getByLabel(s.backup_restore_password_label).fill(fixtureKey)
+  await tap(p, s.backup_inspect_button)
+  const confirm = p.getByRole('checkbox')
+  await confirm.waitFor()
+  await Promise.all([p.waitForEvent('download'), tap(p, w.export)])
+  await confirm.check()
+
+  // Lose the final request before it reaches the server. The receipt must
+  // survive reload and the server must answer negatively on reconnect.
+  let interrupted = false
+  await p.route('**/api/sync', route => {
+    const request = route.request().postDataJSON()
+    if (request.restore && request.transactions.length) interrupted = true
+    return interrupted ? route.abort() : route.continue()
+  })
+  await tap(p, s.backup_confirm_restore_button)
+  await p.getByText(w.connection).waitFor()
+  assert.ok(interrupted)
+  await p.context().setOffline(true)
+  await p.reload()
+  await p.getByText(w.restorePending).waitFor()
+  await p.evaluate(() => { document.documentElement.style.fontSize = '130%' })
+  const yes = button(p.locator('#currentPain'), s.health_answer_yes)
+  const submit = button(p, form === 'health' ? s.onb_health_save_continue : s.pain_sheet_submit)
+  if (form === 'health') {
+    await tap(p, s.home_nav_settings)
+    await tap(p, s.settings_item_health_title)
+    await tap(p, s.health_tab_questionnaire)
+    await yes.tap()
+  } else {
+    await tap(p, s.resume)
+    await tap(p, s.pain_button)
+    await tap(p, s.area_knee)
+    await p.locator('dialog textarea').fill('نمونه')
+  }
+  await submit.tap()
+  async function checkDraft() {
+    await expect(p.getByText(w.connection)).toBeInViewport({ ratio: 1 })
+    await expect(submit).toBeInViewport({ ratio: 1 })
+    await expect(submit).toBeEnabled()
+    if (form === 'health') {
+      await expect(yes).toHaveAttribute('aria-pressed', 'true')
+      await expect(p.locator('main.settings')).toHaveCount(0)
+    } else {
+      await expect(p.locator('dialog textarea')).toHaveValue('نمونه')
+      await expect(button(p, s.area_knee)).toHaveAttribute('aria-pressed', 'true')
+      await expect(p.locator('.ratings')).toHaveCount(0)
+    }
+    const data = await local(p)
+    assert.equal(data.outbox.length, 0)
+    assert.equal(data.rows.find(c => c.key === 'currentPain').row.answer, 'NO')
+    assert.ok(!data.rows.some(c => c.table === 'PainRow'))
+    assert.deepEqual(workSets(data.rows), [first])
+  }
+  await checkDraft()
+  await shot(p, 'pending-' + form)
+  assert.ok((await local(p)).meta[0].receipt)
+  await p.unroute('**/api/sync')
+  await online(p)
+  await expect.poll(async () => !!(await local(p)).meta[0].receipt, { timeout: 30000 }).toBe(false)
+  await checkDraft()
+  await submit.tap()
+  if (form === 'health') await p.locator('main.settings').waitFor()
+  else await p.locator('dialog textarea').waitFor({ state: 'hidden' })
+  const { rows } = await synced(p, host)
+  if (form === 'health') {
+    assert.equal(rows.find(c => c.key === 'currentPain').row.answer, 'YES')
+    await tap(p, 'امروز')
+    await expect(p.getByText(s.gate_current_pain_blocked_title)).toBeVisible()
+    await expect(button(p, s.resume)).toHaveCount(0)
+  } else {
+    const events = rows.filter(c => c.table === 'PainRow')
+    assert.equal(events.length, 1)
+    assert.equal(events[0].row.exerciseId, first.row.exerciseId)
+    assert.equal(events[0].row.noteFa, 'نمونه')
+    assert.deepEqual(workSets(rows).filter(c => c.row.status === 'DONE'), [first])
+    await expect(p.locator('.ratings')).toHaveCount(0)
+  }
 })

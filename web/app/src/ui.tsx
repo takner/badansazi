@@ -1,6 +1,6 @@
 import { useBack } from './back'
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
-import type { Command, CoreState, OnboardingStep, Result, SessionSummary } from './core/contract'
+import type { Command, CoreState, Failure, OnboardingStep, Result, SessionSummary } from './core/contract'
 import type { Prefs } from './browser'
 import base from './generated/icons'
 import { s } from './labels'
@@ -35,10 +35,19 @@ export type Page =
   | { exercise: string; visit?: { id: number; slot: number; source: 'current' | 'next' } }
   | { summary: SessionSummary }
   | { edit: OnboardingStep }
+export type Success = Extract<Result, {
+  type: 'Ok' | 'Saved' | 'Started' | 'AlreadyActive' | 'Finished' | 'Valid' | 'Restored' | 'Substitutes' | 'LoadStep'
+}>
 export type UI = {
   state: CoreState
   busy: boolean
-  send: (command: Command) => Promise<Result | undefined>
+  refusal?: { id: string; message: string }
+  showRefusal: (refusal?: { id: string; message: string }) => void
+  send: (
+    command: Command,
+    refuse: (message: string, cause?: Failure) => void,
+    confirmSameDay?: () => void,
+  ) => Promise<Success | undefined>
   go: (p: Page) => void
   back: () => void
   home: () => void

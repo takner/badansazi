@@ -1,4 +1,4 @@
-import { SaveButton } from './SaveButton'
+import { SaveButton, useCommand } from './SaveButton'
 import { available } from './availability'
 import { ExtraList, HomeCard } from './Extras'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -10,6 +10,7 @@ import type {
   DayPlan,
   Exercise,
   SessionPreview,
+  SetPosition,
   WarmupPlan,
 } from './core/contract'
 import { s, label, fmt, assisted, loadLabel, reason, exerciseName, equipmentName, shown } from './labels'
@@ -17,7 +18,7 @@ import { clock, fa } from './input'
 import { Dock, Icon, Sheet, useApp } from './ui'
 import { Gate, Notices } from './Health'
 import { w } from './web'
-import { ago, Figure, Level, MuscleSheet, names, partNames } from './Muscles'
+import { ago, Figure, Level, MuscleSheet, names, partNames, type PlanChange } from './Muscles'
 import { Picture } from './Picture'
 import { Video } from './Video'
 import './plan.css'
@@ -86,13 +87,13 @@ function Empty() {
 export function Substitutes({
   current,
   items: options,
-  choose,
+  at,
   skip,
   close,
 }: {
   current: Exercise
   items: Exercise[]
-  choose: (e: Exercise) => void
+  at: SetPosition
   skip?: () => void
   close: () => void
 }) {
@@ -118,9 +119,9 @@ export function Substitutes({
               </p>
               <small>{loadLabel(state, e.loadType, null, e)}</small>
             </div>
-            <button className="primary chip" onClick={() => choose(e)}>
+            <SaveButton className="primary chip" command={{ type: 'swap', at, exerciseId: e.id }} done={close}>
               {s.sub_sheet_select}
-            </button>
+            </SaveButton>
           </div>
           <Video source={e} />
         </section>
@@ -131,7 +132,7 @@ export function Substitutes({
 }
 
 function Preparation({ plan: p }: { plan: SessionPreview }) {
-  const { state, send } = useApp()
+  const { state } = useApp()
   const offer = p.deloadOffer
   return (
     <>
@@ -140,9 +141,9 @@ function Preparation({ plan: p }: { plan: SessionPreview }) {
           <h3>{s.deload_card_title}</h3>
           {offer.cause === 'TRAINING_WEEKS' ? s.deload_weeks : s.deload_hard}
           {[true, false].map((accept) => (
-            <button key={String(accept)} onClick={() => send({ type: 'answerDeload', offer, accept })}>
+            <SaveButton key={String(accept)} command={{ type: 'answerDeload', offer, accept }}>
               {accept ? s.deload_accept : s.deload_decline}
-            </button>
+            </SaveButton>
           ))}
         </section>
       ) : (
@@ -165,21 +166,21 @@ function Preparation({ plan: p }: { plan: SessionPreview }) {
               {fmt(s.pain_followup_ask, exerciseName(state, exerciseId))}
               <div className="grid cols2">
                 {[true, false].map((yes) => (
-                  <button
+                  <SaveButton
                     key={String(yes)}
-                    onClick={() => send({ type: 'answerStillInPain', exerciseId, yes })}
+                    command={{ type: 'answerStillInPain', exerciseId, yes }}
                   >
                     {yes ? s.pain_followup_yes : s.pain_followup_no}
-                  </button>
+                  </SaveButton>
                 ))}
               </div>
             </>
           ) : (
             <>
               {fmt(s.pain_followup_clinician, exerciseName(state, exerciseId))}
-              <button onClick={() => send({ type: 'reactivateManually', exerciseId })}>
+              <SaveButton command={{ type: 'reactivateManually', exerciseId }}>
                 {s.pain_followup_reactivate}
-              </button>
+              </SaveButton>
             </>
           )}
         </section>
@@ -211,7 +212,7 @@ function NewEquipment() {
 }
 
 export function Home() {
-  const { state, left, go, send } = useApp()
+  const { state, left, go } = useApp()
   const { gate, day, active: a, sync, screening, equipment, muscles } = state
   const visible = !sync.otherDeviceActive && !a && gate.type === 'Open'
   const stale =
@@ -263,19 +264,17 @@ export function Home() {
           <section>
             <h2>برنامهٔ امروز</h2>
             <p>با تغییر محدودیت‌ها یا اولویت‌ها، بعضی حرکت‌ها را باید عوض کنیم.</p>
-            <button
+            <SaveButton
               className="primary"
-              onClick={() =>
-                send({
+              command={{
                   type: 'planDay',
                   variant: day.variant,
                   focus: day.focus === 'CUSTOM' ? undefined : day.focus,
                   picks: null,
-                })
-              }
+                }}
             >
               دیدن برنامهٔ تازه
-            </button>
+            </SaveButton>
           </section>
         )}
         {plan ? <Today key={JSON.stringify([screening, equipment])} day={plan} /> : <NewEquipment />}
@@ -305,13 +304,17 @@ function picks(day: DayPlan) {
   return day.muscles.map(({ muscle, picked }) => ({ muscle, exerciseIds: picked }))
 }
 function Start({ day }: { day: DayPlan }) {
-  const { send, go, busy } = useApp()
+  const { go } = useApp()
+  const { submit, busy, note } = useCommand()
   const [confirm, setConfirm] = useState(false)
   const chosen = picks(day).filter((m) => m.exerciseIds.length)
   const sets = day.preview.slots.reduce((sum, slot) => sum + slot.plannedSets, 0)
   async function start(confirmedSameDay: boolean) {
-    const r = await send({ type: 'start', confirmedSameDay, variant: day.variant, picks: chosen })
-    if (r?.type === 'ConfirmSameDay') setConfirm(true)
+    const r = await submit(
+      { type: 'start', confirmedSameDay, variant: day.variant, picks: chosen },
+      undefined,
+      () => setConfirm(true),
+    )
     if (r?.type === 'Started' || r?.type === 'AlreadyActive') go('active')
   }
   return (
@@ -328,11 +331,13 @@ function Start({ day }: { day: DayPlan }) {
             ' · ' + fa(day.preview.durationMinutes.replace('..', ' تا ')) + ' دقیقه'}
         </span>
       </button>
+      {!confirm && note}
       {confirm && (
         <Sheet title={s.second_session_question} close={() => setConfirm(false)}>
           <button className="primary" onClick={() => start(true)}>
             {s.second_session_confirm}
           </button>
+          {note}
         </Sheet>
       )}
     </Dock>
@@ -364,9 +369,8 @@ const orderNotes = {
   TRUNK_LAST: 'آخر تمرین، تا میان‌تنه زود خسته نشود',
 }
 function RecentVisits({ day }: { day: DayPlan }) {
-  const { send, busy, go, state } = useApp()
+  const { go, state } = useApp()
   const [choose, setChoose] = useState(false)
-  const [rejected, reject] = useState<DayFocus>()
   const options = (
     day as DayPlan & {
       focusOptions?: { focus: DayFocus; available: boolean; reason: Parameters<typeof reason>[0] | null }[]
@@ -383,7 +387,6 @@ function RecentVisits({ day }: { day: DayPlan }) {
         <button
           className="bare grow focus"
           onClick={() => {
-            reject(undefined)
             setChoose(true)
           }}
         >
@@ -395,20 +398,17 @@ function RecentVisits({ day }: { day: DayPlan }) {
               .filter((k) => k !== 'CUSTOM')
               .map((focus) => {
                 const option = options?.find((o) => o.focus === focus)
-                const blocked = option?.available === false || rejected === focus
+                const blocked = option?.available === false
                 return (
                   <div className="focus-choice" key={focus}>
-                    <button
+                    <SaveButton
                       aria-pressed={focus === day.focus}
-                      disabled={busy || blocked}
-                      onClick={async () => {
-                        if (await send({ type: 'planDay', variant: day.variant, focus, picks: null }))
-                          setChoose(false)
-                        else reject(focus)
-                      }}
+                      disabled={blocked}
+                      command={{ type: 'planDay', variant: day.variant, focus, picks: null }}
+                      done={() => setChoose(false)}
                     >
                       {focusNames[focus]}
-                    </button>
+                    </SaveButton>
                     {blocked && (
                       <small>
                         {option?.reason ? reason(option.reason, state) : 'این تمرین امروز در دسترس نیست.'}
@@ -461,7 +461,7 @@ function RecentVisits({ day }: { day: DayPlan }) {
   )
 }
 function Today({ day }: { day: DayPlan }) {
-  const { state, go, send, busy } = useApp()
+  const { state, go, busy } = useApp()
   const [tip, show] = useState(() => !localStorage.getItem('priorityTipSeen'))
   const [adding, setAdding] = useState(false)
   const [selected, choose] = useState<BodyMuscle>()
@@ -494,22 +494,25 @@ function Today({ day }: { day: DayPlan }) {
       groups.splice(index, 0, { ...group, suggestions })
   }
   const short = day.variant === 'SHORT'
-  async function update(muscle: BodyMuscle, exerciseIds: string[] | null) {
+  function update(muscle: BodyMuscle, exerciseIds: string[] | null): PlanChange {
     const next = picks(day).filter((m) => exerciseIds !== null || m.muscle !== muscle)
     if (exerciseIds) {
       const existing = next.find((m) => m.muscle === muscle)
       if (existing) existing.exerciseIds = exerciseIds
       else next.push({ muscle, exerciseIds })
     }
-    if (await send({ type: 'planDay', variant: day.variant, picks: next })) {
-      const index = day.muscles.findIndex((m) => m.muscle === muscle)
-      keep(
-        exerciseIds?.length === 0 && index >= 0
-          ? { group: { ...day.muscles[index], picked: [] }, index }
-          : undefined,
-      )
-      choose(undefined)
-      setAdding(false)
+    return {
+      command: { type: 'planDay', variant: day.variant, picks: next },
+      done() {
+        const index = day.muscles.findIndex((m) => m.muscle === muscle)
+        keep(
+          exerciseIds?.length === 0 && index >= 0
+            ? { group: { ...day.muscles[index], picked: [] }, index }
+            : undefined,
+        )
+        choose(undefined)
+        setAdding(false)
+      },
     }
   }
   function dismiss() {
@@ -551,23 +554,21 @@ function Today({ day }: { day: DayPlan }) {
               month: 'long',
             }).format(new Date())}
           </small>
-          <button
+          <SaveButton
             className="bare shorter"
             role="switch"
             aria-checked={short}
             disabled={busy}
-            onClick={() =>
-              send({
+            command={{
                 type: 'planDay',
                 variant: short ? 'FULL' : 'SHORT',
                 focus: day.focus === 'CUSTOM' ? undefined : day.focus,
                 picks: null,
-              })
-            }
+              }}
           >
             تمرین کوتاه
             <i />
-          </button>
+          </SaveButton>
         </div>
         <Headline days={day.daysSinceSession} />
         <RecentVisits day={day} />
@@ -584,9 +585,9 @@ function Today({ day }: { day: DayPlan }) {
         (groups.some((m) => m.suggestions.length) ? (
           <aside>برای شروع، یک حرکت انتخاب کن.</aside>
         ) : (
-          <button onClick={() => send({ type: 'planDay', variant: day.variant, picks: null })}>
+          <SaveButton command={{ type: 'planDay', variant: day.variant, picks: null }}>
             برگشت به پیشنهاد امروز
-          </button>
+          </SaveButton>
         ))
       )}
       {groups.map((m, index) => {
@@ -616,14 +617,12 @@ function Today({ day }: { day: DayPlan }) {
                       key={item.exerciseId}
                       item={item}
                       picked={m.picked.includes(item.exerciseId)}
-                      toggle={() =>
-                        update(
+                      change={update(
                           m.muscle,
                           m.picked.includes(item.exerciseId)
                             ? m.picked.filter((id) => id !== item.exerciseId)
                             : [...m.picked, item.exerciseId],
-                        )
-                      }
+                      )}
                     />
                   ))}
                 </div>
@@ -688,8 +687,8 @@ function Today({ day }: { day: DayPlan }) {
             ])
           }
           close={() => choose(undefined)}
-          remove={included(current.muscle) ? () => update(current.muscle, null) : undefined}
-          add={!included(current.muscle) && candidate ? () => update(current.muscle, [candidate]) : undefined}
+          remove={included(current.muscle) ? update(current.muscle, null) : undefined}
+          add={!included(current.muscle) && candidate ? update(current.muscle, [candidate]) : undefined}
         />
       )}
     </>
@@ -698,11 +697,11 @@ function Today({ day }: { day: DayPlan }) {
 function Option({
   item,
   picked,
-  toggle,
+  change,
 }: {
   item: DayMuscle['suggestions'][number]
   picked: boolean
-  toggle: () => void
+  change: PlanChange
 }) {
   const { state, go, busy } = useApp()
   const { exerciseId: id, helper, lastLoadGrams, startLoadGrams } = item
@@ -716,12 +715,12 @@ function Option({
   const part = item.parts?.[0] ?? e.parts?.[0]
   return (
     <div className="option">
-      <button
+      <SaveButton
         className="pick"
         data-exercise={e.id}
         aria-pressed={picked}
         disabled={busy}
-        onClick={toggle}
+        {...change}
         onPointerDown={(event) => {
           if (event.isPrimary) timer.current = window.setTimeout(open, 550)
         }}
@@ -745,7 +744,7 @@ function Option({
             {lastLoadGrams === null && e.loadType === 'PLATES_ADDED' && ' ' + s.load_plates_added_short}
           </small>
         )}
-      </button>
+      </SaveButton>
       <button className="info bare" aria-label={'راهنمای ' + e.nameFa} onClick={open}>
         <Icon name="Info" />
       </button>

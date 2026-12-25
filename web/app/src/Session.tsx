@@ -1,4 +1,4 @@
-import { SaveButton } from './SaveButton'
+import { SaveButton, useCommand } from './SaveButton'
 import { available, upcoming } from './availability'
 import { ExtraScreen, Posture } from './Extras'
 import { useState, useEffect, useMemo } from 'react'
@@ -45,7 +45,8 @@ function useLoadStep(
   setLoad: React.Dispatch<React.SetStateAction<string>>,
   locked = false,
 ) {
-  const { state, send, notify } = useApp()
+  const { state } = useApp()
+  const { submit, report, note } = useCommand()
   const gear = state.equipment.find((item) => item.id === equipmentId)
   const input = grams(load)
   const conversion = input == null ? null : entry(state, exercise, input, true, gear)
@@ -84,13 +85,13 @@ function useLoadStep(
       setLoad(shown(state, exercise, gear.minGrams))
       return
     }
-    const r = await send({ type: 'loadStep', equipmentId, fromGrams, up: assisted(exercise) ? !up : up })
+    const r = await submit({ type: 'loadStep', equipmentId, fromGrams, up: assisted(exercise) ? !up : up })
     if (r?.type === 'LoadStep') {
-      if (r.grams == null) notify(w.unavailable)
+      if (r.grams == null) report(w.unavailable)
       else setLoad((current) => (current === load ? shown(state, exercise, r.grams) : current))
     }
   }
-  return { step, suggestion, loadGrams: high ? null : (conversion?.stored ?? null) }
+  return { step, suggestion, note, loadGrams: high ? null : (conversion?.stored ?? null) }
 }
 // The web core fixes this lift's target. Keep the supplied load and
 // leave only the repetition field editable.
@@ -123,7 +124,7 @@ function Edit({
   const [load, setLoad] = useState(shown(state, e, r.loadGrams)),
     [values, setValues] = useState(r.reps.map(fa)),
     [rating, setRating] = useState(r.rating)
-  const { step, suggestion, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
+  const { step, suggestion, note, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
   const [deleting, set] = useState(false)
   const reps = values.map(count)
   if (pain) return <Pain record={r} close={() => showPain(false)} />
@@ -146,6 +147,7 @@ function Edit({
               −
             </button>
           </div>
+          {note}
           {suggestion}
           <Help exercise={e} load={load} />
           {r.loadType === 'BODYWEIGHT' && !assisted(e) && (
@@ -213,8 +215,8 @@ function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
     left,
     status,
     state: { timer },
-    send,
   } = useApp()
+  const { submit, note } = useCommand()
   const last = a.records.findLast((r) => !r.position.isWarmup && r.status === 'DONE')
   if (timer.type !== 'Running') return null
   return (
@@ -238,16 +240,17 @@ function Rest({ a, edit }: { a: ActiveSession; edit: (r: SetRecord) => void }) {
       <progress max={timer.totalSeconds} value={left} aria-label={s.timer_rest_label} />
       {a.restMove && <Posture key={a.restMove.id} item={a.restMove} />}
       <div className="row adjust-time">
-        <button onClick={() => send({ type: 'adjust', seconds: -30 })}>{s.timer_minus_30}</button>
-        <button onClick={() => send({ type: 'adjust', seconds: 30 })}>{s.timer_plus_30}</button>
-        <button className="soft grow" aria-label={s.timer_skip} onClick={() => send({ type: 'skip' })}>
+        <button onClick={() => submit({ type: 'adjust', seconds: -30 })}>{s.timer_minus_30}</button>
+        <button onClick={() => submit({ type: 'adjust', seconds: 30 })}>{s.timer_plus_30}</button>
+        <button className="soft grow" aria-label={s.timer_skip} onClick={() => submit({ type: 'skip' })}>
           {s.timer_skip}
         </button>
       </div>
+      {note}
       {(last || a.undoPosition) && (
         <div className="row">
           {a.undoPosition && (
-            <button className="grow" onClick={() => send({ type: 'undo', at: a.undoPosition! })}>
+            <button className="grow" onClick={() => submit({ type: 'undo', at: a.undoPosition! })}>
               {s.timer_undo_last}
             </button>
           )}
@@ -273,7 +276,8 @@ function Log({
   loadGrams: number | null
   reps: number | null
 }) {
-  const { send, busy, state } = useApp()
+  const { state } = useApp()
+  const { submit, busy, note } = useCommand()
   const [armed, set] = useState(false)
   useEffect(() => {
     const id = setTimeout(() => set(true), 400)
@@ -287,8 +291,8 @@ function Log({
   function log(rating?: SetRating) {
     if (disabled || loadGrams === null || reps === null) return
     const entry = { at, loadGrams, reps }
-    if (rating) void send({ ...entry, type: part == null ? 'logSet' : 'finishCluster', rating })
-    else void send({ ...entry, type: at.isWarmup ? 'logWarmup' : 'logClusterPart' })
+    if (rating) void submit({ ...entry, type: part == null ? 'logSet' : 'finishCluster', rating })
+    else void submit({ ...entry, type: at.isWarmup ? 'logWarmup' : 'logClusterPart' })
   }
   return (
     <Dock>
@@ -325,6 +329,7 @@ function Log({
           ))}
         </div>
       )}
+      {note}
     </Dock>
   )
 }
@@ -334,9 +339,10 @@ function Entry({
   slot,
   target,
   actions,
+  reportingPain,
   edit,
-}: { actions: React.ReactNode; edit: (r: SetRecord) => void } & EntryProps) {
-  const { state, go, send, left } = useApp()
+}: { actions: React.ReactNode; reportingPain: boolean; edit: (r: SetRecord) => void } & EntryProps) {
+  const { state, go, left } = useApp()
   const e = slot.exercise,
     gear = state.equipment.find((item) => item.id === slot.equipmentId),
     pattern = slot.clusterPattern
@@ -368,7 +374,7 @@ function Entry({
   const part = at.clusterPart,
     warm = a.preview.warmup,
     question = target.dropQuestion
-  const { step, suggestion, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
+  const { step, suggestion, note, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
   const start = target.reason.code === 'START_ESTIMATE' || target.reason.code === 'START_TOO_HEAVY'
   const cardioPlan = at.isWarmup && at.setIndex === 0 && !dismissed && warm && (
     <section className="row cardio">
@@ -442,7 +448,7 @@ function Entry({
             {(['KEEP', 'LIGHTER'] as const).map((choice) => {
               const option = choice === 'KEEP' ? question.keep : question.lighter
               return (
-                <button key={choice} onClick={() => send({ type: 'answerDrop', at, question, choice })}>
+                <SaveButton key={choice} command={{ type: 'answerDrop', at, question, choice }}>
                   {choice === 'KEEP' ? s.drop_keep_title : s.drop_lighter_title}
                   {option.loadGrams == null
                     ? fmt(s.drop_option_detail_no_load, option.sets, option.reps)
@@ -453,7 +459,7 @@ function Entry({
                         option.sets,
                         option.reps,
                       )}
-                </button>
+                </SaveButton>
               )
             })}
             <small>{s.drop_manual_hint}</small>
@@ -516,6 +522,7 @@ function Entry({
             )
           })}
         </div>
+        {note}
         {start && (
           <small className="center first-load">
             {target.loadGrams == null ? w.heavyMinimum : reason(target.reason, state)}
@@ -557,18 +564,22 @@ function Entry({
         </div>
         <FinishButton title={s.session_finish_btn} />
       </main>
-      {left > 0 ? <Rest a={a} edit={edit} /> : <Log at={at} slot={slot} loadGrams={loadGrams} reps={reps} />}
+      {!reportingPain && (left > 0
+        ? <Rest a={a} edit={edit} />
+        : <Log at={at} slot={slot} loadGrams={loadGrams} reps={reps} />)}
     </>
   )
 }
 // Let the engine choose the first permitted replacement for a retired lift.
 // The swap itself is revalidated against the saved position when tapped.
 function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
-  const { state, send, busy } = useApp()
+  const { state, busy } = useApp()
+  const { submit, note } = useCommand()
+  const [attempt, retry] = useState(0)
   const [choice, setChoice] = useState<Exercise | null>()
   useEffect(() => {
     let mounted = true
-    void send({ type: 'substitutes', sessionType: a.preview.type, slotOrder: at.slotOrder, swaps: {} }).then(
+    void submit({ type: 'substitutes', sessionType: a.preview.type, slotOrder: at.slotOrder, swaps: {} }).then(
       (result) => {
         if (mounted && result?.type === 'Substitutes')
           setChoice(result.exercises.find((e) => !e.careful) ?? null)
@@ -577,8 +588,13 @@ function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
     return () => {
       mounted = false
     }
-  }, [a.id, a.preview.type, at.slotOrder])
-  if (choice === undefined) return null
+  }, [a.id, a.preview.type, at.slotOrder, attempt])
+  if (choice === undefined) return (
+    <>
+      {note}
+      {!busy && <button onClick={() => retry(attempt + 1)}>{w.retry}</button>}
+    </>
+  )
   if (!choice || !available(state, choice.id)) return <p>{s.sub_sheet_empty}</p>
   return (
     <section className="replacement">
@@ -590,13 +606,13 @@ function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
         </div>
       </div>
       <Video source={choice} />
-      <button
+      <SaveButton
         className="primary"
         disabled={busy}
-        onClick={() => send({ type: 'swap', at, exerciseId: choice.id })}
+        command={{ type: 'swap', at, exerciseId: choice.id }}
       >
         <Icon name="Swap" /> جایگزین کن
-      </button>
+      </SaveButton>
     </section>
   )
 }
@@ -633,7 +649,7 @@ function RecordedSets({
   )
 }
 
-export function ExpiredVisit({ a }: { a: ActiveSession }) {
+export function ExpiredVisit({ a, children }: { a: ActiveSession; children?: React.ReactNode }) {
   const { home } = useApp()
   const [panel, set] = useState<'sets' | SetRecord | null>(null)
   const day = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(new Date(a.startedAt))
@@ -647,6 +663,7 @@ export function ExpiredVisit({ a }: { a: ActiveSession }) {
           <Icon name="History" />
         </span>
         <h1>تمرین {day} باز مانده بود.</h1>
+        {children}
         {saved && <p>ست‌هایی که زدی ذخیره شده‌اند.</p>}
         <SaveButton
           className="primary"
@@ -671,26 +688,38 @@ export function ExpiredVisit({ a }: { a: ActiveSession }) {
   )
 }
 
-export function Session({ a }: { a: ActiveSession }) {
-  const { state, send, home, left, prefs, go } = useApp()
+export function Session({ a, stopped, draft }: {
+  a: ActiveSession
+  stopped: boolean
+  draft?: Extract<Command, { loadGrams: number; reps: number }>
+}) {
+  const { state, home, left, prefs, go } = useApp()
   const [panel, set] = useState<Panel>(null)
   const { position: at, currentSlot: slot, target, preview } = a
   const e = slot?.exercise
   const close = () => set(null)
-  async function submit(command: Command) {
-    const r = await send(command)
-    if (r?.type === 'Substitutes') set(r.exercises)
-    else if (r) close()
-  }
-  const swap = () =>
-    at && submit({ type: 'substitutes', sessionType: preview.type, slotOrder: at.slotOrder, swaps: {} })
-  const skip = () => at && submit({ type: 'skipSlot', at })
+  const alternatives = at && (
+    <SaveButton
+      className={a.awaitingPainDecision ? 'primary' : 'soft'}
+      command={{ type: 'substitutes', sessionType: preview.type, slotOrder: at.slotOrder, swaps: {} }}
+      done={(result) => {
+        if (result.type === 'Substitutes') set(result.exercises)
+      }}
+    >
+      {a.awaitingPainDecision ? s.session_choose_substitute : (
+        <>
+          <Icon name="Swap" />
+          {!target && e?.careful ? 'گزینه‌های دیگر' : s.session_swap_btn}
+        </>
+      )}
+    </SaveButton>
+  )
   // The core owns eligibility, timing and order, even across reloads.
   const extra = a.extras.find((item) => item.state === 'OPEN')
-  if (extra)
+  if (extra && !stopped)
     return (
       <>
-        <ExtraScreen key={extra.id} item={extra} duringRest={left > 0} />
+        <ExtraScreen item={extra} duringRest={left > 0} />
         {left > 0 && <Rest a={a} edit={set} />}
         {panel && typeof panel === 'object' && !Array.isArray(panel) && <Edit record={panel} close={close} />}
       </>
@@ -698,10 +727,7 @@ export function Session({ a }: { a: ActiveSession }) {
   const sets = <button onClick={() => set('sets')}>{s.session_history_btn}</button>
   const actions = (
     <div className="row actions">
-      <button className="soft" onClick={swap}>
-        <Icon name="Swap" />
-        {!target && e?.careful ? 'گزینه‌های دیگر' : s.session_swap_btn}
-      </button>
+      {alternatives}
       <button onClick={() => set('skip')}>{s.session_skip_btn}</button>
       {target && sets}
       {target && !at?.isWarmup && prefs.notifications !== 'ON' && (
@@ -726,7 +752,7 @@ export function Session({ a }: { a: ActiveSession }) {
             </b>
           )}
         </div>
-        {at && target && !a.awaitingPainDecision && (
+        {!stopped && at && target && !a.awaitingPainDecision && (
           <button className="danger chip" onClick={() => set('pain')}>
             <Icon name="AlertTriangle" />
             {s.pain_button}
@@ -735,7 +761,20 @@ export function Session({ a }: { a: ActiveSession }) {
       </header>
       <progress aria-label={w.progress} max={a.plannedWorkSets || 1} value={a.doneWorkSets} />
       {a.painEvents.length > 0 && <small className="pause-note">{w.painPause}</small>}
-      {!at || !slot ? (
+      {stopped ? (
+        <ExpiredVisit a={a}>
+          <aside role="status">
+            {w.visitExpired}
+            {draft && e && (
+              <small>
+                ست ثبت نشد. {e.nameFa} · {shown(state, e, draft.loadGrams)}{' '}
+                {loadLabel(state, e.loadType, draft.loadGrams, e)} · {fa(draft.reps)} تکرار
+                {'rating' in draft && ' · ' + ratings[draft.rating]}
+              </small>
+            )}
+          </aside>
+        </ExpiredVisit>
+      ) : !at || !slot ? (
         <>
           <main className="empty">
             <Icon name="Check" />
@@ -752,10 +791,8 @@ export function Session({ a }: { a: ActiveSession }) {
             <h2>{s.session_awaiting_pain_title}</h2>
             {s.session_awaiting_pain_body}
           </section>
-          <button className="primary" onClick={swap}>
-            {s.session_choose_substitute}
-          </button>
-          <button onClick={skip}>{s.session_skip_slot_after_pain}</button>
+          {alternatives}
+          <SaveButton command={{ type: 'skipSlot', at }}>{s.session_skip_slot_after_pain}</SaveButton>
           <FinishButton title={s.session_finish_btn} />
         </main>
       ) : !target ? (
@@ -779,23 +816,25 @@ export function Session({ a }: { a: ActiveSession }) {
           at={at}
           target={target}
           actions={actions}
+          reportingPain={panel === 'pain'}
           edit={set}
         />
       )}
-      {left > 0 && at && slot && !target && <Rest a={a} edit={set} />}
+      {!stopped && left > 0 && at && slot && !target && <Rest a={a} edit={set} />}
       {panel === 'pain' && at && e && (
         <Pain
           exercise={e.nameFa}
           close={close}
-          submit={(area, note) => submit({ type: 'reportPain', at, area, noteFa: note.trim() || null })}
+          at={at}
+          choose={set}
         />
       )}
-      {panel === 'skip' && e && (
+      {panel === 'skip' && e && at && (
         <Sheet title={s.skip_slot_confirm_title} close={close}>
           <p>{fmt(s.skip_slot_confirm_body, e.nameFa)}</p>
-          <button className="primary" onClick={skip}>
+          <SaveButton className="primary" command={{ type: 'skipSlot', at }} done={close}>
             {s.skip_slot_confirm_yes}
-          </button>
+          </SaveButton>
         </Sheet>
       )}
       {panel === 'sets' && <RecordedSets a={a} close={close} edit={set} />}
@@ -809,7 +848,7 @@ export function Session({ a }: { a: ActiveSession }) {
               current={e}
               close={close}
               skip={() => set('skip')}
-              choose={(item) => submit({ type: 'swap', at, exerciseId: item.id })}
+              at={at}
             />
           )
         ) : (
