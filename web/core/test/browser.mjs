@@ -1436,3 +1436,19 @@ test('third review corrections cannot move the end of an expired visit',async t=
   await sync(b);await sync(a)
   assert.equal(Date.parse((await a.dispatch({type:'finish'})).summary.endedAt),last)
 })
+
+test('third review a legacy cursor without a parent cannot displace a real offline start',async t=>{
+  const api=server(), port=await indexedDBPort('missing-cursor-parent')
+  const c=await connect(port,api.transport)
+  t.after(()=>c.close())
+  await onboard(c);await sync(c)
+  await c.dispatch(begin(press))
+  const id=c.getState().active.id
+  const cursor=(await port.load()).rows.find(c=>c.table==='ActiveCursor')
+  api.log.push({...cursor,seq:api.log.length+1,deviceId:'legacy',
+    row:{...cursor.row,sessionId:7,position:JSON.stringify({...JSON.parse(cursor.row.position),sessionId:7})}})
+  assert.equal((await sync(c)).type,'Ok')
+  assert.equal(c.getState().active?.id,id)
+  assert.equal(c.getState().sync.pending,0)
+  assert.equal(api.log.findLast(c=>c.table==='ActiveCursor').row.sessionId,id)
+})
