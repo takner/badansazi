@@ -264,11 +264,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
 
     fun warmup(plan: SessionPreview, inputs: PlanInputs): WarmupPlan? {
         val first = plan.slots.firstOrNull() ?: return null
-        val gear = inputs.equipment.single { it.id == first.equipmentId }
-        val working = progressionTarget(first, 0, first.clusterPattern?.let { 0 }, comparableHistory(first.exercise.id),
-            gear, clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
-            inputs.pain[first.exercise.id], plan.deload, zone = clock.zone, start = startProfile(inputs),
-            visitCeiling = plan.loadCeilings[first.exercise.id])
+        val working = workingTarget(plan, inputs, first, 0)
         val warmup = planner.warmupForLoad(plan, inputs, working?.loadGrams) ?: return null
         if (working == null || working.reason.code !in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY))
             return warmup
@@ -314,12 +310,19 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         }
         val answer = plan.dropAnswers.lastOrNull { it.exerciseId == slot.exercise.id && it.at.slotOrder == at.slotOrder &&
             it.at.revision + 1 == at.revision }
+        return workingTarget(plan, inputs, slot, at.setIndex, activeRecords, at.clusterPart, cursor.pendingLoad, answer?.choice)
+    }
+
+    fun workingTarget(plan: SessionPreview, inputs: PlanInputs, slot: PlannedSlot, index: Int,
+        activeRecords: List<SetRecord> = emptyList(), part: Int? = slot.clusterPattern?.let { 0 },
+        pending: Int? = null, choice: DropChoice? = null, start: StartProfile? = startProfile(inputs)): SetTarget? {
+        val gear = inputs.equipment.singleOrNull { it.id == slot.equipmentId } ?: return null
         val mode = if (slot.exercise.loadType == LoadType.BODYWEIGHT)
             activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams?.let(BodyweightMode::of) else null
-        return progressionTarget(slot, at.setIndex, at.clusterPart, comparableHistory(slot.exercise.id), gear,
+        return progressionTarget(slot, index, part, comparableHistory(slot.exercise.id), gear,
             clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
-            inputs.pain[slot.exercise.id], plan.deload, cursor.pendingLoad, answer?.choice, mode, activeRecords, clock.zone,
-            startProfile(inputs), plan.loadCeilings[slot.exercise.id])
+            inputs.pain[slot.exercise.id], plan.deload, pending, choice, mode, activeRecords, clock.zone,
+            start, plan.loadCeilings[slot.exercise.id])
     }
 
     // Only read prior work for this exercise on the one-tap logging/render path.

@@ -1726,6 +1726,64 @@ for (const [change, initial, expected, work] of [
   assert.equal(v.active().target.loadGrams,work)
 })
 
+test('v5hold: a one-minute rewind before set one cannot lift the absence ceiling', async t=>{
+  const v = await loadVisit(t,'hold-rewind')
+  await v.start()
+  for (let i=0;i<3;i++) await v.work(60000)
+  await v.finish()
+  v.days(14+30/86400)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,50000)
+  v.days(-60/86400)
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,50000)
+  await v.work(60000)
+  assert.equal(v.active().records.at(-1).loadGrams,60000)
+  assert.ok(v.active().target.loadGrams<=50000)
+})
+
+test('v5hold: correcting closed history can lower but cannot exceed the first suggestion', async t=>{
+  const v = await loadVisit(t,'hold-history')
+  await v.start()
+  await v.work(60000)
+  const setId = v.active().records.at(-1).id
+  await v.work(40000)
+  await v.work(60000)
+  await v.finish()
+  v.days(30)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,45000)
+  for (const [loadGrams,expected] of [[95000,45000],[40000,30000]]) {
+    await v.saved({type:'editSet',setId,loadGrams,reps:[8],rating:'OK'})
+    await v.reopen()
+    assert.equal(v.active().target.loadGrams,expected)
+  }
+})
+
+test('v5hold: start and swap write signed ceilings with the cursor before warm-up', async t=>{
+  const v = await loadVisit(t,'hold-plan')
+  const port = await indexedDBPort('hold-plan')
+  t.after(()=>port.close())
+  const assisted = pick('LATS','assisted_pull_up')
+  const dumbbell = pick('CHEST','dumbbell_bench_press')
+  for (const [lift,grams] of [[press[0],60000],[assisted,-20000],[dumbbell,20000]]) {
+    await v.start([lift])
+    await v.work(grams)
+    await v.finish()
+  }
+  v.days(30)
+  const stored = async () => {
+    const changes = (await port.load()).outbox.at(-1).changes
+    assert.equal(changes.find(c=>c.table==='ActiveCursor').row.sessionId,v.active().id)
+    return JSON.parse(changes.find(c=>c.table==='Workout' && c.row.id===v.active().id).row.plan).loadCeilings
+  }
+  assert.equal((await v.send(begin([...press,assisted]))).type,'Started')
+  const ceilings = {machine_chest_press:45000,assisted_pull_up:-40000}
+  assert.deepEqual(await stored(),ceilings)
+  await v.saved({type:'swap',at:v.active().position,exerciseId:'dumbbell_bench_press'})
+  assert.deepEqual(await stored(),{...ceilings,dumbbell_bench_press:15000})
+})
+
 test('clpain: a hard return from a painful cluster cannot jump to the heavier second seed', async t=>{
   const v = await loadVisit(t,'clpain')
   await sync(v.core)
