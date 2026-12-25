@@ -614,7 +614,8 @@ export async function createCore({
       status = 'SYNCED'
       return ok
     } catch (error) {
-      status = error.status === 401 ? 'LOGIN_EXPIRED' : error instanceof TooLarge ? 'TOO_LARGE' : 'OFFLINE'
+      status = ({401:'LOGIN_EXPIRED',409:'SCHEMA_CONFLICT'})[error.status] ??
+        (error instanceof TooLarge ? 'TOO_LARGE' : 'OFFLINE')
       return failed('SYNC_FAILED')
     } finally { publish() }
   }

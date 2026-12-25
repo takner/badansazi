@@ -34,15 +34,15 @@ export async function post(body) {
     method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
-  return { status: response.status, data: response.ok ? await response.json() : null,
-    resetCursor: response.status === 409 && (await response.json()).error === 'reset_cursor' }
+  const data = response.ok || response.status === 409 ? await response.json() : null
+  return { status: response.status, data, resetCursor: response.status === 409 && data.error === 'reset_cursor' }
 }
 
 // Only the receipt can survive the confirmation. Neither the file nor its
 // changes can be sent by a later sync. Probe the same ID after a lost answer.
 export async function receipt(transport, {deviceId,cursor,receipt:restore}) {
   const reply = await transport({deviceId,cursor,schema:7,guarded:true,restore,transactions:[]})
-  if (reply.status === 409) return false
+  if (reply.status === 409 && reply.data?.error === 'restore_outdated') return false
   if (reply.status !== 200) throw Object.assign(Error('Receipt unavailable'), {status:reply.status})
   return reply.data.applied.includes(restore.id)
 }

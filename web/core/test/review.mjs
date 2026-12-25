@@ -50,7 +50,7 @@ async function setup(t,legacy=false,sameNumber=false) {
       now:()=>new Date(d.time).toISOString(),transport:async req=>{
         if (d.offline || (d.interrupt && req.transactions.length)) throw Error('offline')
         await d.before?.(req)
-        if (d.unauthorized) return {status:401}
+        if (d.rejection) return d.rejection
         let data
         try { data = atomic(db,()=>post(db,req,'review')) }
         catch(e) { if(!e.status) throw e; return {status:e.status,data:{error:e.message}} }
@@ -326,11 +326,15 @@ for (const cut of ['reply','read','before post']) test('pending restore survives
   assert.deepEqual(locked.outbox,[])
   assert.deepEqual(locked.rows,previous.rows)
   a.offline=false
-  a.unauthorized=true
+  a.rejection={status:409,data:{error:'schema'}}
+  assert.equal((await act(a,'sync')).type,'Failed')
+  assert.equal(a.core.getState().restorePending,true)
+  assert.equal((await act(a,'editSet',edit)).cause,'NEEDS_CONNECTION')
+  a.rejection={status:401}
   assert.equal((await act(a,'sync')).type,'Failed')
   assert.equal(a.core.getState().sync.status,'LOGIN_EXPIRED')
   assert.equal(a.core.getState().restorePending,true)
-  a.unauthorized=false
+  a.rejection=null
   tick(a,-13)
   assert.equal((await act(a,'loginSync')).type,'Ok')
   assert.equal(a.core.getState().restorePending,false)
@@ -502,4 +506,17 @@ for (const swap of [false,true]) test('late pain stays with the removed set, swa
   await flush(a,b)
   assert.equal(count('PainRow'),2)
   for (const d of [a,b]) assert.equal(d.core.getState().history[0].records.find(r=>r.id===replacement.id).correctedRating,'PAIN')
+})
+
+test('a negative probe unlocks immediately even if the following ordinary sync fails',async t=>{
+  const {a,set} = await visit(t)
+  await inspect(a,fixture('v7'))
+  a.offline=true
+  assert.equal((await confirm(a)).cause,'NEEDS_CONNECTION')
+  a.offline=false
+  a.after = q => { if (q.restore) a.offline=true }
+  assert.equal((await act(a,'sync')).type,'Failed')
+  assert.equal(a.core.getState().restorePending,false)
+  assert.equal((await act(a,'editSet',{setId:set.id,loadGrams:30000,reps:[8],rating:'OK'})).type,'Saved')
+  assert.equal((await a.port.load()).outbox.length,1)
 })
