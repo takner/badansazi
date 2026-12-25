@@ -6,6 +6,7 @@ export type Row = Record<string, string | number | null>
 export interface Change { table: string; key: string; row: Row | null }
 export interface Transaction { id: string; at: string; changes: Change[] }
 export interface OutboxEntry extends Transaction { index: number }
+export interface RestoreReceipt { id: string; revision: string }
 export interface Metadata {
   revision: number
   ready: boolean
@@ -13,6 +14,8 @@ export interface Metadata {
   reset?: boolean
   serverSession?: number | null
   restoreRevision?: string
+  restoreDropped?: boolean
+  receipt?: RestoreReceipt | null
   lastId: number
   cursor: number
   deviceId: string
@@ -30,7 +33,7 @@ export interface PersistencePort {
   close?(): void
 }
 export interface SyncRequest {
-  restore?: { id: string; revision: string }
+  restore?: RestoreReceipt
   deviceId: string
   schema: 7
   guarded?: boolean
