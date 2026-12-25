@@ -50,10 +50,16 @@ data class SetTarget(
     val reps: Int, val clusterPattern: List<Int>?,  // [2,2,2], or null for a normal set
     val reason: Reason,
     val dropQuestion: DropQuestion? = null,
-    // A web prescription can have a limit even when no selectable load fits.
-    // Only SessionPreview.loadCeilings persists it, keyed by lift.
-    @kotlinx.serialization.Transient val visitLimitGrams: Int? = null,
-)
+) {
+    // Calculation metadata only. Keep it out of the shared target's value
+    // and wire representation. SessionPreview persists the limit by lift.
+    @kotlinx.serialization.Transient
+    var visitLimitGrams: Int? = null
+        private set
+
+    fun withVisitLimit(limit: Int?, shown: Int? = loadGrams): SetTarget =
+        copy(loadGrams = shown).also { it.visitLimitGrams = limit }
+}
 
 @Serializable
 data class SessionPreview(

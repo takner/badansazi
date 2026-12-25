@@ -59,7 +59,7 @@ internal fun clusterSeed(slot: PlannedSlot, index: Int, history: List<SessionSum
         EngineConfig.absenceDrops.firstOrNull { days >= it.first }?.second ?: 0)
     val limit = reductionLimit(gear, slot.exercise.loadType, requireNotNull(source.loadGrams), drop)
     return SetTarget(limit?.let { roundDown(gear, it.toLong()) }, slot.exercise.repMin, null,
-        Reason(ReasonCode.FROM_CLUSTER), visitLimitGrams = limit.takeIf { web })
+        Reason(ReasonCode.FROM_CLUSTER)).withVisitLimit(limit.takeIf { web })
 }
 
 // No cluster history leaves calibration unchanged. A reduction below the grid stays unset.

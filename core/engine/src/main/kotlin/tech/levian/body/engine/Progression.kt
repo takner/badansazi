@@ -57,7 +57,7 @@ fun ReasonCode?.reducesVisitLoad() = when (this) {
 private fun SetTarget.withCeiling(gear: Equipment, bound: Int?): SetTarget {
     visitLimitGrams?.let { raw ->
         val limit = minOf(raw, bound ?: raw)
-        return copy(loadGrams = roundDown(gear, limit.toLong()), visitLimitGrams = limit)
+        return withVisitLimit(limit, roundDown(gear, limit.toLong()))
     }
     if (bound == null) return this
     fun cap(grams: Int?) = if (grams != null && grams > bound) roundDown(gear, bound.toLong()) else grams
@@ -82,7 +82,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     fun target(load: Int?, reps: Int, code: ReasonCode, vararg args: ReasonArg) =
         SetTarget(load, reps, pattern, Reason(code, args.toList()))
     fun reduction(limit: Int?, code: ReasonCode, vararg args: ReasonArg) =
-        SetTarget(limit, min, pattern, Reason(code, args.toList()), visitLimitGrams = limit.takeIf { start != null })
+        target(limit, min, code, *args).withVisitLimit(limit.takeIf { start != null })
     val assistance = gear.type == ASSISTED_STATION
     if (assistance && (!gear.validMachineRange() || pattern != null || pendingLoad != null)) return null
     // On the web the locked field repeats an actual entry. The prescription is computed
@@ -177,6 +177,10 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
                     deload != null -> reduction(load, ReasonCode.DELOAD, ReasonArg.Cycle(deload))
                     absence != null -> reduction(load, if (bottom) ReasonCode.BODYWEIGHT_MINIMUM else ReasonCode.ABSENCE_RETURN,
                         ReasonArg.Days(requireNotNull(days)), ReasonArg.Steps(drop / EngineConfig.bodyweightDropPercentPerStep))
+                    // An extra assistance step after HARD is itself a tighter
+                    // limit on a reduced visit, even if that set is later deleted.
+                    visitCeiling != null && easier != null && easier < visitCeiling ->
+                        reduction(load, ReasonCode.HOLD_LOAD)
                     else -> target(load, min, ReasonCode.HOLD_LOAD)
                 }
             }
@@ -273,7 +277,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             val light = reducedLoad(gear, lift.loadType, grams, drop)
             return when (dropChoice) {
                 DropChoice.KEEP -> target(held, min, ReasonCode.KEEP_CHOSEN)
-                DropChoice.LIGHTER -> reductionTarget(light, ReasonCode.LIGHTER_CHOSEN).copy(visitLimitGrams = null)
+                DropChoice.LIGHTER -> reductionTarget(light, ReasonCode.LIGHTER_CHOSEN).withVisitLimit(null)
                 null -> target(held, min, ReasonCode.REPEATED_MISS).copy(dropQuestion =
                     if (setIndex == 0) DropQuestion(DropOption(held, min, slot.plannedSets),
                         DropOption(light, min, deloadSets(slot.plannedSets))) else null)
@@ -306,7 +310,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     if (start != null && lift.loadType == LoadType.MACHINE_STACK) {
         val belowMinimum = suggestion.loadGrams == null && (bound != null || suggestion.visitLimitGrams != null)
         if (suggestion.loadGrams == 0 || belowMinimum)
-            return target(null, min, ReasonCode.START_TOO_HEAVY).copy(visitLimitGrams = suggestion.visitLimitGrams)
+            return target(null, min, ReasonCode.START_TOO_HEAVY).withVisitLimit(suggestion.visitLimitGrams)
     }
     return suggestion
 }
