@@ -2851,3 +2851,77 @@ test('upper chest keeps a Smith swap through reload and clears back to dumbbells
   assert.equal(order()[0],'incline_dumbbell_press')
   assert.equal(state().day.preview.slots[0].exercise.id,'incline_dumbbell_press')
 })
+
+const shoulders = [
+  ['FRONT_DELT','seated_dumbbell_shoulder_press','machine_shoulder_press'],
+  ['SIDE_DELT','dumbbell_lateral_raise','machine_lateral_raise'],
+]
+test('shoulder tools in automatic, focused, short and added visits match the start',async t=>{
+  const v = await loadVisit(t,'shoulder-default')
+  const port = await indexedDBPort('shoulder-default')
+  t.after(()=>port.close())
+  const profile = async () => (await port.load()).rows.find(r=>r.table==='ProfileRow').row
+  const before = await profile()
+  const state = () => v.core.getState()
+  const choices = part => state().muscles.find(m=>m.muscle===part).exerciseIds
+  assert.deepEqual(choices('SIDE_DELT'),['dumbbell_lateral_raise','cable_lateral_raise','machine_lateral_raise'])
+  assert.deepEqual(choices('FRONT_DELT').slice(0,3),
+    ['seated_dumbbell_shoulder_press','cable_front_raise','dumbbell_front_raise'])
+  const added = shoulders.map(([part])=>pick(part,choices(part)[0]))
+  for (const variant of ['FULL','SHORT']) {
+    const seen = new Set()
+    for (const focus of [null,'PUSH','SHOULDERS_ARMS','FULL_UPPER','CUSTOM']) {
+      const command = focus==='CUSTOM' ? planDay(added,variant) : {...planDay(null,variant),focus}
+      assert.equal((await v.send(command)).type,'Ok')
+      const {preview,muscles} = state().day
+      for (const [part,id] of shoulders) {
+        const slot = preview.slots.find(s=>s.exercise.muscle===part)
+        if (focus==='CUSTOM' || (!focus && variant==='FULL')) assert.ok(slot)
+        if (!slot) continue
+        if (focus!=='CUSTOM') seen.add(part)
+        assert.equal(slot.exercise.id,id)
+        assert.equal(muscles.find(m=>m.muscle===part).suggestions[0].exerciseId,id)
+      }
+      const picks = muscles.filter(m=>m.picked.length).map(m=>pick(m.muscle,...m.picked))
+      assert.equal((await v.send({...begin(picks),variant})).type,'Started')
+      assert.deepEqual(v.active().preview.slots,preview.slots)
+      assert.deepEqual(v.active().preview.warmup,preview.warmup)
+      assert.equal(v.active().preview.durationMinutes,preview.durationMinutes)
+      await v.finish()
+      v.days(2)
+    }
+    assert.equal(seen.size,2)
+  }
+  assert.deepEqual(state().preferredLifts,{})
+  assert.deepEqual(await profile(),before)
+})
+
+for (const [part,id,exerciseId] of shoulders) test('shoulder tools yield to a kept machine and return after clear: '+part,async t=>{
+  const v = await loadVisit(t,'shoulder-keep-'+part)
+  const state = () => v.core.getState()
+  const options = () => state().muscles.find(m=>m.muscle===part).exerciseIds
+  const chosen = () => state().day.preview.slots.find(s=>s.exercise.muscle===part).exercise.id
+  const expected = options().filter(x=>x!==id)
+  assert.equal((await v.send(begin([pick(part,id)]))).type,'Started')
+  assert.ok(v.active().position.isWarmup)
+  const offers = (await v.send(substitutes)).exercises.map(e=>e.id)
+  assert.ok(offers.includes(exerciseId))
+  assert.deepEqual(offers.sort(),expected.sort())
+  await v.saved({type:'swap',at:v.active().position,exerciseId})
+  assert.equal((await v.send({type:'preferSwap',at:v.active().position,exerciseId})).type,'Ok')
+  await v.finish()
+  await v.reopen()
+  assert.deepEqual(state().preferredLifts,{[part]:exerciseId})
+  assert.equal(chosen(),exerciseId)
+  assert.equal(options()[0],exerciseId)
+  const gear = state().equipment.find(g=>g.type===state().catalog[exerciseId].exercise.equipmentType)
+  await v.send({type:'updateEquipment',item:{...gear,available:false}})
+  assert.equal(chosen(),id)
+  await v.send({type:'updateEquipment',item:gear})
+  assert.equal(chosen(),exerciseId)
+  assert.equal((await v.send({type:'clearPreference',part})).type,'Ok')
+  await v.reopen()
+  assert.deepEqual(state().preferredLifts,{})
+  assert.equal(options()[0],id)
+  assert.equal(chosen(),id)
+})
