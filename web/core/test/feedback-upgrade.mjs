@@ -164,3 +164,45 @@ test('a raw return limit opens on the prior phone and its rounded limits survive
     }
   }
 })
+
+test('a prior phone opens a pending signed return without losing the blank on upgrade', async t => {
+  const old = await import(pathToFileURL(resolve(process.env.RELEASE_ROOT, 'web/core/build/dist/core.mjs')))
+  const api = await fixture(t)
+  const cookie = await api.login()
+  let time = Date.parse(now())
+  const options = {transport:body=>api.sync(cookie,body),now:()=>new Date(time).toISOString(),zone,autoSync:false}
+  let c
+  const open = async library => {
+    await c?.close()
+    c = await library.createCore({...options,port:await library.indexedDBPort('pending-return')})
+  }
+  t.after(async()=>{await c?.close()})
+  const active = () => c.getState().active
+  const current = {createCore,indexedDBPort}
+  await open(current)
+  await onboard(c)
+  const picks = [{muscle:'LATS',exerciseIds:['pull_up']}]
+  const start = async () => {
+    assert.equal((await c.dispatch({type:'start',variant:'FULL',picks,confirmedSameDay:true})).type,'Started')
+    while (active().position.isWarmup) {
+      assert.equal((await c.dispatch({...entry(c),loadGrams:0})).type,'Saved')
+      await c.dispatch({type:'skip'})
+    }
+  }
+  await start()
+  assert.equal((await c.dispatch({...entry(c),loadGrams:-5000})).type,'Saved')
+  assert.equal((await c.dispatch({type:'finish'})).type,'Finished')
+  time += 60*86400000
+  await start()
+  assert.equal(active().target.loadGrams,null)
+  const {id,records,preview} = active()
+  assert.ok(preview.loadCeilings)
+  await open(old)
+  assert.equal(active().id,id)
+  assert.deepEqual(active().records,records)
+  assert.deepEqual(active().preview.loadCeilings,preview.loadCeilings)
+  assert.equal((await c.dispatch({type:'sync'})).type,'Ok')
+  await open(current)
+  assert.equal(active().target.loadGrams,null)
+  assert.deepEqual(active().preview.loadCeilings,preview.loadCeilings)
+})

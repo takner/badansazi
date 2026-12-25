@@ -4,6 +4,13 @@ import tech.levian.body.engine.PainStatus
 import tech.levian.body.engine.reducesVisitLoad
 import tech.levian.body.model.*
 
+// The history behind a blank prescription can itself be edited or deleted.
+// A namespaced presence marker in the existing map survives min-merges and
+// swaps. Old clients look up only exercise IDs. Never use its value as grams.
+private fun pendingKey(id: String) = "awaiting-entry:$id"
+
+internal fun SessionPreview.awaitingEntry(id: String) = pendingKey(id) in loadCeilings
+
 /**
  * The current prescription is the exact one being displayed. During warm-up
  * and for upcoming lifts the implied prescription is the first working set,
@@ -22,8 +29,9 @@ internal fun GymStore.loweredCeilings(active: ActiveSession): Map<String, Int> {
             planner.canPerform(slot, inputs) -> workingTarget(plan, inputs, slot, 0, active.records, start = start)
             else -> null
         } ?: continue
-        val grams = target.visitLimitGrams ?: continue
         val id = slot.exercise.id
+        if (target.awaitingEntry && !plan.awaitingEntry(id)) lowered[pendingKey(id)] = 0
+        val grams = target.visitLimitGrams ?: continue
         val saved = lowered[id] ?: plan.loadCeilings[id]
         if (saved == null || grams < saved) lowered[id] = grams
     }
@@ -44,7 +52,8 @@ internal fun GymStore.retainCeiling(sessionId: Long, id: String, entered: Int?,
     val legacy = if (saved == null && suggested?.visitLimitGrams == null)
         work.filter { it.reasonCode.reducesVisitLoad() }.mapNotNull { it.suggestedLoadGrams }.minOrNull() else null
     val reduced = listOfNotNull(saved, suggested?.visitLimitGrams, legacy).minOrNull()
-    if (reduced == null && suggested?.awaitingEntry != true && plan.deload == null && painStates()[id]?.status != PainStatus.RETURNING) return
+    if (reduced == null && suggested?.awaitingEntry != true && !plan.awaitingEntry(id) &&
+        plan.deload == null && painStates()[id]?.status != PainStatus.RETURNING) return
 
     val limit = listOfNotNull(reduced, entered, work.mapNotNull { it.loadGrams }.minOrNull()).minOrNull() ?: return
     if (limit != saved)

@@ -343,15 +343,16 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         // disappears after a real entry on this grid. Keep any lower visit limit.
         val saved = plan.loadCeilings[slot.exercise.id]
         val gridCap = last?.takeIf { flexibleVisits && roundDown(gear, it.toLong()) != it }
-        // Reconstruct nonnumeric return rules even after a clock correction.
-        val now = clock.instant()
-        val asOf = if (flexibleVisits && last == null) listOfNotNull(now,
-            dao.cursor()?.let { Instant.parse(dao.workout(it.sessionId).startedAt) },
-            plan.lastEntryAt?.let(Instant::parse)).max() else now
-        return progressionTarget(slot, index, part, comparableHistory(slot.exercise.id), gear,
-            asOf, data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
+        val target = progressionTarget(slot, index, part, comparableHistory(slot.exercise.id), gear,
+            clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
             inputs.pain[slot.exercise.id], plan.deload, pending, choice, mode, activeRecords, clock.zone,
-            start, saved, gridCap)
+            start, saved, gridCap) ?: return null
+        // Undo restores the blank as soon as no working entry survives.
+        // Continue calculating numeric reductions even while it is hidden.
+        if (flexibleVisits && pending == null && last == null && plan.awaitingEntry(slot.exercise.id) && !target.awaitingEntry)
+            return SetTarget(null, slot.exercise.repMin, slot.clusterPattern, Reason(ReasonCode.START_TOO_HEAVY))
+                .withVisitLimit(target.visitLimitGrams, awaitingEntry = true)
+        return target
     }
 
     // Only read prior work for this exercise on the one-tap logging/render path.

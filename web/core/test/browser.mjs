@@ -2770,3 +2770,25 @@ for (const grams of [-15000,-17500]) test('an off-grid HARD entry cannot save an
   assert.equal(v.active().target.loadGrams,-10000)
   assert.equal(v.active().preview.loadCeilings?.[id],undefined)
 })
+
+test('correcting the only historical band set cannot unblock a visit before its first entry',async t=>{
+  const v = await loadVisit(t,'corrected-band')
+  const id = 'pull_up', picks = [pick('LATS',id)]
+  await v.start(picks)
+  await v.work(-5000)
+  const setId = v.active().records.at(-1).id
+  await v.finish()
+  v.days(60)
+  await v.reopen()
+  await v.start(picks)
+  assert.equal(v.active().target.loadGrams,null)
+  await v.saved({type:'editSet',setId,loadGrams:30000,reps:[10],rating:'HARD'})
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,null)
+  assert.equal(v.active().preview.loadCeilings[id],0)
+  await v.work(10000,'EASY',false)
+  assert.equal(v.active().target.loadGrams,0)
+  await v.saved({type:'undo',at:v.active().undoPosition})
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,null)
+})
