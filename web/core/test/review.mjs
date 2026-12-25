@@ -225,3 +225,43 @@ test('first setup: interrupt every upload part and the paginated read after a re
   assert.deepEqual(installed.rows,(await b.port.load()).rows)
   assert.equal(count('SetLog'),6563)
 })
+
+test('foreign and closed changes need a connection, including a race after the pull',async t=>{
+  const {a,b,set,count}=await visit(t)
+  const edit={setId:set.id,reps:[7],rating:'OK',loadGrams:22500}
+  async function refused(d,commands) {
+    const before=await d.port.load()
+    d.offline=true
+    for(const type of commands)
+      assert.equal((await act(d,type,edit)).cause,'NEEDS_CONNECTION',type)
+    assert.equal((await pain(d,set.id)).cause,'NEEDS_CONNECTION')
+    assert.deepEqual(await d.port.load(),before)
+    d.offline=false
+  }
+  await refused(b,['finish','takeOver','editSet','deleteSet'])
+  b.before=async q=>{
+    if(q.transactions.length) {
+      b.before=null
+      await work(a,30000)
+      await flush(a)
+    }
+  }
+  assert.equal((await act(b,'editSet',edit)).cause,'NEEDS_CONNECTION')
+  assert.equal(count('SetLog WHERE loadGrams=22500'),0)
+  assert.equal((await b.port.load()).outbox.length,0)
+  assert.equal((await act(b,'editSet',edit)).type,'Saved')
+  assert.equal(count('SetLog WHERE loadGrams=22500'),1)
+  assert.equal(b.core.getState().sync.otherDeviceActive,true)
+  tick(a,24)
+  a.offline=true
+  assert.equal((await act(a,'finish')).type,'Finished')
+  a.offline=false
+  await flush(a,b)
+  for(const d of [a,b]) await refused(d,['editSet','deleteSet'])
+  assert.equal((await pain(b,set.id)).type,'Saved')
+  assert.equal((await pain(a,set.id)).type,'Saved')
+  assert.equal(count('PainRow'),1)
+  assert.equal((await act(b,'deleteSet',edit)).type,'Saved')
+  assert.equal(count('SetLog WHERE loadGrams=22500'),0)
+  assert.equal(count('SetLog WHERE loadGrams=30000'),1)
+})
