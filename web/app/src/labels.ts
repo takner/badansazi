@@ -109,6 +109,8 @@ export function reason(r: Reason, state: CoreState) {
   const cycle = r.args.find((a) => a.type === 'Cycle')?.cause
   const tag = r.args.find((a) => a.type === 'Limit')?.tag
   switch (r.code) {
+    case 'PLANNED':
+      return 'طبق برنامهٔ امروز'
     case 'SUBSTITUTED':
       return fmt(base, exerciseName(state, r.args.find((a) => a.type === 'ExerciseId')?.id ?? ''))
     case 'MISSING_EQUIPMENT':
