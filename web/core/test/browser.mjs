@@ -1693,6 +1693,39 @@ async function loadVisit(t, name) {
   return {active,send,saved,days,work,start,finish,pain,reopen,close,get core(){return c}}
 }
 
+for (const [change, initial, expected, work] of [
+  ['assist', null, [-120000,-120000,-115000], -95000],
+  ['lighter', 85000, [5000,5000,5000], 10000],
+  ['heavier', 80000, [5000,10000,15000], 25000],
+  ['limit', 85000, [10000,10000,15000], 20000],
+  ['equipment', 85000, [7000,7000,14000], 21000],
+]) test('v5ramp: pending steps after '+change+' and reopen', async t=>{
+  const v = await loadVisit(t,'ramp-'+change)
+  const port = await indexedDBPort('ramp-'+change)
+  t.after(()=>port.close())
+  const profile = bodyWeightGrams => v.send({type:'save',step:{...v.core.getState().onboarding.profile,bodyWeightGrams}})
+  assert.equal((await profile(initial)).type,'Ok')
+  assert.equal((await v.send(begin(change==='assist' ? [pick('LATS','assisted_pull_up')] : press))).type,'Started')
+  if (change==='limit') {
+    await v.work(10000)
+    assert.equal((await v.send(limits(['OVERHEAD']))).type,'Ok')
+  } else if (change==='equipment') {
+    const items = v.core.getState().equipment.map(g=>g.type==='chest_machine'?{...g,stepGrams:7000}:g)
+    assert.equal((await v.send({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type,'Ok')
+  } else assert.equal((await profile(change==='assist'?155000:change==='lighter'?40000:85000)).type,'Ok')
+  await v.reopen()
+  assert.deepEqual(v.active().preview.warmup.ramp.map(r=>r.loadGrams),expected)
+  for (const grams of expected.slice(v.active().position.setIndex)) {
+    assert.equal(v.active().target.loadGrams,grams)
+    assert.ok(grams<=work)
+    await v.work(grams)
+    const id = v.active().records.at(-1).id
+    assert.equal((await port.load()).rows.find(r=>r.table==='SetLog' && r.row.id===id).row.suggestedLoadGrams,grams)
+  }
+  assert.equal(v.active().position.isWarmup,false)
+  assert.equal(v.active().target.loadGrams,work)
+})
+
 test('clpain: a hard return from a painful cluster cannot jump to the heavier second seed', async t=>{
   const v = await loadVisit(t,'clpain')
   await sync(v.core)

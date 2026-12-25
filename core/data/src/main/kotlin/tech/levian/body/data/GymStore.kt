@@ -276,6 +276,26 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         return warmup.copy(ramp = steps.ifEmpty { listOf(warmup.ramp.first().copy(loadGrams = null)) }
             .map { it.copy(reason = working.reason) })
     }
+
+    // Preserve the saved positions for logging and undo even when fewer ramp steps now fit.
+    fun pendingWarmup(plan: SessionPreview, at: SetPosition?, inputs: PlanInputs): SessionPreview {
+        val saved = plan.warmup ?: return plan
+        if (!flexibleVisits || at?.isWarmup != true) return plan
+        val gear = inputs.equipment.singleOrNull { it.id == saved.slot.equipmentId } ?: return plan
+        val fresh = warmup(plan, inputs)?.ramp ?: return plan
+        val ramp = saved.ramp.mapIndexed { index, step ->
+            if (index < at.setIndex) return@mapIndexed step
+            val current = fresh.getOrElse(index) { fresh.last() }
+            val old = step.loadGrams
+            val now = current.loadGrams
+            val load = if (old == null || now == null) null else roundDown(gear, minOf(old, now).toLong())
+                ?.takeUnless { saved.slot.exercise.loadType == LoadType.MACHINE_STACK && it == 0 }
+            step.copy(loadGrams = load, reason = if (load == null && now != null) Reason(ReasonCode.LIGHT_WARMUP)
+                else current.reason)
+        }
+        return plan.copy(warmup = saved.copy(ramp = ramp))
+    }
+
     fun target(cursor: ActiveCursor, plan: SessionPreview,
         activeRecords: List<SetRecord> = dao.sets(cursor.sessionId).map(SetLog::record), inputs: PlanInputs = inputs()): SetTarget? {
         val at = cursor.position?.unpack<SetPosition>() ?: return null

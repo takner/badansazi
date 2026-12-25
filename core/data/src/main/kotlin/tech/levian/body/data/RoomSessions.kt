@@ -18,13 +18,15 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val workout = dao.workout(cursor.sessionId)
         val saved = store.resolved(workout)
         val inputs = store.inputs()
-        val plan = saved.copy(warmup = saved.warmup?.let { store.planner.filterWarmup(it, inputs) })
+        val at = cursor.position?.unpack<SetPosition>()
+        val filtered = saved.copy(warmup = saved.warmup?.let { store.planner.filterWarmup(it, inputs) })
+        val plan = store.pendingWarmup(filtered, at, inputs)
         val started = Instant.parse(workout.startedAt)
         val records = dao.sets(workout.id).map(SetLog::record)
         val events = dao.pain(workout.id).map(PainRow::event)
         val lastActivity = maxOf(started, records.maxOfOrNull { it.loggedAt } ?: started,
             events.maxOfOrNull { it.createdAt } ?: started)
-        return ActiveSession(workout.id, started, plan, cursor.position?.unpack(),
+        return ActiveSession(workout.id, started, plan, at,
             store.target(cursor, plan, records, inputs), records, events,
             cursor.pendingReps?.unpack() ?: emptyList(), cursor.undoToken?.unpack(), cursor.awaitingPain,
             clock.instant() >= lastActivity.plus(EngineConfig.resumeConfirmationAfter), timer = cursor.timer())
@@ -151,8 +153,10 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             val parts = cursor.pendingReps?.unpack<List<Int>>().orEmpty() + reps
             val token = at.pack()
             // Keep the prescription independent of the owner's pending cluster entry.
-            val suggested = if (action != Action.PART || store.flexibleVisits)
-                store.target(cursor.copy(pendingLoad = null), plan) else null
+            val suggested = if (action != Action.PART || store.flexibleVisits) {
+                val inputs = store.inputs()
+                store.target(cursor.copy(pendingLoad = null), store.pendingWarmup(plan, at, inputs), inputs = inputs)
+            } else null
             if (action != Action.PART) {
                 dao.insert(SetLog(sessionId = at.sessionId, token = token, exerciseId = slot.exercise.id,
                     equipmentId = slot.equipmentId, loadType = slot.exercise.loadType, loadGrams = grams,
