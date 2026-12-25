@@ -2396,3 +2396,30 @@ test('review 4: automatic preview matches start across splits and changing histo
     }
   }
 })
+
+for (const [load,step,expected] of [[35000,4000,32000],[5000,10000,null]]) {
+  test('review 5: grid floor before progression '+step,async t=>{
+    const v = await loadVisit(t,'floor-first-'+step)
+    async function success(grams) {
+      await v.start(latPicks)
+      while (v.active().position) { await v.saved({...entry(v.core),loadGrams:grams,reps:15}); await v.send({type:'skip'}) }
+      await v.finish()
+      v.days(2)
+    }
+    await success(load)
+    if (load!==5000) await success(load)
+    await latStep(v,step)
+    await v.start(latPicks)
+    assert.equal(v.active().target.loadGrams,expected)
+    if (expected===null) {
+      assert.equal(v.active().target.reason.code,'START_TOO_HEAVY')
+      return
+    }
+    while (v.active().position) { await v.saved({...entry(v.core),loadGrams:expected,reps:15}); await v.send({type:'skip'}) }
+    await v.finish()
+    v.days(2)
+    await success(expected)
+    await v.start(latPicks)
+    assert.equal(v.active().target.loadGrams,36000)
+  })
+}

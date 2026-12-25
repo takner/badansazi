@@ -143,7 +143,8 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
                 // Calibration may carry an actual entry across a settings change.
                 // A smaller valid setting is safe even under a visit ceiling.
                 val available = if (start == null) load else roundDown(gear, load.toLong())
-                    ?.takeUnless { lift.loadType == LoadType.MACHINE_STACK && it == 0 }
+                if (start != null && available == null && lift.loadType == LoadType.MACHINE_STACK)
+                    return target(null, min, ReasonCode.START_TOO_HEAVY)
                 return target(available, min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
             }
             return seed ?: firstLog()
@@ -247,7 +248,8 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             repeatedMiss || (baseline.expected == baseline.work.size && setIndex >= baseline.work.size && latestGrams != null && baseline.sameLoad(latestGrams))
         }
         val grams = previous?.loadGrams ?: return calibration()
-        val held = roundDown(gear, grams.toLong()) ?: return calibration()
+        val held = roundDown(gear, grams.toLong()) ?: return if (start != null && lift.loadType == LoadType.MACHINE_STACK)
+            target(null, min, ReasonCode.START_TOO_HEAVY) else calibration()
         if (deload != null) {
             val load = if (baseline.session.deload == null) reduced(grams, EngineConfig.deloadDropPercent) else held
             val safeLoad = if (allowIncrease || latest.session.deload == null) load
@@ -272,6 +274,9 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             }
         }
 
+        // The old plate is history, not evidence for a larger setting on a
+        // changed grid. An actual entry on this grid resumes normal progression.
+        if (start != null && held != grams) return target(held, min, ReasonCode.HOLD_LOAD)
         if (!allowIncrease) return target(held, previous.reps.single().coerceAtMost(lift.repMax), ReasonCode.ASSESSMENT_HOLD)
         val next = nextUp(gear, grams)
         val largeStep = pattern == null && lift.loadType != LoadType.BODYWEIGHT && next != null &&

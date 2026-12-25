@@ -45,6 +45,7 @@ data class StartProfile(val weightGrams: Int?, val ageYears: Int?, val experienc
 internal fun followingLoad(gear: Equipment, record: SetRecord, used: Int, allowIncrease: Boolean): Int {
     if (record.rating == SetRating.HARD) return roundDown(gear, used.toLong() - 1)
         ?.takeUnless { record.loadType == LoadType.MACHINE_STACK && it <= 0 } ?: used
+    if (roundDown(gear, used.toLong()) != used) return used
     if (record.rating != SetRating.EASY || record.reasonCode != ReasonCode.START_ESTIMATE || !allowIncrease)
         return used
     val limit = maxOf(gear.stepGrams.toLong(), used.toLong() * EngineConfig.startEasyStepPercent / 100)
