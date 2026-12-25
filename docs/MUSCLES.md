@@ -708,3 +708,4 @@ Owner's decisions, 2026-12-25, for the web app only. They win over the sections 
 5. **A swap can be kept** for its muscle part, and undone in the settings. Filters, recovery and limits come first. The skip question also offers the swap, so work done another way is not lost.
 6. **An optional weekly free day.** Default none. The app says it is a rest day and still allows training. Nothing is owed or missed.
    The free day and the kept swaps live in the training style of the profile. An older app version keeps them until it changes the training style itself.
+7. **Upper chest is trained with dumbbells.** Automatic visits, extra places and added muscles take the dumbbell press, and the dumbbell fly for a second place. A lift the owner kept for this part comes first. Another tool is used only when no dumbbell lift is allowed, for example after pain or without dumbbells. The other lifts stay available as a swap.
