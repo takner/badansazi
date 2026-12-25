@@ -2349,3 +2349,50 @@ for (const sets of [15,16]) test('review 3: swap charges the whole week includin
   assert.equal(result.type==='Saved',sets===15)
   if (sets===15) assert.equal(v.active().currentSlot.plannedSets,2)
 })
+
+test('review 4: kept fly and disabled upper chest preserve the shown order and ramp',async t=>{
+  const v = await loadVisit(t,'preview-kept')
+  const exerciseId = 'pec_deck_fly'
+  await v.send(begin(press))
+  await v.saved({type:'swap',at:v.active().position,exerciseId})
+  assert.equal((await v.send({type:'preferSwap',at:v.active().position,exerciseId})).type,'Ok')
+  await warm(v.core)
+  await v.work(15000)
+  await v.work(15000)
+  await v.finish()
+  v.days(3)
+  await v.send({type:'setMuscleLevel',muscle:'UPPER_CHEST',level:0})
+  await v.send({...planDay(null),focus:'PUSH'})
+  const day = v.core.getState().day
+  const picks = day.muscles.filter(m=>m.picked.length).map(m=>pick(m.muscle,...m.picked))
+  assert.equal((await v.send(begin(picks))).type,'Started')
+  assert.deepEqual(v.active().preview.slots,day.preview.slots)
+  assert.deepEqual(v.active().preview.warmup,day.preview.warmup)
+  assert.equal(v.active().preview.durationMinutes,day.preview.durationMinutes)
+})
+
+test('review 4: automatic preview matches start across splits and changing histories',async t=>{
+  const v = await loadVisit(t,'preview-history')
+  const exerciseId = 'dumbbell_lateral_raise'
+  await v.send(begin([pick('SIDE_DELT','machine_lateral_raise')]))
+  await v.saved({type:'swap',at:v.active().position,exerciseId})
+  assert.equal((await v.send({type:'preferSwap',at:v.active().position,exerciseId})).type,'Ok')
+  await v.finish()
+  for (let round=0;round<4;round++) {
+    await v.send({type:'setMuscleLevel',muscle:'UPPER_CHEST',level:round%2?0:1})
+    for (const focus of [null,'PUSH','PULL','KNEE_AND_BACK','SHOULDERS_ARMS','FULL_UPPER']) {
+      v.days(1+round%3)
+      await v.send({...planDay(null),focus})
+      const {preview,muscles} = v.core.getState().day
+      const picks = muscles.filter(m=>m.picked.length).map(m=>pick(m.muscle,...m.picked))
+      assert.equal((await v.send(begin(picks))).type,'Started')
+      const started = v.active().preview
+      assert.deepEqual(started.slots,preview.slots)
+      assert.deepEqual(started.warmup,preview.warmup)
+      assert.equal(started.durationMinutes,preview.durationMinutes)
+      await warm(v.core)
+      for (let i=0;i<3 && v.active().position;i++) await v.work(v.active().target.loadGrams??5000)
+      await v.finish()
+    }
+  }
+})

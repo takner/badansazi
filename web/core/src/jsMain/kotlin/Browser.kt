@@ -446,7 +446,13 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 val requested = decode<List<DayPick>?>(c.picks)
                 val closed = store.history()
                 val today = decision(inputs, closed)
-                today.select(mode, requested, focus)?.let {
+                // Older tabs echo the checked cards even for an untouched plan.
+                // Recognize only an exact match to a fresh automatic selection.
+                val auto = if (picks == null && requested != null) today.select(mode, null, focus) else null
+                val unchanged = auto?.takeIf { selection ->
+                    selection.muscles.filter { it.picked.isNotEmpty() }.map { DayPick(it.muscle, it.picked) } == requested
+                }
+                (unchanged ?: today.select(mode, requested, focus))?.let {
                     val base = preview(mode, inputs, it)
                     val blocks = extras(inputs, closed, store.dao.extras()).plan(base)
                     base.fitVisit(blocks, today.statuses)
