@@ -53,6 +53,21 @@ export function sync(db: DB, input: Fields, session: string) {
   check(Array.isArray(transactions))
 
   const last = Number(db.prepare('SELECT coalesce(max(seq),0) AS last FROM changes').get()!.last)
+  // sync runs inside BEGIN IMMEDIATE. Look up the durable receipt before
+  // comparing heads: a retry may arrive well after another successful write.
+  const restore = input.restore === undefined ? null : object(input.restore)
+  if (restore) {
+    const id = string(restore.id)
+    check(uuid.test(id) && transactions.length <= 1 && input.guarded === true)
+    const receipt = db.prepare('SELECT deviceId FROM transactions WHERE id=?').get(id.toLowerCase())
+    if (receipt) {
+      check(receipt.deviceId === device)
+      return { applied: [id], cursor, changes: [], more: false }
+    }
+    check(string(restore.revision) === restoreRevision(db) && cursor === last, 409, 'restore_outdated')
+    if (!transactions.length) return { applied: [], cursor, changes: [], more: false }
+    check((input.upload ? object(input.upload) : object(transactions[0])).id === id)
+  }
   check(cursor <= last, 409, 'reset_cursor')
   // Compared under the same write lock as the inserts. The device must
   // reconcile any intervening takeover/finish before submitting its outbox.
@@ -68,7 +83,7 @@ export function sync(db: DB, input: Fields, session: string) {
   function apply(transaction: unknown, validateOnly = false) {
     const { id, at, changes } = object(transaction)
     check(typeof id === 'string' && uuid.test(id))
-    check(Array.isArray(changes) && changes.length > 0)
+    check(Array.isArray(changes) && (changes.length > 0 || !!restore))
     const tx = id.toLowerCase()
     const time = new Date(timestamp(at)).toISOString()
     const fresh = !validateOnly && begin.run(tx, device, time).changes
@@ -84,7 +99,7 @@ export function sync(db: DB, input: Fields, session: string) {
       if (!fresh) continue
       // The log is authoritative, including earlier changes in this batch.
       // A delayed edit is acknowledged without resurrecting an undone set.
-      if (name === 'SetLog' && row !== null && item.insert !== true && lastSet.get(key)?.deleted) continue
+      if (!restore && name === 'SetLog' && row !== null && item.insert !== true && lastSet.get(key)?.deleted) continue
       const { lastInsertRowid } = log.run(tx, name, key, row)
       if (row === null) remove.run(name, key)
       else upsert.run(name, key, lastInsertRowid)
@@ -108,12 +123,15 @@ export function sync(db: DB, input: Fields, session: string) {
     if (part < total - 1) {
       apply(transactions[0], true)
       db.prepare('INSERT INTO upload VALUES(?,?,?,?,?,?)')
-        .run(session,device,id,part,total,JSON.stringify(transactions[0]))
+        .run(session,device,id,part,total,JSON.stringify({ transaction: transactions[0], revision: restore?.revision }))
       return { staged: true, applied: [], cursor, changes: [], more: false }
     }
     // Stream parts back under the final request's write transaction.
-    for (const row of db.prepare('SELECT payload FROM upload WHERE session=? ORDER BY part').iterate(session))
-      apply(JSON.parse(String(row.payload)))
+    for (const row of db.prepare('SELECT payload FROM upload WHERE session=? ORDER BY part').iterate(session)) {
+      const staged = JSON.parse(String(row.payload))
+      check(staged.revision === restore?.revision)
+      apply(staged.transaction ?? staged)
+    }
     db.prepare('DELETE FROM upload WHERE session=?').run(session)
   }
   for (const transaction of transactions) apply(transaction)
