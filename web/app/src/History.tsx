@@ -8,7 +8,7 @@ import { s, fmt, label, exerciseName, recordText, equipmentName, repsText, loadL
 import { date, fa, minutes } from './input'
 import { Dock, Header, Icon, useApp, type Page } from './ui'
 import { w } from './web'
-import { Pain } from './Pain'
+import { canReportPain, Pain } from './Pain'
 import { Picture } from './Picture'
 
 function Cues({ exercise }: { exercise: Exercise }) {
@@ -297,9 +297,9 @@ export function Summary({ item, history }: { item: SessionSummary; history: bool
                 .map((r) => (
                   <div key={r.id} className="record row">
                     <span className="grow">{recordText(r, state)}</span>
-                    {r.status === 'DONE' && !r.position.isWarmup && (
+                    {r.status === 'DONE' && !r.position.isWarmup && canReportPain(r, x.painEvents) && (
                       <button className="subtle pain late-pain" onClick={() => setPainId(r.id)}>
-                        {r.correctedRating ? w.editPain : s.pain_button}
+                        {s.pain_button}
                       </button>
                     )}
                   </div>

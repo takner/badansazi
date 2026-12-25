@@ -29,7 +29,7 @@ import {
 import { clock, fa, grams, count, kg } from './input'
 import { Choices, Dock, Icon, Numeric, Sheet, useApp } from './ui'
 import { Video, VisitGuide } from './Video'
-import { Pain } from './Pain'
+import { canReportPain, Pain } from './Pain'
 import { Picture } from './Picture'
 import { names } from './Muscles'
 import './set.css'
@@ -641,8 +641,8 @@ function RecordedSets({
             {!r.position.isWarmup && 'ست ' + fa(r.position.setIndex + 1) + ' · '}
             {recordText(r, state)}
           </span>
-          {!r.position.isWarmup && (!r.correctedRating || a.expired) && (
-            <button onClick={() => edit(r)}>{r.correctedRating ? w.editPain : s.edit_btn}</button>
+          {!r.position.isWarmup && (a.expired ? canReportPain(r, a.painEvents) : !r.correctedRating) && (
+            <button onClick={() => edit(r)}>{r.correctedRating ? s.pain_button : s.edit_btn}</button>
           )}
         </section>
       ))}
