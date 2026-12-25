@@ -124,6 +124,9 @@ class StartLoadTest {
             progressionTarget(slot, 1, null, emptyList(), machine, now, allow, activeRecords = listOf(record), start = person)!!.loadGrams
         val easy = set.copy(rating = SetRating.EASY)
         assertEquals(15000, next(set))
+        assertEquals(12000, next(set, machine = gear.copy(stepGrams = 4000)))
+        assertEquals(16000, next(easy, machine = gear.copy(stepGrams = 4000)))
+        assertEquals(12000, next(easy, false, gear.copy(stepGrams = 4000)))
         assertEquals(10000, next(set.copy(rating = SetRating.HARD)))
         assertEquals(20000, next(easy))
         assertEquals(15000, next(easy.copy(reasonCode = ReasonCode.PREVIOUS_SET_THIS_SESSION)))
@@ -138,6 +141,8 @@ class StartLoadTest {
             now, now, 3, listOf(set), emptyList(), plannedSlots = listOf(slot))
         for (record in listOf(set, set.copy(reps = listOf(2, 2, 2)))) {
             val history = listOf(last.copy(records = listOf(record)))
+            if (record.reps.size == 1) assertEquals(12000, progressionTarget(slot, 0, null, history,
+                gear.copy(stepGrams = 4000), now, true, deload = DeloadCause.TRAINING_WEEKS, start = person)!!.loadGrams)
             val original = progressionTarget(slot, 0, null, history, gear, now, true)
             assertNotNull(original?.loadGrams)
             assertEquals(original, progressionTarget(slot, 0, null, history, gear, now, true, start = person))

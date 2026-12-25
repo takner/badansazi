@@ -404,6 +404,7 @@ class MuscleDayTest {
             assertFalse(visible(ramp, work))
             assertFalse(visible(ramp, work.copy(status = SetStatus.SKIPPED)))
             assertEquals(15000, block.loadGrams)
+            assertEquals(16000, speed(base.copy(equipment = fullGym.map { it.copy(stepGrams = 4000) }))?.loadGrams)
             assertEquals(3, block.sets)
             assertEquals(5, block.reps)
             assertEquals(90, block.restSeconds)

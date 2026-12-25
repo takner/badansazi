@@ -200,7 +200,20 @@ function GearPicture({ type }: { type: string }) {
   )
 }
 
-function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => void }) {
+const cableTypes = ['cable', 'lat_pulldown_station', 'seated_cable_row_station']
+function validStep(item: Equipment, step: number | null): step is number {
+  return step != null && step > 0 && step <= item.maxGrams - item.minGrams &&
+    (item.type !== 'assisted_pullup_machine' || item.minGrams % step === 0)
+}
+function Gear({ item, change, cables, apply, draft, setDraft }: {
+  item: Equipment
+  change: (item: Equipment) => void
+  cables: Equipment[]
+  apply: (step: number) => void
+  draft?: string
+  setDraft: (value?: string) => void
+}) {
+  const step = grams(draft ?? kg(item.stepGrams))
   const [edit, set] = useState(false)
   return (
     <section className="gear">
@@ -246,19 +259,43 @@ function Gear({ item, change }: { item: Equipment; change: (item: Equipment) => 
               item[key] != null && (
                 <div key={key}>
                   <b>{key === 'stepGrams' ? s.equip_step_label : s.equip_bar_label}</b>
-                  <div className="grid cols4">
-                    {(key === 'stepGrams' ? [1250, 2500, 5000, 10000] : [10000, 15000, 20000]).map(
+                  <div className="grid cols3">
+                    {(key === 'stepGrams' ? [1250, 2500, 4000, 5000, 10000] : [10000, 15000, 20000]).map(
                       (value) => (
                         <button
                           key={value}
+                          disabled={key === 'stepGrams' && !validStep(item, value)}
                           aria-pressed={value === item[key]}
-                          onClick={() => change({ ...item, [key]: value })}
+                          onClick={() => {
+                            if (key === 'stepGrams') setDraft()
+                            change({ ...item, [key]: value })
+                          }}
                         >
                           {kg(value)}
                         </button>
                       ),
                     )}
                   </div>
+                  {key === 'stepGrams' && (
+                    <>
+                      <label>پلهٔ دلخواه به کیلوگرم
+                        <Numeric decimal title="پلهٔ دلخواه به کیلوگرم" value={draft ?? kg(item.stepGrams)}
+                          set={(value) => {
+                            setDraft(value)
+                            const n = grams(value)
+                            if (validStep(item, n)) change({ ...item, stepGrams: n })
+                          }} />
+                      </label>
+                      {!validStep(item, step) && <small role="alert">{item.type === 'assisted_pullup_machine'
+                        ? 'پله باید مثبت باشد و بازهٔ کمک را به قسمت‌های برابر تقسیم کند.'
+                        : 'پله باید مثبت، در محدودهٔ دستگاه و با حداکثر سه رقم اعشار باشد.'}</small>}
+                      {validStep(item, step) && cables.includes(item) && cables.some(c => c.stepGrams !== step) && (
+                        <button className="stack" onClick={() => apply(step)}>پلهٔ {kg(step)} کیلویی برای همهٔ سیم‌کش‌ها
+                          <small>{cables.map(c => c.nameFa).join('، ')}</small>
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
               ),
           )}
@@ -275,12 +312,25 @@ function Gym({ done, editing }: StepProps) {
     state.equipment.length ? state.equipment : (state.onboarding.gym?.items ?? []),
   )
   const [fresh, setFresh] = useState(editing ? (state.newEquipment ?? []) : [])
+  const [drafts, setDrafts] = useState<Record<string, string | undefined>>({})
+  const cables = [...items, ...fresh].filter(i => cableTypes.includes(i.type))
+  const invalid = [...items, ...fresh].some(i => i.available && drafts[i.id] != null && grams(drafts[i.id]!) !== i.stepGrams)
+  function apply(stepGrams: number) {
+    const update = (i: Equipment) => cables.includes(i) ? { ...i, stepGrams } : i
+    set(items.map(update))
+    setFresh(fresh.map(update))
+    setDrafts({ ...drafts, ...Object.fromEntries(cables.map(i => [i.id, undefined])) })
+  }
   const sections = [...groups.map(([title]) => title), 'سایر وسایل']
   function rows(list: Equipment[], update: (list: Equipment[]) => void) {
     return list.map((item) => (
       <Gear
         key={item.id}
         item={item}
+        cables={cables}
+        apply={apply}
+        draft={drafts[item.id]}
+        setDraft={value => setDrafts({ ...drafts, [item.id]: value })}
         change={(updated) => update(list.map((i) => (i.id === item.id ? updated : i)))}
       />
     ))
@@ -322,6 +372,7 @@ function Gym({ done, editing }: StepProps) {
       <Dock>
         <SaveButton
           className="primary"
+          disabled={invalid}
           command={fresh.length ? {
             type: 'confirmNewEquipment',
             items: fresh,
@@ -330,7 +381,7 @@ function Gym({ done, editing }: StepProps) {
           } : { type: 'save', step: { type: 'Gym', items, dumbbellMode: mode } }}
           done={done}
         >
-          {s.equip_save_changes}
+          {invalid ? 'پلهٔ نامعتبر را اصلاح کن' : s.equip_save_changes}
         </SaveButton>
       </Dock>
     </>

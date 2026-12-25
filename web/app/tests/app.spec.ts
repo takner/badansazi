@@ -687,3 +687,37 @@ test('a stretch timer alerts once and skipping the remaining block takes one tap
     { type:'skipExtra', id:'one' }, { type:'skipExtra', id:'two' },
   ])
 })
+
+for (const theme of ['light','dark'] as const) test('cable steps at 130% '+theme, async ({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await start(page,'home')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    state.equipment=['cable','lat_pulldown_station','seated_cable_row_station','other'].map((type,i)=>({
+      ...state.equipment[0],id:type,type,nameFa:['سیم‌کش','لت','قایقی','دستگاه دیگر'][i],stepGrams:5000,
+    }))
+    state.onboarding.currentStep='EQUIPMENT'
+    window.stage!(state)
+  })
+  await button(page,s.equip_edit_steps).first().click()
+  const field=page.getByLabel('پلهٔ دلخواه به کیلوگرم')
+  for (const bad of ['0','-1','1.0001','9999']) {
+    await field.fill(bad)
+    await expect(page.locator('.primary').last()).toBeDisabled()
+  }
+  await field.fill('۳٫۱۲۵')
+  await expect(button(page,s.equip_save_changes)).toBeEnabled()
+  await button(page,'۴').click()
+  const apply=page.getByRole('button',{name:/برای همهٔ سیم‌کش‌ها/})
+  await expect(apply).toContainText('سیم‌کش، لت، قایقی')
+  await apply.scrollIntoViewIfNeeded()
+  await expect(page.locator('html')).toHaveAttribute('dir','rtl')
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
+  await shot(page,'cable-'+theme)
+  await apply.click()
+  await button(page,s.equip_save_changes).click()
+  expect(await page.evaluate(()=>window.commands.flatMap(c=>c.type==='save' && c.step.type==='Gym'
+    ? c.step.items.map(i=>i.stepGrams):[]))).toEqual([4000,4000,4000,5000])
+})

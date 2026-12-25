@@ -71,9 +71,18 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
 
     private fun missing(saved: List<Equipment>) = machines.filter { item -> saved.none { it.type == item.type } }
 
+    private fun validateStep(item: Equipment, original: Equipment) {
+        if (original.stepGrams == item.stepGrams) return
+        require(original.stepGrams > 0 && item.stepGrams > 0 &&
+            item.stepGrams.toLong() <= item.maxGrams.toLong() - item.minGrams && item.validMachineRange())
+    }
+
     private fun validateEquipment(items: List<Equipment>, firstSetup: Boolean) {
         val saved = store.gear()
+        val defaults = defaultGear(Context(), training) + machines
         for (item in items) {
+            val original = saved.find { it.id == item.id } ?: defaults.find { it.type == item.type }
+            if (original != null) validateStep(item, original)
             if (machines.none { it.type == item.type }) continue
             require(firstSetup || saved.any { it.id == item.id && it.type == item.type })
             require(item.validMachineRange())
@@ -88,13 +97,14 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             require(expected.isNotEmpty() && items.size == expected.size)
             require(existing.distinctBy { it.id }.size == existing.size)
             for (item in existing) {
-                require(saved.any { it.id == item.id && it.type == item.type } && item.validMachineRange())
+                validateStep(item, saved.single { it.id == item.id && it.type == item.type })
+                require(item.validMachineRange())
                 store.dao.put(EquipmentRow(item.id, item.pack()))
             }
             for (item in expected) {
                 val choice = items.single { it.type == item.type }
                 require(saved.none { it.id == choice.id } && choice.validMachineRange())
-                require(if (item.stepGrams == 0) choice.stepGrams == 0 else choice.stepGrams > 0)
+                validateStep(choice, item)
                 require(choice == item.copy(available = choice.available, stepGrams = choice.stepGrams))
                 store.dao.put(EquipmentRow(choice.id, choice.pack()))
             }
