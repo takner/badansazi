@@ -75,9 +75,11 @@ async function site(t,old) {
     assert.deepEqual(errors, [])
   })
   await setPassword(app.db, password)
-  const browser = await chromium.launch(launch)
-  t.after(() => browser.close())
+  // A persistent profile already launches its own browser.
+  let browser
+  t.after(() => browser?.close())
   async function device(profile, offline = false) {
+    if (!profile) browser ??= await chromium.launch(launch)
     const context = profile
       ? await chromium.launchPersistentContext(join(work, profile), { ...launch, ...options, offline })
       : await browser.newContext(options)
