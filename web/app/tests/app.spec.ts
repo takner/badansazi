@@ -806,3 +806,25 @@ for (const theme of ['light','dark'] as const) test('weekly rest remains optiona
   await page.locator('.start').click()
   expect(await page.evaluate(()=>window.commands.at(-1)?.type)).toBe('start')
 })
+
+for (const theme of ['light','dark'] as const) test('review 8 shows actual knee day muscles '+theme, async ({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await start(page,'home')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    const day=state.day!
+    day.focus='KNEE_AND_BACK'
+    day.preview.slots=day.preview.slots.slice(0,2).map((slot,i)=>({
+      ...slot,exercise:{...slot.exercise,muscle:i?'TRICEPS':'KNEE_QUADS'},
+    }))
+    window.stage!(state)
+  })
+  const heading=page.locator('.visits .focus')
+  await expect(heading).not.toContainText('کمر')
+  await expect(heading).toContainText('زانو')
+  await expect(heading).toContainText('پشت‌بازو')
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
+  await shot(page,'actual-day-'+theme)
+})

@@ -15,8 +15,18 @@ internal data class VisitPreferences(
 
 internal fun GymStore.visitPreferences(): VisitPreferences {
     val style = profile().trainingStyle ?: return VisitPreferences()
-    val saved = storage.parseToJsonElement(style).jsonObject["visitPreferences"] ?: return VisitPreferences()
-    return runCatching { storage.decodeFromJsonElement<VisitPreferences>(saved) }.getOrDefault(VisitPreferences())
+    val saved = storage.parseToJsonElement(style).jsonObject["visitPreferences"] as? JsonObject
+        ?: return VisitPreferences()
+    val day = DayOfWeek.values().firstOrNull { saved["freeDay"] == JsonPrimitive(it.name) }
+    val lifts = saved["preferredLifts"] as? JsonObject
+    val known = buildMap {
+        for (part in MusclePart.entries) {
+            val value = lifts?.get(part.name) as? JsonPrimitive ?: continue
+            if (value.isString && data.exercises.any { it.id == value.content &&
+                    it.muscle == part.parent && part in it.parts }) put(part, value.content)
+        }
+    }
+    return VisitPreferences(day, known)
 }
 
 internal fun GymStore.savePreferences(value: VisitPreferences) {
@@ -26,9 +36,11 @@ internal fun GymStore.savePreferences(value: VisitPreferences) {
     dao.put(current.copy(trainingStyle = updated.toString()))
 }
 
-internal fun ActiveSession.swapParts(): Set<MusclePart> {
+internal fun ActiveSession.swapParts(store: GymStore): Set<MusclePart> {
     val slot = currentSlot ?: return emptySet()
     if (slot.reason.code != ReasonCode.SUBSTITUTED || target == null || awaitingPainDecision) return emptySet()
     val lift = slot.exercise
+    val day = store.swapDay(store.inputs()) ?: return emptySet()
+    if (day.fitSwap(preview.slots, slot, records, position)?.plannedSets != slot.plannedSets) return emptySet()
     return lift.parts.filterTo(mutableSetOf()) { it.parent == lift.muscle }
 }

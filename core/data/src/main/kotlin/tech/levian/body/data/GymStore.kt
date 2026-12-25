@@ -14,6 +14,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     val flexibleVisits: Boolean = false,
     // The browser invalidates this on every change outside the active workout.
     internal val closedCache: MutableMap<String, List<SessionSummary>>? = null,
+    // A visit's monotonic write timestamp is not the date for recovery or weekly credit.
+    private val planningTime: () -> Instant = clock::instant,
 ) {
     val dao = db.gym()
     fun step(): OnboardingStep = onboarding().currentStep.let {
@@ -173,6 +175,24 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             Instant.parse(row.endedAt), row.plannedWorkSets, sets.map(SetLog::record),
             pain.map(PainRow::event), row.unfinishedCluster?.unpack(), plan.slots, plan.deload, plan.dropAnswers)
     }
+    // Rebuild inside the requesting transaction. A displayed list is never
+    // authority to accept a swap after another device changes the history.
+    fun swapDay(inputs: PlanInputs): MuscleDay? = if (!flexibleVisits) null else
+        MuscleDay(data.exercises, data.healthRules, inputs, history(),
+            dao.priorities().associate { it.muscle to it.level }, planningTime(), clock.zone)
+
+    fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
+        val options = planner.substitutes(plan, order, inputs)
+        val day = swapDay(inputs) ?: return options
+        val cursor = dao.cursor()
+        val at = cursor?.position?.unpack<SetPosition>()
+        val records = cursor?.let { dao.sets(it.sessionId).map(SetLog::record) }.orEmpty()
+        return options.filter { exercise ->
+            val slot = planner.replacement(plan, order, exercise.id, inputs) ?: return@filter false
+            day.fitSwap(plan.slots, adjusted(slot, plan.deload), records, at) != null
+        }
+    }
+
     fun history() = dao.closed().map(::summary)
     fun deload(): DeloadState {
         // Week counts need the actual working dates, even for visits closed much later.
@@ -266,11 +286,11 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val first = plan.slots.firstOrNull() ?: return null
         val working = workingTarget(plan, inputs, first, 0)
         val warmup = planner.warmupForLoad(plan, inputs, working?.loadGrams) ?: return null
-        if (working == null || working.reason.code !in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY))
-            return warmup
+        val estimated = working?.reason?.code in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY)
+        if (!estimated && (!flexibleVisits || first.exercise.loadType != LoadType.MACHINE_STACK)) return warmup
         val steps = warmup.ramp.filterNot { first.exercise.loadType == LoadType.MACHINE_STACK && it.loadGrams == 0 }
         return warmup.copy(ramp = steps.ifEmpty { listOf(warmup.ramp.first().copy(loadGrams = null)) }
-            .map { it.copy(reason = working.reason) })
+            .map { if (estimated) it.copy(reason = requireNotNull(working).reason) else it })
     }
 
     // Preserve the saved positions for logging and undo even when fewer ramp steps now fit.
@@ -317,12 +337,17 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         activeRecords: List<SetRecord> = emptyList(), part: Int? = slot.clusterPattern?.let { 0 },
         pending: Int? = null, choice: DropChoice? = null, start: StartProfile? = startProfile(inputs)): SetTarget? {
         val gear = inputs.equipment.singleOrNull { it.id == slot.equipmentId } ?: return null
-        val mode = if (slot.exercise.loadType == LoadType.BODYWEIGHT)
-            activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams?.let(BodyweightMode::of) else null
+        val last = activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams
+        val mode = if (slot.exercise.loadType == LoadType.BODYWEIGHT) last?.let(BodyweightMode::of) else null
+        // A changed grid caps even an EASY calibration. The temporary cap
+        // disappears after a real entry on this grid. Keep any lower visit limit.
+        val saved = plan.loadCeilings[slot.exercise.id]
+        val limit = if (flexibleVisits && last != null && roundDown(gear, last.toLong()) != last)
+            minOf(last, saved ?: last) else saved
         return progressionTarget(slot, index, part, comparableHistory(slot.exercise.id), gear,
             clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
             inputs.pain[slot.exercise.id], plan.deload, pending, choice, mode, activeRecords, clock.zone,
-            start, plan.loadCeilings[slot.exercise.id])
+            start, limit)
     }
 
     // Only read prior work for this exercise on the one-tap logging/render path.

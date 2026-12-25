@@ -1,5 +1,5 @@
 import { SaveButton, useCommand } from './SaveButton'
-import { available, upcoming } from './availability'
+import { alternativeAvailable, upcoming } from './availability'
 import { ExtraScreen, Posture } from './Extras'
 import { useState, useEffect, useMemo } from 'react'
 import type {
@@ -601,7 +601,7 @@ function Replacement({ a, at }: { a: ActiveSession; at: SetPosition }) {
       {!busy && <button onClick={() => retry(attempt + 1)}>{w.retry}</button>}
     </>
   )
-  if (!choice || !available(state, choice.id)) return <p>{s.sub_sheet_empty}</p>
+  if (!choice || !alternativeAvailable(state, choice.id)) return <p>{s.sub_sheet_empty}</p>
   return (
     <section className="replacement">
       <div className="row">

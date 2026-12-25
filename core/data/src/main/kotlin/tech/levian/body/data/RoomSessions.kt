@@ -274,14 +274,18 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             skipRemaining(at, slot, SetStatus.SKIPPED_PAIN, now)
             dao.update(ActiveCursor(sessionId = at.sessionId, position = at.copy(revision = at.revision + 1).pack(), awaitingPain = true))
         }
-        store.planner.substitutes(plan, at.slotOrder, store.inputs())
+        store.substitutes(plan, at.slotOrder, store.inputs())
     }
 
     override suspend fun swap(at: SetPosition, exerciseId: String) = atPosition(at) { cursor, plan, _ ->
         val inputs = store.inputs()
         val allowed = store.planner.replacement(plan, at.slotOrder, exerciseId, inputs)
             ?: return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
-        val replacement = store.adjusted(allowed, plan.deload)
+        val adjusted = store.adjusted(allowed, plan.deload)
+        val day = store.swapDay(inputs)
+        val replacement = if (day == null) adjusted else day.fitSwap(plan.slots, adjusted,
+            dao.sets(at.sessionId).map(SetLog::record), at)
+            ?: return@atPosition LogResult.Failed(LogFailure.SUBSTITUTE_UNAVAILABLE)
         var changed = plan.replace(replacement)
         if (at.isWarmup) changed = changed.copy(warmup = store.warmup(changed, inputs))
         val point = when {
@@ -292,7 +296,14 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val workout = dao.workout(at.sessionId)
         dao.update(workout.copy(plan = changed.pack(), plannedWorkSets = changed.slots.sumOf { it.plannedSets },
             unfinishedCluster = cursor.partial(plan) ?: workout.unfinishedCluster))
-        dao.update(ActiveCursor(sessionId = at.sessionId, position = point?.pack()))
+        // A running rest belongs to the logged set. Changing the upcoming
+        // lift must leave both its deadline and the preceding undo intact.
+        val next = if (store.flexibleVisits && cursor.running(clock.instant())) {
+            val undo = cursor.undoToken?.unpack<SetPosition>()
+            val retained = if (undo?.slotOrder == at.slotOrder) cursor.withoutUndo() else cursor
+            retained.copy(position = point?.pack(), pendingLoad = null, pendingReps = null, awaitingPain = false)
+        } else ActiveCursor(sessionId = at.sessionId, position = point?.pack())
+        dao.update(next)
         LogResult.Saved(at)
     }
     override suspend fun skipSlot(at: SetPosition) = atPosition(at) { cursor, plan, slot ->

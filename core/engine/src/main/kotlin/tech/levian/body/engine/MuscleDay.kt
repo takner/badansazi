@@ -363,6 +363,52 @@ class MuscleDay(
         return picks.map { DayPick(it.key, it.value) }
     }
 
+    /** A helper option still trains its own primary muscle directly. */
+    fun readyForSwap(exercise: Exercise): Boolean {
+        val muscle = byId[exercise.id]?.muscle ?: return false
+        return statuses[muscle.ordinal].let { it.ready && it.level > 0 && exercise.id in it.exerciseIds }
+    }
+
+    /** Reprice the whole day using the candidate's direct muscle and helpers.
+     * A mid-lift swap must also leave room for work logged under earlier revisions. */
+    fun fitSwap(slots: List<PlannedSlot>, candidate: PlannedSlot, records: List<SetRecord> = emptyList(),
+        position: SetPosition? = null): PlannedSlot? {
+        if (!readyForSwap(candidate.exercise)) return null
+        val work = records.filter { !it.position.isWarmup && it.status == SetStatus.DONE }
+        val cap = Config.maxWeeklyMuscleSets * Config.directHalfSets
+        val completed = if (position?.slotOrder == candidate.order && !position.isWarmup) position.setIndex else 0
+        fun fits(sets: Int, logged: List<SetRecord>): Boolean {
+            val counts = volume.toMutableMap()
+            var size = total + logged.size
+            for (set in logged) (byId[set.exerciseId] ?: return false).credit(counts, 1)
+            for (slot in slots) {
+                val replacing = slot.order == candidate.order
+                val lift = if (replacing) candidate.exercise else slot.exercise
+                val planned = if (replacing) sets else slot.plannedSets
+                val used = logged.filter { it.position.slotOrder == slot.order && it.position.setIndex in 0 until planned }
+                    .map { it.position.setIndex }.distinct().size
+                size += planned - used
+                (byId[lift.id] ?: return false).credit(counts, planned - used)
+            }
+            return size <= Config.weekSets && counts.values.all { it <= cap }
+        }
+        for (n in candidate.plannedSets downTo maxOf(Config.recoverySets, completed + 1)) {
+            if (fits(n, emptyList()) && (work.isEmpty() || fits(n, work))) return candidate.copy(plannedSets = n)
+        }
+        return null
+    }
+
+    /** Cards cannot silently shorten another slot. Keep explicit manual selections
+     * visible, but only offer alternatives that fit at the displayed set count. */
+    fun cards(groups: List<DayMuscle>, slots: List<PlannedSlot>) = groups.map { group ->
+        val targets = slots.filter { it.targetMuscle == group.muscle }
+        group.copy(suggestions = group.suggestions.filter { item ->
+            item.exerciseId in group.picked || targets.isNotEmpty() && targets.all { slot ->
+                fitSwap(slots, slot.copy(exercise = byId.getValue(item.exerciseId)))?.plannedSets == slot.plannedSets
+            }
+        })
+    }
+
     /** Forget disabled choices, including helpers selected under a different muscle. */
     fun enabled(picks: List<DayPick>) = picks.filter { it.muscle !in off }.map { pick ->
         pick.copy(exerciseIds = pick.exerciseIds.filter { byId[it]?.muscle !in off })
@@ -424,7 +470,7 @@ class MuscleDay(
             for (id in status.exerciseIds) {
                 if (shown.size >= Config.suggestions) break
                 val ex = byId.getValue(id)
-                if (statuses[requireNotNull(ex.muscle).ordinal].level == 0) continue
+                if (!readyForSwap(ex)) continue
                 if (picks == null && focusOfDay != DayFocus.KNEE_AND_BACK && ex.muscle in legs) continue
                 if (occupied.add(id)) shown += id
             }

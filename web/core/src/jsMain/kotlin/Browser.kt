@@ -64,8 +64,9 @@ private fun SessionSummary.summary(rows: List<ExtraRow>, pending: List<PainRow>)
 
 internal val training by lazy { TrainingData.load(Context().assets) }
 
-private class Browser(val db: GymDatabase, val clock: Clock) {
-    val store = GymStore(db, training, clock, flexibleVisits = true, closedCache = mutableMapOf())
+private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () -> Instant) {
+    val store = GymStore(db, training, clock, flexibleVisits = true, closedCache = mutableMapOf(),
+        planningTime = planningTime)
     val gym = GymRepositories(store)
     private val machines = machineGear(Context(), training)
 
@@ -258,7 +259,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             if (reserved != null) session.restMove.confirmOnly = offer == null
             session.restOfferUntil = offer?.let { restOfferUntil(it, active.timer as TimerState.Running).toString() }
             session.currentSlot = active.currentSlot.wire()
-            val swapped = active.swapParts()
+            val swapped = active.swapParts(store)
             session.canPrefer = swapped.isNotEmpty() && store.visitPreferences().let { prefs ->
                 swapped.any { prefs.preferredLifts[it] != active.currentSlot?.exercise?.id }
             }
@@ -305,7 +306,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 "advice" to it.advice.name, "focus" to it.focus.name,
                 "extras" to blocks.wire(), "variant" to mode.name, "daysSinceSession" to today.daysSinceSession,
                 "lastSessionAt" to today.lastSessionAt?.toString(),
-                "muscles" to today.startingLoads(it.muscles, store.startProfile(inputs), preview.deload).wire(),
+                "muscles" to today.startingLoads(today.cards(it.muscles, preview.slots), store.startProfile(inputs), preview.deload).wire(),
                 "preview" to preview.wire())
         }
         fun step(answer: OnboardingAnswer?) = answer.wire()
@@ -403,7 +404,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "preferSwap" -> {
                 val active = requireNotNull(gym.active.first())
                 val slot = requireNotNull(active.currentSlot)
-                val parts = active.swapParts()
+                val parts = active.swapParts(store)
                 require(parts.isNotEmpty() && active.position == position() && slot.exercise.id == c.exerciseId)
                 require(store.planner.canPerform(slot, store.inputs()))
                 store.transaction {
@@ -446,7 +447,13 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 val requested = decode<List<DayPick>?>(c.picks)
                 val closed = store.history()
                 val today = decision(inputs, closed)
-                today.select(mode, requested, focus)?.let {
+                // Older tabs echo the checked cards even for an untouched plan.
+                // Recognize only an exact match to a fresh automatic selection.
+                val auto = if (picks == null && requested != null) today.select(mode, null, focus) else null
+                val unchanged = auto?.takeIf { selection ->
+                    selection.muscles.filter { it.picked.isNotEmpty() }.map { DayPick(it.muscle, it.picked) } == requested
+                }
+                (unchanged ?: today.select(mode, requested, focus))?.let {
                     val base = preview(mode, inputs, it)
                     val blocks = extras(inputs, closed, store.dao.extras()).plan(base)
                     base.fitVisit(blocks, today.statuses)
@@ -528,7 +535,7 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dy
         override fun getZone() = zone?.let(ZoneId::of) ?: ZoneId.systemDefault()
         override fun withZone(zone: ZoneId) = fixed(instant(), zone)
     }
-    val browser = Browser(db, clock)
+    val browser = Browser(db, clock) { Instant.parse(now()) }
     db.deviceNumber = device
     db.millis = { clock.instant().toEpochMilli() }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

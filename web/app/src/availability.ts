@@ -12,6 +12,12 @@ export function available(state: CoreState, id: string) {
   )
 }
 
+// Explicitly chosen muscles keep their recovery warning. Stale automatic
+// alternatives must also have a ready direct muscle.
+export function alternativeAvailable(state: CoreState, id: string) {
+  return available(state, id) && state.muscles.some(m => m.muscle === state.catalog[id].exercise.muscle && m.ready)
+}
+
 // Older engines supply no validated next exercise. Never infer it from slots.
 export function upcoming(
   a: ActiveSession & {
