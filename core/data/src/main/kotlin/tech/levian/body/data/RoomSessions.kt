@@ -296,7 +296,14 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val workout = dao.workout(at.sessionId)
         dao.update(workout.copy(plan = changed.pack(), plannedWorkSets = changed.slots.sumOf { it.plannedSets },
             unfinishedCluster = cursor.partial(plan) ?: workout.unfinishedCluster))
-        dao.update(ActiveCursor(sessionId = at.sessionId, position = point?.pack()))
+        // A running rest belongs to the logged set. Changing the upcoming
+        // lift must leave both its deadline and the preceding undo intact.
+        val next = if (store.flexibleVisits && cursor.running(clock.instant())) {
+            val undo = cursor.undoToken?.unpack<SetPosition>()
+            val retained = if (undo?.slotOrder == at.slotOrder) cursor.withoutUndo() else cursor
+            retained.copy(position = point?.pack(), pendingLoad = null, pendingReps = null, awaitingPain = false)
+        } else ActiveCursor(sessionId = at.sessionId, position = point?.pack())
+        dao.update(next)
         LogResult.Saved(at)
     }
     override suspend fun skipSlot(at: SetPosition) = atPosition(at) { cursor, plan, slot ->

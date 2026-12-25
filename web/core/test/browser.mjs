@@ -2423,3 +2423,22 @@ for (const [load,step,expected] of [[35000,4000,32000],[5000,10000,null]]) {
     assert.equal(v.active().target.loadGrams,36000)
   })
 }
+
+test('review 6: swapping the upcoming lift retains the preceding rest and undo',async t=>{
+  const v = await loadVisit(t,'keep-running-rest')
+  await v.start([pick('UPPER_CHEST','smith_incline_press'),pick('SIDE_DELT','machine_lateral_raise')])
+  await v.work(15000)
+  await v.work(15000)
+  await v.work(15000,'HARD',false)
+  const {timer,undoPosition,position} = v.active()
+  assert.equal(timer.totalSeconds,120)
+  await v.saved({type:'swap',at:position,exerciseId:'dumbbell_lateral_raise'})
+  await v.reopen()
+  assert.deepEqual(v.active().timer,timer)
+  assert.deepEqual(v.active().undoPosition,undoPosition)
+  await v.saved({type:'undo',at:undoPosition})
+  assert.deepEqual(v.active().position,undoPosition)
+  assert.equal(v.active().timer.type,'Idle')
+  await v.work(15000)
+  assert.equal(v.active().currentSlot.exercise.id,'dumbbell_lateral_raise')
+})
