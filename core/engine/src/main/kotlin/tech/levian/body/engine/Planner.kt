@@ -196,7 +196,7 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         val previous = plan.slots.single { it.order == order }
         previous.targetMuscle?.let { target ->
             return daySlot(order, target, actual, filters, Reason(ReasonCode.SUBSTITUTED,
-                listOf(ReasonArg.ExerciseId(previous.exercise.id))))
+                listOf(ReasonArg.ExerciseId(previous.exercise.id)))).copy(plannedSets = previous.plannedSets)
         }
         val lift = if (filters.inputs.web) actual.forMuscleDay() else actual
         val replacement = slot(plan.type, plan.variant, order, lift, filters)

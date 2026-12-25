@@ -53,21 +53,41 @@ internal fun BodyMuscle.why() = when (this) {
  * Posture drills run inside those rests. The cardio options are alternatives. */
 fun SessionPreview.estimatedMinutes(extras: List<Extra>): IntRange {
     if (slots.isEmpty()) return 0..0
-    val warm = warmup
-    val ramp = warm?.ramp.orEmpty()
-    val rests = slots.sumOf { it.plannedSets * it.restSeconds } - slots.last().restSeconds +
-        ramp.size * EngineConfig.warmupRestSeconds
-    val fixed = rests + (warm?.cardioMinutes ?: 0) * 60 + extras.sumOf { block ->
-        (block.seconds ?: 0) * block.sets * (if (block.perSide) 2 else 1) +
-            (block.sets - 1) * (block.restSeconds ?: 0)
-    }
-    val reps = ramp.sumOf { it.reps } + extras.sumOf { it.sets * (it.reps ?: 0) }
+    val rests = slots.sumOf { it.plannedSets * it.restSeconds } - slots.last().restSeconds
+    val workSets = slots.sumOf { it.plannedSets }
     fun minutes(upper: Boolean): Int {
         fun IntRange.bound() = if (upper) last else first
-        val work = slots.sumOf { it.plannedSets * (it.exercise.repMin..it.exercise.repMax).bound() }
-        val seconds = fixed + (work + reps) * EngineConfig.secondsPerRep.bound() +
-            (slots.size + extras.size) * EngineConfig.stationChangeSeconds.bound()
+        fun Extra.duration() = sets * ((seconds ?: 0) * (if (perSide) 2 else 1) +
+            (reps ?: 0) * EngineConfig.secondsPerRep.bound()) + (sets - 1) * (restSeconds ?: 0)
+        // The measured time to first work includes changing, cardio, ramp and balance.
+        // Speed and finishing stretches are additional. Never count a ramp twice.
+        val warm = warmup
+        val ramp = warm?.ramp.orEmpty().sumOf { EngineConfig.warmupRestSeconds + it.reps * EngineConfig.secondsPerRep.bound() }
+        val balance = extras.filter { it.kind == ExtraKind.BALANCE }.sumOf { it.duration() }
+        val prep = if (warm == null) balance else maxOf(EngineConfig.preparationMinutes * 60,
+            warm.cardioMinutes * 60 + ramp + balance)
+        val seconds = prep + workSets * EngineConfig.setSeconds.bound() + rests +
+            extras.filter { it.kind != ExtraKind.BALANCE }.sumOf { it.duration() }
         return (seconds + 59) / 60
     }
     return minutes(false)..minutes(true)
+}
+
+/** Preserve the exercise order and two working sets per lift. Longer custom
+ * visits keep their chosen volume and show the full duration. */
+fun SessionPreview.fitVisit(extras: List<Extra>, groups: List<DayMuscle>): SessionPreview {
+    var plan = this
+    val levels = groups.associate { it.muscle to it.level }
+    if (variant == SessionVariant.FULL && slots.size <= EngineConfig.visitLifts) {
+        val trim = slots.sortedWith(compareByDescending<PlannedSlot> { levels[it.targetMuscle] ?: 0 }
+            .thenByDescending { it.order })
+        for (slot in trim) {
+            val range = plan.estimatedMinutes(extras)
+            if (range.last <= EngineConfig.maxVisitMinutes && range.first + range.last <= 2 * EngineConfig.visitMinutes) break
+            if (slot.plannedSets <= EngineConfig.recoverySets) continue
+            plan = plan.copy(slots = plan.slots.map { if (it == slot) it.copy(plannedSets = it.plannedSets - 1) else it })
+        }
+    }
+    return plan.copy(durationMinutes = plan.estimatedMinutes(extras),
+        warmup = plan.warmup?.copy(slot = plan.slots.first()))
 }

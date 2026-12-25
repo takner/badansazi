@@ -246,7 +246,7 @@ class MuscleDayTest {
     @Test fun postureChecksBothNeighboursTimeAndPerVisitBudgets() {
         val policy = Extras(data.moves, data.healthRules, base, emptyList(), emptyList(), emptySet(), origin, zone)
         val arm = engine().select(full, listOf(DayPick(BodyMuscle.TRICEPS, listOf("rope_triceps_pushdown"))))!!.slots.single()
-        val eligible = arm.copy(order = 2)
+        val eligible = arm.copy(order = 2, restSeconds = 60)
         val active = resting(eligible)
         fun rest(a: ActiveSession) = policy.rest(a, emptyList(), catalog)
         assertNull(rest(resting(arm)))
@@ -441,23 +441,30 @@ class MuscleDayTest {
             for (gym in listOf(oldGym, fullGym, withoutSix)) {
                 for (count in 1..7) for (packed in if (count in 3..6) listOf(false, true) else listOf(false)) {
                     val tags = if (count in listOf(3,4,6)) listOf(null) + BioTag.entries else listOf(null)
-                    for (tag in tags) add(Case(gym, List(8) { count }, packed, tag))
+                    for (tag in tags) {
+                        add(Case(gym, List(8) { count }, packed, tag))
+                        add(Case(gym, List(8) { count }, packed, tag, compact = true))
+                    }
                 }
-                add(Case(gym, listOf(3,6,2,5,1,4,6,3), false, null))
+                add(Case(gym, List(8) { 6 }, false, null, compact = true, mondayFree = true))
+                for (compact in listOf(false, true)) add(Case(gym, listOf(3,6,2,5,1,4,6,3), false, null, compact))
             }
         }
         // Parallel only on the JVM. JS executes the identical cases in order.
         cases.parallelStream().map { simulate(it) }.forEachOrdered { println(it) }
     }
 
-    private data class Case(val gym: List<Equipment>, val counts: List<Int>, val packed: Boolean, val tag: BioTag?)
+    private data class Case(val gym: List<Equipment>, val counts: List<Int>, val packed: Boolean, val tag: BioTag?,
+        val compact: Boolean = false, val mondayFree: Boolean = false)
 
     private fun simulate(case: Case): String {
-        val (gym, counts, packed, tag) = case
+        val (gym, counts, packed, tag, compact, mondayFree) = case
+        val sizes = mutableListOf<Int>()
+        val durations = mutableListOf<IntRange>()
         val mixed = counts.distinct().size > 1
         val inputs = limited(setOfNotNull(tag)).copy(equipment = gym)
         val types = gym.map { it.type }
-        val label = "gym=${gym.size} visits=${if (mixed) 0 else counts.first()} packed=$packed limit=$tag"
+        val label = "compact=$compact mondayFree=$mondayFree gym=${gym.size} visits=${if (mixed) 0 else counts.first()} packed=$packed limit=$tag"
         val history = mutableListOf<SessionSummary>()
         val extras = mutableListOf<ExtraResult>()
         val permitted = data.exercises.filter { it.careful == null && types.containsAll(it.requiredEquipmentTypes) && (tag == null || tag !in it.tags) }
@@ -488,14 +495,30 @@ class MuscleDayTest {
             if (mixed && week in listOf(2, 5)) repeat(if (week == 2) 10 else 21) { totals.add(emptyMap()) }
             val start = totals.size
             val kinds = mutableListOf<DayFocus>()
-            val days = (0 until count).map { if (packed) it else if (count == 3) it * 2 else (it * 7.0 / count).roundToInt() }
+            val days = if (mondayFree) (0..6).filter { it != 2 } else (0 until count).map { if (packed) it else if (count == 3) it * 2 else (it * 7.0 / count).roundToInt() }
             repeat(7) { weekday ->
                 val d = totals.size
                 val tally = BodyMuscle.entries.associateWith { 0 }.toMutableMap()
                 totals.add(tally)
                 if (weekday !in days) return@repeat
                 val today = engine(inputs, history, time(d))
-                val plan = today.select(full, null)!!
+                // Keep the original high-volume simulation as a separate stress
+                // test with all its target and rolling-window assertions.
+                val selection = if (compact) today.select(full, null)!! else
+                    today.select(full, null, capacity = if (today.daysInRow >= 3) 5 else 8)!!
+                val preview = SessionPreview(SessionType.UPPER_A, full, selection.slots, emptyList(), emptyList(), 55..70,
+                    warmup = selection.slots.firstOrNull()?.let(::rampFor))
+                val policy = Extras(data.moves, data.healthRules, inputs, history, extras, emptySet(), time(d), zone)
+                val blocks = policy.plan(preview)
+                val fitted = if (compact) preview.fitVisit(blocks, selection.muscles) else preview
+                val plan = selection.copy(slots = fitted.slots)
+                if (compact) {
+                    sizes += plan.slots.size
+                    durations += fitted.durationMinutes
+                    assertTrue(label, plan.slots.size <= 5 && fitted.durationMinutes.last <= 70)
+                    assertEquals(today.daysInRow >= 6, plan.advice == DayAdvice.REST_ADVISED)
+                    assertFalse(plan.advice == DayAdvice.SMALLER_DAY)
+                }
                 checkOrder(plan)
                 for ((i, slot) in plan.slots.withIndex()) {
                     val ex = slot.exercise
@@ -539,13 +562,13 @@ class MuscleDayTest {
                 for (slot in plan.slots) {
                     val ex = slot.exercise
                     assertTrue(label, permitted.any { it.id == ex.id })
-                    assertEquals(3, slot.plannedSets)
+                    if (compact) assertTrue(slot.plannedSets in 2..3) else assertEquals(3, slot.plannedSets)
                     val m = requireNotNull(ex.muscle)
                     assertTrue(label, today.statuses.single { it.muscle == m }.ready)
                     assertFalse(label, m == BodyMuscle.GLUTES)
                     assertTrue("$label ${ex.id}", knee || m !in legs)
-                    tally[m] = tally.getValue(m) + 6
-                    for (h in ex.helpers) tally[h] = tally.getValue(h) + 3
+                    tally[m] = tally.getValue(m) + slot.plannedSets * 2
+                    for (h in ex.helpers) tally[h] = tally.getValue(h) + slot.plannedSets
                     for (part in ex.parts) work.getValue(part).add(d)
                 }
                 val recent = totals.takeLast(7)
@@ -557,10 +580,6 @@ class MuscleDayTest {
                     }
                     return@repeat
                 }
-                val preview = SessionPreview(SessionType.UPPER_A, full, plan.slots, emptyList(), emptyList(), 55..70,
-                    warmup = rampFor(plan.slots.first()))
-                val policy = Extras(data.moves, data.healthRules, inputs, history, extras, emptySet(), time(d), zone)
-                val blocks = policy.plan(preview)
                 assertTrue(blocks.none { it.kind == ExtraKind.HOME || it.moveId == "single_leg_reach" })
                 val posture = mutableListOf<Extra>()
                 for (slot in plan.slots.drop(2)) for (index in 0 until slot.plannedSets) {
@@ -613,6 +632,22 @@ class MuscleDayTest {
         val average = priority.associateWith { m -> totals.drop(14).sumOf { it[m] ?: 0 } / 12.0 }
         val rolling = priority.associateWith { m ->
             (14..totals.size-14).minOf { start -> (start until start+14).sumOf { totals[it][m] ?: 0 } } / 4.0
+        }
+        if (compact) {
+            assertEquals(label, 0, empty)
+            if (!mixed && tag == null && visitsPerWeek <= 3) for (m in priority)
+                assertTrue("$label $m", average.getValue(m) > 0.0)
+            val byLevel = (1..4).map { level ->
+                BodyMuscle.entries.filter { it.defaultLevel == level }.map { m ->
+                    totals.sumOf { it[m] ?: 0 } / 16.0
+                }.average()
+            }
+            val wait = work.filterKeys { it.parent.defaultLevel > 0 }.mapValues { (_, days) ->
+                (listOf(0) + days + totals.size).zipWithNext().maxOf { it.second - it.first }
+            }.maxBy { it.value }
+            return "$label lifts=${sizes.average()} range=${sizes.min()}..${sizes.max()} minutes=${durations.minOf { it.first }}..${durations.maxOf { it.last }} " +
+                "mean=${durations.map { it.first + it.last }.average()/2} levels=$byLevel lowest=${average.values.min()*10}% " +
+                "rolling=${rolling.values.min()*10}% wait=$wait"
         }
         val late = gaps.filter { (p,v) ->
             when (p.parent.defaultLevel) {
@@ -678,7 +713,7 @@ class MuscleDayTest {
         for (gym in listOf(oldGym, fullGym, withoutSix)) {
             val today = engine(base.copy(equipment = gym))
             for (focus in DayFocus.entries - DayFocus.CUSTOM) {
-                val selected = today.select(full, null, focus)!!
+                val selected = today.select(full, null, focus, capacity = 8)!!
                 assertEquals(focus.name, 8, selected.slots.size)
                 val lifts = selected.slots.map { it.exercise }
                 if (focus != DayFocus.KNEE_AND_BACK) assertTrue(focus.name, lifts.first().compound)

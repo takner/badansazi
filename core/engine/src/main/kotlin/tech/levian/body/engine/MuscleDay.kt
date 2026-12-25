@@ -68,7 +68,6 @@ class MuscleDay(
     private val nextObliques: Boolean
     private val lastTypes: Map<DayFocus, Int>
     private val turn: MusclePart
-    private val places: Int
 
     init {
         val direct = mutableMapOf<BodyMuscle, MutableMap<Int, Int>>()
@@ -114,11 +113,6 @@ class MuscleDay(
         }
         trainedDays = visits.keys.filter { it < Config.volumeDays }.sortedDescending().map { date.minusDays(it.toLong()).toString() }
         daysInRow = (1..visits.size).takeWhile { it in visits }.size
-        places = when {
-            daysInRow >= Config.restAfter -> Config.shortSlots
-            daysInRow >= Config.shrinkAfter -> Config.smallerSlots
-            else -> Config.dayMuscles
-        }
         val worked = visits.mapValues { (_, ids) -> ids.map { requireNotNull(byId.getValue(it).muscle) } }
         val types = worked.mapValues { trainedFocus(it.value) }
         lastTypes = circle.mapNotNull { f -> types.filterValues { it == f }.keys.minOrNull()?.let { f to it } }.toMap()
@@ -198,6 +192,9 @@ class MuscleDay(
         if (count >= fixed.size) return fixed
         val keep = fixed.indices.sortedWith(compareBy<Int> { it != 0 }
             .thenBy { fixed.indexOf(fixed[it]) != it }
+            // Protect the top priorities in a normal visit. Rotate
+            // the remaining places among the other eligible muscles.
+            .thenBy { (LATS in fixed && UPPER_CHEST in fixed || trainedDays.size < Config.upperVisits) && statuses[fixed[it].ordinal].level != 1 }
             .thenBy { statuses[fixed[it].ordinal].let { s ->
                 s.weekHalfSets >= s.targetHalfSets && s.parts.none { p -> p.blocked == null && partAge(p.part) >= Config.coverageDays }
             } }
@@ -344,10 +341,11 @@ class MuscleDay(
     }
 
     /** Other stale picks reject the entire request. An explicit empty list stays empty. */
-    fun select(variant: SessionVariant, picks: List<DayPick>?, focus: DayFocus? = null): DaySelection? {
+    fun select(variant: SessionVariant, picks: List<DayPick>?, focus: DayFocus? = null,
+        capacity: Int = Config.visitLifts): DaySelection? {
         if (filters.health.gate != TrainingGate.Open) return null
         val short = variant == SessionVariant.SHORT
-        val count = if (short) Config.shortSlots else places
+        val count = if (short || daysInRow >= Config.restAfter) Config.shortSlots else capacity
         val order = rotation()
         val requested = focus?.takeUnless { it == DayFocus.CUSTOM }
         val candidates = if (requested != null) listOf(requested) else buildList {
@@ -421,7 +419,6 @@ class MuscleDay(
         val advice = when {
             daysInRow >= Config.restAfter -> DayAdvice.REST_ADVISED
             picks == null && slots.size < Config.shortSlots -> DayAdvice.WEEK_FULL
-            daysInRow >= Config.shrinkAfter -> DayAdvice.SMALLER_DAY
             else -> DayAdvice.NONE
         }
         return DaySelection(ordered, slots, followUps, advice, focusOfDay)

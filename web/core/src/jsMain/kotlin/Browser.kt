@@ -277,7 +277,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val plan = selected?.let {
             val base = preview(mode, inputs, it)
             val blocks = extras(inputs, closed, rows).plan(base)
-            val preview = base.copy(durationMinutes = base.estimatedMinutes(blocks))
+            val preview = base.fitVisit(blocks, it.muscles)
             val options = DayFocus.entries.filter { type -> type != DayFocus.CUSTOM }.map { type ->
                 val available = today.select(mode, null, type)?.slots?.isNotEmpty() == true
                 val reason = if (available) null else Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
@@ -406,7 +406,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 decision(inputs, closed).select(mode, requested, focus)?.let {
                     val base = preview(mode, inputs, it)
                     val blocks = extras(inputs, closed, store.dao.extras()).plan(base)
-                    base.copy(durationMinutes = base.estimatedMinutes(blocks))
+                    base.fitVisit(blocks, it.muscles)
                 }
             }
             "logWarmup" -> gym.logWarmup(position(), grams(), reps())

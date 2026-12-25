@@ -561,7 +561,8 @@ test('priorities are sparse, durable, synced and reset. Manual picks drive both 
   assert.equal(c.getState().day, null)
   await onboard(c)
   const defaults = c.getState().muscles
-  assert.equal(c.getState().day.preview.slots.length, 8)
+  assert.equal(c.getState().day.preview.slots.length, 5)
+  assert.ok(Number(c.getState().day.preview.durationMinutes.split('..')[1]) <= 70)
   assert.equal(c.getState().day.preview.type, 'MUSCLE_DAY')
   assert.equal(Object.keys(c.getState().catalog).length, 98)
   const level = level => c.dispatch({ type: 'setMuscleLevel', muscle: 'LATS', level })

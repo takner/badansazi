@@ -141,7 +141,11 @@ object EngineConfig {
     const val coverageDays = 7
     const val partDays = 14
     const val helperRecoverySets = 6
-    const val shrinkAfter = 3
+    const val visitLifts = 5
+    const val visitMinutes = 60
+    const val maxVisitMinutes = 70
+    const val preparationMinutes = 20
+    val setSeconds = 60..100
     const val restAfter = 6
     const val smallerSlots = 5
     const val kneeExercises = 2
@@ -149,7 +153,6 @@ object EngineConfig {
     const val minUpperVisits = 2
     const val rotationDays = 8
     val secondsPerRep = 3..5
-    val stationChangeSeconds = 30..60
     const val weekSets = 110
     const val fillSets = 14
     const val extraSeconds = 30
