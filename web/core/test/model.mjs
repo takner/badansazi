@@ -177,6 +177,7 @@ async function scenario(seed) {
     const cursor=table('ActiveCursor')[0]
     assert.deepEqual(table('Workout').filter(w=>w.status==='ACTIVE').map(w=>w.id),cursor?[cursor.sessionId]:[])
     const logs=table('SetLog').filter(r=>r.status==='DONE')
+    assert.equal(new Set(logs.map(r=>r.token)).size,logs.length,"duplicate position")
     assert.deepEqual(logs.map(r=>new Date(r.loggedAt).toISOString()).sort(),[...expected.keys()].sort())
     for(const r of logs) assert.equal(r.exerciseId,expected.get(new Date(r.loggedAt).toISOString()))
     assert.deepEqual(table('PainRow').map(r=>new Date(r.createdAt).toISOString()).sort(),[...pains].sort())
@@ -381,6 +382,7 @@ async function upgradeScenario(seed) {
 }
 test('interleaved upgrades preserve legacy offline actions',async()=>{
   const seeds=legacy?Array.from({length:Number(process.env.UPGRADE_COUNT??10)},(_,i)=>first+i):Object.keys(captured).map(Number)
+  if(process.env.CAPTURE_QUEUES) seeds.push(644,712,805,904)
   for(const seed of seeds) await upgradeScenario(seed)
   if(process.env.CAPTURE_QUEUES) writeFileSync(captureFile,gzipSync(JSON.stringify(captured)))
 })

@@ -90,8 +90,9 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     // harder manual load cannot cancel it. Signed assistance uses the same
     // ordering: smaller numbers mean more help.
     val first = active.firstOrNull()
-    val resumed = first != null && closedAt != null && Duration.between(closedAt, first.loggedAt).toDays() >=
-        EngineConfig.absenceDrops.minOf { it.first }
+    val resumed = (listOfNotNull(closedAt) + active.map { it.loggedAt }).zipWithNext().any { (a, b) ->
+        Duration.between(a, b).toDays() >= EngineConfig.absenceDrops.minOf { it.first }
+    }
     if (first != null && (resumed || pain?.status == PainStatus.RETURNING || deload != null || latestExecution?.painful == true)) {
         val initial = progressionTarget(slot, 0, clusterPart, history, gear, first.loggedAt, allowIncrease,
             pain, deload, bodyweightMode = bodyweightMode, zone = zone)

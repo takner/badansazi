@@ -310,7 +310,7 @@ export async function createCore({
         (outbox.length || meta.reset || c.exportedRevision !== state.restoreRevision)) return failed('EXPORT_OUTDATED')
     if (expired() && !state.active.expired) publish(publicValue(await core.state(false)))
     if (state.active?.expired && continuation.has(c.type)) return failed('VISIT_EXPIRED')
-    if (remote() && !(state.active?.expired && c.type === 'finish') && !['takeOver','substitutes','loadStep','planDay'].includes(c.type))
+    if (remote() && !(state.active?.expired && ['finish','editSet','deleteSet'].includes(c.type)) && !['takeOver','substitutes','loadStep','planDay'].includes(c.type))
       return failed('OTHER_DEVICE_ACTIVE')
     if (c.type === 'restore') {
       if (!preview) return failed('PREVIEW_REQUIRED')
@@ -374,6 +374,17 @@ export async function createCore({
       serverSession = owner = null
       foreignCursor = false
     }
+    // An old device may already have uploaded an edit after an undo.
+    // Repair the server as well as the local view, even after a lost ACK.
+    const staleEdits = []
+    for (const id of deleted) {
+      const c = latest.get(id)
+      if (c?.row) {
+        const erase = {...c,row:null}
+        latest.set(id,erase)
+        staleEdits.push(erase)
+      }
+    }
     let restoreDropped = !!meta.restoreDropped
     const remaining = outbox.filter(e => {
       if (!applied.has(e.id) && !legacyRestore(e)) return true
@@ -387,7 +398,7 @@ export async function createCore({
     // Rebase owner events independently of cursor authority. Only the winning
     // cursor can change a live plan, its receipts, or its automatic finish skips.
     // Durable logs keep their own identity. Completion beats an open/skip snapshot.
-    const historyOnly = new Set()
+
     const displaced = foreignCursor && serverSession && localId && !affected.has(String(localId)) &&
       remaining.some(entry => entry.changes.some(c => c.table === 'Workout' && c.key === String(state.active?.id)))
     const view = new Map(committed)
@@ -442,11 +453,21 @@ export async function createCore({
           }
           if (c.table === 'ActiveCursor' &&
               (serverSession || !(c.row ? accepted.has(String(c.row.sessionId)) : finish && accepted.has(finish.key)))) continue
-          if (c.table === 'SetLog' && c.row && affected.has(String(c.row.sessionId))) {
-            if (created.includes(id)) historyOnly.add(c.key)
-            if (historyOnly.has(c.key)) {
-              const token = JSON.stringify({...JSON.parse(c.row.token),revision:2147483647})
-              c = {...c,row:{...c.row,token}}
+        }
+        if (c.table === 'SetLog' && c.row && !entry.restore) {
+          // Edits change values, never the assigned position. Concurrent
+          // offline sets each need a distinct history-only revision.
+          if (!created.includes(id) && prior?.row) {
+            if (c.row.token !== prior.row.token) c = {...c,row:{...c.row,token:prior.row.token}}
+          } else {
+            const used = new Set()
+            for (const other of view.values()) if (other.table === 'SetLog' &&
+                other.row?.sessionId === c.row.sessionId && other.key !== c.key) used.add(other.row.token)
+            if (used.has(c.row.token) || (foreignCursor && affected.has(String(c.row.sessionId)))) {
+              const position = JSON.parse(c.row.token)
+              position.revision = 2147483647
+              while (used.has(JSON.stringify(position))) position.revision--
+              c = {...c,row:{...c.row,token:JSON.stringify(position)}}
             }
           }
         }
@@ -487,8 +508,13 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { meta: { cursor, restoreRevision, restoreDropped, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const batch = { meta: { cursor, format, restoreRevision, restoreDropped, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     return atomic(async () => {
+      if (staleEdits.length) {
+        const repairs = transactions(staleEdits,true,now(),Math.max(meta.revision,outbox.at(-1)?.index ?? 0))
+        pending.push(...repairs)
+        replace.push(...repairs)
+      }
       // A restored snapshot may predate a synced workout with unsent sets.
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
@@ -521,7 +547,7 @@ export async function createCore({
         raw.run('ROLLBACK TO displaced')
         raw.run('RELEASE displaced')
         for (const change of closing) latest.set(identity(change), change)
-        batch.append = transactions(closing, false, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))[0]
+        batch.append = transactions(closing, false, now(), Math.max(meta.revision, pending.at(-1)?.index ?? 0))[0]
         pending.push(batch.append)
       }
       // Replay cursor ownership across each upload boundary. Older queues
@@ -601,7 +627,7 @@ export async function createCore({
       await serialize(catchUp)
       // Older clients may already have pulled a tombstone and then
       // interrupted before upload. Rebuild from the entire log exactly once.
-      if (!meta.reset && outbox.some(e=>!e.format)) await markReset()
+      if (!meta.reset && ((meta.ready && !meta.format) || outbox.some(e=>!e.format))) await markReset()
       exchangeLoop: do {
         const startingCursor = meta.cursor
         const sending = (pull ? [] : nextWrite()).map(({id,at,changes})=>({id,at,changes}))
