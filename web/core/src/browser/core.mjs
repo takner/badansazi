@@ -226,7 +226,14 @@ export async function createCore({
     try {
       const result = publicValue(await action())
       const observationOnly = !rows.dirty()
-      const {snapshot,observed} = sync && observationOnly && !meta.receipt
+      // Render the very same stops that will survive this commit, including
+      // a brand new local stop before it enters the queue.
+      const stop = command?.precaution && result.type === 'Saved' ? command : null
+      const stops = pendingStops(sync?.meta.painStops, sync?.pending)
+      if (stop) stops[stop.setId] = stop.exerciseId
+      core.setStops(stops)
+      const {snapshot,observed} = sync && observationOnly && !meta.receipt &&
+          JSON.stringify(stops) === JSON.stringify(pendingStops())
         ? {snapshot:state} : await render(activeOnly,sync)
       if (meta.receipt && !sync) {
         // Locked reads must never alter rows or enqueue a transaction.
@@ -259,7 +266,6 @@ export async function createCore({
         if (status) changes.push(status)
       }
       // Even a second set with the same time and status needs its own identity.
-      const stop = command?.precaution && result.type === 'Saved' ? command : null
       if (stop && !changes.some(c => c.table === 'ExercisePain' && c.key === stop.exerciseId))
         changes.push(rows.lookup('ExercisePain',stop.exerciseId))
       const cursor = changes.find(c => c.table === 'ActiveCursor')
@@ -303,6 +309,7 @@ export async function createCore({
       return result
     } catch (error) {
       raw.run('ROLLBACK')
+      core.setStops(pendingStops())
       core.invalidate()
       core.resetId(last)
       if (saving) await catchUp().catch(() => {})
@@ -365,13 +372,20 @@ export async function createCore({
     return atomic(() => core.dispatch(c), null, activeOnly, c)
   }
 
+  function pendingStops(stops = meta.painStops, queue = outbox) {
+    const pending = {...stops}
+    for (const entry of queue) for (const c of entry.changes) {
+      if (c.painSet) pending[c.painSet] = c.key
+      if (c.table === 'SetLog' && !c.row) delete pending[c.key]
+    }
+    return pending
+  }
+
   // A queued stop, its accepted log entry and its eventual PainRow all
   // name the same negative event ID, including in an offline answer's basis.
   function painEvents(exercise, view, stops = meta.painStops, queue = outbox) {
     const events = new Set()
-    for (const [id,key] of Object.entries(stops ?? {})) if (key === exercise) events.add(String(-id))
-    for (const entry of queue) for (const c of entry.changes)
-      if (c.painSet && c.key === exercise) events.add(String(-c.painSet))
+    for (const [id,key] of Object.entries(pendingStops(stops,queue))) if (key === exercise) events.add(String(-id))
     for (const c of view.values()) if (c.table === 'PainRow' && c.row?.exerciseId === exercise)
       events.add(c.key)
     return [...events].sort()
@@ -395,6 +409,7 @@ export async function createCore({
     const painStops = reset ? {} : {...meta.painStops}
     for (const { table, key, row, deviceId, painSet } of changes) {
       if (painSet) painStops[painSet] = key
+      if (table === 'SetLog' && !row) delete painStops[key]
       if (table === 'PainRow' && row?.id < 0) delete painStops[-row.id]
       if (table === 'ExercisePain' && !row)
         for (const id in painStops) if (painStops[id] === key) delete painStops[id]

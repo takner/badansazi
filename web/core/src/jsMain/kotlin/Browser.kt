@@ -310,7 +310,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             val expires = lastEntry(active, store.dao.extras()).plus(EngineConfig.resumeConfirmationAfter)
             if (!active.preview.visitExpired && clock.instant() < expires) return LogResult.Failed(LogFailure.WRONG_ACTION)
         }
-        if (store.dao.pain(log.sessionId).any { it.event().matches(set) }) return LogResult.Saved(set.position)
+        if (db.confirmed.pain(log.sessionId).any { it.event().matches(set) }) return LogResult.Saved(set.position)
         // The local stop owns recurrence. Attaching the history later must
         // never repeat the report or undo an intervening answer.
         if (precaution) {
@@ -480,6 +480,7 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dy
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     return json(
         "tables" to schema.map { json("name" to it.name, "keys" to it.keys.toTypedArray(), "auto" to it.auto) }.toTypedArray(),
+        "setStops" to { stops: dynamic -> db.setStops(decode(stops)) },
         "state" to { activeOnly: Boolean -> scope.promise { browser.state(activeOnly) } },
         "reportPain" to { prior: dynamic, at: String ->
             val state = if (prior == null) PainState() else

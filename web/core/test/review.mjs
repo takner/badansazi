@@ -712,6 +712,7 @@ test('late pain stop survives '+cut+' and a restart before retry',async t=>{
   assert.equal(seen,cut!=='offline')
   if (cut===401) assert.equal(a.core.getState().sync.status,'LOGIN_EXPIRED')
   assert.equal(count('PainRow'),cut==='install'?1:0)
+  assert.equal(a.core.getState().history[0].painEvents.length,1)
   assertBlocked(a,exerciseId)
   a.offline = true
   a.before = a.after = a.rejection = null
@@ -726,6 +727,7 @@ test('late pain stop survives '+cut+' and a restart before retry',async t=>{
   await flush(a,b)
   assertBlocked(b,exerciseId)
   assert.equal(count('PainRow'),cut==='install'?1:0)
+  assert.equal(a.core.getState().history[0].painEvents.length,1)
   for (let i=0;i<2;i++) assert.equal((await pain(a,id)).type,'Saved')
   assert.equal(count('PainRow'),1)
   assert.equal(count("changes WHERE \"table\"='PainRow'"),1)
@@ -987,4 +989,42 @@ for (const cut of ['request','reply','read','background']) test('late pain edit 
     assert.equal(events[0].area,'LOWER_BACK')
     assert.equal(events[0].noteFa,null)
   }
+})
+
+for (const kind of ['STRETCH','POSTURE']) test('pending pain closes active '+kind+' on the owning device',async t=>{
+  const {a,b,open,count} = await setup(t)
+  await onboard(a.core)
+  assert.equal((await act(a,'start',{variant:'FULL',picks:kind==='STRETCH'?[press]:null,confirmedSameDay:true})).type,'Started')
+  while (active(a).position && !(kind==='POSTURE' && active(a).restMove)) {
+    assert.equal((await a.core.dispatch(entry(a.core))).type,'Saved')
+    if (kind==='STRETCH' || !active(a).restMove) await act(a,'skip')
+  }
+  const offer = ()=>kind==='STRETCH' ? active(a).extras.find(e=>e.kind===kind && e.state==='OPEN') : active(a).restMove
+  const {id} = offer()
+  const first = active(a).records.find(r=>!r.position.isWarmup)
+  await flush(a,b)
+  cutHistory(b,'request')
+  assert.equal((await pain(b,first.id)).cause,'PAIN_UNCONFIRMED')
+  await flush(a)
+  assert.equal(count('PainRow'),0)
+  assert.equal(active(a).painEvents.length,1)
+  assert.ok(!offer())
+  await open(a)
+  assert.ok(!offer())
+  assert.equal((await act(a,'finishExtra',{id,easy:true})).type,'Failed')
+})
+
+test('deleting a pending set clears its marker but retains the lift caution',async t=>{
+  const {a,b,first,open,count} = await closedPress(t)
+  a.offline = true
+  assert.equal((await pain(a,first.id)).cause,'PAIN_UNCONFIRMED')
+  a.offline = false
+  assert.equal((await act(a,'deleteSet',{setId:first.id})).type,'Saved')
+  await flush(b)
+  for (const d of [a,b]) {
+    await open(d)
+    assert.deepEqual((await d.port.load()).meta.painStops,{})
+    assertBlocked(d,first.exerciseId)
+  }
+  assert.equal(count('PainRow'),0)
 })
