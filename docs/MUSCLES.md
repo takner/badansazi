@@ -686,3 +686,7 @@ These hold for the web app and win over earlier sections.
 8. **Restoring a backup asks for an export first** whenever training, home rounds, pain, body or food records exist.
 9. **Several devices.** What a person entered is never lost or doubled. Done beats open and skipped. The running visit is one that is still active. Clearing a pain
    holds only for the exact report that was answered. In doubt the more careful state wins. `web/core/test/model.mjs` checks this with random devices.
+10. **A visit does not live for days (web).** Twelve hours after its last entry an open visit can only be closed or corrected, not continued. It ends at the time of its last entry and today is planned
+    afresh. On the web this replaces "continue" in SES-09. Android still asks.
+11. **A reduced load is the ceiling** for that lift until the visit ends, after pain, after time away and in a deload week.
+12. **What the previous release left unsent** is replayed carefully: a queued restore is dropped with a notice, an edit never brings back a deleted set.
