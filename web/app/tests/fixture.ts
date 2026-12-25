@@ -18,6 +18,7 @@ declare global {
     snapshot?: () => CoreState
     scripted?: CoreState[]
     alternatives?: string[]
+    loadSteps?: number[]
   }
 }
 export async function fixture(): Promise<Core> {
@@ -56,6 +57,8 @@ export async function fixture(): Promise<Core> {
       if (c.type === 'logSet' && window.failSave) throw new DOMException('', 'QuotaExceededError')
       if (c.type === 'substitutes' && window.alternatives)
         return { type: 'Substitutes', exercises: window.alternatives.map((id) => state.catalog[id].exercise) }
+      if (c.type === 'loadStep' && window.loadSteps?.length)
+        return { type: 'LoadStep', grams: window.loadSteps.shift()! }
       const scripted = window.scripted?.shift()
       if (scripted) {
         publish(scripted)

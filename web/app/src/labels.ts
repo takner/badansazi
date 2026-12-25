@@ -109,6 +109,10 @@ export function reason(r: Reason, state: CoreState) {
   const cycle = r.args.find((a) => a.type === 'Cycle')?.cause
   const tag = r.args.find((a) => a.type === 'Limit')?.tag
   switch (r.code) {
+    case 'START_ESTIMATE':
+      return w.estimate
+    case 'START_TOO_HEAVY':
+      return w.heavyMinimum
     case 'PLANNED':
       return 'طبق برنامهٔ امروز'
     case 'SUBSTITUTED':

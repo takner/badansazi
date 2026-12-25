@@ -376,7 +376,7 @@ function Entry({
     warm = a.preview.warmup,
     question = target.dropQuestion
   const { step, suggestion, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
-  const start = String(target.reason.code) === 'START_ESTIMATE'
+  const start = target.reason.code === 'START_ESTIMATE' || target.reason.code === 'START_TOO_HEAVY'
   const next = upcoming(a)
   const meaning = loadLabel(state, e.loadType, loadGrams, e, gear?.barWeightGrams)
   return (
@@ -511,7 +511,7 @@ function Entry({
         </div>
         {start && (
           <small className="center first-load">
-            {target.loadGrams == null ? w.heavyMinimum : w.estimate}
+            {target.loadGrams == null ? w.heavyMinimum : reason(target.reason, state)}
           </small>
         )}
         {!locked && suggestion}
@@ -540,16 +540,14 @@ function Entry({
           )
         )}
         {actions}
-        {!start && (
-          <div className="reason">
-            {last ? (
-              <b>{recordText(last, state, true)}</b>
-            ) : !last && at.setIndex === 0 ? (
-              <b>{s.session_first_log_title}</b>
-            ) : null}
-            <small>{reason(target.reason, state)}</small>
-          </div>
-        )}
+        <div className="reason">
+          {last ? (
+            <b>{recordText(last, state, true)}</b>
+          ) : at.setIndex === 0 ? (
+            <b>{s.session_first_log_title}</b>
+          ) : null}
+          {!start && <small>{reason(target.reason, state)}</small>}
+        </div>
         <FinishButton title={s.session_finish_btn} />
       </main>
       {left > 0 ? <Rest a={a} edit={edit} /> : <Log at={at} slot={slot} loadGrams={loadGrams} reps={reps} />}
