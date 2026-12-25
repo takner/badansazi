@@ -133,7 +133,7 @@ function Shell({
     }
     function notification(e: MessageEvent) {
       if (e.data !== 'open-rest') return
-      setStack(['root'])
+      setStack((previous) => (previous.at(-1) === 'active' ? previous : ['root']))
       refresh()
     }
     navigator.serviceWorker?.addEventListener('message', notification)
@@ -338,7 +338,7 @@ function Shell({
         break
     }
     if (state.onboarding.currentStep !== 'COMPLETE') return <Setup />
-    if (active && ended && !sync.otherDeviceActive) return <ExpiredVisit key={active.id} a={active} />
+    if (active && ended) return <ExpiredVisit key={active.id} a={active} />
     return <Home />
   }
   return (
@@ -383,7 +383,7 @@ function Shell({
             {w.expired} {w.login}
           </button>
         )}
-        {sync.otherDeviceActive && (
+        {sync.otherDeviceActive && !ended && (
           <aside>
             {w.other}
             <button onClick={() => send({ type: 'takeOver' })}>{w.transfer}</button>

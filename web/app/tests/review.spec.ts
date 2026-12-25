@@ -591,3 +591,16 @@ test('the supplied picture follows a move through Today, home, history and the r
   await button(page, s.resume).tap()
   await check('.posture')
 })
+
+test('an expired visit on another device closes without a takeover', async ({ page }) => {
+  await open(page, 'expired')
+  await page.evaluate(() => {
+    const state = window.snapshot!()
+    state.sync.otherDeviceActive = true
+    window.stage!(state)
+  })
+  await expect(button(page, w.transfer)).toHaveCount(0)
+  await button(page, w.closeVisit).tap()
+  await expect(page.locator('.start')).toBeVisible()
+  expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'finish' }])
+})

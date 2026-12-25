@@ -640,16 +640,22 @@ function RecordedSets({
   edit: (r: SetRecord) => void
   includeWarmups?: boolean
 }) {
-  const { state } = useApp()
+  const { state, send, busy } = useApp()
+  const remote = state.sync.otherDeviceActive
   const rows = a.records.filter((r) => r.status === 'DONE' && (includeWarmups || !r.position.isWarmup))
   return (
     <Sheet title={s.edit_list_title} close={close}>
       {!rows.length && <p>{s.edit_list_empty}</p>}
+      {remote && rows.some((r) => !r.position.isWarmup) && (
+        <button className="soft" disabled={busy} onClick={() => send({ type: 'takeOver' })}>
+          برای ویرایش به این دستگاه منتقل کن
+        </button>
+      )}
       {rows.map((r) => (
         <section key={r.id}>
           <b>{exerciseName(state, r.exerciseId)}</b>
           {recordText(r, state)}
-          {!r.position.isWarmup && <button onClick={() => edit(r)}>{s.edit_btn}</button>}
+          {!remote && !r.position.isWarmup && <button onClick={() => edit(r)}>{s.edit_btn}</button>}
         </section>
       ))}
     </Sheet>
