@@ -1766,6 +1766,51 @@ test('v5hold: correcting closed history can lower but cannot exceed the first su
   }
 })
 
+for (const phase of ['warm-up','work']) test('first reduction mid-visit during '+phase,async t=>{
+  const v = await loadVisit(t,'reduction-'+phase)
+  await v.start()
+  for (let i=0;i<3;i++) await v.work(60000)
+  await v.finish()
+  v.days(14-30/86400)
+  assert.equal((await v.send(begin(press))).type,'Started')
+  assert.equal(v.active().preview.loadCeilings,undefined)
+  v.days(60/86400)
+  if (phase==='work') while (v.active().position.isWarmup) await v.work(v.active().target.loadGrams)
+  else await v.send({type:'refresh'})
+  assert.equal(v.active().preview.loadCeilings?.machine_chest_press,50000)
+  v.days(-60/86400)
+  await v.reopen()
+  while (v.active().position.isWarmup) await v.work(v.active().target.loadGrams)
+  assert.equal(v.active().target.loadGrams,50000)
+  await v.work(95000)
+  assert.equal(v.active().records.at(-1).loadGrams,95000)
+})
+
+for (const change of ['equipment','history']) test('a lower suggestion binds after reverting '+change,async t=>{
+  const v = await loadVisit(t,'revert-'+change)
+  await v.start()
+  await v.work(60000)
+  const setId = v.active().records.at(-1).id
+  await v.work(40000)
+  await v.work(60000)
+  await v.finish()
+  v.days(30)
+  await v.start()
+  assert.equal(v.active().target.loadGrams,45000)
+  for (const revert of [false,true]) {
+    if (change==='history') await v.saved({type:'editSet',setId,loadGrams:revert?60000:30000,reps:[8],rating:'OK'})
+    else {
+      const items=v.core.getState().equipment.map(g=>g.type==='chest_machine'?{...g,stepGrams:revert?5000:25000}:g)
+      assert.equal((await v.send({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type,'Ok')
+    }
+    await v.reopen()
+    assert.equal(v.active().target.loadGrams,change==='history'?20000:25000)
+    const pending=v.core.getState().sync.pending
+    await v.send({type:'refresh'})
+    assert.equal(v.core.getState().sync.pending,pending)
+  }
+})
+
 test('v5hold: start and swap write signed ceilings with the cursor before warm-up', async t=>{
   const v = await loadVisit(t,'hold-plan')
   const port = await indexedDBPort('hold-plan')
