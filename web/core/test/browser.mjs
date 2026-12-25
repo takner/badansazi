@@ -1784,6 +1784,16 @@ test('v5hold: start and swap write signed ceilings with the cursor before warm-u
   assert.deepEqual(await stored(),{...ceilings,dumbbell_bench_press:15000})
 })
 
+test('v5ramp: HARD at the first real stack plate stays there', async t=>{
+  const v = await loadVisit(t,'minimum-stack')
+  assert.equal((await v.send({type:'save',step:{...v.core.getState().onboarding.profile,bodyWeightGrams:20000}})).type,'Ok')
+  await v.start()
+  assert.equal(v.active().target.loadGrams,5000)
+  await v.work(5000,'HARD')
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,5000)
+})
+
 test('clpain: a hard return from a painful cluster cannot jump to the heavier second seed', async t=>{
   const v = await loadVisit(t,'clpain')
   await sync(v.core)

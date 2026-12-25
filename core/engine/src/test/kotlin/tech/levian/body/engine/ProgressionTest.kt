@@ -305,6 +305,20 @@ class ProgressionTest {
         }
     }
 
+    @Test fun hardCalibrationUsesTheLightestPlateButAllowsAnEmptySled() {
+        fun next(type: LoadType, gear: Equipment, used: Int): Int? {
+            val lift = slot("press", type = type)
+            val hard = session(lift, used, 0).records.first().copy(rating = SetRating.HARD)
+            return progressionTarget(lift, 1, null, emptyList(), gear, now, true, activeRecords = listOf(hard),
+                start = StartProfile(null, null, null, HealthScreening(HealthAnswers())))?.loadGrams
+        }
+        assertEquals(5000, next(LoadType.MACHINE_STACK, machine, 5000))
+        val extra = machine.copy(extraLoadsGrams = listOf(2500))
+        assertEquals(2500, next(LoadType.MACHINE_STACK, extra, 5000))
+        assertEquals(2500, next(LoadType.MACHINE_STACK, extra, 2500))
+        assertEquals(0, next(LoadType.PLATES_ADDED, machine, 5000))
+    }
+
     @Test fun everyProposalUsesOneSignedGridCeilingIncludingPendingAndQuestions() {
         val lift = slot("machine_chest_press")
         val old = slot(lift.exercise.id, cluster = true)
