@@ -368,6 +368,20 @@ const orderNotes = {
   SMALL_AFTER_BIG: 'بعد از عضلات بزرگ‌تر',
   TRUNK_LAST: 'آخر تمرین، تا میان‌تنه زود خسته نشود',
 }
+// A full visit can borrow places from other splits. Keep the focus as the
+// picker selection and label today's visit from its actual working lifts.
+function visitTitle(day: DayPlan) {
+  const groups: Partial<Record<BodyMuscle, string>> = {
+    KNEE_QUADS: 'زانو', QUADS: 'زانو', HAMSTRINGS: 'زانو',
+    LATS: 'کمر', UPPER_BACK: 'کمر', LOWER_BACK: 'کمر',
+    SIDE_DELT: 'سرشانه', FRONT_DELT: 'سرشانه', REAR_DELT: 'سرشانه',
+    UPPER_ABS: 'شکم', LOWER_ABS: 'شکم',
+  }
+  const labels = [...new Set(day.preview.slots.map(({exercise: {muscle}}) => groups[muscle] ?? names[muscle]))]
+  if (!labels.length) return 'انتخاب تمرین'
+  return labels.length === 1 ? labels[0] : labels.slice(0, -1).join('، ') + ' و ' + labels.at(-1)
+}
+
 function RecentVisits({ day }: { day: DayPlan }) {
   const { go, state } = useApp()
   const [choose, setChoose] = useState(false)
@@ -390,7 +404,7 @@ function RecentVisits({ day }: { day: DayPlan }) {
             setChoose(true)
           }}
         >
-          امروز {focusNames[day.focus]} <Icon name="Next" />
+          امروز {visitTitle(day)} <Icon name="Next" />
         </button>
         {choose && (
           <Sheet title="تمرین امروز" close={() => setChoose(false)}>

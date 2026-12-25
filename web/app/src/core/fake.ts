@@ -137,7 +137,10 @@ export function createFake(scene: Scenario = 'home'): Core & { show(scene: Scena
           const day = state.day
           if (day) {
             const samples = snapshot('home').day!
-            const muscles = c.picks?.map(p => {
+            const knee = c.focus === 'KNEE_AND_BACK' ? state.muscles
+              .filter(m => ['KNEE_QUADS', 'LOWER_BACK', 'HAMSTRINGS'].includes(m.muscle))
+              .map(m => ({ muscle: m.muscle, exerciseIds: m.exerciseIds.slice(0, 1) })) : null
+            const muscles = (c.picks ?? knee)?.map(p => {
               const { muscle, level, daysSince, exerciseIds } = state.muscles.find(m => m.muscle === p.muscle)!
               return { why: 'SMALL_AFTER_BIG' as const, muscle, level, daysSince, picked: p.exerciseIds,
                 suggestions: exerciseIds.map(exerciseId => ({ exerciseId, parts: [], helper: false, lastLoadGrams: null })) }
