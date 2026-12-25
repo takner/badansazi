@@ -2464,3 +2464,84 @@ test('review 7: unknown preference keys cannot erase valid siblings on a style s
     assert.deepEqual(fresh.getState().preferredLifts,preferredLifts)
   }
 })
+
+test('seeded web swaps recheck gear, health, recovery and both weekly budgets',async t=>{
+  const v = await loadVisit(t,'seeded-swap')
+  let seed = 110725
+  const random = n => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) % n)
+  const sample = xs => xs[random(xs.length)]
+  const state = () => v.core.getState()
+  const original = state().equipment
+  const stations = ['cable','lat_pulldown_station','chest_machine','smith',
+    'seated_cable_row_station','lateral_raise_machine','dumbbell']
+  const tags = [...new Set(Object.values(state().catalog).flatMap(c=>c.exercise.tags))]
+  const history = []
+  let day = 0, blocked = 0, refused = 0, accepted = 0
+  for (let trial=0;trial<42;trial++) {
+    const gap = sample([1,1,1,2,3,14])
+    day += gap
+    v.days(gap)
+    const health = structuredClone(answers)
+    if (random(3)===0) {
+      const entries = sample([health.redFlags,health.conditions])
+      entries[sample(Object.keys(entries))] = sample(['UNKNOWN','YES'])
+    }
+    const excluded = tags.filter(()=>random(8)===0)
+    const items = original.map(g=>({...g,available:random(6)!==0,
+      stepGrams:stations.includes(g.type)?sample([100,3700,4000,5000,10000]):g.stepGrams}))
+    for (const command of [{type:'updateHealth',answers:health},limits(excluded),
+      {type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}}])
+      assert.equal((await v.send(command)).type,'Ok')
+    const s = state()
+    if (s.gate.type!=='Open') {
+      blocked++
+      assert.ok(!s.day)
+      assert.notEqual((await v.send(begin(null))).type,'Started')
+      continue
+    }
+    const muscles = new Map(s.muscles.map(m=>[m.muscle,m]))
+    const allowed = e => !e.careful && !e.tags.some(tag=>tag==='FLOOR_CONTACT'||excluded.includes(tag)) &&
+      e.requiredEquipmentTypes.every(type=>items.some(g=>g.type===type && g.available)) &&
+      muscles.get(e.muscle).ready && muscles.get(e.muscle).level>0 && muscles.get(e.muscle).exerciseIds.includes(e.id)
+    function fits(slots) {
+      const count = Object.fromEntries(s.muscles.map(m=>[m.muscle,m.weekHalfSets]))
+      let total = history.filter(d=>d>day-7).length
+      for (const {exercise,plannedSets} of slots) {
+        count[exercise.muscle] += 2*plannedSets
+        for (const helper of exercise.helpers) count[helper] += plannedSets
+        total += plannedSets
+      }
+      return total<=110 && Math.max(...Object.values(count))<=32
+    }
+    const slots = s.day.preview.slots
+    for (const group of s.day.muscles) for (const card of group.suggestions)
+      assert.ok(allowed(s.catalog[card.exerciseId].exercise),card.exerciseId)
+    if (!slots.length) continue
+    assert.equal((await v.send(begin(null))).type,'Started')
+    const slotOrder = random(slots.length)
+    for (let i=0;i<slotOrder;i++) await v.saved({type:'skipSlot',at:v.active().position})
+    const options = (await v.send({...substitutes,slotOrder})).exercises
+    for (const exercise of options) {
+      assert.ok(allowed(exercise),exercise.id)
+      assert.ok(fits(slots.map((slot,i)=>i===slotOrder?{exercise,plannedSets:2}:slot)),exercise.id)
+    }
+    const forbidden = Object.values(s.catalog).map(c=>c.exercise).filter(e=>!allowed(e))
+    const attempt = options.length && random(3)!==0 ? sample(options) : sample(forbidden)
+    const result = await v.send({type:'swap',at:v.active().position,exerciseId:attempt.id})
+    assert.equal(result.type==='Saved',options.some(e=>e.id===attempt.id))
+    if (result.type==='Saved') {
+      accepted++
+      const slot = v.active().currentSlot
+      assert.equal(slot.exercise.id,attempt.id)
+      assert.ok(allowed(slot.exercise) && slot.plannedSets>=2)
+      assert.ok(fits(v.active().preview.slots))
+    } else refused++
+    for (let left=3+random(9);left>0 && v.active().position;left--) {
+      const {position,target} = v.active()
+      await v.work(target.loadGrams??5000,sample(['OK','EASY','HARD']))
+      if (!position.isWarmup) history.push(day)
+    }
+    await v.finish()
+  }
+  assert.ok(blocked && accepted && refused)
+})

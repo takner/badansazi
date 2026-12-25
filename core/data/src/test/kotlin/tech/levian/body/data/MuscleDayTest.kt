@@ -762,6 +762,41 @@ class MuscleDayTest {
         }
     }
 
+    @Test fun seededWebCeilingsUseTheEasiestApplicableSetting() {
+        val rng = kotlin.random.Random(11011)
+        val steps = listOf(100, 3700, 4000, 5000, 10000)
+        val web = StartProfile(null, null, null, base.screening)
+        for (id in listOf("lat_pulldown", "assisted_pull_up", "pull_up")) {
+            val slot = engine().select(full, listOf(DayPick(BodyMuscle.LATS, listOf(id))))!!.slots.single()
+            val station = fullGym.single { it.id == slot.equipmentId }
+            val signed = slot.exercise.loadType == LoadType.BODYWEIGHT
+            repeat(150) { trial ->
+                val step = steps[trial % steps.size]
+                val gear = station.copy(stepGrams = step, extraLoadsGrams = emptyList(),
+                    minGrams = if (signed) -step * 20 else 0,
+                    maxGrams = if (id == "assisted_pull_up") 0 else 120000)
+                val grams = when (id) {
+                    "assisted_pull_up" -> -rng.nextInt(0, 14) * step
+                    "pull_up" -> rng.nextInt(0, 7) * step
+                    else -> rng.nextInt(1, 90) * 1000
+                }
+                val days = listOf(3, 14, 28, 60).random(rng)
+                val pain = if (rng.nextBoolean()) PainState(PainStatus.RETURNING, time(-1)) else null
+                val cycle = if (rng.nextBoolean()) DeloadCause.TRAINING_WEEKS else null
+                val limit = if (signed) -step * rng.nextInt(0, 9) else rng.nextInt(1, 90) * 1000
+                val past = session(-days, listOf(slot))
+                val history = listOf(past.copy(records = past.records.map { it.copy(loadGrams = grams) }))
+                val target = progressionTarget(slot, 0, null, history, gear, origin, rng.nextBoolean(),
+                    pain, cycle, start = web, visitCeiling = limit)!!
+                val percent = maxOf(if (pain != null || cycle != null) 10 else 0,
+                    when (days) { 60 -> 30; 28 -> 20; 14 -> 10; else -> 0 })
+                val ceiling = minOf(limit, if (signed) grams - step * (percent / 5) else grams * (100 - percent) / 100)
+                val expected = (ceiling / step * step).takeUnless { !signed && it == 0 }
+                assertEquals("$id $trial $grams $days $step $limit", expected, target.loadGrams)
+            }
+        }
+    }
+
     @Test fun swapsIncludeOtherSlotsAndTheWholeBodyBudget() {
         fun slot(id: String, n: Int, order: Int = 0): PlannedSlot {
             val lift = catalog.getValue(id)
