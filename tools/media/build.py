@@ -239,11 +239,12 @@ def held_moves(args, catalog):
         folder.mkdir(exist_ok=True)
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             list(pool.map(render_hold, moves))
-    assert {p.stem for p in folder.glob('*.webp')} == {s['id'] for s in moves}
-    old = {r['moveId']: r for r in json.loads(manifest.read_text())} if manifest.exists() else {}
+    # The approved toes versions are preserved originals from the earlier rig.
+    variants = [dict(spec, minStep=2) for spec in moves if spec['id'] in ('plank', 'side_plank')]
+    old = {r['file']: r for r in json.loads(manifest.read_text())} if manifest.exists() else {}
     records = []
-    for spec in moves:
-        key = spec['id']
+    for spec in moves + variants:
+        key = spec['id'] + ('_' + str(spec['minStep']) if 'minStep' in spec else '')
         path = folder / (key + '.webp')
         assert path.stat().st_size <= 25_000, path
         with Image.open(path) as image:
@@ -256,8 +257,11 @@ def held_moves(args, catalog):
                        if r - g > 23 and g - b > 40 and a > 120)
             assert warm >= (4 if spec['targets'] else 1), (key, warm)
         record = source_record(spec, path, move=True)
-        carry_review(record, old.get(key, {}))
+        carry_review(record, old.get(path.name, {}))
+        if 'minStep' in spec:
+            record['minStep'] = spec['minStep']
         records.append(record)
+    assert {p.name for p in folder.glob('*.webp')} == {r['file'] for r in records}
     if args.check:
         assert json.loads(manifest.read_text()) == records
     else:

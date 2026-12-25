@@ -64,15 +64,21 @@ class BundledMediaTest {
 
             val stills = assets.open("media/moves/manifest.json").bufferedReader().use { JSONArray(it.readText()) }
             val moveIds = mutableSetOf<String>()
+            val advanced = mutableSetOf<String>()
             assertEquals(37, stills.length())
             for (i in 0 until stills.length()) {
                 val row = stills.getJSONObject(i)
                 val id = row.getString("moveId")
-                assertTrue("Duplicate move: $id", moveIds.add(id))
-                assertEquals("$id.webp", row.getString("file"))
+                val step = row.optInt("minStep", 1)
+                assertTrue(step in 1..2)
+                val ids = if (step == 1) moveIds else advanced
+                assertTrue("Duplicate move: $id step $step", ids.add(id))
+                val file = if (step == 1) "$id.webp" else "${id}_$step.webp"
+                assertEquals(file, row.getString("file"))
                 checkReview(row)
-                checkFile("moves/$id.webp", 25_000, row.getString("sha256"))
+                checkFile("moves/$file", 25_000, row.getString("sha256"))
             }
+            assertEquals(setOf("plank", "side_plank"), advanced)
             assertEquals(data.moves.filter { it.careful == null }.map { it.id }.toSet(), moveIds)
 
             // Robolectric can return nested paths directly, Android can list the directory instead.

@@ -189,6 +189,13 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         }
     }
 
+    private fun lastEntry(active: ActiveSession, rows: List<ExtraRow>): Instant = listOfNotNull(
+        active.startedAt, active.preview.lastEntryAt?.let(Instant::parse),
+        active.records.maxOfOrNull { it.loggedAt }, active.painEvents.maxOfOrNull { it.createdAt },
+        rows.filter { it.sessionId == active.id }.maxOfOrNull { Instant.parse(it.at) },
+        (active.timer as? TimerState.Running)?.startedAt
+    ).max()
+
     suspend fun state(activeOnly: Boolean): dynamic {
         val rows = store.dao.extras()
         val closed = if (activeOnly) emptyList() else store.history()
@@ -196,13 +203,16 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val active = gym.active.first()
         val session = active?.wire()
         if (active != null) {
+            val expires = lastEntry(active, rows).plus(EngineConfig.resumeConfirmationAfter)
+            session.expiresAt = expires.toString()
+            session.expired = clock.instant() >= expires
             val past = if (activeOnly && rows.any { it.sessionId == active.id && it.detail.unpack<Extra>().kind == ExtraKind.SPEED })
                 store.history() else closed
             val policy = extras(store.inputs(), past, rows, active.id)
             val blocks = policy.prescribed(active, rows)
             if (blocks.isNotEmpty()) session.preview.durationMinutes = active.preview.estimatedMinutes(blocks).toString()
             session.extras = blocks.filter { policy.visible(it, active, byId) }.wire()
-            val reserved = rest(active, rows, completing = true)
+            val reserved = if (session.expired == true) null else rest(active, rows, completing = true)
             val offer = reserved?.let { rest(active, rows) }
             session.restMove = reserved.wire()
             if (reserved != null) session.restMove.confirmOnly = offer == null
@@ -219,6 +229,12 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             session.hasUnfinishedWork = active.hasUnfinishedWork
             val timer = active.timer
             if (timer is TimerState.Running) session.timer.totalSeconds = timer.totalSeconds
+            if (session.expired == true) {
+                session.target = null
+                session.next = null
+                session.extras = emptyArray<dynamic>()
+                session.timer = "Idle".tag()
+            }
         }
         if (activeOnly) return json("active" to session, "timer" to (session?.timer ?: "Idle".tag()))
         val user = store.onboarding()
@@ -270,6 +286,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         fun rating() = decode<SetRating>(c.rating)
         fun alternatives(exercises: List<Exercise>) = json("type" to "Substitutes", "exercises" to exercises.map { it.forMuscleDay() }.wire())
         if (c.type == "loadStep") gym.refreshGear()
+        val skipRest = c.type == "skip" && store.dao.cursor()?.timerKind != null
         val result: Any = when (c.type as String) {
             "save" -> {
                 val step = JSON.parse<dynamic>(JSON.stringify(c.step))
@@ -359,7 +376,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "adjust" -> gym.timer.adjust(decode(c.seconds))
             "skip" -> gym.timer.skip()
             "finish" -> {
-                val finished = gym.finish()
+                val last = gym.active.first()?.let { lastEntry(it, store.dao.extras()) }
+                val now = clock.instant()
+                val end = last?.takeIf { now >= it.plus(EngineConfig.resumeConfirmationAfter) } ?: now
+                val finished = RoomSessions(store).finishAt(end)
                 if (finished != null) closeExtras(finished.id)
                 picks = null
                 focus = null
@@ -368,6 +388,16 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             }
             "refresh", "takeOver" -> Unit
             else -> error("Unknown command")
+        }
+        // Swaps and partial clusters have no SetLog. Persist the time in
+        // the plan inside the same browser transaction as the cursor.
+        if ((result is LogResult.Saved && c.type in listOf("swap", "skipSlot", "logClusterPart")) ||
+            skipRest) {
+            store.dao.cursor()?.let { cursor ->
+                val visit = store.dao.workout(cursor.sessionId)
+                val plan = visit.plan.unpack<SessionPreview>()
+                store.dao.update(visit.copy(plan = plan.copy(lastEntryAt = clock.instant().toString()).pack()))
+            }
         }
         return when (result) {
             is StartResult -> result.wire()

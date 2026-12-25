@@ -277,13 +277,15 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         LogResult.Saved(at)
     }
 
-    override suspend fun finish(): SessionSummary? = store.guardedTransaction(StorageAction.FINISH, null) {
+    override suspend fun finish(): SessionSummary? = finishAt(clock.instant())
+
+    suspend fun finishAt(end: Instant): SessionSummary? = store.guardedTransaction(StorageAction.FINISH, null) {
         val cursor = dao.cursor() ?: return@guardedTransaction dao.closed().firstOrNull()?.let(store::summary)
         val workout = dao.workout(cursor.sessionId)
         val plan = workout.plan.unpack<SessionPreview>()
         val done = dao.sets(workout.id).map(SetLog::record).filter { !it.position.isWarmup && it.status == SetStatus.DONE }
         done.map { it.exerciseId }.distinct().forEach { id -> store.changePain(id, PainState::finishReturn) }
-        val closed = workout.copy(endedAt = clock.instant().toString(),
+        val closed = workout.copy(endedAt = end.toString(),
             status = if (done.size * 2 >= workout.plannedWorkSets) SessionStatus.COMPLETED else SessionStatus.INCOMPLETE,
             unfinishedCluster = cursor.partial(plan) ?: workout.unfinishedCluster)
         dao.update(closed)
