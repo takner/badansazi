@@ -827,11 +827,17 @@ export async function createCore({
       return c.type === 'sync' ? synchronize() : serialize(() => local(c))
         .then(async result => {
           if (result.type !== 'Online') return result
-          try { return await online(c,result) }
+          let outcome
+          try { outcome = await online(c,result) }
           catch (error) {
-            if (correcting.has(result)) return failed('PAIN_UNCONFIRMED')
-            throw error
+            if (!correcting.has(result)) throw error
+            outcome = failed('PAIN_UNCONFIRMED')
           } finally { correcting.delete(result) }
+          if (outcome.cause === 'PAIN_UNCONFIRMED') {
+            const lift = committed.get(identity({table:'ExercisePain',key:result.exerciseId}))?.row
+            outcome.stopped = ['NEEDS_CHECK','SUSPENDED'].includes(lift?.status)
+          }
+          return outcome
         })
     },
     close() { closed = true; clearTimeout(timer); listeners.clear(); return queue.then(() => { raw.close(); port.close?.() }) },

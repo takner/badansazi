@@ -251,7 +251,7 @@ export function Summary({ item, history }: { item: SessionSummary; history: bool
                 {fmt(
                   event.noteFa ? s.summary_pain_item_note : s.summary_pain_item,
                   exerciseName(state, event.exerciseId),
-                  label('area_' + event.area),
+                  event.pending ? 'در انتظار تأیید' : label('area_' + event.area),
                   event.noteFa ?? '',
                 )}
               </p>
@@ -297,9 +297,9 @@ export function Summary({ item, history }: { item: SessionSummary; history: bool
                 .map((r) => (
                   <div key={r.id} className="record row">
                     <span className="grow">{recordText(r, state)}</span>
-                    {r.status === 'DONE' && !r.position.isWarmup && !r.correctedRating && (
+                    {r.status === 'DONE' && !r.position.isWarmup && (
                       <button className="subtle pain late-pain" onClick={() => setPainId(r.id)}>
-                        {s.pain_button}
+                        {r.correctedRating ? w.editPain : s.pain_button}
                       </button>
                     )}
                   </div>

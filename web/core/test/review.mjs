@@ -965,6 +965,8 @@ for (const cut of ['request','reply','read','background']) test('late pain edit 
   a.before = a.after = null
   await open(a)
   await act(a,'answerStillInPain',{exerciseId,yes:false})
+  a.offline = true
+  assert.deepEqual(await markPain(a,id,'ELBOW','first'),{type:'Failed',cause:'PAIN_UNCONFIRMED',stopped:false})
   a.offline = false
   if (cut==='background') await flush(a)
   const retry = ()=>markPain(a,id,'LOWER_BACK','second')

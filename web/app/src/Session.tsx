@@ -127,7 +127,8 @@ function Edit({
   const { step, suggestion, note, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
   const [deleting, set] = useState(false)
   const reps = values.map(count)
-  if (pain) return <Pain record={r} saved={close} close={r.correctedRating ? close : () => showPain(false)} />
+  if (pain || (expired && r.correctedRating))
+    return <Pain record={r} saved={close} close={r.correctedRating ? close : () => showPain(false)} />
   return (
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
       {bodyweightOnly(e) ? (
@@ -640,8 +641,8 @@ function RecordedSets({
             {!r.position.isWarmup && 'ست ' + fa(r.position.setIndex + 1) + ' · '}
             {recordText(r, state)}
           </span>
-          {!r.position.isWarmup && !r.correctedRating && (
-            <button onClick={() => edit(r)}>{s.edit_btn}</button>
+          {!r.position.isWarmup && (!r.correctedRating || a.expired) && (
+            <button onClick={() => edit(r)}>{r.correctedRating ? w.editPain : s.edit_btn}</button>
           )}
         </section>
       ))}

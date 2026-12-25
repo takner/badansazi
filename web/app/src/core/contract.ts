@@ -328,6 +328,8 @@ export interface SetPosition {
 }
 
 export interface PainEvent {
+  correctedSetId?: number
+  pending?: boolean
   position: SetPosition
   exerciseId: string
   area: BodyArea
@@ -492,7 +494,7 @@ export type Command =
 
 export type Failure = LogFailure | BackupFailure | 'OTHER_DEVICE_ACTIVE' | 'INITIAL_SYNC_REQUIRED'
   | 'NEEDS_CONNECTION' | 'PAIN_UNCONFIRMED' | 'VISIT_EXPIRED' | 'CONFIRM_EXPORT_REQUIRED' | 'EXPORT_OUTDATED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
-export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure }
+export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure; stopped?: boolean }
   | { type: 'Ok' }
   | { type: 'LoadStep'; grams: number | null }
   | { type: 'Substitutes'; exercises: Exercise[] }
