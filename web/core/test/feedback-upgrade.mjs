@@ -112,3 +112,55 @@ test('an older phone reads visit preferences intact until it replaces the traini
   assert.equal(current.getState().freeDay,null)
   assert.deepEqual(current.getState().preferredLifts,{})
 })
+
+test('a raw return limit opens on the prior phone and its rounded limits survive upgrade', async t => {
+  const old = await import(pathToFileURL(resolve(process.env.RELEASE_ROOT, 'web/core/build/dist/core.mjs')))
+  const api = await fixture(t)
+  const cookie = await api.login()
+  let ms = Date.parse(now())
+  const options = {transport:body=>api.sync(cookie,body),now:()=>new Date(ms).toISOString(),zone,autoSync:false}
+  let c
+  t.after(async()=>{await c?.close()})
+  const active = () => c.getState().active
+  const open = async (library,name) => {
+    await c?.close()
+    c = await library.createCore({...options,port:await library.indexedDBPort(name)})
+  }
+  const run = async (cmd,expected) => assert.equal((await c.dispatch(cmd)).type,expected,cmd.type)
+  const id = 'lat_pulldown'
+  const start = async () => {
+    await run({type:'start',variant:'FULL',picks:[{muscle:'LATS',exerciseIds:[id]}],confirmedSameDay:true},'Started')
+    while (active().position.isWarmup) {
+      await run({...entry(c),loadGrams:4000},'Saved')
+      await run({type:'skip'},'Ok')
+    }
+  }
+  const current = {createCore,indexedDBPort}
+  for (const [first,plates] of [[current,1],[current,2],[old,1],[old,2]]) {
+    const name = 'limit-'+(first===old?'old':'new')+plates
+    await open(first,name)
+    await onboard(c)
+    const station = c.getState().equipment.find(g=>g.type==='lat_pulldown_station')
+    await run({type:'updateEquipment',item:{...station,stepGrams:4000}},'Ok')
+    await start()
+    while (active().position) {
+      await run({...entry(c),loadGrams:plates*4000},'Saved')
+      await run({type:'skip'},'Ok')
+    }
+    await run({type:'finish'},'Finished')
+    ms += 60*86400000
+    await start()
+    const raw = plates*2800, rounded = plates===1 ? 0 : 4000
+    assert.equal(active().preview.loadCeilings[id],first===old ? rounded : raw)
+    await run({...entry(c),loadGrams:plates*4000},'Saved')
+    await open(first===old ? current : old,name)
+    assert.equal(active().records.at(-1).loadGrams,plates*4000)
+    assert.equal(active().target.loadGrams,first===old ? rounded||null : rounded)
+    assert.ok(active().preview.loadCeilings[id]<=raw)
+    if (first===old) {
+      await run({type:'updateEquipment',item:{...station,stepGrams:100}},'Ok')
+      assert.equal(active().preview.loadCeilings[id],rounded)
+      assert.equal(active().target.loadGrams,rounded||null)
+    }
+  }
+})
