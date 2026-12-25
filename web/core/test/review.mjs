@@ -2,6 +2,8 @@
 import '../build/node_modules/fake-indexeddb/auto/index.mjs'
 import { createCore, indexedDBPort } from '../build/dist/core.mjs'
 import { answers, entry, now, onboard, zone } from './training.mjs'
+import { snapshot } from './snapshot.mjs'
+import { legacyGroups } from '../src/browser/legacy.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { migrate, atomic } from '../../server/dist/database.js'
 import { sync } from '../../server/dist/sync.js'
@@ -356,4 +358,57 @@ test('the receipt blocks writes during the final request and the log read', asyn
   }
   assert.equal(a.core.getState().restorePending,false)
   assert.deepEqual((await a.port.load()).outbox,[])
+})
+
+for (const fresh of [false,true]) test('legacy restore without deletions, first setup '+fresh,{skip:!release},async t=>{
+  const {a,b,db,upgrade} = await setup(t,true)
+  if (fresh) await flush(a)
+  const base = fresh ? b : a
+  await onboard(base.core,true)
+  await flush(base)
+  const rows = (await base.port.load()).rows
+  assert.equal(rows.length,47)
+  const file = snapshot(rows,now(),6)
+  if (!fresh) {
+    tick(a,1)
+    await act(a,'updateHealth',{answers:{...answers,currentPain:'UNKNOWN'}})
+    await flush(a,b)
+  }
+  a.offline=true
+  assert.equal((await inspect(a,file)).type,'Valid')
+  assert.equal((await act(a,'restore',{confirmed:true,exportDownloaded:true})).type,'Restored')
+  const [entry] = (await a.port.load()).outbox
+  assert.ok(entry.changes.every(c=>c.row))
+  assert.equal(entry.changes.length,fresh ? 47 : 2)
+  tick(b,2)
+  await act(b,'updateHealth',{answers:{...answers,currentPain:'YES'}})
+  await flush(b)
+  const before=db.prepare('SELECT count(*) n FROM changes').get().n
+  a.offline=false
+  await upgrade()
+  await flush(a,b,a)
+  assert.equal(db.prepare('SELECT count(*) n FROM changes').get().n,before)
+  assert.equal(a.core.getState().restoreDropped,true)
+  for (const d of [a,b]) {
+    assert.equal(d.core.getState().screening.answers.currentPain,'YES')
+    assert.notEqual(d.core.getState().gate.type,'Open')
+    assert.equal(d.core.getState().sync.pending,0)
+  }
+})
+
+test('only a less cautious legacy entry against a newer foreign health row is dropped',()=>{
+  for (const [table,field,values] of [
+    ['AnswerRow','answer',['NO','UNKNOWN','YES']],
+    ['ExercisePain','status',['ACTIVE','RETURNING','NEEDS_CHECK','SUSPENDED']],
+  ]) {
+    const change = value => ({table,key:'x',row:{[field]:value}})
+    for (const old of values) for (const current of values) {
+      const entry = {id:'a',group:'both',changes:[change(old)]}
+      const head = {...change(current),seq:3,deviceId:'other'}
+      const groups = (base,device) => [...legacyGroups([entry],[head],base,device)]
+      assert.deepEqual(groups(2,'mine'),values.indexOf(old)<values.indexOf(current) ? ['both'] : [])
+      assert.deepEqual(groups(3,'mine'),[])
+      assert.deepEqual(groups(2,'other'),[])
+    }
+  }
 })

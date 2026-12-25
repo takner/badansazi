@@ -332,7 +332,7 @@ export async function createCore({
       }
     }
     let restoreDropped = !!meta.restoreDropped
-    const dropped = legacyGroups(outbox, changes, meta.cursor)
+    const dropped = legacyGroups(outbox, changes, meta.cursor, meta.deviceId)
     const remaining = outbox.filter(e => {
       if (!applied.has(e.id) && !dropped.has(e.group ?? e.id)) return true
       if (!applied.has(e.id)) restoreDropped = true
