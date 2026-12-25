@@ -286,6 +286,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         fun rating() = decode<SetRating>(c.rating)
         fun alternatives(exercises: List<Exercise>) = json("type" to "Substitutes", "exercises" to exercises.map { it.forMuscleDay() }.wire())
         if (c.type == "loadStep") gym.refreshGear()
+        val deletedAt = if (c.type == "deleteSet") store.dao.record(setId())?.record()?.loggedAt else null
         val skipRest = c.type == "skip" && store.dao.cursor()?.timerKind != null
         val result: Any = when (c.type as String) {
             "save" -> {
@@ -389,15 +390,20 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "refresh", "takeOver" -> Unit
             else -> error("Unknown command")
         }
-        // Swaps and partial clusters have no SetLog. Persist the time in
-        // the plan inside the same browser transaction as the cursor.
-        if ((result is LogResult.Saved && c.type in listOf("swap", "skipSlot", "logClusterPart")) ||
-            skipRest) {
-            store.dao.cursor()?.let { cursor ->
-                val visit = store.dao.workout(cursor.sessionId)
-                val plan = visit.plan.unpack<SessionPreview>()
-                store.dao.update(visit.copy(plan = plan.copy(lastEntryAt = clock.instant().toString()).pack()))
-            }
+        // Record actions without a SetLog in the same transaction as the
+        // cursor. Removing a set preserves its time, never the time of the edit.
+        val entryAt = when {
+            skipRest -> clock.instant()
+            result !is LogResult.Saved -> null
+            c.type == "deleteSet" -> deletedAt
+            c.type in listOf("swap", "skipSlot", "logClusterPart") -> clock.instant()
+            else -> null
+        }
+        if (entryAt != null) store.dao.cursor()?.let { cursor ->
+            val visit = store.dao.workout(cursor.sessionId)
+            val plan = visit.plan.unpack<SessionPreview>()
+            if (plan.lastEntryAt?.let(Instant::parse)?.let { it >= entryAt } != true)
+                store.dao.update(visit.copy(plan = plan.copy(lastEntryAt = entryAt.toString()).pack()))
         }
         return when (result) {
             is StartResult -> result.wire()
