@@ -1577,3 +1577,47 @@ test('higher balance steps keep the supported still and identify it as easier',a
   }
   assert.equal(seen.size,12)
 })
+
+test('first working load and ramp use the profile, then the actual set and rating survive reload',async t=>{
+  const api=server()
+  const name='first-load'
+  const open=()=>indexedDBPort(name).then(port=>connect(port,api.transport))
+  let c=await open()
+  t.after(()=>c.close())
+  await onboard(c)
+  await c.dispatch({type:'save',step:{...c.getState().onboarding.profile,bodyWeightGrams:80000}})
+  assert.equal((await c.dispatch(begin(press))).type,'Started')
+  const active=()=>c.getState().active
+  assert.deepEqual(active().preview.warmup.ramp.map(t=>t.loadGrams),[5000,10000,15000])
+  assert.equal(active().target.loadGrams,5000)
+  assert.deepEqual(active().records,[])
+  await warm(c)
+  assert.equal(active().target.reason.code,'START_ESTIMATE')
+  assert.equal(active().target.loadGrams,20000)
+  assert.ok(active().records.every(r=>r.position.isWarmup))
+  assert.equal((await c.dispatch({...entry(c),loadGrams:15000,rating:'EASY'})).type,'Saved')
+  await c.close();c=await open()
+  assert.equal(active().target.loadGrams,20000)
+  await c.dispatch({type:'skip'})
+  assert.equal((await c.dispatch({...entry(c),loadGrams:15000,rating:'HARD'})).type,'Saved')
+  assert.equal(active().target.loadGrams,10000)
+  assert.deepEqual(active().records.filter(r=>!r.position.isWarmup).map(r=>r.loadGrams),[15000,15000])
+})
+
+test('all lifts and moves expose their checked video metadata or a teaching search',async t=>{
+  const c=await connect(await indexedDBPort('video-metadata'),server().transport)
+  t.after(()=>c.close())
+  const {catalog,moves}=c.getState()
+  const raw=JSON.parse(readFileSync('../../core/data/src/main/assets/catalog.json'))
+  for(const row of [...raw.exercises,...raw.moves]){
+    const {youtube}=catalog[row.id]?.exercise ?? moves.find(m=>m.id===row.id)
+    if(row.youtubeVideoId){
+      assert.equal(youtube.type,'Verified')
+      assert.equal(youtube.videoId,row.youtubeVideoId)
+      assert.equal(youtube.seconds??null,row.youtubeSeconds??null)
+    } else {
+      assert.equal(youtube.type,'Search')
+      assert.ok(new URL(youtube.url).searchParams.get('search_query').includes('proper form'))
+    }
+  }
+})
