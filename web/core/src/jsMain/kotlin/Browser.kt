@@ -221,7 +221,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             showPain(session, active.records, active.painEvents)
             val expires = lastEntry(active, rows).plus(EngineConfig.resumeConfirmationAfter)
             session.expiresAt = expires.toString()
-            session.expired = clock.instant() >= expires
+            session.expired = active.preview.visitExpired || clock.instant() >= expires
             val past = if (activeOnly && rows.any { it.sessionId == active.id && it.detail.unpack<Extra>().kind == ExtraKind.SPEED })
                 store.history() else closed
             val policy = extras(store.inputs(), past, rows, active.id)
@@ -302,13 +302,14 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val active = gym.active.first()
         if (active?.id == log.sessionId) {
             val expires = lastEntry(active, store.dao.extras()).plus(EngineConfig.resumeConfirmationAfter)
-            if (clock.instant() < expires) return LogResult.Failed(LogFailure.WRONG_ACTION)
+            if (!active.preview.visitExpired && clock.instant() < expires) return LogResult.Failed(LogFailure.WRONG_ACTION)
         }
         // Use the set's time for recurrence and expiry. Repeated submissions
         // of this correction are one event, not a second pain episode.
         store.transaction {
             if (store.dao.pain(log.sessionId).none { it.token == log.token }) {
-                store.dao.insert(PainRow(sessionId = log.sessionId, token = log.token, exerciseId = log.exerciseId,
+                // Positive IDs belong to reports during training. A negative ID names the corrected set.
+                store.dao.insert(PainRow(id = -id, sessionId = log.sessionId, token = log.token, exerciseId = log.exerciseId,
                     area = area, noteFa = note, createdAt = log.loggedAt))
                 store.changePain(log.exerciseId) { it.report(set.loggedAt) }
             }
@@ -316,6 +317,8 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         closeExtras(log.sessionId)
         return LogResult.Saved(set.position)
     }
+
+    suspend fun lastActivity() = gym.active.first()?.let { lastEntry(it, store.dao.extras()) }
 
     suspend fun dispatch(c: dynamic): dynamic {
         fun position() = decode<SetPosition>(c.at)
@@ -325,7 +328,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         fun rating() = decode<SetRating>(c.rating)
         fun alternatives(exercises: List<Exercise>) = json("type" to "Substitutes", "exercises" to exercises.map { it.forMuscleDay() }.wire())
         if (c.type == "loadStep") gym.refreshGear()
-        val deletedAt = if (c.type == "deleteSet") store.dao.record(setId())?.record()?.loggedAt else null
+        val deleted = if (c.type == "deleteSet") store.dao.record(setId()) else null
         val skipRest = c.type == "skip" && store.dao.cursor()?.timerKind != null
         val result: Any = when (c.type as String) {
             "save" -> {
@@ -419,9 +422,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             "adjust" -> gym.timer.adjust(decode(c.seconds))
             "skip" -> gym.timer.skip()
             "finish" -> {
-                val last = gym.active.first()?.let { lastEntry(it, store.dao.extras()) }
+                val active = gym.active.first()
+                val last = active?.let { lastEntry(it, store.dao.extras()) }
                 val now = clock.instant()
-                val end = last?.takeIf { now >= it.plus(EngineConfig.resumeConfirmationAfter) } ?: now
+                val end = last?.takeIf { active.preview.visitExpired || now >= it.plus(EngineConfig.resumeConfirmationAfter) } ?: now
                 val finished = RoomSessions(store).finishAt(end)
                 if (finished != null) closeExtras(finished.id)
                 picks = null
@@ -437,7 +441,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
         val entryAt = when {
             skipRest -> clock.instant()
             result !is LogResult.Saved -> null
-            c.type == "deleteSet" -> deletedAt
+            c.type == "deleteSet" -> deleted?.takeIf { it.sessionId == store.dao.cursor()?.sessionId }?.record()?.loggedAt
             c.type in listOf("swap", "skipSlot", "logClusterPart") -> clock.instant()
             else -> null
         }
@@ -460,7 +464,8 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dy
     sqlModule = sql
     val db = GymDatabase(raw)
     val clock = object : Clock() {
-        override fun instant() = Instant.parse(now())
+        var floor: Instant? = null
+        override fun instant() = Instant.parse(now()).let { maxOf(it, floor ?: it) }
         override fun getZone() = zone?.let(ZoneId::of) ?: ZoneId.systemDefault()
         override fun withZone(zone: ZoneId) = fixed(instant(), zone)
     }
@@ -472,11 +477,19 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dy
         "tables" to schema.map { json("name" to it.name, "keys" to it.keys.toTypedArray(), "auto" to it.auto) }.toTypedArray(),
         "state" to { activeOnly: Boolean -> scope.promise { browser.state(activeOnly) } },
         "invalidate" to { browser.store.closedCache?.clear() },
+        "reclose" to { id: Double -> RoomSessions(browser.store).reclose(id.toLong()).endedAt },
         "dispatch" to { command: dynamic -> scope.promise {
             db.failed = false
-            val result = browser.dispatch(command)
-            check(!db.failed)
-            result
+            try {
+                // Clamp visit writes only. Planning and the next visit still use the wall clock.
+                if (command.type in listOf("start", "logSet", "logWarmup", "logClusterPart", "finishCluster",
+                        "reportPain", "skipSlot", "swap", "skip", "adjust", "finishExtra", "skipExtra", "finish") &&
+                    (command.id as? String)?.startsWith("home-") != true)
+                    clock.floor = browser.lastActivity()
+                val result = browser.dispatch(command)
+                check(!db.failed)
+                result
+            } finally { clock.floor = null }
         } },
         "lastId" to { db.lastId.toDouble() },
         "resetId" to { id: Double -> db.lastId = id.toLong() })

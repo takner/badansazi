@@ -4,6 +4,8 @@ import module from '../../build/compileSync/js/main/productionExecutable/kotlin/
 import { indexedDBPort } from './persistence.mjs'
 import { rowStore, diff, identity } from './rows.mjs'
 import { collisions } from './collisions.mjs'
+import { legacyGroups } from './legacy.mjs'
+import { TooLarge, format, transaction, post, exchangePages, uploadRestore, receipt } from './sync.mjs'
 import { inspect } from './backup.mjs'
 
 export { indexedDBPort }
@@ -33,52 +35,13 @@ function needsExport(rows) {
   return false
 }
 
-const format = 1
-// 2ae90e3 stamped ordinary actions with created (even edits got []).
-// Restore was the only snapshot diff. A legacy rebase could add an empty
-// created list to it, but never made a Workout deletion an ordinary action.
-function legacyRestore(e) {
-  return !e.format && (e.restore || e.group || !e.created ||
-    e.changes.some(c => c.table === 'Workout' && (!c.row ||
-      (!e.created.includes(identity(c)) && e.changes.some(x=>x.table==='ProfileRow')))))
+function markExpired(change) {
+  const {row} = change
+  return {...change,row:{...row,plan:JSON.stringify({...JSON.parse(row.plan),visitExpired:true})}}
 }
-
 const clearCursor = {table:'ActiveCursor',key:'1',row:null}
 const live = row => row?.status === 'ACTIVE' && row.endedAt == null
 const parentKey = sessionId => identity({table:'Workout',key:String(sessionId)})
-
-class TooLarge extends Error {}
-// Reserve the envelope, UUID, ISO time, maximum cursor and device ID.
-// Only imports can span transactions. Persist all chunks in the same IDB commit.
-const budget = 4 * 1024 * 1024 - 2048
-function transactions(changes, split, at, index) {
-  const encoder = new TextEncoder()
-  const entries = []
-  let size = 0
-  for (const change of changes) {
-    // Reserve room for the insert mark added to the wire copy.
-    const bytes = encoder.encode(JSON.stringify(change)).length + 1 +
-      (change.table === 'SetLog' && change.row ? ',"insert":true'.length : 0)
-    if (bytes > budget || (!split && size + bytes > budget)) throw new TooLarge()
-    if (!size || size + bytes > budget) {
-      entries.push({ format, id: crypto.randomUUID(), index: ++index, at, changes: [] })
-      size = 0
-    }
-    entries.at(-1).changes.push(change)
-    size += bytes
-  }
-  if (entries.length > 1) for (const entry of entries) entry.group = entries[0].id
-  return entries
-}
-
-async function post(body) {
-  const response = await fetch('/api/sync', {
-    method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  })
-  return { status: response.status, data: response.ok ? await response.json() : null,
-    resetCursor: response.status === 409 && (await response.json()).error === 'reset_cursor' }
-}
 
 export async function createCore({
   port = indexedDBPort(), transport = post, autoSync = true, afterLogin = false,
@@ -105,7 +68,7 @@ export async function createCore({
   const saved = loaded.rows.find(c => c.table === 'ActiveCursor')
   if (saved && !loaded.rows.some(c => c.table === 'Workout' && c.row.id === saved.row.sessionId && live(c.row))) {
     loaded.rows = loaded.rows.filter(c => c !== saved)
-    const [repair] = transactions([clearCursor], false, now(), Math.max(meta.revision, loaded.outbox.at(-1)?.index ?? 0))
+    const repair = transaction([clearCursor], now(), Math.max(meta.revision, loaded.outbox.at(-1)?.index ?? 0))
     meta = {...meta, revision:meta.revision+1, owner:null}
     await port.commit({changes:[clearCursor],meta,append:repair})
     loaded.outbox.push(repair)
@@ -151,7 +114,7 @@ export async function createCore({
       try { fn(state) } catch { /* A view exception cannot turn a committed write into a failed one. */ }
     }
   }
-  publish(publicValue(await core.state(false)))
+  await refresh()
 
   function serialize(action) {
     const next = queue.then(() => closed ? failed('UNAVAILABLE') : action())
@@ -182,7 +145,7 @@ export async function createCore({
     preview = null
     core.resetId(rows.lastId(committed, meta.lastId))
     if (!syncing) status = outbox.length ? 'OFFLINE' : 'SYNCED'
-    publish(publicValue(await core.state(false)))
+    await refresh()
     return true
   }
   port.watch?.(() => { void serialize(catchUp).catch(() => { status = 'ERROR'; publish() }) })
@@ -227,44 +190,30 @@ export async function createCore({
       }
       const snapshot = sync && !changes.length ? state
         : { ...state, ...publicValue(await core.state(activeOnly)) }
-      if (result.type === 'TakeOver') {
-        const cursor = [...committed.values()].find(c => c.table === 'ActiveCursor')
-        if (!cursor) throw new Error('No cursor')
-        changes.push(cursor)
-        result.type = 'Ok'
-      }
       const cursor = changes.find(c => c.table === 'ActiveCursor')
       const next = { ...meta, revision: meta.revision + 1, lastId: rows.lastId(changes.filter(c => c.row), core.lastId()),
         owner: cursor ? (cursor.row ? meta.deviceId : null) : meta.owner, ...sync?.meta }
-      const entries = !sync && changes.length
-        ? transactions(changes, result.type === 'Restored', now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))
-        : []
-      if (entries.length && result.type !== 'Restored') {
+      const entry = !sync && changes.length
+        ? transaction(changes, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))
+        : null
+      if (entry) {
         if (changes.some(c => c.table === 'ScreeningRow') && !changes.some(c => c.table === 'AnswerRow'))
-          entries[0].basis = answerBasis(changes)
+          entry.basis = answerBasis(changes)
         // Keep the precise question answered, even for reports with the same wall clock.
-        entries[0].painBasis = changes.filter(c => c.table === 'ExercisePain').map(c =>
+        entry.painBasis = changes.filter(c => c.table === 'ExercisePain').map(c =>
           [c.key, painEvents(c.key, committed)])
-        entries[0].priorRows = changes.filter(c => ['ExtraRow','ExercisePain','LogReceipt'].includes(c.table))
-          .map(c => committed.get(identity(c)) ?? {...c,row:null})
+        if (command?.type === 'expire') entry.expiry = true
         const workout = changes.find(c => c.table === 'Workout')
-        if (workout) entries[0].priorWorkout = committed.get(identity(workout))
-        entries[0].created = changes.filter(c => c.row && ['Workout','SetLog','PainRow'].includes(c.table)
+        if (workout) entry.priorWorkout = committed.get(identity(workout))
+        entry.created = changes.filter(c => c.row && ['Workout','SetLog','PainRow'].includes(c.table)
           && !committed.has(identity(c))).map(identity)
       }
-      if (result.type === 'Restored') for (const entry of entries) {
-        entry.restore = true
-        entry.confirmedRevision = meta.restoreRevision
-        // Another device can append work to one of these visits before we push.
-        entry.priorRows = entry.changes.filter(c => c.table === 'Workout' && !c.row)
-          .map(c => committed.get(identity(c)))
-      }
-      if (sync || entries.length) {
+      if (sync || entry) {
         saving = true
-        await port.commit({ changes, meta: next, append: sync?.append ?? entries[0] ?? null,
-          remove: sync?.remove, replace: sync?.replace ?? entries.slice(1) })
+        await port.commit({ changes, meta: next, append: sync?.append ?? entry,
+          remove: sync?.remove, replace: sync?.replace })
         meta = next
-        outbox = sync ? sync.pending : [...outbox, ...entries]
+        outbox = sync ? sync.pending : [...outbox, entry]
       }
       raw.run('COMMIT')
       for (const change of changes) {
@@ -272,9 +221,8 @@ export async function createCore({
         else committed.delete(identity(change))
       }
       core.resetId(next.lastId)
-      if (result.type === 'Restored') preview = null
       publish(snapshot)
-      if (entries.length && autoSync) void synchronize()
+      if (entry && autoSync) void synchronize()
       return result
     } catch (error) {
       raw.run('ROLLBACK')
@@ -288,20 +236,27 @@ export async function createCore({
 
   const continuation = new Set(['logWarmup','logSet','logClusterPart','finishCluster','undo','reportPain',
     'finishExtra','skipExtra','swap','skipSlot','adjust','skip','answerDrop','takeOver'])
-  const expired = () => state.active && Date.parse(now()) >= Date.parse(state.active.expiresAt)
+  const expired = () => state.active && !state.active.preview.visitExpired &&
+    (state.active.expired || Date.parse(now()) >= Date.parse(state.active.expiresAt))
+  async function refresh() {
+    const next = publicValue(await core.state(false))
+    if (next.active?.expired && !next.active.preview.visitExpired) {
+      const fact = markExpired(committed.get(parentKey(next.active.id)))
+      return atomic(() => { rows.apply([fact]); return ok }, null, false, {type:'expire'})
+    }
+    publish(next)
+    return ok
+  }
   async function local(c) {
     if (c.type === 'dismissRestoreNotice') {
-      const next = {...meta, restoreDropped:false, revision:meta.revision+1}
-      await port.commit({changes:[],meta:next})
-      meta = next
+      await saveMeta({restoreDropped:false})
       publish()
       return ok
     }
     if (c.type === 'cancelImport') { preview = null; publish(); return ok }
     if (c.type === 'refresh') {
       if (await catchUp()) return ok
-      publish(publicValue(await core.state(false)))
-      return ok
+      return refresh()
     }
     if (!meta.ready) return failed('INITIAL_SYNC_REQUIRED')
     if (c.type === 'inspect') {
@@ -311,22 +266,15 @@ export async function createCore({
       publish()
       return staged.error ? failed(staged.error) : { type: 'Valid', info: staged.info }
     }
-    if (c.type === 'restore' && state.restoreNeedsExport &&
-        (outbox.length || meta.reset || c.exportedRevision !== state.restoreRevision)) return failed('EXPORT_OUTDATED')
-    if (expired() && !state.active.expired) publish(publicValue(await core.state(false)))
+    if (expired() && (await refresh()).type !== 'Ok') return failed('SAVE_FAILED')
     if (state.active?.expired && continuation.has(c.type)) return failed('VISIT_EXPIRED')
-    if (remote() && !(state.active?.expired && ['finish','editSet','deleteSet'].includes(c.type)) && !['takeOver','substitutes','loadStep','planDay'].includes(c.type))
-      return failed('OTHER_DEVICE_ACTIVE')
-    if (c.type === 'restore') {
-      if (!preview) return failed('PREVIEW_REQUIRED')
-      if (!c.confirmed)
-        return failed('CONFIRM_EXPORT_REQUIRED')
-      return atomic(() => {
-        rows.apply(diff(committed, preview.rows))
-        return { type: 'Restored', info: preview.info }
-      })
-    }
-    if (c.type === 'takeOver') return remote() ? atomic(() => ({ type: 'TakeOver' })) : ok
+    const target = committed.get(identity({table:'SetLog',key:String(c.setId)}))?.row
+    const correction = c.type === 'editSet' || c.type === 'deleteSet'
+    if ((remote() && ['takeOver','finish'].includes(c.type)) ||
+        (correction && (remote() || target?.sessionId !== state.active?.id)))
+      return {type:'Online',visit:correction ? target?.sessionId : state.active?.id}
+    if (remote() && !['substitutes','loadStep','planDay'].includes(c.type)) return failed('OTHER_DEVICE_ACTIVE')
+    if (c.type === 'takeOver') return ok
     const activeOnly = !!state.active && c.rating !== 'PAIN' && ['logWarmup', 'logSet', 'finishCluster', 'logClusterPart',
       'skip', 'adjust', 'editSet', 'undo', 'deleteSet', 'skipSlot', 'swap', 'answerDrop'].includes(c.type)
     return atomic(() => core.dispatch(c), null, activeOnly, c)
@@ -381,8 +329,9 @@ export async function createCore({
       }
     }
     let restoreDropped = !!meta.restoreDropped
+    const dropped = legacyGroups(outbox, changes, meta.cursor)
     const remaining = outbox.filter(e => {
-      if (!applied.has(e.id) && !legacyRestore(e)) return true
+      if (!applied.has(e.id) && !dropped.has(e.group ?? e.id)) return true
       if (!applied.has(e.id)) restoreDropped = true
       remove.push(e.index)
       return false
@@ -398,47 +347,40 @@ export async function createCore({
     const view = new Map(committed)
     for (const entry of remaining.toReversed()) {
       for (const change of entry.changes) if (entry.created?.includes(identity(change))) view.delete(identity(change))
-      for (const c of entry.priorRows ?? []) {
-        if (!latest.has(identity(c))) view.set(identity(c), c)
-      }
     }
     for (const [id,c] of latest) view.set(id,c)
-    const unseenWork = new Set([...latest.values()].filter(c => c.row && incoming.has(identity(c)) &&
-      ['SetLog','PainRow','ExtraRow'].includes(c.table)).map(c=>String(c.row.sessionId)))
     const accepted = new Set()
     for (let entry of remaining) {
       const mapped = entry.changes.map(remap)
       const created = mapped.filter((_,i) => entry.created?.includes(identity(entry.changes[i]))).map(identity)
       const painBasis = entry.painBasis?.map(([key,events])=>[key,events.map(painId).sort()])
       const basis = new Map(painBasis ?? [])
+      const duplicate = mapped.some(c => c.table === 'PainRow' && c.row?.id < 0 && view.get(identity(c))?.row)
+      if (duplicate) { remove.push(entry.index); continue }
       const finish = mapped.find(c => c.table === 'Workout' && c.row?.endedAt)
       const rejectFinish = foreignCursor && finish && affected.has(finish.key)
       const keep = []
-      // A full login pull can include the entire snapshot already confirmed
-      // by the owner. Those rows are not intervening writes.
-      const confirmed = entry.restore && entry.confirmedRevision === restoreRevision
       for (let c of mapped) {
         const id = identity(c)
         const prior = view.get(id)
-        if (confirmed) {
-          keep.push(c)
+        if (entry.expiry) {
+          const current = latest.get(id) ?? entry.priorWorkout
+          if (live(current?.row) && !JSON.parse(current.row.plan).visitExpired) keep.push(markExpired(current))
           continue
         }
-        if (entry.restore) {
-          // Confirmation covers only the restoring device's snapshot.
-          if (incoming.has(id) && ['SetLog','PainRow','ExtraRow','ExercisePain'].includes(c.table)) continue
-          if (c.table === 'Workout' && !c.row && prior?.row && unseenWork.has(c.key)) {
-            c = prior.row.status === 'ACTIVE'
-              ? {...prior,row:{...prior.row,status:'INCOMPLETE',endedAt:entry.at}} : prior
-          }
+        if (c.table === 'Workout' && live(c.row) && prior?.row && JSON.parse(prior.row.plan).visitExpired)
+          c = markExpired(c)
+        if (c.table === 'PainRow' && c.row?.id < 0) {
+          const set = view.get(identity({table:'SetLog',key:String(-c.row.id)}))?.row
+          if (set) c = {...c,row:{...c.row,token:set.token}}
         }
         if (c.table === 'ScreeningRow' && entry.basis && entry.basis !== answerBasis(latest)) continue
         if (c.table === 'Workout' && created.includes(id) && !affected.has(c.key)) accepted.add(c.key)
         // The view holds the last pulled row plus preceding queued writes.
         // A present row supersedes every earlier tombstone for this key.
-        if (c.table === 'SetLog' && c.row && !entry.restore && !created.includes(id) &&
+        if (c.table === 'SetLog' && c.row && !created.includes(id) &&
             !prior?.row && (reset || prior)) continue
-        if (c.table === 'ActiveCursor' && c.row && !entry.restore) {
+        if (c.table === 'ActiveCursor' && c.row) {
           const parent = parentKey(c.row.sessionId)
           const workout = mapped.find(x=>identity(x)===parent) ?? view.get(parent)
           if (!live(workout?.row) && (serverSession != null || !live(committed.get(parent)?.row))) continue
@@ -455,7 +397,7 @@ export async function createCore({
           if (c.table === 'ActiveCursor' &&
               (serverSession || !(c.row ? accepted.has(String(c.row.sessionId)) : finish && accepted.has(finish.key)))) continue
         }
-        if (c.table === 'SetLog' && c.row && !entry.restore) {
+        if (c.table === 'SetLog' && c.row) {
           // Edits change values, never the assigned position. Concurrent
           // offline sets each need a distinct history-only revision.
           if (!created.includes(id) && prior?.row) {
@@ -481,7 +423,7 @@ export async function createCore({
             continue
           }
         }
-        if (c.table === 'ExercisePain' && c.row && !entry.restore) {
+        if (c.table === 'ExercisePain' && c.row) {
           const events = painEvents(c.key,view)
           const report = mapped.some(x=>x.table==='PainRow' && x.row?.exerciseId===c.key)
           const changed = basis.has(c.key) ? JSON.stringify(events)!==JSON.stringify(basis.get(c.key))
@@ -499,7 +441,7 @@ export async function createCore({
       }
       if (!keep.length) { remove.push(entry.index); continue }
       if (!entry.format || keep.length !== entry.changes.length || keep.some((c,i)=>c!==entry.changes[i])) {
-        entry = {...entry,format,changes:keep,created,painBasis,priorRows:entry.priorRows?.map(remap)}
+        entry = {...entry,format,changes:keep,created,painBasis}
         replace.push(entry)
       }
       pending.push(entry)
@@ -511,7 +453,6 @@ export async function createCore({
     }
     const batch = { meta: { cursor, format, restoreRevision, restoreDropped, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     return atomic(async () => {
-      // A restored snapshot may predate a synced workout with unsent sets.
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
       if (pending.length) {
@@ -519,16 +460,16 @@ export async function createCore({
         for (const { changes } of pending) for (const { row } of changes) {
           const ref = row?.sessionId ?? row?.afterSessionId
           if (ref == null || ref <= 0) continue
-          const id = identity({ table: 'Workout', key: String(ref) })
+          const id = parentKey(ref)
           const parent = committed.get(id)
           if (parent && latest.has(id) && !latest.get(id).row) parents.set(id, parent)
         }
         for (const [id, parent] of parents) {
           let change = parent
-          if (parent.row.status === 'ACTIVE' && latest.get(identity({table:'ActiveCursor',key:'1'}))?.row?.sessionId !== parent.row.id)
+          if (parent.row.status === 'ACTIVE' && latest.get(identity(clearCursor))?.row?.sessionId !== parent.row.id)
             change = {...parent,row:{...parent.row,status:'INCOMPLETE',endedAt:now()}}
           latest.set(id, change)
-          const [entry] = transactions([change], false, now(), pending[0].index - 2)
+          const entry = transaction([change], now(), pending[0].index - 2)
           pending.unshift(entry)
           replace.push(entry)
         }
@@ -543,76 +484,38 @@ export async function createCore({
         raw.run('ROLLBACK TO displaced')
         raw.run('RELEASE displaced')
         for (const change of closing) latest.set(identity(change), change)
-        batch.append = transactions(closing, false, now(), Math.max(meta.revision, pending.at(-1)?.index ?? 0))[0]
+        batch.append = transaction(closing, now(), Math.max(meta.revision, pending.at(-1)?.index ?? 0))
         pending.push(batch.append)
       }
-      // Replay cursor ownership across each upload boundary. Older queues
-      // sometimes retained an offline start but lost its finish tombstone.
-      // Put it back inside the offending write, before the server validates it.
-      let pointed = serverSession
-      let repaired = false
-      const parents = new Map(changes.filter(c => c.table === 'Workout').map(c => [c.key,c.row]))
-      for (let i = 0; i < pending.length; i++) {
-        const entry = pending[i]
-        for (const c of entry.changes) {
-          if (c.table === 'ActiveCursor') {
-            pointed = c.row?.sessionId ?? null
-            repaired = false
-          }
-          if (c.table === 'Workout') parents.set(c.key,c.row)
-        }
-        if (pointed == null || (entry.group && entry.group === pending[i+1]?.group)) continue
-        const key = String(pointed)
-        // A stale cursor-only update can precede the local tombstone.
-        // Trust the confirmed server cursor until a queued workout changes it.
-        const invalid = parents.has(key) ? !live(parents.get(key))
-          : pointed !== serverSession && !live(committed.get(parentKey(pointed))?.row)
-        if (invalid) {
-          pending[i] = {...entry,changes:[...entry.changes,clearCursor]}
-          if (entry === batch.append) batch.append = pending[i]
-          else replace.push(pending[i])
-          pointed = null
-          repaired = true
-        }
-      }
-      // A later queued start supersedes the earlier finish's tombstone.
-      if (repaired) {
-        latest.set(identity(clearCursor),clearCursor)
-        batch.meta.owner = null
-      }
-      // A bad cursor may already be on the server, with no local finish
-      // to amend. Journal a standalone repair even on a pull-only sync.
+      // The ordinary queue is one guarded write, including any cursor repair.
       const get = id => (latest.get(id) ?? committed.get(id))?.row
       const cursorRow = get(identity(clearCursor))
       if (cursorRow && !live(get(parentKey(cursorRow.sessionId)))) {
-        const [repair] = transactions([clearCursor],false,now(),Math.max(meta.revision,pending.at(-1)?.index ?? 0))
+        const repair = transaction([clearCursor],now(),Math.max(meta.revision,pending.at(-1)?.index ?? 0))
         pending.push(repair)
         replace.push(repair)
         latest.set(identity(clearCursor),clearCursor)
         batch.meta.owner = null
       }
-      const before = committed
       const updates = [...latest].filter(([id, change]) =>
-        JSON.stringify(before.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
+        JSON.stringify(committed.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
       if (updates.length) rows.apply(updates)
+      // A holder can upload work after someone else closed the visit. Correct
+      // the summary in the same guarded write as those entries.
+      const touched = new Set(pending.flatMap(e => e.changes.map(c => (c.row ?? committed.get(identity(c))?.row)?.sessionId)))
+      for (const id of touched) {
+        const parent = get(parentKey(id))
+        if (!parent?.endedAt) continue
+        core.reclose(id)
+        const updated = rows.lookup('Workout',String(id))
+        if (JSON.stringify(updated.row) !== JSON.stringify(parent)) {
+          const entry = transaction([updated],now(),pending.at(-1).index)
+          pending.push(entry)
+          replace.push(entry)
+        }
+      }
       return ok
     }, batch)
-  }
-
-  // Do not expose a cursor for an already finished offline visit, even
-  // between two POSTs. Large batches use the same staged upload as restores.
-  function nextWrite() {
-    const first = outbox[0]
-    if (!first) return []
-    if (first.group) return outbox.filter(e => e.group === first.group)
-    const start = first.changes.find(c => c.table === 'Workout' && c.row?.status === 'ACTIVE')
-    if (start) {
-      for (let i=1; i<outbox.length && !outbox[i].restore; i++) {
-        if (outbox[i].changes.some(c => c.table === 'Workout' && c.key === start.key && c.row?.endedAt))
-          return outbox.slice(0,i+1)
-      }
-    }
-    return [first]
   }
 
   async function exchange() {
@@ -621,58 +524,37 @@ export async function createCore({
     let pull = true
     try {
       await serialize(catchUp)
+      if (meta.receipt) {
+        const settled = await receipt(transport, meta)
+        if (settled) preview = null
+        await serialize(() => saveMeta({receipt:null}))
+      }
       // Older clients may already have pulled a tombstone and then
       // interrupted before upload. Rebuild from the entire log exactly once.
       if (!meta.reset && ((meta.ready && !meta.format) || outbox.some(e=>!e.format))) await markReset()
-      exchangeLoop: do {
+      do {
         const startingCursor = meta.cursor
-        const sending = (pull ? [] : nextWrite()).map(({id,at,changes,created,restore})=>({
-          id,at,changes:changes.map(c=>c.table==='SetLog' && c.row && (restore || created?.includes(identity(c)))
-            ? {...c,insert:true} : c)
-        }))
-        const staged = sending.length > 1 && (outbox[0].group || new TextEncoder().encode(JSON.stringify(sending)).length > budget)
-        let part = 0
         const reset = !!meta.reset
-        let cursor = reset ? 0 : meta.cursor, more, restoreRevision, rebase = false
-        const changes = [], applied = new Set()
-        do {
-          const chunk = more ? [] : staged ? sending.slice(part,part+1) : sending
-          const upload = chunk.length && staged ? {id:sending[0].id,part,total:sending.length} : undefined
-          const response = await transport({deviceId:meta.deviceId,schema:7,cursor,guarded:true,upload,transactions:chunk})
-          if (response.status !== 200) {
-            if (response.status === 409 && response.resetCursor && !reset) {
-              await markReset()
-              pull = true
-              continue exchangeLoop
-            }
-            if (response.status === 401 && !meta.reset) await markReset()
-            status = ({ 401: 'LOGIN_EXPIRED', 409: 'SCHEMA_CONFLICT', 413: 'TOO_LARGE' })[response.status] ?? 'ERROR'
-            return failed('SYNC_FAILED')
-          }
-          const page = response.data
-          if (page.staged) {
-            if (!upload || ++part >= sending.length) throw new Error('Invalid upload acknowledgement')
-            more = false
+        const page = await exchangePages(transport, meta, pull ? [] : outbox)
+        if (page.status !== 200) {
+          if (page.resetCursor && !reset) {
+            await markReset()
+            pull = true
             continue
           }
-          part = sending.length
-          if (page.rebase && page.cursor > cursor) rebase = true
-          if (!Number.isSafeInteger(page.cursor) || page.cursor < cursor || (page.more && page.cursor === cursor))
-            throw new Error('Invalid cursor')
-          for (const id of page.applied) if (sending.some(t => t.id === id)) applied.add(id)
-          for (const change of page.changes) {
-            if (!Number.isSafeInteger(change.seq) || change.seq <= cursor || change.seq > page.cursor)
-              throw new Error('Invalid change sequence')
-            // A previous POST may have committed before its response was lost.
-            if (change.deviceId === meta.deviceId && change.receipt) applied.add(change.receipt)
-            changes.push(change)
-            cursor = change.seq
-          }
-          restoreRevision = page.restoreRevision ?? String(page.cursor)
-          cursor = page.cursor
-          more = page.more
-        } while (more || part < sending.length)
-        if (sending.length && !rebase && sending.some(e => !applied.has(e.id))) { status = 'ERROR'; return failed('SYNC_FAILED') }
+          if (page.status === 401 && !reset) await markReset()
+          status = ({ 401: 'LOGIN_EXPIRED', 409: 'SCHEMA_CONFLICT', 413: 'TOO_LARGE' })[page.status] ?? 'ERROR'
+          return failed('SYNC_FAILED')
+        }
+        const {changes,applied,cursor,restoreRevision} = page
+        // Read the authoritative plan, receipts and extras if another device
+        // took the cursor during offline work. No undo snapshots in the queue.
+        if (!reset && startingCursor && outbox.length &&
+            changes.some(c => c.table === 'ActiveCursor' && c.deviceId !== meta.deviceId)) {
+          await markReset()
+          pull = true
+          continue
+        }
         const result = await serialize(() => {
           if (meta.cursor !== startingCursor || reset !== !!meta.reset) return {type:'Retry'}
           return reconcile(changes, applied, cursor, reset, restoreRevision)
@@ -682,12 +564,11 @@ export async function createCore({
           status = result.cause === 'TOO_LARGE' ? 'TOO_LARGE' : 'ERROR'
           return result
         }
+        if (expired() || (state.timer.type === 'Running' &&
+            Date.parse(state.active?.restOfferUntil ?? state.timer.endsAt) <= Date.parse(now())))
+          await serialize(() => local({type:'refresh'}))
         pull = false
       } while ((pull || outbox.length) && !closed)
-      // The tab may have slept past a deadline while the server had no changes.
-      if (expired() || (state.timer.type === 'Running' &&
-          Date.parse(state.active?.restOfferUntil ?? state.timer.endsAt) <= Date.parse(now())))
-        await serialize(() => local({type:'refresh'}))
       status = 'SYNCED'
       return ok
     } catch (error) {
@@ -695,13 +576,67 @@ export async function createCore({
       return failed('SYNC_FAILED')
     } finally { publish() }
   }
-  function markReset() {
-    return serialize(async () => {
-      meta.reset = true
-      const next = { ...meta, revision: meta.revision + 1 }
-      await port.commit({ changes: [], meta: next, append: null })
-      meta = next
+  async function saveMeta(update) {
+    const next = { ...meta, ...update, revision: meta.revision + 1 }
+    await port.commit({ changes: [], meta: next, append: null })
+    meta = next
+  }
+  function markReset() { return serialize(() => saveMeta({reset:true})) }
+
+  // Foreign and closed visits are edited against a fresh head. Simulate
+  // in private SQLite, discard the simulation, then read the accepted log.
+  async function online(c, visit) {
+    const unavailable = failed('NEEDS_CONNECTION')
+    if ((await synchronize()).type !== 'Ok') return unavailable
+    const result = await serialize(async () => {
+      if (outbox.length || meta.reset || await catchUp()) return unavailable
+      const take = c.type === 'takeOver'
+      if (take || c.type === 'finish') {
+        if (state.active?.id !== visit) return failed('OTHER_DEVICE_ACTIVE')
+        if (take && state.active.expired) return failed('VISIT_EXPIRED')
+      } else if (!visit || committed.get(identity({table:'SetLog',key:String(c.setId)}))?.row.sessionId !== visit)
+        return failed('UNKNOWN_SET')
+      let result, changes
+      const last = core.lastId()
+      raw.run('BEGIN')
+      try {
+        result = take ? ok : publicValue(await core.dispatch(c))
+        changes = take ? [committed.get(identity(clearCursor))] : rows.delta(committed)
+          .filter(c => c.table !== 'ActiveCursor' || !c.row)
+      } catch { return failed('INVALID_INPUT') }
+      finally { raw.run('ROLLBACK'); core.resetId(last); core.invalidate() }
+      if (!changes.length) return result
+      const id = crypto.randomUUID()
+      try {
+        const response = await transport({schema:7,deviceId:meta.deviceId,cursor:meta.cursor,guarded:true,
+          transactions:[{id,at:now(),changes}]})
+        return response.data?.applied?.includes(id) ? result : unavailable
+      } catch { return unavailable }
     })
+    if (result.type !== 'Failed' && (await synchronize()).type !== 'Ok') return unavailable
+    return result
+  }
+
+  async function restore(c) {
+    const source = preview
+    if (!source) return failed('PREVIEW_REQUIRED')
+    if (!c.confirmed) return failed('CONFIRM_EXPORT_REQUIRED')
+    const revision = state.restoreNeedsExport ? c.exportedRevision : state.restoreRevision
+    if (outbox.length || meta.reset || meta.receipt || syncing) {
+      if ((await synchronize()).type !== 'Ok') return failed('NEEDS_CONNECTION')
+    }
+    try {
+      const result = await serialize(async () => {
+        if (await catchUp() || preview !== source || outbox.length || revision !== state.restoreRevision)
+          return failed('EXPORT_OUTDATED')
+        const cause = await uploadRestore(transport, meta, diff(committed, source.rows), now(), saveMeta)
+        if (cause) return failed(cause)
+        preview = null
+        return {type:'Restored',info:source.info}
+      })
+      if (result.type === 'Restored' && (await synchronize()).type !== 'Ok') return failed('NEEDS_CONNECTION')
+      return result
+    } catch (error) { return failed(error instanceof TooLarge ? 'TOO_LARGE' : 'NEEDS_CONNECTION') }
   }
   async function loginSync() {
     await syncing
@@ -719,7 +654,9 @@ export async function createCore({
     subscribe(fn) { listeners.add(fn); fn(state); return () => listeners.delete(fn) },
     dispatch(c) {
       if (c.type === 'loginSync') return loginSync()
+      if (c.type === 'restore') return restore(c)
       return c.type === 'sync' ? synchronize() : serialize(() => local(c))
+        .then(result => result.type === 'Online' ? online(c,result.visit) : result)
     },
     close() { closed = true; clearTimeout(timer); listeners.clear(); return queue.then(() => { raw.close(); port.close?.() }) },
   }

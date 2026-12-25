@@ -203,3 +203,24 @@ test('insert must be true on a non-null SetLog only, including staged uploads',a
     assert.equal((await sync(cookie,{...batch([part]),upload:{id:part.id,part:0,total:2}})).status,400)
   }
 })
+
+test('restore compares the full revision under lock and replays a receipt before comparing', async t => {
+  const { sync, login, db } = await fixture(t)
+  const cookie = await login()
+  const post = q => sync(cookie, {guarded:true,...q})
+  const part = tx(set(1)), last = tx(set(2))
+  const restore = {id:part.id, revision:'0'}
+  const upload = {id:part.id, part:0, total:2}
+  assert.equal((await post({...batch([part]),restore,upload})).data.staged,true)
+  const concurrent = await post(batch([tx(set(3))]))
+  const stale = await post({...batch([last]),restore,upload:{...upload,part:1}})
+  assert.equal(stale.status,409)
+  assert.equal(stale.data.error,'restore_outdated')
+  assert.equal(db.prepare('SELECT count(*) n FROM changes').get().n,1)
+  const q = {...batch([part],1),restore:{...restore,revision:concurrent.data.restoreRevision}}
+  assert.equal((await post({...q,restore:{...restore,revision:'1:'+crypto.randomUUID()}})).status,409)
+  assert.deepEqual((await post(q)).data.applied,[part.id])
+  await post(batch([tx(set(4))],2))
+  for (const transactions of [[],[part]]) assert.deepEqual((await post({...q,transactions})).data.applied,[part.id])
+  assert.equal(db.prepare('SELECT count(*) n FROM changes').get().n,3)
+})
