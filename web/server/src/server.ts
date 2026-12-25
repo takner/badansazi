@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
+import { addAbortSignal } from 'node:stream'
+import { promisify } from 'node:util'
 import { authenticate, cookie, renew, revoke, session } from './auth.js'
 import { daily, erase } from './backup.js'
 import { atomic, openDatabase } from './database.js'
@@ -50,7 +50,19 @@ async function download(dir: string, res: ServerResponse) {
     reader.exec('BEGIN')
     res.setHeader('X-Restore-Revision', restoreRevision(reader))
     res.setHeader('Content-Disposition', 'attachment; filename="body.json"')
-    await pipeline(Readable.from(chunks()), res, { signal: AbortSignal.timeout(120000) })
+    // Node 26.13 can leave writableNeedDrain set after the socket buffer
+    // empties. Bound memory with one outstanding write and await its callback.
+    addAbortSignal(AbortSignal.timeout(120000), res)
+    const write = promisify((chunk: string, done: (error?: Error | null) => void) => res.write(chunk, done))
+    let buffer = ''
+    for (const part of chunks()) {
+      buffer += part
+      if (buffer.length >= 32768) {
+        await write(buffer)
+        buffer = ''
+      }
+    }
+    res.end(buffer)
   } finally { reader.close() }
 }
 
