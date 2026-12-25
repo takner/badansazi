@@ -145,8 +145,20 @@ class MuscleDay(
                     if (allowed.any { part in it.parts }) null else blocked(catalog.filter { part in it.parts }))
             }.sortedWith(compareBy<PartStatus> { it.halfSets14 }.thenByDescending { it.daysSince ?: Int.MAX_VALUE })
             val options = muscleOptions(muscle, allowed)
+            // Rank the same eligible list for added muscles and automatic places.
+            // The place still determines whether to take a press or an isolation.
+            fun equipmentRank(ex: Exercise): Int {
+                val part = ex.parts.firstOrNull { it.parent == muscle && it in Config.preferredEquipmentByPart }
+                    ?: return 2
+                return when {
+                    preferredLifts[part] == ex.id -> 0
+                    Config.preferredEquipmentByPart[part] == ex.equipmentType -> 1
+                    else -> 2
+                }
+            }
             val ranked = options.sortedWith(compareBy<Exercise> { it.muscle != muscle }
                 .thenBy { ex -> parts.indexOfFirst { it.part in ex.parts }.let { if (it < 0) Int.MAX_VALUE else it } }
+                .thenBy(::equipmentRank)
                 .thenBy { it.loadType == LoadType.PER_HAND && it.bodyPosition != BodyPosition.SUPPORTED }
                 .thenByDescending { comparable[it.id]?.loggedAt }
                 .thenByDescending { it.compound }.thenBy { used[it.id] })

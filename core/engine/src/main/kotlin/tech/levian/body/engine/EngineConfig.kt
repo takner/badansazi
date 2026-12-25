@@ -137,6 +137,7 @@ object EngineConfig {
         BodyMuscle.CALVES -> isolationReps
         else -> if (ex.compound) pressReps else isolationReps
     }
+    internal val preferredEquipmentByPart = mapOf(MusclePart.UPPER_CHEST to "dumbbell")
     val needWeights = listOf(4, 3, 2, 1)
     const val coverageDays = 7
     const val partDays = 14
