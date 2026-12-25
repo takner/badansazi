@@ -1,25 +1,32 @@
+import { identity } from './rows.mjs'
+
 export const format = 1
 export class TooLarge extends Error {}
 // Reserve the envelope, UUID, ISO time, maximum cursor and device ID.
 // Only imports can span transactions. Parts are staged on the server.
-export const budget = 4 * 1024 * 1024 - 2048
-export function transactions(changes, split, at, index) {
+const budget = 4 * 1024 * 1024 - 2048
+function chunks(changes, split) {
   const encoder = new TextEncoder()
-  const entries = []
+  const entries = [[]]
   let size = 0
   for (const change of changes) {
     // Reserve room for the insert mark added to the wire copy.
     const bytes = encoder.encode(JSON.stringify(change)).length + 1 +
       (change.table === 'SetLog' && change.row ? ',"insert":true'.length : 0)
     if (bytes > budget || (!split && size + bytes > budget)) throw new TooLarge()
-    if (!size || size + bytes > budget) {
-      entries.push({ format, id: crypto.randomUUID(), index: ++index, at, changes: [] })
+    if (size + bytes > budget) {
+      entries.push([])
       size = 0
     }
-    entries.at(-1).changes.push(change)
+    entries.at(-1).push(change)
     size += bytes
   }
   return entries
+}
+
+export function transaction(changes, at, index) {
+  const [rows] = chunks(changes, false)
+  return { format, id: crypto.randomUUID(), index: index + 1, at, changes: rows }
 }
 
 export async function post(body) {
@@ -42,26 +49,63 @@ export async function receipt(transport, {deviceId,cursor,receipt:restore}) {
 
 export async function uploadRestore(transport, meta, changes, at, saveMeta) {
   const {deviceId,cursor} = meta
-  const parts = transactions(changes,true,at,0)
-  if (!parts.length) parts.push({id:crypto.randomUUID(),at,changes:[]})
-  const restore = {id:parts[0].id,revision:meta.restoreRevision ?? String(cursor)}
+  const parts = chunks(changes,true)
+  const restore = {id:crypto.randomUUID(),revision:meta.restoreRevision ?? String(cursor)}
   const total = parts.length
   for (let part=0; part<total; part++) {
     const final = part === total-1
     const upload = total > 1 ? {id:restore.id,part,total} : undefined
-    const {id,changes} = parts[part]
+    const id = part ? crypto.randomUUID() : restore.id
+    const changes = parts[part]
     if (final) await saveMeta({receipt:restore})
     let reply
     try {
       reply = await transport({deviceId,cursor,schema:7,guarded:true,restore,upload,transactions:[{id,at,changes}]})
     } catch (error) {
       if (!final || !await receipt(transport,{...meta,receipt:restore})) throw error
-      reply = {status:200,data:{applied:[id]}}
+      reply = {status:200,data:{applied:[restore.id]}}
     }
     if (final) await saveMeta({receipt:null})
     if (reply.status === 409) return 'EXPORT_OUTDATED'
     if (reply.status === 413) return 'TOO_LARGE'
-    if (reply.status !== 200 || !(final ? reply.data.applied.includes(id) : reply.data.staged))
+    if (reply.status !== 200 || !(final ? reply.data.applied.includes(restore.id) : reply.data.staged))
       return 'NEEDS_CONNECTION'
   }
+}
+
+// Ordinary actions form a single guarded batch. Buffer every response page
+// before returning so the caller can publish the complete log atomically.
+export async function exchangePages(transport, {deviceId, cursor, reset}, pending) {
+  const sending = pending.map(({id,at,changes,created})=>({
+    id,at,changes:changes.map(c=>c.table==='SetLog' && c.row && created?.includes(identity(c))
+      ? {...c,insert:true} : c)
+  }))
+  const staged = sending.length > 1 && new TextEncoder().encode(JSON.stringify(sending)).length > budget
+  const changes = [], applied = new Set()
+  if (reset) cursor = 0
+  let part = 0, page
+  do {
+    const transactions = page?.more ? [] : staged ? [sending[part]] : sending
+    const upload = transactions.length && staged ? {id:sending[0].id,part,total:sending.length} : undefined
+    const reply = await transport({deviceId,schema:7,cursor,guarded:true,upload,transactions})
+    if (reply.status !== 200) return reply
+    page = reply.data
+    if (page.staged) {
+      if (!upload || ++part >= sending.length) throw new Error('Invalid upload acknowledgement')
+      continue
+    }
+    if (!Number.isSafeInteger(page.cursor) || page.cursor < cursor || ((page.more || page.rebase) && page.cursor === cursor))
+      throw new Error('Invalid cursor')
+    for (const id of page.applied) if (sending.some(t=>t.id === id)) applied.add(id)
+    for (const change of page.changes) {
+      if (!Number.isSafeInteger(change.seq) || change.seq <= cursor || change.seq > page.cursor)
+        throw new Error('Invalid change sequence')
+      if (change.deviceId === deviceId && change.receipt) applied.add(change.receipt)
+      changes.push(change)
+      cursor = change.seq
+    }
+    if (transactions.length && !page.rebase && sending.some(e => !applied.has(e.id))) return {status:400}
+    cursor = page.cursor
+  } while (page.staged || page.more)
+  return {status:200,changes,applied,cursor,restoreRevision:page.restoreRevision ?? String(cursor)}
 }

@@ -5,7 +5,7 @@ import { indexedDBPort } from './persistence.mjs'
 import { rowStore, diff, identity } from './rows.mjs'
 import { collisions } from './collisions.mjs'
 import { legacyGroups } from './legacy.mjs'
-import { TooLarge, budget, format, transactions, post, uploadRestore, receipt } from './sync.mjs'
+import { TooLarge, format, transaction, post, exchangePages, uploadRestore, receipt } from './sync.mjs'
 import { inspect } from './backup.mjs'
 
 export { indexedDBPort }
@@ -68,7 +68,7 @@ export async function createCore({
   const saved = loaded.rows.find(c => c.table === 'ActiveCursor')
   if (saved && !loaded.rows.some(c => c.table === 'Workout' && c.row.id === saved.row.sessionId && live(c.row))) {
     loaded.rows = loaded.rows.filter(c => c !== saved)
-    const [repair] = transactions([clearCursor], false, now(), Math.max(meta.revision, loaded.outbox.at(-1)?.index ?? 0))
+    const repair = transaction([clearCursor], now(), Math.max(meta.revision, loaded.outbox.at(-1)?.index ?? 0))
     meta = {...meta, revision:meta.revision+1, owner:null}
     await port.commit({changes:[clearCursor],meta,append:repair})
     loaded.outbox.push(repair)
@@ -193,27 +193,27 @@ export async function createCore({
       const cursor = changes.find(c => c.table === 'ActiveCursor')
       const next = { ...meta, revision: meta.revision + 1, lastId: rows.lastId(changes.filter(c => c.row), core.lastId()),
         owner: cursor ? (cursor.row ? meta.deviceId : null) : meta.owner, ...sync?.meta }
-      const entries = !sync && changes.length
-        ? transactions(changes, false, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))
-        : []
-      if (entries.length) {
+      const entry = !sync && changes.length
+        ? transaction(changes, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))
+        : null
+      if (entry) {
         if (changes.some(c => c.table === 'ScreeningRow') && !changes.some(c => c.table === 'AnswerRow'))
-          entries[0].basis = answerBasis(changes)
+          entry.basis = answerBasis(changes)
         // Keep the precise question answered, even for reports with the same wall clock.
-        entries[0].painBasis = changes.filter(c => c.table === 'ExercisePain').map(c =>
+        entry.painBasis = changes.filter(c => c.table === 'ExercisePain').map(c =>
           [c.key, painEvents(c.key, committed)])
-        if (command?.type === 'expire') entries[0].expiry = true
+        if (command?.type === 'expire') entry.expiry = true
         const workout = changes.find(c => c.table === 'Workout')
-        if (workout) entries[0].priorWorkout = committed.get(identity(workout))
-        entries[0].created = changes.filter(c => c.row && ['Workout','SetLog','PainRow'].includes(c.table)
+        if (workout) entry.priorWorkout = committed.get(identity(workout))
+        entry.created = changes.filter(c => c.row && ['Workout','SetLog','PainRow'].includes(c.table)
           && !committed.has(identity(c))).map(identity)
       }
-      if (sync || entries.length) {
+      if (sync || entry) {
         saving = true
-        await port.commit({ changes, meta: next, append: sync?.append ?? entries[0] ?? null,
+        await port.commit({ changes, meta: next, append: sync?.append ?? entry,
           remove: sync?.remove, replace: sync?.replace })
         meta = next
-        outbox = sync ? sync.pending : [...outbox, ...entries]
+        outbox = sync ? sync.pending : [...outbox, entry]
       }
       raw.run('COMMIT')
       for (const change of changes) {
@@ -222,7 +222,7 @@ export async function createCore({
       }
       core.resetId(next.lastId)
       publish(snapshot)
-      if (entries.length && autoSync) void synchronize()
+      if (entry && autoSync) void synchronize()
       return result
     } catch (error) {
       raw.run('ROLLBACK')
@@ -249,9 +249,7 @@ export async function createCore({
   }
   async function local(c) {
     if (c.type === 'dismissRestoreNotice') {
-      const next = {...meta, restoreDropped:false, revision:meta.revision+1}
-      await port.commit({changes:[],meta:next})
-      meta = next
+      await saveMeta({restoreDropped:false})
       publish()
       return ok
     }
@@ -462,16 +460,16 @@ export async function createCore({
         for (const { changes } of pending) for (const { row } of changes) {
           const ref = row?.sessionId ?? row?.afterSessionId
           if (ref == null || ref <= 0) continue
-          const id = identity({ table: 'Workout', key: String(ref) })
+          const id = parentKey(ref)
           const parent = committed.get(id)
           if (parent && latest.has(id) && !latest.get(id).row) parents.set(id, parent)
         }
         for (const [id, parent] of parents) {
           let change = parent
-          if (parent.row.status === 'ACTIVE' && latest.get(identity({table:'ActiveCursor',key:'1'}))?.row?.sessionId !== parent.row.id)
+          if (parent.row.status === 'ACTIVE' && latest.get(identity(clearCursor))?.row?.sessionId !== parent.row.id)
             change = {...parent,row:{...parent.row,status:'INCOMPLETE',endedAt:now()}}
           latest.set(id, change)
-          const [entry] = transactions([change], false, now(), pending[0].index - 2)
+          const entry = transaction([change], now(), pending[0].index - 2)
           pending.unshift(entry)
           replace.push(entry)
         }
@@ -486,22 +484,21 @@ export async function createCore({
         raw.run('ROLLBACK TO displaced')
         raw.run('RELEASE displaced')
         for (const change of closing) latest.set(identity(change), change)
-        batch.append = transactions(closing, false, now(), Math.max(meta.revision, pending.at(-1)?.index ?? 0))[0]
+        batch.append = transaction(closing, now(), Math.max(meta.revision, pending.at(-1)?.index ?? 0))
         pending.push(batch.append)
       }
       // The ordinary queue is one guarded write, including any cursor repair.
       const get = id => (latest.get(id) ?? committed.get(id))?.row
       const cursorRow = get(identity(clearCursor))
       if (cursorRow && !live(get(parentKey(cursorRow.sessionId)))) {
-        const [repair] = transactions([clearCursor],false,now(),Math.max(meta.revision,pending.at(-1)?.index ?? 0))
+        const repair = transaction([clearCursor],now(),Math.max(meta.revision,pending.at(-1)?.index ?? 0))
         pending.push(repair)
         replace.push(repair)
         latest.set(identity(clearCursor),clearCursor)
         batch.meta.owner = null
       }
-      const before = committed
       const updates = [...latest].filter(([id, change]) =>
-        JSON.stringify(before.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
+        JSON.stringify(committed.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
       if (updates.length) rows.apply(updates)
       // A holder can upload work after someone else closed the visit. Correct
       // the summary in the same guarded write as those entries.
@@ -512,7 +509,7 @@ export async function createCore({
         core.reclose(id)
         const updated = rows.lookup('Workout',String(id))
         if (JSON.stringify(updated.row) !== JSON.stringify(parent)) {
-          const [entry] = transactions([updated],false,now(),pending.at(-1).index)
+          const entry = transaction([updated],now(),pending.at(-1).index)
           pending.push(entry)
           replace.push(entry)
         }
@@ -535,55 +532,21 @@ export async function createCore({
       // Older clients may already have pulled a tombstone and then
       // interrupted before upload. Rebuild from the entire log exactly once.
       if (!meta.reset && ((meta.ready && !meta.format) || outbox.some(e=>!e.format))) await markReset()
-      exchangeLoop: do {
+      do {
         const startingCursor = meta.cursor
-        const sending = (pull ? [] : outbox).map(({id,at,changes,created})=>({
-          id,at,changes:changes.map(c=>c.table==='SetLog' && c.row && created?.includes(identity(c))
-            ? {...c,insert:true} : c)
-        }))
-        const staged = sending.length > 1 && (outbox[0].group || new TextEncoder().encode(JSON.stringify(sending)).length > budget)
-        let part = 0
         const reset = !!meta.reset
-        let cursor = reset ? 0 : meta.cursor, more, restoreRevision, rebase = false
-        const changes = [], applied = new Set()
-        do {
-          const chunk = more ? [] : staged ? sending.slice(part,part+1) : sending
-          const upload = chunk.length && staged ? {id:sending[0].id,part,total:sending.length} : undefined
-          const response = await transport({deviceId:meta.deviceId,schema:7,cursor,guarded:true,upload,transactions:chunk})
-          if (response.status !== 200) {
-            if (response.status === 409 && response.resetCursor && !reset) {
-              await markReset()
-              pull = true
-              continue exchangeLoop
-            }
-            if (response.status === 401 && !meta.reset) await markReset()
-            status = ({ 401: 'LOGIN_EXPIRED', 409: 'SCHEMA_CONFLICT', 413: 'TOO_LARGE' })[response.status] ?? 'ERROR'
-            return failed('SYNC_FAILED')
-          }
-          const page = response.data
-          if (page.staged) {
-            if (!upload || ++part >= sending.length) throw new Error('Invalid upload acknowledgement')
-            more = false
+        const page = await exchangePages(transport, meta, pull ? [] : outbox)
+        if (page.status !== 200) {
+          if (page.resetCursor && !reset) {
+            await markReset()
+            pull = true
             continue
           }
-          part = sending.length
-          if (page.rebase && page.cursor > cursor) rebase = true
-          if (!Number.isSafeInteger(page.cursor) || page.cursor < cursor || (page.more && page.cursor === cursor))
-            throw new Error('Invalid cursor')
-          for (const id of page.applied) if (sending.some(t => t.id === id)) applied.add(id)
-          for (const change of page.changes) {
-            if (!Number.isSafeInteger(change.seq) || change.seq <= cursor || change.seq > page.cursor)
-              throw new Error('Invalid change sequence')
-            // A previous POST may have committed before its response was lost.
-            if (change.deviceId === meta.deviceId && change.receipt) applied.add(change.receipt)
-            changes.push(change)
-            cursor = change.seq
-          }
-          restoreRevision = page.restoreRevision ?? String(page.cursor)
-          cursor = page.cursor
-          more = page.more
-        } while (more || part < sending.length)
-        if (sending.length && !rebase && sending.some(e => !applied.has(e.id))) { status = 'ERROR'; return failed('SYNC_FAILED') }
+          if (page.status === 401 && !reset) await markReset()
+          status = ({ 401: 'LOGIN_EXPIRED', 409: 'SCHEMA_CONFLICT', 413: 'TOO_LARGE' })[page.status] ?? 'ERROR'
+          return failed('SYNC_FAILED')
+        }
+        const {changes,applied,cursor,restoreRevision} = page
         // Read the authoritative plan, receipts and extras if another device
         // took the cursor during offline work. No undo snapshots in the queue.
         if (!reset && startingCursor && outbox.length &&
