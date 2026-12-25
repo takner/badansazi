@@ -2,6 +2,7 @@ import '../build/node_modules/fake-indexeddb/auto/index.mjs'
 import {createCore,indexedDBPort} from '../build/dist/core.mjs'
 import {onboard,entry,now,zone} from './training.mjs'
 import assert from 'node:assert/strict'
+import {snapshot} from './snapshot.mjs'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 
@@ -376,6 +377,59 @@ async function upgradeScenario(seed) {
       const data=await d.port.load()
       assert.equal(data.outbox.length,0)
       assert.deepEqual(ordered(data.rows),rows)
+    }
+    // A confirmed restore can deliberately reinsert an ID that has a
+    // tombstone. Compare full rows, including the earlier edits and tokens.
+    const owner=devices[random(devices.length)]
+    if(active(owner)) {
+      await send(owner,'takeOver')
+      await send(owner,'finish')
+      assert.equal((await sync(owner)).type,'Ok')
+    }
+    const baseline=(await owner.port.load()).rows
+    const archive=snapshot(baseline,clock())
+    const sets=rows=>ordered(rows.filter(r=>r.table==='SetLog'))
+    const original=sets(baseline)
+    assert.ok(original.length)
+    async function restore(file) {
+      assert.equal((await send(owner,'inspect',{file,password:'synthetic-fixture'})).type,'Valid')
+      const exportedRevision=owner.core.getState().restoreRevision
+      assert.equal((await send(owner,'restore',{confirmed:true,exportedRevision})).type,'Restored')
+      owner.lost=!!random(2)
+      await sync(owner)
+      owner.lost=false
+      assert.equal((await sync(owner)).type,'Ok')
+    }
+    async function signIn(expected) {
+      assert.deepEqual(sets(server.rows()),expected)
+      for(let i=random(3);i>=0;i--) {
+        const peer=devices[random(devices.length)]
+        assert.equal((await send(peer,'loginSync')).type,'Ok')
+        assert.deepEqual(sets((await peer.port.load()).rows),expected)
+        assert.deepEqual(sets(server.rows()),expected)
+      }
+    }
+    for(let n=1+random(2);n>0;n--) {
+      trace.push('replace')
+      await restore(backup)
+      assert.deepEqual(sets(server.rows()),[])
+      trace.push('restore')
+      await restore(archive)
+      await signIn(original)
+      tick++
+      assert.equal((await start(owner)).type,'Started')
+      await log(owner)
+      const later=sets((await owner.port.load()).rows).filter(c=>c.row.sessionId===active(owner).id)
+      assert.equal(later.length,1)
+      await send(owner,'finish')
+      await sync(owner)
+      await signIn(ordered([...original,...later]))
+    }
+    for(const d of devices) {
+      assert.equal((await sync(d)).type,'Ok')
+      const data=await d.port.load()
+      assert.equal(data.outbox.length,0)
+      assert.deepEqual(ordered(data.rows),ordered(server.rows()))
     }
   } catch(error) {console.error('upgrade seed',seed,trace.join(' '));throw error}
   finally {for(const d of devices) await d.core?.close();server.close?.()}

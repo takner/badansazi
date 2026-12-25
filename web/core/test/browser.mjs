@@ -1452,3 +1452,124 @@ test('third review a legacy cursor without a parent cannot displace a real offli
   assert.equal(c.getState().sync.pending,0)
   assert.equal(api.log.findLast(c=>c.table==='ActiveCursor').row.sessionId,id)
 })
+
+const clusterBackup=readFileSync('../../core/data/build/parity/testDebugUnitTest/cluster.bsbak')
+async function importSnapshot(c,bytes) {
+  assert.equal((await inspect(c,bytes)).type,'Valid')
+  assert.equal((await restore(c)).type,'Restored')
+  assert.equal((await sync(c)).type,'Ok')
+}
+
+for (const other of [true,false]) test('sign-ins preserve restored sets after '+(other?'another restore':'a manual deletion'), async t=>{
+  const api=server()
+  const open=async i=>{
+    const c=await connect(await indexedDBPort('restored-'+other+i),api.transport,i)
+    t.after(()=>c.close())
+    return c
+  }
+  const sets=()=>[...new Map(api.log.filter(c=>c.table==='SetLog').map(c=>[c.key,c.row])).values()].filter(Boolean)
+  const a=await open(1)
+  await onboard(a);await sync(a)
+  await importSnapshot(a,clusterBackup)
+  const expected=sets()
+  assert.equal(expected.length,36)
+  if(other) await importSnapshot(a,file('v7'))
+  else {
+    assert.equal((await a.dispatch({type:'deleteSet',setId:expected.at(-1).id})).type,'Saved')
+    await sync(a)
+  }
+  assert.equal(sets().length,other?0:35)
+  await importSnapshot(a,clusterBackup)
+  assert.deepEqual(sets(),expected)
+  const size=api.log.length
+  for(const c of [await open(2),a,await open(3),a]) {
+    assert.equal((await c.dispatch({type:'loginSync'})).type,'Ok')
+    assert.equal(sets().length,36)
+    assert.deepEqual(sets(),expected)
+    assert.equal(api.log.length,size)
+  }
+})
+
+for(const editFirst of [false,true]) test('crossed undo and edit between pull and push, edit first '+editFirst,async t=>{
+  const api=server()
+  let interrupt=null
+  const open=async i=>{
+    const c=await connect(await indexedDBPort('cross-'+editFirst+i),async q=>{
+      if(interrupt && q.transactions.length) {
+        const other=interrupt
+        interrupt=null
+        assert.equal((await sync(other)).type,'Ok')
+        return {status:200,data:{...(await api.transport({...q,transactions:[]})).data,rebase:true}}
+      }
+      return api.transport(q)
+    },i)
+    t.after(()=>c.close())
+    return c
+  }
+  const a=await open(1), b=await open(2)
+  await onboard(a);await a.dispatch(begin(press));await warm(a);await a.dispatch(entry(a))
+  const setId=a.getState().active.records.at(-1).id
+  await takeover(a,b)
+  assert.equal((await a.dispatch({type:'editSet',setId,loadGrams:25000,reps:[7],rating:'OK'})).type,'Saved')
+  assert.equal((await b.dispatch({type:'undo',at:b.getState().active.undoPosition})).type,'Saved')
+  interrupt=editFirst?a:b
+  assert.equal((await sync(editFirst?b:a)).type,'Ok')
+  assert.equal(interrupt,null)
+  for(const c of [a,b]) {
+    assert.equal((await c.dispatch({type:'loginSync'})).type,'Ok')
+    assert.equal(c.getState().sync.pending,0)
+    assert.ok(!c.getState().active.records.some(r=>r.id===setId))
+  }
+  assert.equal(api.log.findLast(c=>c.table==='SetLog'&&c.key===String(setId)).row,null)
+})
+
+for(const closed of [true,false]) test('late pain correction in '+(closed?'closed':'expired')+' visit persists and blocks the lift',async t=>{
+  let time=Date.parse(now())
+  const api=server()
+  const open=async i=>{
+    const c=await createCore({port:indexedDBPort('late-pain-'+closed+i),transport:api.transport,autoSync:false,
+      deviceNumber:i,zone,now:()=>new Date(time).toISOString()})
+    t.after(()=>c.close())
+    return c
+  }
+  const c=await open(1)
+  await onboard(c);await c.dispatch(begin(press));await warm(c);await c.dispatch(entry(c))
+  const set=c.getState().active.records.at(-1)
+  if(closed) await c.dispatch({type:'finish'})
+  time+=86400000
+  await c.dispatch({type:'refresh'})
+  const correct={type:'editSet',setId:set.id,rating:'PAIN',area:'SHOULDER',noteFa:null}
+  for(let i=0;i<2;i++) assert.equal((await c.dispatch(correct)).type,'Saved')
+  if(!closed) {
+    assert.equal(c.getState().active.expired,true)
+    assert.equal(Date.parse((await c.dispatch({type:'finish'})).summary.endedAt),Date.parse(set.loggedAt))
+  }
+  await sync(c)
+  const peer=await open(2); await sync(peer)
+  for(const d of [c,peer]) {
+    const visit=d.getState().history[0]
+    assert.equal(visit.painEvents.length,1)
+    assert.equal(visit.painEvents[0].area,'SHOULDER')
+    assert.equal(visit.records.at(-1).loadGrams,set.loadGrams)
+    assert.ok(d.getState().day.preview.painFollowUps.some(p=>p.exerciseId===set.exerciseId))
+    assert.equal((await d.dispatch(begin(press))).type,'NoAllowedExercises')
+  }
+})
+
+test('higher balance steps keep the supported still and identify it as easier',async t=>{
+  const c=await connect(await indexedDBPort('balance-pictures'),server().transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  const seen=new Set()
+  for(let i=0;i<12;i++){
+    assert.equal((await c.dispatch(begin(press))).type,'Started')
+    await warm(c)
+    const block=c.getState().active.extras.find(e=>e.kind==='BALANCE')
+    assert.equal(block.picture,block.moveId)
+    assert.equal(!!block.pictureEasier,block.step>1)
+    seen.add(block.moveId+block.step)
+    assert.equal((await c.dispatch({...finishBlock(block.id),easy:true})).type,'Ok')
+    await c.dispatch({type:'finish'})
+  }
+  assert.equal(seen.size,12)
+})

@@ -252,3 +252,69 @@ test('a 2ae90e3 split already idle for twelve hours can only close at its last e
   assert.equal((await c.dispatch({type:'skipSlot',at:c.getState().active.position})).cause,'VISIT_EXPIRED')
   assert.equal(Date.parse((await c.dispatch({type:'finish'})).summary.endedAt),Date.parse(now()))
 })
+
+import {readFileSync} from 'node:fs'
+
+for(const manual of [false,true]) test('three devices, restored sets survive every part loss and login reset, manual delete '+manual,async t=>{
+  const api=await fixture(t)
+  const cookie=await api.login()
+  const cluster=readFileSync('../../core/data/build/parity/testDebugUnitTest/cluster.bsbak')
+  const empty=readFileSync('../../core/data/src/test/resources/fixtures/v7.bsbak')
+  const sets=()=>api.db.prepare('SELECT * FROM SetLog ORDER BY id').all()
+  const name='parts-'+manual
+  const send=(c,type)=>c.dispatch({type})
+  let lose=-1
+  async function open(i){
+    const port=await indexedDBPort(name+i)
+    const c=await createCore({port,autoSync:false,now,zone,deviceNumber:i,transport:async q=>{
+      const reply=await api.sync(cookie,q)
+      if(lose>=0 && q.transactions.length && (q.upload?.part??0)===lose) {
+        assert.equal(reply.status,200)
+        lose=-1
+        throw Error('lost upload acknowledgement')
+      }
+      return reply
+    }})
+    t.after(()=>c.close())
+    return c
+  }
+  async function restore(c,file){
+    assert.equal((await c.dispatch({type:'inspect',file,password:'synthetic-fixture'})).type,'Valid')
+    assert.equal((await c.dispatch({type:'restore',confirmed:true,exportedRevision:c.getState().restoreRevision})).type,'Restored')
+  }
+  let a=await open(1)
+  const b=await open(2),c=await open(3)
+  await onboard(a);await send(a,'sync')
+  await restore(a,cluster);await send(a,'sync')
+  const original=sets()
+  assert.equal(original.length,36)
+  await send(b,'sync')
+  if(manual) assert.equal((await a.dispatch({type:'deleteSet',setId:original.at(-1).id})).type,'Saved')
+  else await restore(a,empty)
+  await send(a,'sync');await send(c,'sync')
+  const between=sets()
+  assert.equal(between.length,manual?35:0)
+  await restore(a,cluster);await a.close()
+  // Divide the small real restore just as the 4 MiB writer divides a large one.
+  const port=await indexedDBPort(name+1)
+  const {outbox:[entry],meta}=await port.load()
+  const parts=Math.min(3,entry.changes.length)
+  const replace=Array.from({length:parts},(_,i)=>({...entry,index:entry.index+i,
+    id:i?crypto.randomUUID():entry.id,group:parts>1?entry.id:undefined,
+    changes:entry.changes.slice(Math.floor(i*entry.changes.length/parts),Math.floor((i+1)*entry.changes.length/parts))}))
+  await port.commit({changes:[],meta:{...meta,revision:meta.revision+1},replace});port.close()
+  for(let i=0;i<parts;i++){
+    a=await open(1)
+    lose=i
+    assert.equal((await send(a,i?'loginSync':'sync')).type,'Failed')
+    assert.equal(lose,-1)
+    assert.deepEqual(sets(),i===parts-1?original:between)
+    await a.close()
+  }
+  a=await open(1)
+  for(const peer of [a,b,c,a,b]){
+    assert.equal((await send(peer,'loginSync')).type,'Ok')
+    assert.equal(peer.getState().sync.pending,0)
+    assert.deepEqual(sets(),original)
+  }
+})

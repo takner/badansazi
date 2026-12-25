@@ -172,3 +172,34 @@ test('review an invalid legacy cursor heals on an unrelated write without losing
   assert.equal(db.prepare('SELECT count(*) n FROM SetLog').get().n,1)
   assert.ok(reply.data.changes.some(c=>c.table==='ActiveCursor'&&!c.row))
 })
+
+test('the latest SetLog change wins over stale edits, only explicit inserts can undo a deletion', async t=>{
+  const {login,sync,db}=await fixture(t)
+  const cookie=await login()
+  const erase={...set(1),row:null}
+  const send=(...changes)=>sync(cookie,batch([tx(...changes)]))
+  const row=()=>db.prepare('SELECT reps FROM SetLog WHERE id=1').get()?.reps
+  assert.equal((await send(set(1),erase)).status,200)
+  const late=tx(set(1,'[7]'))
+  for(let i=0;i<2;i++) {
+    assert.deepEqual((await sync(cookie,batch([late]))).data.applied,[late.id])
+    assert.equal(row(),undefined)
+  }
+  assert.equal((await send({...set(1,'[8]'),insert:true},set(1,'[9]'))).status,200)
+  assert.equal(row(),'[9]')
+  assert.equal((await send(set(1),erase,set(1))).status,200)
+  assert.equal(row(),undefined)
+})
+
+test('insert must be true on a non-null SetLog only, including staged uploads',async t=>{
+  const {login,sync}=await fixture(t)
+  const cookie=await login()
+  for(const invalid of [false,1,'true',null,{},[]].map(insert=>({...set(2),insert})).concat([
+    {...set(2),row:null,insert:true},
+    {table:'ActiveCursor',key:'1',row:null,insert:true}
+  ])) {
+    const part=tx(invalid)
+    assert.equal((await sync(cookie,batch([part]))).status,400)
+    assert.equal((await sync(cookie,{...batch([part]),upload:{id:part.id,part:0,total:2}})).status,400)
+  }
+})
