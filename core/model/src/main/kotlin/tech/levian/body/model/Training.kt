@@ -142,7 +142,10 @@ enum class HealthNotice { UNREVIEWED_RULES, DISCUSS_FASTING_WITH_CLINICIAN }
 @Serializable
 sealed interface YoutubeLink {
     @Serializable
-    data class Verified(val videoId: String) : YoutubeLink
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    data class Verified(val videoId: String,
+        @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+        val seconds: Int? = null) : YoutubeLink
     @Serializable
     data class Search(val url: String) : YoutubeLink
 }

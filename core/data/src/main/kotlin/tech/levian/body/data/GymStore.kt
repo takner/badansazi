@@ -160,7 +160,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             if (!flexibleVisits && slot.exercise.parts.isNotEmpty()) return slot
             val current = byId[slot.exercise.id] ?: return slot
             return slot.copy(exercise = slot.exercise.copy(muscle = current.muscle, helpers = current.helpers,
-                parts = current.parts, tags = current.tags, careful = current.careful, speed = current.speed, compound = current.compound))
+                youtube = current.youtube, parts = current.parts, tags = current.tags, careful = current.careful, speed = current.speed, compound = current.compound))
         }
         return saved.copy(slots = saved.slots.map(::resolve), warmup = saved.warmup?.let { it.copy(slot = resolve(it.slot)) })
     }
