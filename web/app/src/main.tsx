@@ -161,11 +161,11 @@ function Shell({
     const retry = setTimeout(syncNow, 10000)
     return () => clearTimeout(retry)
   }, [sync.status, syncNow])
-  const training = !state.restorePending && !!active && !ended && !sync.otherDeviceActive && gate.type === 'Open'
-  useWake(training)
+  const training = !!active && !ended && !sync.otherDeviceActive && gate.type === 'Open'
+  useWake(training && !state.restorePending)
   const left = useTimer(
     training ? state.timer : { type: 'Idle' },
-    sync.otherDeviceActive || sync.status === 'LOGIN_EXPIRED' ? { ...prefs, notifications: 'OFF' } : prefs,
+    state.restorePending || sync.otherDeviceActive || sync.status === 'LOGIN_EXPIRED' ? { ...prefs, notifications: 'OFF' } : prefs,
     refresh,
     notify,
   )
@@ -388,7 +388,7 @@ function Shell({
             {w.expired} {w.login}
           </button>
         )}
-        {state.restorePending && page === 'root' && (
+        {state.restorePending && (page === 'root' || page === 'active') && (
           <aside className="row restore-notice" role="status">
             <span className="grow">{w.restorePending}</span>
             <button onClick={syncNow} disabled={sync.status === 'SYNCING'}>{w.retry}</button>
