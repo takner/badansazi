@@ -62,6 +62,8 @@ export function sync(db: DB, input: Fields, session: string) {
   const log = db.prepare('INSERT INTO changes(tx,"table",key,row) VALUES(?,?,?,?)')
   const upsert = db.prepare('INSERT OR REPLACE INTO heads VALUES(?,?,?)')
   const remove = db.prepare('DELETE FROM heads WHERE "table"=? AND key=?')
+  const lastSet = db.prepare(`SELECT row IS NULL AS deleted FROM changes
+    WHERE "table"='SetLog' AND key=? ORDER BY seq DESC LIMIT 1`)
   const applied = new Set<string>()
   function apply(transaction: unknown, validateOnly = false) {
     const { id, at, changes } = object(transaction)
@@ -78,7 +80,11 @@ export function sync(db: DB, input: Fields, session: string) {
       check(table)
       const key = string(item.key, 2048)
       const row = encode(table, key, item.row)
+      if (Object.hasOwn(item, 'insert')) check(item.insert === true && name === 'SetLog' && row !== null)
       if (!fresh) continue
+      // The log is authoritative, including earlier changes in this batch.
+      // A delayed edit is acknowledged without resurrecting an undone set.
+      if (name === 'SetLog' && row !== null && item.insert !== true && lastSet.get(key)?.deleted) continue
       const { lastInsertRowid } = log.run(tx, name, key, row)
       if (row === null) remove.run(name, key)
       else upsert.run(name, key, lastInsertRowid)

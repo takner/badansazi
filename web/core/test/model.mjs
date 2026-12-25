@@ -13,7 +13,7 @@ const first=Number(process.env.MODEL_FIRST??1)
 const count=Number(process.env.MODEL_COUNT??60)
 
 function replica() {
-  const log=[], seen=new Set(), heads=new Map()
+  const log=[], seen=new Set(), heads=new Map(), deleted=new Set()
   return {
     rows:()=>[...heads.values()],
     post({cursor,deviceId,transactions}) {
@@ -21,7 +21,12 @@ function replica() {
       if(!rebase) for(const tx of transactions) {
         if(seen.has(tx.id)) continue
         seen.add(tx.id)
-        for(const change of tx.changes) {
+        for(const {insert,...change} of tx.changes) {
+          if(change.table==='SetLog') {
+            if(!change.row) deleted.add(change.key)
+            else if(insert) deleted.delete(change.key)
+            else if(deleted.has(change.key)) continue
+          }
           log.push({...change,seq:log.length+1,deviceId,receipt:tx.id})
           if(change.row) heads.set(key(change),change)
           else heads.delete(key(change))

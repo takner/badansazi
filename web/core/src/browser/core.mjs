@@ -54,7 +54,9 @@ function transactions(changes, split, at, index) {
   const entries = []
   let size = 0
   for (const change of changes) {
-    const bytes = encoder.encode(JSON.stringify(change)).length + 1
+    // Reserve room for the insert mark added to the wire copy.
+    const bytes = encoder.encode(JSON.stringify(change)).length + 1 +
+      (change.table === 'SetLog' && change.row ? ',"insert":true'.length : 0)
     if (bytes > budget || (!split && size + bytes > budget)) throw new TooLarge()
     if (!size || size + bytes > budget) {
       entries.push({ format, id: crypto.randomUUID(), index: ++index, at, changes: [] })
@@ -250,6 +252,7 @@ export async function createCore({
       }
       if (result.type === 'Restored') for (const entry of entries) {
         entry.restore = true
+        entry.confirmedRevision = meta.restoreRevision
         // Another device can append work to one of these visits before we push.
         entry.priorRows = entry.changes.filter(c => c.table === 'Workout' && !c.row)
           .map(c => committed.get(identity(c)))
@@ -346,7 +349,6 @@ export async function createCore({
     let owner = reset ? null : meta.owner
     let foreignCursor = false
     let serverSession = reset ? null : meta.serverSession ?? null
-    const deleted = new Set(changes.filter(c=>c.table==='SetLog' && !c.row).map(identity))
     const blocked = new Set()
     const affected = new Set()
     const incoming = new Set()
@@ -374,17 +376,6 @@ export async function createCore({
       if (!live(parent?.row)) {
         serverSession = owner = null
         foreignCursor = false
-      }
-    }
-    // An old device may already have uploaded an edit after an undo.
-    // Repair the server as well as the local view, even after a lost ACK.
-    const staleEdits = []
-    for (const id of deleted) {
-      const c = latest.get(id)
-      if (c?.row) {
-        const erase = {...c,row:null}
-        latest.set(id,erase)
-        staleEdits.push(erase)
       }
     }
     let restoreDropped = !!meta.restoreDropped
@@ -421,9 +412,16 @@ export async function createCore({
       const finish = mapped.find(c => c.table === 'Workout' && c.row?.endedAt)
       const rejectFinish = foreignCursor && finish && affected.has(finish.key)
       const keep = []
+      // A full login pull can include the entire snapshot already confirmed
+      // by the owner. Those rows are not intervening writes.
+      const confirmed = entry.restore && entry.confirmedRevision === restoreRevision
       for (let c of mapped) {
         const id = identity(c)
         const prior = view.get(id)
+        if (confirmed) {
+          keep.push(c)
+          continue
+        }
         if (entry.restore) {
           // Confirmation covers only the restoring device's snapshot.
           if (incoming.has(id) && ['SetLog','PainRow','ExtraRow','ExercisePain'].includes(c.table)) continue
@@ -434,10 +432,10 @@ export async function createCore({
         }
         if (c.table === 'ScreeningRow' && entry.basis && entry.basis !== answerBasis(latest)) continue
         if (c.table === 'Workout' && created.includes(id) && !affected.has(c.key)) accepted.add(c.key)
-        // Never confuse an explicit deletion with a missing server snapshot.
-        // An offline insert can be edited again within the same queue.
-        if (c.table === 'SetLog' && c.row && !created.includes(id) &&
-            (deleted.has(id) || (reset && !prior?.row))) continue
+        // The view holds the last pulled row plus preceding queued writes.
+        // A present row supersedes every earlier tombstone for this key.
+        if (c.table === 'SetLog' && c.row && !entry.restore && !created.includes(id) &&
+            !prior?.row && (reset || prior)) continue
         if (c.table === 'ActiveCursor' && c.row && !entry.restore) {
           const parent = parentKey(c.row.sessionId)
           const workout = mapped.find(x=>identity(x)===parent) ?? view.get(parent)
@@ -511,11 +509,6 @@ export async function createCore({
     }
     const batch = { meta: { cursor, format, restoreRevision, restoreDropped, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     return atomic(async () => {
-      if (staleEdits.length) {
-        const repairs = transactions(staleEdits,true,now(),Math.max(meta.revision,outbox.at(-1)?.index ?? 0))
-        pending.push(...repairs)
-        replace.push(...repairs)
-      }
       // A restored snapshot may predate a synced workout with unsent sets.
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
@@ -631,7 +624,10 @@ export async function createCore({
       if (!meta.reset && ((meta.ready && !meta.format) || outbox.some(e=>!e.format))) await markReset()
       exchangeLoop: do {
         const startingCursor = meta.cursor
-        const sending = (pull ? [] : nextWrite()).map(({id,at,changes})=>({id,at,changes}))
+        const sending = (pull ? [] : nextWrite()).map(({id,at,changes,created,restore})=>({
+          id,at,changes:changes.map(c=>c.table==='SetLog' && c.row && (restore || created?.includes(identity(c)))
+            ? {...c,insert:true} : c)
+        }))
         const staged = sending.length > 1 && (outbox[0].group || new TextEncoder().encode(JSON.stringify(sending)).length > budget)
         let part = 0
         const reset = !!meta.reset

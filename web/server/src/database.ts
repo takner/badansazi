@@ -80,6 +80,8 @@ export function migrate(db: DB, target = version) {
       db.exec(migrations[i]!)
       db.exec(`PRAGMA user_version=${i + 1}`)
     }
+    // Also index existing v4 logs. No changes to their rows or order.
+    if (target >= 4) db.exec(`CREATE INDEX IF NOT EXISTS set_history ON changes(key,seq) WHERE "table"='SetLog'`)
   })
 }
 
