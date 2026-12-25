@@ -101,7 +101,7 @@ export async function createCore({
   rows.track()
   let outbox = loaded.outbox
   core.resetId(rows.lastId(committed, meta.lastId))
-  let state, preview, confirmedRestore, syncing, closed = false
+  let state, preview, resolvedRestore, syncing, closed = false
   let timer
   function scheduleExpiry(snapshot) {
     clearTimeout(timer)
@@ -559,22 +559,14 @@ export async function createCore({
       do {
         const start = meta
         const restoring = start.receipt
-        if (restoring && confirmedRestore !== restoring.id) {
+        if (restoring && resolvedRestore !== restoring.id) {
           const accepted = await receipt(transport, start)
           if (meta.receipt !== restoring) continue
-          if (!accepted) {
-            await serialize(async () => {
-              if (meta.receipt !== restoring) return
-              await saveMeta({receipt:null})
-              publish()
-            })
-            continue
-          }
-          confirmedRestore = restoring.id
-          preview = null
+          resolvedRestore = restoring.id
+          if (accepted) preview = null
         }
-        // A committed restore unlocks only in the IndexedDB transaction
-        // that installs the complete log, even after a reload or login.
+        // A receipt resolves the request, never the local snapshot. Even a
+        // rejection can mean the server was erased or rolled back.
         const startingCursor = start.cursor
         const reset = !!(start.reset || restoring)
         const page = await exchangePages(transport, {...start,reset}, pull ? [] : outbox)
@@ -677,12 +669,12 @@ export async function createCore({
           await saveMeta(update)
           publish()
         })
+        if (meta.receipt) resolvedRestore = meta.receipt.id
         if (cause) return failed(cause)
-        confirmedRestore = meta.receipt.id
         preview = null
         return {type:'Restored',info:source.info}
       })
-      if (result.type === 'Restored' && (await synchronize()).type !== 'Ok') return failed('NEEDS_CONNECTION')
+      if (meta.receipt && (await synchronize()).type !== 'Ok') return failed('NEEDS_CONNECTION')
       return result
     } catch (error) {
       if (error.status === 401) status = 'LOGIN_EXPIRED'
