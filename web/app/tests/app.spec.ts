@@ -466,6 +466,7 @@ test('three work sets and completed summary offline with scripted snapshots', as
 })
 test('push permission is requested only from a tap and only the deadline is scheduled', async ({ page }) => {
   const writes: string[] = []
+  const deadlines: string[] = []
   await page.addInitScript(() => {
     Object.defineProperty(Notification, 'requestPermission', {
       value: async () => {
@@ -488,6 +489,7 @@ test('push permission is requested only from a tap and only the deadline is sche
   })
   await page.route('**/api/timer', (route) => {
     const req = route.request()
+    if (req.method() === 'PUT') deadlines.push(req.postDataJSON().endsAt)
     writes.push(req.method() + ' ' + Object.keys(req.postDataJSON() ?? {}).join(','))
     return route.fulfill({ json: {} })
   })
@@ -499,10 +501,20 @@ test('push permission is requested only from a tap and only the deadline is sche
   expect(await page.evaluate(() => localStorage.getItem('asked'))).toBeNull()
   await page.getByRole('switch', { name: w.notifications }).click()
   await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt'])
+  const revised = await page.evaluate(() => {
+    const state = window.snapshot!()
+    if (state.timer.type !== 'Running') throw Error('No active rest')
+    state.timer.endsAt = new Date(Date.parse(state.timer.startedAt) + 120000).toISOString()
+    state.timer.totalSeconds = 120
+    state.active!.timer = state.timer
+    window.stage!(state)
+    return state.timer.endsAt
+  })
+  await expect.poll(() => deadlines).toEqual([deadlines[0], revised])
   await button(page, s.preview_back).click()
   await button(page, s.resume).click()
   await button(page, s.timer_skip).click()
-  await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt', 'DELETE '])
+  await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt', 'PUT endsAt', 'DELETE '])
 })
 
 test('resuming onboarding preserves legacy data without asking for a schedule', async ({ page }) => {
@@ -774,7 +786,11 @@ for (const theme of ['light','dark'] as const) test('weekly rest remains optiona
   await page.evaluate(()=>{
     document.documentElement.style.fontSize='130%'
     const state=window.snapshot!()
-    window.scripted=[{...state,freeDay:'MONDAY',day:{...state.day!,isFreeDay:true}}]
+    const day=state.day!
+    day.muscles=day.muscles.slice(0,5)
+    day.preview.slots=day.preview.slots.slice(0,5).map((slot,i)=>({...slot,plannedSets:i<2?3:2}))
+    day.preview.durationMinutes='55..63'
+    window.scripted=[{...state,freeDay:'MONDAY',day:{...day,isFreeDay:true}}]
   })
   await button(page,s.home_nav_settings).click()
   await expect(button(page,'بدون روز ثابت')).toHaveAttribute('aria-pressed','true')

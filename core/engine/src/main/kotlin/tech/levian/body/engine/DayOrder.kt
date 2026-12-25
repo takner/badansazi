@@ -51,9 +51,17 @@ internal fun BodyMuscle.why() = when (this) {
 
 /** Include the rests between stations, but no rest after the last work set.
  * Posture drills run inside those rests. The cardio options are alternatives. */
-fun SessionPreview.estimatedMinutes(extras: List<Extra>): IntRange {
+fun SessionPreview.estimatedMinutes(extras: List<Extra>, records: List<SetRecord> = emptyList()): IntRange {
     if (slots.isEmpty()) return 0..0
-    val rests = slots.sumOf { it.plannedSets * it.restSeconds } - slots.last().restSeconds
+    val ratings = records.filter { it.status == SetStatus.DONE && !it.position.isWarmup }
+        .associate { (it.position.slotOrder to it.position.setIndex) to it.rating }
+    val rests = slots.sumOf { slot ->
+        val count = slot.plannedSets - if (slot == slots.last()) 1 else 0
+        (0 until count).sumOf { index ->
+            val rating = ratings[slot.order to index]
+            if (rating == null || slot.clusterPattern != null) slot.restSeconds else EngineConfig.workRestSeconds(rating)
+        }
+    }
     val workSets = slots.sumOf { it.plannedSets }
     fun minutes(upper: Boolean): Int {
         fun IntRange.bound() = if (upper) last else first

@@ -719,6 +719,7 @@ function Option({
   useEffect(() => cancel, [])
   if (!available(state, id)) return null
   const part = item.parts?.[0] ?? e.parts?.[0]
+  const sets = picked && state.day?.preview.slots.find(slot => slot.exercise.id === id)?.plannedSets
   return (
     <div className="option">
       <SaveButton
@@ -738,6 +739,7 @@ function Option({
         <span className="tick">{picked && <Icon name="Check" />}</span>
         <Picture id={id} />
         <span>{e.nameFa}</span>
+        {sets && <small>{fa(sets)} ست</small>}
         {part && <small>بیشتر روی {partNames[part]}</small>}
         {helper && <small>عضلهٔ کمکی</small>}
         {load != null && (

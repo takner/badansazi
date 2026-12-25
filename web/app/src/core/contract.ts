@@ -485,7 +485,8 @@ export type Command =
   | { type: 'reactivateManually'; exerciseId: string }
   | { type: 'substitutes'; sessionType: SessionType; slotOrder: number; swaps: Swaps }
   | { type: 'start'; variant: SessionVariant; picks: DayPick[] | null; confirmedSameDay: boolean }
-  | ({ type: 'logSet' | 'finishCluster'; rating: SetRating } & Entry)
+  | ({ type: 'logSet'; rating?: SetRating | null } & Entry)
+  | ({ type: 'finishCluster'; rating: SetRating } & Entry)
   | ({ type: 'logWarmup' | 'logClusterPart' } & Entry)
   | { type: 'answerDrop'; at: SetPosition; question: DropQuestion; choice: DropChoice }
   | { type: 'undo' | 'skipSlot'; at: SetPosition }

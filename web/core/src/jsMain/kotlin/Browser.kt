@@ -249,7 +249,8 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
                 store.history() else closed
             val policy = extras(store.inputs(), past, rows, active.id)
             val blocks = policy.prescribed(active, rows)
-            if (blocks.isNotEmpty()) session.preview.durationMinutes = active.preview.estimatedMinutes(blocks).toString()
+            if (active.preview.type == SessionType.MUSCLE_DAY)
+                session.preview.durationMinutes = active.preview.estimatedMinutes(blocks, active.records).toString()
             session.extras = blocks.filter { policy.visible(it, active, byId) }.wire()
             val reserved = if (session.expired == true) null else rest(active, rows, completing = true)
             val offer = reserved?.let { rest(active, rows) }
@@ -452,7 +453,7 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             }
             "logWarmup" -> gym.logWarmup(position(), grams(), reps())
             "logClusterPart" -> gym.logClusterPart(position(), grams(), reps())
-            "logSet" -> gym.logSet(position(), grams(), reps(), rating()).also { result ->
+            "logSet" -> RoomSessions(store).logWebSet(position(), grams(), reps(), if (c.rating == null) null else rating()).also { result ->
                 // Reserve the offer in the same browser transaction. Ignoring the strip
                 // still spends this rest, and reopening cannot reset the visit budget.
                 if (result is LogResult.Saved) gym.active.first()?.let { active ->
