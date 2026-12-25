@@ -192,9 +192,13 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
     private suspend fun changeSet(id: Long, change: (SetLog) -> LogFailure?): LogResult = write {
         val cursor = dao.cursor()
         val record = dao.record(id)
-        if (cursor == null || record == null || record.sessionId != cursor.sessionId) return@write LogResult.Failed(LogFailure.UNKNOWN_SET)
+        if (record == null) return@write LogResult.Failed(LogFailure.UNKNOWN_SET)
+        val active = cursor?.sessionId == record.sessionId
+        if (!active && (!store.flexibleVisits || dao.workout(record.sessionId).endedAt == null))
+            return@write LogResult.Failed(LogFailure.UNKNOWN_SET)
         change(record)?.let { return@write LogResult.Failed(it) }
-        dao.update(cursor.withoutUndo())
+        if (active) dao.update(requireNotNull(cursor).withoutUndo())
+        else reclose(record.sessionId)
         LogResult.Saved(record.token.unpack())
     }
     override suspend fun editSet(setId: Long, loadGrams: Int, reps: List<Int>, rating: SetRating) = changeSet(setId) { old ->
@@ -283,13 +287,29 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val cursor = dao.cursor() ?: return@guardedTransaction dao.closed().firstOrNull()?.let(store::summary)
         val workout = dao.workout(cursor.sessionId)
         val plan = workout.plan.unpack<SessionPreview>()
-        val done = dao.sets(workout.id).map(SetLog::record).filter { !it.position.isWarmup && it.status == SetStatus.DONE }
-        done.map { it.exerciseId }.distinct().forEach { id -> store.changePain(id, PainState::finishReturn) }
-        val closed = workout.copy(endedAt = end.toString(),
-            status = if (done.size * 2 >= workout.plannedWorkSets) SessionStatus.COMPLETED else SessionStatus.INCOMPLETE,
-            unfinishedCluster = cursor.partial(plan) ?: workout.unfinishedCluster)
-        dao.update(closed)
+        val closed = close(workout.copy(unfinishedCluster = cursor.partial(plan) ?: workout.unfinishedCluster), end, true)
         dao.clearCursor()
         store.summary(closed)
+    }
+
+    // Replay late history without finishing a return twice or touching a different live cursor.
+    fun reclose(id: Long): Workout {
+        val workout = dao.workout(id)
+        return close(workout, Instant.parse(requireNotNull(workout.endedAt)), false)
+    }
+
+    private fun close(workout: Workout, end: Instant, finishing: Boolean): Workout {
+        val records = dao.sets(workout.id).map(SetLog::record)
+        val done = records.filter { !it.position.isWarmup && it.status == SetStatus.DONE }
+        if (finishing) done.map { it.exerciseId }.distinct().forEach { id -> store.changePain(id, PainState::finishReturn) }
+        val until = if (!store.flexibleVisits) end else listOfNotNull(
+            end, Instant.parse(workout.startedAt), workout.plan.unpack<SessionPreview>().lastEntryAt?.let(Instant::parse),
+            records.maxOfOrNull { it.loggedAt }, dao.pain(workout.id).maxOfOrNull { Instant.parse(it.createdAt) },
+            dao.extras().filter { it.sessionId == workout.id }.maxOfOrNull { Instant.parse(it.at) }
+        ).max()
+        val closed = workout.copy(endedAt = until.toString(),
+            status = if (done.size * 2 >= workout.plannedWorkSets) SessionStatus.COMPLETED else SessionStatus.INCOMPLETE)
+        if (closed != workout) dao.update(closed)
+        return closed
     }
 }

@@ -71,6 +71,9 @@ data class SessionPreview(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val lastEntryAt: String? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val visitExpired: Boolean = false,
 )
 
 /** daysUntilFriday counts both today and Friday, as does WeekStatus.daysLeft. */
