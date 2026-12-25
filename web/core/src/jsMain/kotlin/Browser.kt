@@ -224,6 +224,10 @@ private class Browser(val db: GymDatabase, val clock: Clock) {
             val expires = lastEntry(active, rows).plus(EngineConfig.resumeConfirmationAfter)
             session.expiresAt = expires.toString()
             session.expired = active.preview.visitExpired || clock.instant() >= expires
+            if (session.expired != true) {
+                val lowered = store.loweredCeilings(active)
+                if (lowered.isNotEmpty()) session.loweredCeilings = lowered.wire()
+            }
             val past = if (activeOnly && rows.any { it.sessionId == active.id && it.detail.unpack<Extra>().kind == ExtraKind.SPEED })
                 store.history() else closed
             val policy = extras(store.inputs(), past, rows, active.id)

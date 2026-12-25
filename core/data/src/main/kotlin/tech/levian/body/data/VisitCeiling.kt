@@ -1,31 +1,38 @@
 package tech.levian.body.data
 
 import tech.levian.body.engine.PainStatus
-import tech.levian.body.engine.PlanInputs
 import tech.levian.body.engine.reducesVisitLoad
 import tech.levian.body.model.*
 
-/** Freeze the first reduced suggestions in the same plan write as start or swap. */
-internal fun GymStore.initialCeilings(plan: SessionPreview, inputs: PlanInputs, swap: SetPosition? = null): SessionPreview {
-    if (!flexibleVisits) return plan
-    val records = swap?.let { dao.sets(it.sessionId).map(SetLog::record) }.orEmpty()
-    val index = if (swap == null || swap.isWarmup) 0 else swap.setIndex
+/**
+ * The current prescription is the exact one being displayed. During warm-up
+ * and for upcoming lifts the implied prescription is the first working set,
+ * never the ramp weight. A pending cluster load is the owner's own entry.
+ */
+internal fun GymStore.loweredCeilings(active: ActiveSession): Map<String, Int> {
+    val at = active.position ?: return emptyMap()
+    val plan = active.preview
+    val inputs = inputs()
     val start = startProfile(inputs)
-    val ceilings = plan.loadCeilings.toMutableMap()
+    val lowered = mutableMapOf<String, Int>()
     for (slot in plan.slots) {
-        if (swap != null && slot.order != swap.slotOrder || index >= slot.plannedSets) continue
-        val target = workingTarget(plan, inputs, slot, index, records, start = start) ?: continue
+        if (slot.order < at.slotOrder) continue
+        val target = when {
+            slot.order == at.slotOrder && !at.isWarmup -> active.target
+            planner.canPerform(slot, inputs) -> workingTarget(plan, inputs, slot, 0, active.records, start = start)
+            else -> null
+        } ?: continue
         val grams = target.loadGrams ?: continue
+        if (target.reason.code == ReasonCode.CLUSTER_IN_PROGRESS) continue
         val id = slot.exercise.id
-        if (target.reason.code.reducesVisitLoad() || id in ceilings)
-            ceilings[id] = minOf(ceilings[id] ?: grams, grams)
+        val saved = lowered[id] ?: plan.loadCeilings[id]
+        if (saved == null && !target.reason.code.reducesVisitLoad()) continue
+        if (saved == null || grams < saved) lowered[id] = grams
     }
-    return plan.copy(loadCeilings = ceilings)
+    return lowered
 }
 
-/** Called inside the web set transaction, including corrections to a swapped-out lift.
- * The first reduced prescription and each easier actual entry survive undo and deletion.
- * Capture the next prescription too: a hard assisted set can already have lowered it. */
+/** Preserve evidence from actual entries even after undo, deletion or a swap. */
 internal fun GymStore.retainCeiling(sessionId: Long, id: String, entered: Int?,
     suggested: SetTarget? = null, replaced: SetRecord? = null) {
     val visit = dao.workout(sessionId)
@@ -38,11 +45,7 @@ internal fun GymStore.retainCeiling(sessionId: Long, id: String, entered: Int?,
     if (saved == null && plan.deload == null && !suggested?.reason?.code.reducesVisitLoad() &&
         work.none { it.reasonCode.reducesVisitLoad() } && painStates()[id]?.status != PainStatus.RETURNING) return
 
-    val cursor = dao.cursor() ?: return
-    val at = cursor.position?.unpack<SetPosition>()
-    val sameLift = at != null && !at.isWarmup && plan.slots.any { it.order == at.slotOrder && it.exercise.id == id }
-    val next = if (sameLift) target(cursor, plan, records)?.loadGrams else null
-    val limit = listOfNotNull(saved, entered, suggested?.loadGrams, next,
+    val limit = listOfNotNull(saved, entered, suggested?.loadGrams,
         work.mapNotNull { it.loadGrams }.minOrNull(), work.mapNotNull { it.suggestedLoadGrams }.minOrNull()
     ).minOrNull() ?: return
     if (limit != saved)

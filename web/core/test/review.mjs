@@ -577,3 +577,49 @@ test('expiry observed under a pending restore survives rewind and a negative rec
   await open(a)
   assert.equal((await a.core.dispatch(entry(a.core))).cause,'VISIT_EXPIRED')
 })
+
+for (const locked of [false,true])
+test('warm-up reductions bind every planned lift before publication, locked '+locked,async t=>{
+  const {a,open,db} = await setup(t)
+  await onboard(a.core)
+  const assist={muscle:'LATS',exerciseIds:['assisted_pull_up']}
+  for (const [pick,grams] of [[press,60000],[assist,-20000]]) {
+    assert.equal((await begin(a,pick)).type,'Started')
+    await work(a,grams)
+    assert.equal((await act(a,'finish')).type,'Finished')
+  }
+  tick(a,14*24-30/3600)
+  assert.equal((await act(a,'start',{variant:'FULL',picks:[press,assist],confirmedSameDay:true})).type,'Started')
+  await flush(a)
+  assert.ok(active(a).position.isWarmup)
+  assert.equal(active(a).preview.loadCeilings,undefined)
+  if (locked) {
+    await inspect(a,fixture('v7'))
+    a.offline=true
+    assert.equal((await confirm(a)).cause,'NEEDS_CONNECTION')
+  }
+  const prior = await a.port.load()
+  tick(a,1/60)
+  const commit = a.port.commit
+  a.port.commit = async () => { throw Error('aborted commit') }
+  assert.equal((await act(a,'refresh')).cause,'SAVE_FAILED')
+  assert.equal(active(a).preview.loadCeilings,undefined)
+  assert.deepEqual(await a.port.load(),prior)
+  a.port.commit = commit
+  assert.equal((await act(a,'refresh')).type,'Ok')
+  const limits = active(a).preview.loadCeilings
+  assert.equal(limits.machine_chest_press,50000)
+  assert.ok(limits.assisted_pull_up < -20000)
+  const stored = await a.port.load()
+  if (locked) {
+    assert.deepEqual(stored.rows,prior.rows)
+    assert.deepEqual(stored.outbox,[])
+  } else assert.equal(stored.outbox.length,1)
+  tick(a,-1/60)
+  await open(a)
+  assert.deepEqual(active(a).preview.loadCeilings,limits)
+  assert.deepEqual(await a.port.load(),stored)
+  a.offline=false
+  await flush(a)
+  assert.deepEqual(JSON.parse(db.prepare("SELECT plan FROM Workout WHERE status='ACTIVE'").get().plan).loadCeilings,limits)
+})
