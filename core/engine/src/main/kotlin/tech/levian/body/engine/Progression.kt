@@ -47,6 +47,89 @@ private fun SessionSummary.performance(slot: PlannedSlot): Performance? {
         work, painful)
 }
 
+// A missing position never reaches back to a different execution. On the
+// assistance stack the lightest work is always the most help actually used.
+private fun Performance.reference(index: Int, assistance: Boolean): Int? =
+    (if (assistance) null else at(index)?.loadGrams) ?: work.mapNotNull { it.loadGrams }.minOrNull()
+
+private sealed interface Reduction {
+    data class Limit(val grams: Int, val reason: Reason) : Reduction
+    data object Unknown : Reduction
+    data object BelowRange : Reduction
+}
+
+/** Evaluate web rules before ordinary progression or mode-based history selection.
+ * No applicable rule means no prescription here. A blocked prescription still
+ * carries every numeric constraint, independently of its blank display. */
+private fun webReduction(gear: Equipment, type: LoadType, index: Int, reps: Int, pattern: List<Int>?,
+    latest: Performance?, regular: Performance?, returning: Boolean, cycle: DeloadCause?,
+    now: Instant, work: List<SetRecord>, bound: Int?): SetTarget? {
+    // The gap before this visit still applies to later positions. Also check
+    // for another long gap since a working set in a visit left open.
+    val first = work.minOfOrNull { it.loggedAt } ?: now
+    val last = work.maxByOrNull { it.loggedAt }
+    val priorDays = latest?.let { Duration.between(it.lastWorkAt, first).toDays() }
+    val openDays = last?.let { Duration.between(it.loggedAt, now).toDays() }
+    fun drop(days: Long?) = EngineConfig.absenceDrops.firstOrNull { days != null && days >= it.first }?.second
+    if (!returning && cycle == null && drop(priorDays) == null && drop(openDays) == null) return null
+    val assistance = gear.type == ASSISTED_STATION
+    val actual = latest?.reference(index, assistance)
+    val inCycle = !assistance && latest?.session?.deload != null
+    val beforeCycle = if (inCycle) regular?.reference(index, false) else null
+    val rules = mutableListOf<Reduction>()
+    fun reduce(from: Int?, percent: Int, reason: Reason) {
+        val result = when {
+            from == null -> Reduction.Unknown
+            else -> reductionLimit(gear, type, from, percent)?.let { Reduction.Limit(it, reason) } ?: Reduction.BelowRange
+        }
+        rules += result
+    }
+    if (returning) reduce(actual, EngineConfig.painReturnDropPercent, Reason(ReasonCode.PAIN_RETURN))
+    if (cycle != null) {
+        val reason = Reason(ReasonCode.DELOAD, listOf(ReasonArg.Cycle(cycle)))
+        // The cycle starts from regular work, but cannot raise an easier
+        // actual load or turn a band-assisted set into added weight.
+        if (inCycle) {
+            if (regular != null) reduce(beforeCycle, EngineConfig.deloadDropPercent, reason)
+            when {
+                actual == null -> rules += Reduction.Unknown
+                type == LoadType.BODYWEIGHT && roundDown(gear, actual.toLong()) == null -> rules += Reduction.BelowRange
+                else -> rules += Reduction.Limit(actual, reason)
+            }
+        } else reduce(actual, EngineConfig.deloadDropPercent, reason)
+    }
+    fun afterGap(days: Long?, from: Int?) {
+        val absence = drop(days) ?: return
+        val amount = if (type == LoadType.BODYWEIGHT)
+            ReasonArg.Steps(absence / EngineConfig.bodyweightDropPercentPerStep) else ReasonArg.Percent(absence)
+        reduce(from, absence,
+            Reason(ReasonCode.ABSENCE_RETURN, listOf(ReasonArg.Days(requireNotNull(days)), amount)))
+    }
+    // An unusually heavy manual deload must not raise the absence baseline.
+    afterGap(priorDays, actual?.let { minOf(it, beforeCycle ?: it) })
+    afterGap(openDays, last?.loadGrams)
+    if (assistance) {
+        val hard = (latest?.work.orEmpty() + work).filter { it.rating == SetRating.HARD }.mapNotNull { it.loadGrams }.minOrNull()
+        if (hard != null) reduce(hard, EngineConfig.bodyweightDropPercentPerStep, Reason(ReasonCode.HOLD_LOAD))
+    }
+    val numeric = rules.filterIsInstance<Reduction.Limit>().minByOrNull { it.grams }
+    val entry = work.mapNotNull { it.loadGrams }.minOrNull()
+    val limit = listOfNotNull(numeric?.grams, bound, entry).minOrNull()
+    val blocked = rules.any { it !is Reduction.Limit } && entry == null
+    val shown = if (blocked || limit == null) null else roundDown(gear, limit.toLong())
+        ?.takeUnless { type == LoadType.MACHINE_STACK && it == 0 }
+    val source = numeric?.reason ?: Reason(ReasonCode.PREVIOUS_SET_THIS_SESSION)
+    val bottom = type == LoadType.BODYWEIGHT && shown != null && roundDown(gear, shown.toLong() - 1) == null
+    val reason = when {
+        shown == null && Reduction.Unknown in rules -> Reason(ReasonCode.FIRST_LOG)
+        shown == null -> Reason(ReasonCode.START_TOO_HEAVY)
+        bottom && source.code == ReasonCode.PAIN_RETURN -> Reason(ReasonCode.PAIN_RETURN_AT_MINIMUM)
+        bottom && source.code == ReasonCode.ABSENCE_RETURN -> source.copy(code = ReasonCode.BODYWEIGHT_MINIMUM)
+        else -> source
+    }
+    return SetTarget(shown, reps, pattern, reason).withVisitLimit(limit, awaitingEntry = blocked)
+}
+
 /** A visit limit is in signed grams. A smaller value means more assistance. */
 fun ReasonCode?.reducesVisitLoad() = when (this) {
     ReasonCode.PAIN_RETURN, ReasonCode.PAIN_RETURN_AT_MINIMUM, ReasonCode.DELOAD,
@@ -54,9 +137,15 @@ fun ReasonCode?.reducesVisitLoad() = when (this) {
     else -> false
 }
 
-private fun SetTarget.withCeiling(gear: Equipment, bound: Int?): SetTarget {
-    if (bound == null) return this
-    fun cap(grams: Int?) = if (grams != null && grams > bound) roundDown(gear, bound.toLong()) else grams
+private fun SetTarget.withCeiling(gear: Equipment, bound: Int?, gridCap: Int?): SetTarget {
+    // A grid change can constrain the display only, including both drop choices.
+    val display = listOfNotNull(bound, gridCap).minOrNull()
+    visitLimitGrams?.let { raw ->
+        val limit = minOf(raw, bound ?: raw)
+        return withVisitLimit(limit, roundDown(gear, minOf(limit, display ?: limit).toLong()))
+    }
+    if (display == null) return this
+    fun cap(grams: Int?) = if (grams != null && grams > display) roundDown(gear, display.toLong()) else grams
     fun DropOption.capped() = copy(loadGrams = cap(loadGrams))
     return copy(loadGrams = cap(loadGrams), dropQuestion = dropQuestion?.let {
         DropQuestion(it.keep.capped(), it.lighter.capped())
@@ -68,7 +157,8 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     gear: Equipment, now: Instant, allowIncrease: Boolean, pain: PainState? = null,
     deload: DeloadCause? = null, pendingLoad: Int? = null, dropChoice: DropChoice? = null,
     bodyweightMode: BodyweightMode? = null, activeRecords: List<SetRecord> = emptyList(),
-    zone: ZoneId = ZoneOffset.UTC, start: StartProfile? = null, visitCeiling: Int? = null): SetTarget? {
+    zone: ZoneId = ZoneOffset.UTC, start: StartProfile? = null, visitCeiling: Int? = null,
+    gridCap: Int? = null): SetTarget? {
     val lift = slot.exercise
     val pattern = slot.clusterPattern
     if (!gear.available || gear.id != slot.equipmentId || gear.type != lift.equipmentType) return null
@@ -77,6 +167,8 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     val min = if (pattern == null) lift.repMin else pattern[requireNotNull(clusterPart)]
     fun target(load: Int?, reps: Int, code: ReasonCode, vararg args: ReasonArg) =
         SetTarget(load, reps, pattern, Reason(code, args.toList()))
+    fun reduction(limit: Int?, code: ReasonCode, vararg args: ReasonArg) =
+        target(limit, min, code, *args).withVisitLimit(limit.takeIf { start != null })
     val assistance = gear.type == ASSISTED_STATION
     if (assistance && (!gear.validMachineRange() || pattern != null || pendingLoad != null)) return null
     // On the web the locked field repeats an actual entry. The prescription is computed
@@ -102,26 +194,41 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     val closedAt = performances.firstOrNull { it.work.isNotEmpty() }?.lastWorkAt
     val current = active.lastOrNull()?.takeIf { closedAt == null || it.loggedAt >= closedAt }
     val days = (current?.loggedAt ?: closedAt)?.let { Duration.between(it, now).toDays() }
-    val absence = EngineConfig.absenceDrops.firstOrNull { days != null && days >= it.first }
+    // Android uses its original mode-specific rules. Web gaps are evaluated
+    // only by webReduction, against the unfiltered execution.
+    val absence = if (start == null) EngineConfig.absenceDrops.firstOrNull { days != null && days >= it.first } else null
     val resumed = (listOfNotNull(closedAt) + active.map { it.loggedAt }).zipWithNext().any { (a, b) ->
         Duration.between(a, b).toDays() >= EngineConfig.absenceDrops.minOf { it.first }
     }
     // Each reduction is a ceiling, including one lower than the first.
     // Signed assistance has the same ordering: smaller means more help.
     val reducedVisit = resumed || pain?.status == PainStatus.RETURNING || deload != null || latestExecution?.painful == true
-    val limits = work.mapNotNull { record ->
+    // Once saved, a visit limit supersedes rounded suggestions in the set log.
+    val limits = if (start != null && visitCeiling != null) emptyList() else work.mapNotNull { record ->
         when {
             record.reasonCode.reducesVisitLoad() -> record.suggestedLoadGrams
             // Older records may lack the prescription. Reconstruct just
             // this position with no active records, so no recursive replay.
             record.reasonCode == null && reducedVisit && record.position.setIndex in 0 until slot.plannedSets ->
                 progressionTarget(slot, record.position.setIndex, clusterPart, history, gear, record.loggedAt,
-                    allowIncrease, pain, deload, bodyweightMode = bodyweightMode, zone = zone)?.loadGrams
+                    allowIncrease, pain, deload, bodyweightMode = bodyweightMode, zone = zone, start = start)?.loadGrams
             else -> null
         }
     }
     val bound = if (visitCeiling != null || reducedVisit || limits.isNotEmpty())
         (limits + work.mapNotNull { it.loadGrams } + listOfNotNull(visitCeiling)).minOrNull() else null
+
+    if (start != null) {
+        // A manual sign change must not hide the latest closed execution.
+        val returning = pain?.status == PainStatus.RETURNING || latestExecution?.painful == true
+        if (latestExecution == null && (returning || deload != null)) {
+            clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload, web = true)?.let {
+                return it.withCeiling(gear, bound, gridCap)
+            }
+        }
+        webReduction(gear, lift.loadType, setIndex, min, pattern, latestExecution, lastRegular, returning,
+            deload, now, work, bound)?.let { return it }
+    }
 
     fun propose(): SetTarget {
         if (pendingLoad != null) return target(pendingLoad, min, ReasonCode.CLUSTER_IN_PROGRESS)
@@ -132,7 +239,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             return target(load, min, if (load == null) ReasonCode.START_TOO_HEAVY else ReasonCode.START_ESTIMATE)
         }
         fun calibration(): SetTarget {
-            val seed = clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload)
+            val seed = clusterSeed(slot, setIndex, history, gear, mode, pain, now, deload, web = start != null)
             val previous = active.lastOrNull()?.loadGrams
             if (previous != null && seed.allowsCarryOver(previous) && pain?.status != PainStatus.RETURNING &&
                 (mode == null || mode.matches(previous)) &&
@@ -140,7 +247,12 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
                 val load = if (start != null && latestExecution == null && pattern == null && seed == null && !reducedVisit)
                     followingLoad(gear, active.last(), previous, allowIncrease && lift.loadType != LoadType.BODYWEIGHT)
                 else previous
-                return target(load, min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
+                // Calibration may carry an actual entry across a settings change.
+                // A smaller valid setting is safe even under a visit ceiling.
+                val available = if (start == null) load else roundDown(gear, load.toLong())
+                if (start != null && available == null && lift.loadType == LoadType.MACHINE_STACK)
+                    return target(null, min, ReasonCode.START_TOO_HEAVY)
+                return target(available, min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
             }
             return seed ?: firstLog()
         }
@@ -161,10 +273,14 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
                 val load = listOfNotNull(held, reduced, easier).min()
                 val bottom = roundDown(gear, load.toLong() - 1) == null
                 return when {
-                    returning -> target(load, min, if (bottom) ReasonCode.PAIN_RETURN_AT_MINIMUM else ReasonCode.PAIN_RETURN)
-                    deload != null -> target(load, min, ReasonCode.DELOAD, ReasonArg.Cycle(deload))
-                    absence != null -> target(load, min, if (bottom) ReasonCode.BODYWEIGHT_MINIMUM else ReasonCode.ABSENCE_RETURN,
+                    returning -> reduction(load, if (bottom) ReasonCode.PAIN_RETURN_AT_MINIMUM else ReasonCode.PAIN_RETURN)
+                    deload != null -> reduction(load, ReasonCode.DELOAD, ReasonArg.Cycle(deload))
+                    absence != null -> reduction(load, if (bottom) ReasonCode.BODYWEIGHT_MINIMUM else ReasonCode.ABSENCE_RETURN,
                         ReasonArg.Days(requireNotNull(days)), ReasonArg.Steps(drop / EngineConfig.bodyweightDropPercentPerStep))
+                    // An extra assistance step after HARD is itself a tighter
+                    // limit on a reduced visit, even if that set is later deleted.
+                    visitCeiling != null && easier != null && easier < visitCeiling ->
+                        reduction(load, ReasonCode.HOLD_LOAD)
                     else -> target(load, min, ReasonCode.HOLD_LOAD)
                 }
             }
@@ -175,26 +291,29 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         }
         fun atBodyweightMinimum(load: Int?) = lift.loadType == LoadType.BODYWEIGHT && load != null &&
             roundDown(gear, load.toLong() - 1) == null
-        fun reductionTarget(load: Int?, code: ReasonCode, vararg args: ReasonArg): SetTarget {
-            val reason = Reason(code, args.toList() + listOfNotNull(ReasonArg.FewerRepsAllowed.takeIf { atBodyweightMinimum(load) }))
-            return SetTarget(load, min, pattern, reason)
-        }
+        fun reductionTarget(load: Int?, code: ReasonCode, vararg args: ReasonArg): SetTarget =
+            if (atBodyweightMinimum(load)) reduction(load, code, *args, ReasonArg.FewerRepsAllowed)
+            else reduction(load, code, *args)
         fun reduced(grams: Int, percent: Int) = reducedLoad(gear, lift.loadType, grams, percent)
         fun afterAbsence(from: Int): SetTarget {
             val percent = requireNotNull(absence).second
             val load = reduced(from, percent)
             val amount = if (lift.loadType == LoadType.BODYWEIGHT)
                 ReasonArg.Steps(percent / EngineConfig.bodyweightDropPercentPerStep) else ReasonArg.Percent(percent)
-            return target(load, min, if (atBodyweightMinimum(load)) ReasonCode.BODYWEIGHT_MINIMUM else ReasonCode.ABSENCE_RETURN,
+            return reduction(load, if (atBodyweightMinimum(load)) ReasonCode.BODYWEIGHT_MINIMUM else ReasonCode.ABSENCE_RETURN,
                 ReasonArg.Days(requireNotNull(days)), amount)
         }
         val currentLoad = current?.loadGrams
+        val last = performances.firstOrNull { it.work.isNotEmpty() }
+        val beforeCycle = performances.firstOrNull { it.work.isNotEmpty() && it.session.deload == null }
+        val cycleLogs = performances.takeWhile { it.session.deload != null }
+        val baseline = if (beforeCycle?.painful == true || cycleLogs.any { it.painful }) last else beforeCycle ?: last
         if (currentLoad != null) {
             if (absence != null) return afterAbsence(currentLoad)
             if (resumed && pain?.status != PainStatus.RETURNING && deload == null)
                 return target(roundDown(gear, currentLoad.toLong()), min, ReasonCode.PREVIOUS_SET_THIS_SESSION)
         }
-        val latest = performances.firstOrNull { it.work.isNotEmpty() } ?: return calibration()
+        val latest = last ?: return calibration()
         val actual = latest.at(setIndex)?.loadGrams
         if (pain?.status == PainStatus.RETURNING) {
             val load = actual?.let { reduced(it, EngineConfig.painReturnDropPercent) }
@@ -203,9 +322,7 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         }
 
         // Deload logs remain visible as actual history. The starting load comes from before the cycle.
-        val beforeCycle = performances.firstOrNull { it.work.isNotEmpty() && it.session.deload == null }
-        val cycleLogs = performances.takeWhile { it.session.deload != null }
-        val baseline = if (beforeCycle?.painful == true || cycleLogs.any { it.painful }) latest else beforeCycle ?: latest
+        requireNotNull(baseline)
         val misses = performances.take(EngineConfig.missSessions)
         val latestGrams = baseline.work.first().loadGrams
         val repeatedMiss = latestGrams != null && misses.size == EngineConfig.missSessions &&
@@ -215,7 +332,8 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             repeatedMiss || (baseline.expected == baseline.work.size && setIndex >= baseline.work.size && latestGrams != null && baseline.sameLoad(latestGrams))
         }
         val grams = previous?.loadGrams ?: return calibration()
-        val held = roundDown(gear, grams.toLong()) ?: return calibration()
+        val held = roundDown(gear, grams.toLong()) ?: return if (start != null && lift.loadType == LoadType.MACHINE_STACK)
+            target(null, min, ReasonCode.START_TOO_HEAVY) else calibration()
         if (deload != null) {
             val load = if (baseline.session.deload == null) reduced(grams, EngineConfig.deloadDropPercent) else held
             val safeLoad = if (allowIncrease || latest.session.deload == null) load
@@ -230,16 +348,19 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
 
         if (repeatedMiss) {
             val drop = if (pattern == null) EngineConfig.missDropPercent else EngineConfig.clusterMissDropPercent
-            val light = reduced(grams, drop)
+            val light = reducedLoad(gear, lift.loadType, grams, drop)
             return when (dropChoice) {
                 DropChoice.KEEP -> target(held, min, ReasonCode.KEEP_CHOSEN)
-                DropChoice.LIGHTER -> reductionTarget(light, ReasonCode.LIGHTER_CHOSEN)
+                DropChoice.LIGHTER -> reductionTarget(light, ReasonCode.LIGHTER_CHOSEN).withVisitLimit(null)
                 null -> target(held, min, ReasonCode.REPEATED_MISS).copy(dropQuestion =
                     if (setIndex == 0) DropQuestion(DropOption(held, min, slot.plannedSets),
                         DropOption(light, min, deloadSets(slot.plannedSets))) else null)
             }
         }
 
+        // The old plate is history, not evidence for a larger setting on a
+        // changed grid. An actual entry on this grid resumes normal progression.
+        if (start != null && held != grams) return target(held, min, ReasonCode.HOLD_LOAD)
         if (!allowIncrease) return target(held, previous.reps.single().coerceAtMost(lift.repMax), ReasonCode.ASSESSMENT_HOLD)
         val next = nextUp(gear, grams)
         val largeStep = pattern == null && lift.loadType != LoadType.BODYWEIGHT && next != null &&
@@ -259,5 +380,11 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
         else target(held, reps, ReasonCode.BUILD_REPS)
     }
 
-    return propose().withCeiling(gear, bound)
+    val suggestion = propose().withCeiling(gear, bound, gridCap)
+    if (start != null && lift.loadType == LoadType.MACHINE_STACK) {
+        val belowMinimum = suggestion.loadGrams == null && (bound != null || gridCap != null || suggestion.visitLimitGrams != null)
+        if (suggestion.loadGrams == 0 || belowMinimum)
+            return target(null, min, ReasonCode.START_TOO_HEAVY).withVisitLimit(suggestion.visitLimitGrams)
+    }
+    return suggestion
 }

@@ -190,3 +190,24 @@ test('a focused load remains visible as cues fold for the keyboard and rotation'
     await expect(button(page, s.rating_ok)).toBeInViewport({ ratio: 1 })
   }
 })
+
+test('the video close target stays put when the frame loads', async ({ page, context }) => {
+  let deliver!: () => void
+  const frame = new Promise<void>((resolve) => { deliver = resolve })
+  await context.route(/^https:/, async (route) => {
+    await frame
+    await route.fulfill({ contentType: 'text/html', body: '<p></p>' })
+  })
+  await visit(page)
+  await page.locator('.entry .video').tap()
+  const status = page.locator('dialog [role=status]')
+  const close = button(page, s.keypad_close)
+  await expect(status).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const before = await close.boundingBox()
+  deliver()
+  await expect(status).toBeHidden()
+  expect(await close.boundingBox()).toEqual(before)
+  await close.tap()
+  await expect(page.locator('dialog')).toHaveCount(0)
+})

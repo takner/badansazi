@@ -1,5 +1,5 @@
 import { SaveButton, useCommand } from './SaveButton'
-import { available } from './availability'
+import { alternativeAvailable, available } from './availability'
 import { ExtraList, HomeCard } from './Extras'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type {
@@ -98,7 +98,7 @@ export function Substitutes({
   close: () => void
 }) {
   const { state } = useApp()
-  const items = options.filter((e) => !e.careful && available(state, e.id))
+  const items = options.filter((e) => !e.careful && alternativeAvailable(state, e.id))
   return (
     <Sheet title={fmt(s.sub_sheet_title_muscle, names[current.muscle])} close={close}>
       <b className="accent">{fmt(s.sub_sheet_current_label, current.nameFa)}</b>
@@ -368,6 +368,20 @@ const orderNotes = {
   SMALL_AFTER_BIG: 'بعد از عضلات بزرگ‌تر',
   TRUNK_LAST: 'آخر تمرین، تا میان‌تنه زود خسته نشود',
 }
+// A full visit can borrow places from other splits. Keep the focus as the
+// picker selection and label today's visit from its actual working lifts.
+function visitTitle(day: DayPlan) {
+  const groups: Partial<Record<BodyMuscle, string>> = {
+    KNEE_QUADS: 'زانو', QUADS: 'زانو', HAMSTRINGS: 'زانو',
+    LATS: 'کمر', UPPER_BACK: 'کمر', LOWER_BACK: 'کمر',
+    SIDE_DELT: 'سرشانه', FRONT_DELT: 'سرشانه', REAR_DELT: 'سرشانه',
+    UPPER_ABS: 'شکم', LOWER_ABS: 'شکم',
+  }
+  const labels = [...new Set(day.preview.slots.map(({exercise: {muscle}}) => groups[muscle] ?? names[muscle]))]
+  if (!labels.length) return 'انتخاب تمرین'
+  return labels.length === 1 ? labels[0] : labels.slice(0, -1).join('، ') + ' و ' + labels.at(-1)
+}
+
 function RecentVisits({ day }: { day: DayPlan }) {
   const { go, state } = useApp()
   const [choose, setChoose] = useState(false)
@@ -390,7 +404,7 @@ function RecentVisits({ day }: { day: DayPlan }) {
             setChoose(true)
           }}
         >
-          امروز {focusNames[day.focus]} <Icon name="Next" />
+          امروز {visitTitle(day)} <Icon name="Next" />
         </button>
         {choose && (
           <Sheet title="تمرین امروز" close={() => setChoose(false)}>
@@ -487,7 +501,7 @@ function Today({ day }: { day: DayPlan }) {
     const suggestions = group.suggestions.filter(
       ({ exerciseId: id }) =>
         status?.exerciseIds.includes(id) &&
-        available(state, id) &&
+        alternativeAvailable(state, id) &&
         !groups.some((m) => m.picked.includes(id)),
     )
     if (status?.level && !status.blocked && suggestions.length)
@@ -570,7 +584,12 @@ function Today({ day }: { day: DayPlan }) {
             <i />
           </SaveButton>
         </div>
-        <Headline days={day.daysSinceSession} />
+        {day.isFreeDay ? (
+          <>
+            <h1>امروز روز استراحت توست</h1>
+            <small>اگر دوست داری، می‌توانی تمرین کنی.</small>
+          </>
+        ) : <Headline days={day.daysSinceSession} />}
         <RecentVisits day={day} />
         <Figure view="today" choose={choose} />
       </div>
@@ -638,6 +657,7 @@ function Today({ day }: { day: DayPlan }) {
           عضلهٔ دیگر
         </button>
       )}
+      {!!day.preview.slots.length && <small>زمان برنامه با استراحت مناسب حساب شده است. بین ست‌ها بسته به سختی ست، آسان ۶۰، مناسب ۹۰ و سنگین ۱۲۰ ثانیه استراحت داری.</small>}
       {warm && (
         <section>
           <h3>
@@ -711,8 +731,9 @@ function Option({
   const open = () => go({ exercise: id })
   const cancel = () => clearTimeout(timer.current)
   useEffect(() => cancel, [])
-  if (!available(state, id)) return null
+  if (!(picked ? available : alternativeAvailable)(state, id)) return null
   const part = item.parts?.[0] ?? e.parts?.[0]
+  const sets = picked && state.day?.preview.slots.find(slot => slot.exercise.id === id)?.plannedSets
   return (
     <div className="option">
       <SaveButton
@@ -732,6 +753,7 @@ function Option({
         <span className="tick">{picked && <Icon name="Check" />}</span>
         <Picture id={id} />
         <span>{e.nameFa}</span>
+        {sets && <small>{fa(sets)} ست</small>}
         {part && <small>بیشتر روی {partNames[part]}</small>}
         {helper && <small>عضلهٔ کمکی</small>}
         {load != null && (

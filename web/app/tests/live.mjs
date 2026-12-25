@@ -1262,7 +1262,8 @@ test('short knee day keeps the explicit focus and the five core picks', async t 
   await p.locator('.visits .focus').tap()
   await tap(p,'زانو و کمر')
   await expect(p.locator('dialog')).toHaveCount(0)
-  await expect(p.locator('.visits .focus')).toContainText('امروز زانو و کمر')
+  // The title names the muscles that are really in the visit.
+  await expect(p.locator('.visits .focus')).toHaveText(/^امروز زانو، ساق و کمر\s*$/)
   await expect(p.locator('.shorter')).toHaveAttribute('aria-checked','true')
   await expect(p.locator('.pick[aria-pressed=true]')).toHaveCount(5)
   await expect(p.locator('.start')).toBeEnabled()

@@ -51,23 +51,63 @@ internal fun BodyMuscle.why() = when (this) {
 
 /** Include the rests between stations, but no rest after the last work set.
  * Posture drills run inside those rests. The cardio options are alternatives. */
-fun SessionPreview.estimatedMinutes(extras: List<Extra>): IntRange {
+fun SessionPreview.estimatedMinutes(extras: List<Extra>, records: List<SetRecord> = emptyList()): IntRange {
     if (slots.isEmpty()) return 0..0
-    val warm = warmup
-    val ramp = warm?.ramp.orEmpty()
-    val rests = slots.sumOf { it.plannedSets * it.restSeconds } - slots.last().restSeconds +
-        ramp.size * EngineConfig.warmupRestSeconds
-    val fixed = rests + (warm?.cardioMinutes ?: 0) * 60 + extras.sumOf { block ->
-        (block.seconds ?: 0) * block.sets * (if (block.perSide) 2 else 1) +
-            (block.sets - 1) * (block.restSeconds ?: 0)
+    val ratings = records.filter { it.status == SetStatus.DONE && !it.position.isWarmup }
+        .associate { (it.position.slotOrder to it.position.setIndex) to it.rating }
+    val rests = slots.sumOf { slot ->
+        val count = slot.plannedSets - if (slot == slots.last()) 1 else 0
+        (0 until count).sumOf { index ->
+            val rating = ratings[slot.order to index]
+            if (rating == null || slot.clusterPattern != null) slot.restSeconds else EngineConfig.workRestSeconds(rating)
+        }
     }
-    val reps = ramp.sumOf { it.reps } + extras.sumOf { it.sets * (it.reps ?: 0) }
+    val workSets = slots.sumOf { it.plannedSets }
     fun minutes(upper: Boolean): Int {
         fun IntRange.bound() = if (upper) last else first
-        val work = slots.sumOf { it.plannedSets * (it.exercise.repMin..it.exercise.repMax).bound() }
-        val seconds = fixed + (work + reps) * EngineConfig.secondsPerRep.bound() +
-            (slots.size + extras.size) * EngineConfig.stationChangeSeconds.bound()
+        fun Extra.duration() = sets * ((seconds ?: 0) * (if (perSide) 2 else 1) +
+            (reps ?: 0) * EngineConfig.secondsPerRep.bound()) + (sets - 1) * (restSeconds ?: 0)
+        // The measured time to first work includes changing, cardio, ramp and balance.
+        // Speed and finishing stretches are additional. Never count a ramp twice.
+        val warm = warmup
+        val ramp = warm?.ramp.orEmpty().sumOf { EngineConfig.warmupRestSeconds + it.reps * EngineConfig.secondsPerRep.bound() }
+        val balance = extras.filter { it.kind == ExtraKind.BALANCE }.sumOf { it.duration() }
+        val prep = if (warm == null) balance else maxOf(EngineConfig.preparationMinutes * 60,
+            warm.cardioMinutes * 60 + ramp + balance)
+        val seconds = prep + workSets * EngineConfig.setSeconds.bound() + rests +
+            extras.filter { it.kind != ExtraKind.BALANCE }.sumOf { it.duration() }
         return (seconds + 59) / 60
     }
     return minutes(false)..minutes(true)
+}
+
+/** Preserve the exercise order and two working sets per lift. Longer custom
+ * visits keep their chosen volume and show the full duration. */
+fun SessionPreview.fitVisit(extras: List<Extra>, statuses: List<MuscleStatus>): SessionPreview {
+    var plan = this
+    if (variant == SessionVariant.FULL && slots.size <= EngineConfig.visitLifts) {
+        // Reserve two sets everywhere. Spend the remaining time on the largest
+        // weekly shortfalls, counting today's direct and helper work as we go.
+        val counts = statuses.associate { it.muscle to it.weekHalfSets }.toMutableMap()
+        plan = copy(slots = slots.map { slot ->
+            val sets = minOf(slot.plannedSets, EngineConfig.recoverySets)
+            slot.exercise.credit(counts, sets)
+            slot.copy(plannedSets = sets)
+        })
+        val remaining = slots.filter { it.plannedSets > EngineConfig.recoverySets }.toMutableList()
+        while (remaining.isNotEmpty()) {
+            fun status(slot: PlannedSlot) = statuses[requireNotNull(slot.exercise.muscle).ordinal]
+            fun missing(slot: PlannedSlot) = status(slot).let { it.targetHalfSets - counts.getValue(it.muscle) }
+            val next = remaining.minWith(compareBy<PlannedSlot> { missing(it) <= 0 }
+                .thenBy { status(it).level }.thenByDescending { missing(it) })
+            val longer = plan.copy(slots = plan.slots.map { if (it.order == next.order) next else it })
+            val range = longer.estimatedMinutes(extras)
+            if (range.last > EngineConfig.maxVisitMinutes || range.first + range.last > 2 * EngineConfig.visitMinutes) break
+            plan = longer
+            next.exercise.credit(counts, next.plannedSets - EngineConfig.recoverySets)
+            remaining.remove(next)
+        }
+    }
+    return plan.copy(durationMinutes = plan.estimatedMinutes(extras),
+        warmup = plan.warmup?.copy(slot = plan.slots.first()))
 }

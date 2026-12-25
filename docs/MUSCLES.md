@@ -694,3 +694,17 @@ These hold for the web app and win over earlier sections.
     Use the exercise percentage in `EngineConfig` in the unit logged. Apply the experience factor, then reduce by 20% each for age 50 or above and for any limit, health caution or unanswered screening question. Use 55 kg if weight is missing and cap it at 90 kg except for assistance, which uses the full weight and at least 60% help.
     Round down to a real setting. Zero is valid for an empty sled or bodyweight, but a stack starts at its first positive setting. If the minimum exceeds the estimate by at most 20%, offer it. Otherwise leave the number blank and explain that the minimum may be heavy.
     Carry forward the actual load. During calibration go one step lighter after a hard set where possible. For an easy first estimate on a weighted lift, allow one step up within the larger of 10% and one equipment step, subject to the health and visit limits.
+
+## After the first real workout
+
+Owner's decisions, 2026-12-25, for the web app only. They win over the sections above, the PRD and the rest times there.
+
+1. **A normal visit takes about an hour.** The aim is a mean estimate of at most 65 minutes and an upper estimate of at most 70, everything included. That is five lifts of two or three sets. A plan the owner makes longer keeps its volume and shows its time.
+   The estimate counts 20 minutes to the first working set and 60 to 100 seconds per set besides the rest, as measured.
+2. **Weekly need decides.** Level 1, then level 2, get the places and the third sets first. Automatic visits may borrow a muscle from another day type. Recovery, 16 sets per muscle, 110 sets a week and all health filters stay.
+   Six visits a week: every level-1 muscle reaches at least 85% of its target, level 2 at least 75%, on average over the weeks. Fewer visits reach less. The old goal of 90% from three visits on does not fit into an hour.
+3. **Rest follows the effort:** 60 seconds after «آسان», 90 after «مناسب», 120 after «سنگین», for every lift. Warm-up, speed and cluster rests stay. Correcting the effort moves the end of the running rest.
+4. **Equipment step.** 4 kg and a free entry, optionally for all cable stations at once. A load off the new grid stays in the history; the next suggestion lands on the grid, rounded down.
+5. **A swap can be kept** for its muscle part, and undone in the settings. Filters, recovery and limits come first. The skip question also offers the swap, so work done another way is not lost.
+6. **An optional weekly free day.** Default none. The app says it is a rest day and still allows training. Nothing is owed or missed.
+   The free day and the kept swaps live in the training style of the profile. An older app version keeps them until it changes the training style itself.

@@ -132,7 +132,7 @@ internal class GymRepositories(internal val store: GymStore, permissionCheck: ()
                 })
             }
         }
-        store.planner.substitutes(current, slotOrder, inputs)
+        store.substitutes(current, slotOrder, inputs)
     }
     private fun painInActiveSession(id: String) = dao.cursor()?.let { cursor ->
         dao.pain(cursor.sessionId).any { it.exerciseId == id }

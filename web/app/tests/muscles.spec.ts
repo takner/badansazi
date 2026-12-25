@@ -145,6 +145,9 @@ test('flexible day shows training days, focus, muscle parts and the off switch',
   await page.evaluate(()=>{
     const state=window.snapshot!()
     Object.assign(state.day!,{daysInRow:3,advice:'SMALLER_DAY',focus:'KNEE_AND_BACK',trainedDays:[new Intl.DateTimeFormat('sv-SE').format(new Date())]})
+    state.day!.preview.slots = state.day!.preview.slots.slice(0,2).map((slot,i)=>({
+      ...slot,exercise:{...slot.exercise,muscle:i?'LOWER_BACK':'KNEE_QUADS'},
+    }))
     state.day!.muscles[0].suggestions[0].parts=['FRONT_DELT']
     state.muscles[0].parts=[{part:'FRONT_DELT',halfSets14:9,daysSince:2,blocked:null}]
     window.stage!(state)

@@ -118,27 +118,34 @@ object EngineConfig {
 
     val weeklyTargets = listOf(10, 8, 6, 4)
     const val lowerBackRecoveryDays = 3
-    const val isolationRestSeconds = 75
     const val firstPlaces = 2
     const val sparseVisits = 1
     val pressReps = 8..12
     val armReps = 10..15
     val isolationReps = 12..15
 
-    fun prescription(ex: Exercise): Pair<IntRange, Int> = when (ex.muscle) {
-        BodyMuscle.QUADS, BodyMuscle.KNEE_QUADS, BodyMuscle.HAMSTRINGS, BodyMuscle.GLUTES ->
-            armReps to if (ex.id == "leg_press") longRestSeconds else mediumRestSeconds
-        BodyMuscle.LOWER_BACK -> armReps to mediumRestSeconds
-        BodyMuscle.TRICEPS, BodyMuscle.BICEPS, BodyMuscle.INNER_ARM -> armReps to isolationRestSeconds
-        BodyMuscle.UPPER_ABS, BodyMuscle.LOWER_ABS, BodyMuscle.OBLIQUES, BodyMuscle.FOREARMS, BodyMuscle.CALVES ->
-            isolationReps to shortRestSeconds
-        else -> if (ex.compound) pressReps to longRestSeconds else isolationReps to isolationRestSeconds
+    fun workRestSeconds(rating: SetRating?) = when (rating) {
+        SetRating.EASY -> shortRestSeconds
+        SetRating.HARD -> longRestSeconds
+        SetRating.OK, null -> mediumRestSeconds
+    }
+
+    fun dayReps(ex: Exercise) = when (ex.muscle) {
+        BodyMuscle.QUADS, BodyMuscle.KNEE_QUADS, BodyMuscle.HAMSTRINGS, BodyMuscle.GLUTES,
+        BodyMuscle.LOWER_BACK, BodyMuscle.TRICEPS, BodyMuscle.BICEPS, BodyMuscle.INNER_ARM -> armReps
+        BodyMuscle.UPPER_ABS, BodyMuscle.LOWER_ABS, BodyMuscle.OBLIQUES, BodyMuscle.FOREARMS,
+        BodyMuscle.CALVES -> isolationReps
+        else -> if (ex.compound) pressReps else isolationReps
     }
     val needWeights = listOf(4, 3, 2, 1)
     const val coverageDays = 7
     const val partDays = 14
     const val helperRecoverySets = 6
-    const val shrinkAfter = 3
+    const val visitLifts = 5
+    const val visitMinutes = 65
+    const val maxVisitMinutes = 70
+    const val preparationMinutes = 20
+    val setSeconds = 60..100
     const val restAfter = 6
     const val smallerSlots = 5
     const val kneeExercises = 2
@@ -146,7 +153,6 @@ object EngineConfig {
     const val minUpperVisits = 2
     const val rotationDays = 8
     val secondsPerRep = 3..5
-    val stationChangeSeconds = 30..60
     const val weekSets = 110
     const val fillSets = 14
     const val extraSeconds = 30

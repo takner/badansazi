@@ -466,6 +466,7 @@ test('three work sets and completed summary offline with scripted snapshots', as
 })
 test('push permission is requested only from a tap and only the deadline is scheduled', async ({ page }) => {
   const writes: string[] = []
+  const deadlines: string[] = []
   await page.addInitScript(() => {
     Object.defineProperty(Notification, 'requestPermission', {
       value: async () => {
@@ -488,6 +489,7 @@ test('push permission is requested only from a tap and only the deadline is sche
   })
   await page.route('**/api/timer', (route) => {
     const req = route.request()
+    if (req.method() === 'PUT') deadlines.push(req.postDataJSON().endsAt)
     writes.push(req.method() + ' ' + Object.keys(req.postDataJSON() ?? {}).join(','))
     return route.fulfill({ json: {} })
   })
@@ -499,10 +501,20 @@ test('push permission is requested only from a tap and only the deadline is sche
   expect(await page.evaluate(() => localStorage.getItem('asked'))).toBeNull()
   await page.getByRole('switch', { name: w.notifications }).click()
   await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt'])
+  const revised = await page.evaluate(() => {
+    const state = window.snapshot!()
+    if (state.timer.type !== 'Running') throw Error('No active rest')
+    state.timer.endsAt = new Date(Date.parse(state.timer.startedAt) + 120000).toISOString()
+    state.timer.totalSeconds = 120
+    state.active!.timer = state.timer
+    window.stage!(state)
+    return state.timer.endsAt
+  })
+  await expect.poll(() => deadlines).toEqual([deadlines[0], revised])
   await button(page, s.preview_back).click()
   await button(page, s.resume).click()
   await button(page, s.timer_skip).click()
-  await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt', 'DELETE '])
+  await expect.poll(() => writes).toEqual(['POST', 'PUT endsAt', 'PUT endsAt', 'DELETE '])
 })
 
 test('resuming onboarding preserves legacy data without asking for a schedule', async ({ page }) => {
@@ -686,4 +698,133 @@ test('a stretch timer alerts once and skipping the remaining block takes one tap
   expect(await page.evaluate(() => window.commands)).toEqual([
     { type:'skipExtra', id:'one' }, { type:'skipExtra', id:'two' },
   ])
+})
+
+for (const theme of ['light','dark'] as const) test('cable steps at 130% '+theme, async ({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await start(page,'home')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    state.equipment=['cable','lat_pulldown_station','seated_cable_row_station','other'].map((type,i)=>({
+      ...state.equipment[0],id:type,type,nameFa:['سیم‌کش','لت','قایقی','دستگاه دیگر'][i],stepGrams:5000,
+    }))
+    state.onboarding.currentStep='EQUIPMENT'
+    window.stage!(state)
+  })
+  await button(page,s.equip_edit_steps).first().click()
+  const field=page.getByLabel('پلهٔ دلخواه به کیلوگرم')
+  for (const bad of ['0','-1','1.0001','9999']) {
+    await field.fill(bad)
+    await expect(page.locator('.primary').last()).toBeDisabled()
+  }
+  await field.fill('۳٫۱۲۵')
+  await expect(button(page,s.equip_save_changes)).toBeEnabled()
+  await button(page,'۴').click()
+  const apply=page.getByRole('button',{name:/برای همهٔ سیم‌کش‌ها/})
+  await expect(apply).toContainText('سیم‌کش، لت، قایقی')
+  await apply.scrollIntoViewIfNeeded()
+  await expect(page.locator('html')).toHaveAttribute('dir','rtl')
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
+  await shot(page,'cable-'+theme)
+  await apply.click()
+  await button(page,s.equip_save_changes).click()
+  expect(await page.evaluate(()=>window.commands.flatMap(c=>c.type==='save' && c.step.type==='Gym'
+    ? c.step.items.map(i=>i.stepGrams):[]))).toEqual([4000,4000,4000,5000])
+})
+
+for (const theme of ['light','dark'] as const) test('keep and clear a swap at 130% '+theme, async ({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await session(page,'warmup')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    state.active!.canPrefer=true
+    window.scripted=[{...state,preferredLifts:{SIDE_DELT:state.active!.currentSlot!.exercise.id},active:{...state.active!,canPrefer:false}}]
+    window.stage!(state)
+  })
+  const keep=button(page,'از این به بعد همین حرکت')
+  await keep.scrollIntoViewIfNeeded()
+  await expect(keep).toBeVisible()
+  await shot(page,'prefer-'+theme)
+  await keep.click()
+  expect(await page.evaluate(()=>window.commands.at(-1)?.type)).toBe('preferSwap')
+  await button(page,w.backToday).click()
+  await button(page,s.home_nav_settings).click()
+  const clear=button(page,'لغو انتخاب')
+  await clear.scrollIntoViewIfNeeded()
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
+  await shot(page,'clear-'+theme)
+  await clear.click()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'clearPreference',part:'SIDE_DELT'})
+})
+
+for (const theme of ['light','dark'] as const) test('skip confirmation opens swaps without skipping at 130% '+theme,async({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await session(page,'warmup')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    window.alternatives=[Object.keys(state.catalog).find(id=>id!==state.active!.currentSlot!.exercise.id)!]
+  })
+  await button(page,s.session_skip_btn).click()
+  await expect(button(page,'با حرکت دیگری انجام دادم')).toBeVisible()
+  await shot(page,'skip-'+theme)
+  await button(page,'با حرکت دیگری انجام دادم').click()
+  await expect(page.locator('dialog .swap')).toHaveCount(1)
+  await button(page,s.sub_sheet_select).click()
+  expect(await page.evaluate(()=>window.commands.map(c=>c.type))).toEqual(['substitutes','swap'])
+})
+
+for (const theme of ['light','dark'] as const) test('weekly rest remains optional at 130% '+theme,async({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await start(page,'home')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    const day=state.day!
+    day.muscles=day.muscles.slice(0,5)
+    day.preview.slots=day.preview.slots.slice(0,5).map((slot,i)=>({...slot,plannedSets:i<2?3:2}))
+    day.preview.durationMinutes='55..63'
+    window.scripted=[{...state,freeDay:'MONDAY',day:{...day,isFreeDay:true}}]
+  })
+  await button(page,s.home_nav_settings).click()
+  await expect(button(page,'بدون روز ثابت')).toHaveAttribute('aria-pressed','true')
+  await button(page,'دوشنبه').click()
+  await expect(button(page,'دوشنبه')).toHaveAttribute('aria-pressed','true')
+  expect(await page.evaluate(()=>window.commands.at(-1))).toEqual({type:'setFreeDay',day:'MONDAY'})
+  await shot(page,'monday-'+theme)
+  await button(page,s.preview_back).click()
+  await expect(page.getByText('امروز روز استراحت توست')).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('dir','rtl')
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
+  await shot(page,'free-'+theme)
+  await page.locator('.start').click()
+  expect(await page.evaluate(()=>window.commands.at(-1)?.type)).toBe('start')
+})
+
+for (const theme of ['light','dark'] as const) test('review 8 shows actual knee day muscles '+theme, async ({page})=>{
+  await page.setViewportSize({width:360,height:640})
+  await page.emulateMedia({colorScheme:theme})
+  await start(page,'home')
+  await page.evaluate(()=>{
+    document.documentElement.style.fontSize='130%'
+    const state=window.snapshot!()
+    const day=state.day!
+    day.focus='KNEE_AND_BACK'
+    day.preview.slots=day.preview.slots.slice(0,2).map((slot,i)=>({
+      ...slot,exercise:{...slot.exercise,muscle:i?'TRICEPS':'KNEE_QUADS'},
+    }))
+    window.stage!(state)
+  })
+  const heading=page.locator('.visits .focus')
+  await expect(heading).not.toContainText('کمر')
+  await expect(heading).toContainText('زانو')
+  await expect(heading).toContainText('پشت‌بازو')
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
+  await shot(page,'actual-day-'+theme)
 })

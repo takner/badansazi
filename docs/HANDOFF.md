@@ -19,6 +19,7 @@ The owner's weekly Claude limit is nearly used up. The workers run on their own 
 - Accepted on the emulator on 2026-12-24: updates from 0.3 and 0.4 with an active session, 0.3 backup, camera denial, airplane mode, reminders, video playback, 360x800 dp. Not tested: a real phone, which workers must never touch.
 
 - **The web app, phase 1, is live** on `body.levian.tech` since 2026-12-24 (tasks W1 to W4, design in `docs/WEB.md`): login, training, rest timer, history, import of an encrypted Android backup. The same Kotlin rules run in the browser. Not tested: a real phone, live push delivery.
+- **After the first real workout (M5), live since 2026-12-25**: visits of about an hour, rest by effort, 4 kg steps, kept swaps, a weekly free day, explicit load reductions after pain, a deload or a gap. Rules: last section of `docs/MUSCLES.md`. The real visit length and a physical phone are still to be confirmed by the owner's training.
 - The Android app stays the fallback until the owner has tried the web app in the gym. The two do not sync: a backup import replaces the web data.
 
 ## Next steps

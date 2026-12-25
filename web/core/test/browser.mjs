@@ -561,7 +561,8 @@ test('priorities are sparse, durable, synced and reset. Manual picks drive both 
   assert.equal(c.getState().day, null)
   await onboard(c)
   const defaults = c.getState().muscles
-  assert.equal(c.getState().day.preview.slots.length, 8)
+  assert.equal(c.getState().day.preview.slots.length, 5)
+  assert.ok(Number(c.getState().day.preview.durationMinutes.split('..')[1]) <= 70)
   assert.equal(c.getState().day.preview.type, 'MUSCLE_DAY')
   assert.equal(Object.keys(c.getState().catalog).length, 98)
   const level = level => c.dispatch({ type: 'setMuscleLevel', muscle: 'LATS', level })
@@ -1777,7 +1778,7 @@ for (const phase of ['warm-up','work']) test('first reduction mid-visit during '
   v.days(60/86400)
   if (phase==='work') while (v.active().position.isWarmup) await v.work(v.active().target.loadGrams)
   else await v.send({type:'refresh'})
-  assert.equal(v.active().preview.loadCeilings?.machine_chest_press,50000)
+  assert.equal(v.active().preview.loadCeilings?.machine_chest_press,54000)
   v.days(-60/86400)
   await v.reopen()
   while (v.active().position.isWarmup) await v.work(v.active().target.loadGrams)
@@ -1786,7 +1787,7 @@ for (const phase of ['warm-up','work']) test('first reduction mid-visit during '
   assert.equal(v.active().records.at(-1).loadGrams,95000)
 })
 
-for (const change of ['equipment','history']) test('a lower suggestion binds after reverting '+change,async t=>{
+for (const change of ['equipment','history']) test('raw reductions survive reverting '+change,async t=>{
   const v = await loadVisit(t,'revert-'+change)
   await v.start()
   await v.work(60000)
@@ -1804,7 +1805,8 @@ for (const change of ['equipment','history']) test('a lower suggestion binds aft
       assert.equal((await v.send({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type,'Ok')
     }
     await v.reopen()
-    assert.equal(v.active().target.loadGrams,change==='history'?20000:25000)
+    assert.equal(v.active().preview.loadCeilings.machine_chest_press,change==='history'?24000:48000)
+    assert.equal(v.active().target.loadGrams,change==='history'?20000:revert?45000:25000)
     const pending=v.core.getState().sync.pending
     await v.send({type:'refresh'})
     assert.equal(v.core.getState().sync.pending,pending)
@@ -1829,10 +1831,10 @@ test('v5hold: start and swap write signed ceilings with the cursor before warm-u
     return JSON.parse(changes.find(c=>c.table==='Workout' && c.row.id===v.active().id).row.plan).loadCeilings
   }
   assert.equal((await v.send(begin([...press,assisted]))).type,'Started')
-  const ceilings = {machine_chest_press:45000,assisted_pull_up:-40000}
+  const ceilings = {machine_chest_press:48000,assisted_pull_up:-40000}
   assert.deepEqual(await stored(),ceilings)
   await v.saved({type:'swap',at:v.active().position,exerciseId:'dumbbell_bench_press'})
-  assert.deepEqual(await stored(),{...ceilings,dumbbell_bench_press:15000})
+  assert.deepEqual(await stored(),{...ceilings,dumbbell_bench_press:16000})
 })
 
 test('v5ramp: HARD at the first real stack plate stays there', async t=>{
@@ -1915,7 +1917,7 @@ test('painDel: deleting the lower second set and reopening cannot undo its ceili
   await v.work(50000,'HARD',false)
   const tx = (await port.load()).outbox.at(-1).changes
   assert.equal(tx.find(c=>c.table==='SetLog').row.loadGrams,50000)
-  assert.equal(stored(tx).loadCeilings.machine_chest_press,35000)
+  assert.equal(stored(tx).loadCeilings.machine_chest_press,36000)
   await v.send({type:'skip'})
   assert.equal(v.active().target.loadGrams,35000)
   await v.work(35000,'HARD')
@@ -2035,4 +2037,758 @@ test('seeded visits keep signed reductions through edits, deletion, undo, swaps 
     await v.finish()
     await v.close()
   }
+})
+
+test('work rests follow ratings and edits replace only the running deadline from its original start', async t => {
+  let ms = Date.parse(now())
+  const c = await createCore({port:await indexedDBPort('rated-rest'), transport:server().transport,
+    autoSync:false, now:()=>new Date(ms).toISOString(), zone})
+  t.after(()=>c.close())
+  await setup(c)
+  const active = () => c.getState().active
+  const timer = () => c.getState().timer
+  const save = async command => assert.equal((await c.dispatch(command)).type, 'Saved')
+  while (active().position.isWarmup) {
+    await save(entry(c))
+    assert.equal(timer().totalSeconds,60)
+    await c.dispatch({type:'skip'})
+  }
+  for (const [rating,seconds] of [['EASY',60],['OK',90],['HARD',120]]) {
+    await save({...entry(c),rating})
+    assert.equal(timer().totalSeconds,seconds)
+    if (rating !== 'HARD') await c.dispatch({type:'skip'})
+  }
+  const start = ms
+  const edit = (rating,index=-1) => save({type:'editSet',setId:active().records.at(index).id,loadGrams:20000,reps:[8],rating})
+  ms += 15000
+  await edit('EASY',-2)
+  assert.equal(timer().totalSeconds,120)
+  await edit('OK')
+  assert.equal(Date.parse(timer().endsAt),start+90000)
+  await edit('EASY')
+  assert.equal(Date.parse(timer().endsAt),start+60000)
+  ms += 50000
+  await edit('HARD')
+  assert.notEqual(timer().type,'Running')
+})
+
+test('cable step changes preserve off-grid work and floor ramp, carry, pain and absence suggestions', async t => {
+  const v = await loadVisit(t,'cable-grid')
+  const selection = [pick('LATS','lat_pulldown')]
+  await v.start(selection)
+  await v.work(35000)
+  const gear = () => v.core.getState().equipment.find(g=>g.type==='lat_pulldown_station')
+  const update = stepGrams => v.send({type:'updateEquipment',item:{...gear(),stepGrams}})
+  for (const invalid of [0,-1,0.5,120001]) assert.equal((await update(invalid)).cause,'INVALID_INPUT')
+  assert.equal((await update(4000)).type,'Ok')
+  await v.reopen()
+  assert.equal(gear().stepGrams,4000)
+  assert.equal(v.active().records.at(-1).loadGrams,35000)
+  assert.equal(v.active().target.loadGrams,32000)
+  for (const [fromGrams,up,expected] of [[35000,true,36000],[35000,false,32000],[32000,true,36000],[32000,false,28000]]) {
+    assert.equal((await v.send({type:'loadStep',equipmentId:gear().id,fromGrams,up})).grams,expected)
+  }
+  await v.finish()
+  v.days(16)
+  await v.send(begin(selection))
+  assert.deepEqual(v.active().preview.warmup.ramp.map(s=>s.loadGrams),[8000,16000,20000])
+  while(v.active().position.isWarmup) await v.work(v.active().target.loadGrams)
+  assert.equal(v.active().target.loadGrams,28000)
+  await v.work(27000)
+  assert.equal(v.active().target.loadGrams,24000)
+  await v.pain('SHOULDER',3)
+  await v.start(selection)
+  assert.equal(v.active().target.loadGrams,24000)
+  assert.equal((await update(3125)).type,'Ok')
+  assert.equal(v.active().target.loadGrams,21875)
+})
+
+for (const [muscle,original,exerciseId] of [
+  ['UPPER_CHEST','smith_incline_press','incline_dumbbell_press'],
+  ['SIDE_DELT','machine_lateral_raise','dumbbell_lateral_raise'],
+]) test('preferred swap during warm-up and work: '+original+' to '+exerciseId, async t=>{
+  const {transport} = server()
+  const c = await connect(await indexedDBPort('prefer-'+muscle),transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  const current = () => c.getState().active
+  const offer = async () => assert.ok((await c.dispatch(substitutes)).exercises.some(e=>e.id===exerciseId))
+  const picks = [pick(muscle,original)]
+  assert.equal((await c.dispatch(begin(picks))).type,'Started')
+  assert.ok(current().position.isWarmup)
+  await offer()
+  await warm(c)
+  assert.equal(current().position.isWarmup,false)
+  await offer()
+  await c.dispatch({type:'finish'})
+  await c.dispatch(begin(picks))
+  const at = current().position
+  assert.ok(at.isWarmup)
+  assert.equal((await c.dispatch({type:'swap',at,exerciseId})).type,'Saved')
+  assert.equal(current().preview.warmup.slot.exercise.id,exerciseId)
+  assert.equal(current().canPrefer,true)
+  assert.equal((await c.dispatch({type:'preferSwap',at,exerciseId})).cause,'INVALID_INPUT')
+  assert.equal((await c.dispatch({type:'preferSwap',at:current().position,exerciseId})).type,'Ok')
+  assert.equal(current().canPrefer,false)
+  await c.dispatch({type:'finish'})
+  await c.dispatch({type:'save',step:{type:'TrainingStyle',bodyweight:true,clusters:false}})
+  await sync(c)
+  const peer = await connect(await indexedDBPort('preferred-peer-'+muscle),transport,73)
+  t.after(()=>peer.close())
+  await sync(peer)
+  const chosen = () => peer.getState().day.preview.slots.some(s=>s.exercise.id===exerciseId)
+  assert.equal(peer.getState().preferredLifts[muscle],exerciseId)
+  assert.ok(chosen())
+  const gear = peer.getState().equipment.find(e=>e.type==='dumbbell')
+  await peer.dispatch({type:'updateEquipment',item:{...gear,available:false}})
+  assert.ok(!chosen())
+  await peer.dispatch({type:'updateEquipment',item:gear})
+  assert.ok(chosen())
+  await peer.dispatch({type:'setMuscleLevel',muscle,level:0})
+  assert.ok(!chosen())
+  await peer.dispatch({type:'setMuscleLevel',muscle,level:1})
+  await peer.dispatch(begin([pick(muscle,exerciseId)]))
+  await warm(peer)
+  for (let i=0; i<2; i++) {
+    assert.equal((await peer.dispatch(entry(peer))).type,'Saved')
+    await peer.dispatch({type:'skip'})
+  }
+  await peer.dispatch({type:'finish'})
+  assert.equal(peer.getState().muscles.find(m=>m.muscle===muscle).ready,false)
+  assert.ok(!chosen())
+  await peer.dispatch({type:'clearPreference',part:muscle})
+  await sync(peer)
+  await sync(c)
+  assert.deepEqual(c.getState().preferredLifts,{})
+})
+
+test('optional weekly free day follows local midnight, syncs and still permits training',async t=>{
+  const {transport}=server()
+  let instant='2026-03-22T20:29:59Z'
+  const port=await indexedDBPort('free-day')
+  const c=await createCore({port,transport,autoSync:false,now:()=>instant,zone,deviceNumber:42})
+  t.after(()=>c.close())
+  await onboard(c)
+  const set=day=>c.dispatch({type:'setFreeDay',day})
+  const profile=async()=> (await port.load()).rows.find(r=>r.table==='ProfileRow').row
+  const original=await profile()
+  assert.equal(c.getState().freeDay,null)
+  assert.equal((await set('MOON')).cause,'INVALID_INPUT')
+  assert.deepEqual(await profile(),original)
+  assert.equal((await set('MONDAY')).type,'Ok')
+  assert.equal(c.getState().day.isFreeDay,false)
+  instant='2026-03-22T20:30:00Z'
+  await c.dispatch({type:'refresh'})
+  assert.equal(c.getState().day.isFreeDay,true)
+  const updated=await profile()
+  assert.deepEqual({...updated,trainingStyle:original.trainingStyle},original)
+  assert.equal(JSON.parse(updated.trainingStyle).visitPreferences.freeDay,'MONDAY')
+  await sync(c)
+  const peer=await connect(await indexedDBPort('rest-peer'),transport,73)
+  t.after(()=>peer.close())
+  await sync(peer)
+  assert.equal(peer.getState().freeDay,'MONDAY')
+  assert.equal((await c.dispatch(begin(null))).type,'Started')
+  await c.dispatch({type:'finish'})
+  await set(null)
+  assert.equal(c.getState().day.isFreeDay,false)
+  await sync(c)
+  await sync(peer)
+  assert.equal(peer.getState().freeDay,null)
+})
+
+test('backup restores web preferences together without a schedule or new schema', async t=>{
+  const port=await indexedDBPort('visit-backup')
+  const c=await connect(port,server().transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  await c.dispatch(begin([pick('SIDE_DELT','machine_lateral_raise')]))
+  const exerciseId='dumbbell_lateral_raise'
+  const at=()=>c.getState().active.position
+  assert.equal((await c.dispatch({type:'swap',at:at(),exerciseId})).type,'Saved')
+  assert.equal((await c.dispatch({type:'preferSwap',at:at(),exerciseId})).type,'Ok')
+  await c.dispatch({type:'finish'})
+  await c.dispatch({type:'setFreeDay',day:'MONDAY'})
+  await c.dispatch({type:'save',step:{type:'TrainingStyle',bodyweight:false,clusters:false}})
+  const file=snapshot((await port.load()).rows,now())
+  const fresh=await connect(await indexedDBPort('visit-restore'),server().transport)
+  t.after(()=>fresh.close())
+  await sync(fresh)
+  assert.equal((await inspect(fresh,file)).type,'Valid')
+  assert.equal((await restore(fresh)).type,'Restored')
+  assert.equal(fresh.getState().freeDay,'MONDAY')
+  assert.deepEqual(fresh.getState().preferredLifts,{SIDE_DELT:exerciseId})
+  assert.equal(fresh.getState().onboarding.style.bodyweight,false)
+  assert.ok(!('schedule' in fresh.getState().onboarding))
+})
+
+test('unrated web work is refused and the plan estimate follows a running edit', async t=>{
+  const port=await indexedDBPort('no-effort')
+  const c=await connect(port,server().transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  await c.dispatch(begin(press))
+  await warm(c)
+  const estimate=()=>c.getState().active.preview.durationMinutes.split('..').map(Number)
+  const before=estimate()
+  const saved=await port.load()
+  const {rating,...missing}=entry(c)
+  for (const command of [missing,{...missing,rating:null}]) {
+    assert.equal((await c.dispatch(command)).cause,'INVALID_INPUT')
+    assert.deepEqual(await port.load(),saved)
+  }
+  assert.equal((await c.dispatch({...missing,rating:'OK'})).type,'Saved')
+  const record=c.getState().active.records.at(-1)
+  assert.equal(record.rating,'OK')
+  assert.deepEqual(estimate(),before)
+  const edit=rating=>c.dispatch({type:'editSet',setId:record.id,loadGrams:20000,reps:[8],rating})
+  await edit('EASY')
+  const easy=estimate()
+  assert.equal(c.getState().timer.totalSeconds,60)
+  await edit('HARD')
+  assert.deepEqual(estimate(),easy.map(n=>n+1))
+  assert.equal(c.getState().timer.totalSeconds,120)
+})
+
+const latPicks = [pick('LATS','lat_pulldown')]
+async function latStep(v, stepGrams) {
+  const gear = v.core.getState().equipment.find(g=>g.type==='lat_pulldown_station')
+  assert.equal((await v.send({type:'updateEquipment',item:{...gear,stepGrams}})).type,'Ok')
+}
+for (const [step,expected] of [[4000,24000],[3700,22200],[100,24500],[5000,20000]]) {
+  test('review 1: pain plus sixty days on step '+step, async t=>{
+    const v = await loadVisit(t,'joint-limit-'+step)
+    await v.start(latPicks)
+    for (let i=0;i<3;i++) await v.work(35000)
+    await v.finish()
+    v.days(2)
+    await v.send(begin(latPicks))
+    await v.pain('SHOULDER',60)
+    await latStep(v,step)
+    await v.send(planDay(latPicks))
+    const ramp = v.core.getState().day.preview.warmup.ramp
+    assert.ok(ramp.every(s=>s.loadGrams==null || s.loadGrams<expected))
+    await v.start(latPicks)
+    assert.equal(v.active().target.loadGrams,expected)
+    assert.equal(v.active().preview.loadCeilings.lat_pulldown,24500)
+    await v.reopen()
+    assert.equal(v.active().target.loadGrams,expected)
+  })
+}
+
+test('review 1: accepted deload cannot override a longer absence', async t=>{
+  const v = await loadVisit(t,'deload-absence')
+  for (let visit=0;visit<18;visit++) {
+    await v.start(latPicks)
+    while (v.active().position) await v.work(35000)
+    await v.finish()
+    v.days(visit%3===2 ? 3 : 2)
+  }
+  await v.reopen()
+  const offer = v.core.getState().day.preview.deloadOffer
+  assert.ok(offer)
+  assert.equal((await v.send({type:'answerDeload',offer,accept:true})).type,'Ok')
+  v.days(60)
+  await latStep(v,4000)
+  await v.start(latPicks)
+  assert.equal(v.active().target.loadGrams,24000)
+  assert.equal(v.active().preview.loadCeilings.lat_pulldown,24500)
+})
+
+for (const path of ['cards','list','swap','pain','keep']) test('review 2: recovering helper on '+path,async t=>{
+  const v = await loadVisit(t,'recover-'+path)
+  await v.start([pick('REAR_DELT','face_pull')])
+  await v.work(10000)
+  await v.work(10000)
+  await v.finish()
+  v.days(path==='keep'?2:1)
+  if (path==='cards') for (const gear of v.core.getState().equipment.filter(g=>['dumbbell','t_bar_row_machine'].includes(g.type)))
+    await v.send({type:'updateEquipment',item:{...gear,available:false}})
+  const row = [pick('UPPER_BACK','seated_cable_row')]
+  await v.send(planDay(row))
+  const exerciseId = 'face_pull'
+  if (path==='cards') {
+    const group = v.core.getState().day.muscles.find(m=>m.muscle==='UPPER_BACK')
+    assert.ok(!group.suggestions.some(s=>s.exerciseId===exerciseId))
+    // The owner may explicitly pick yesterday's muscle with the existing warning.
+    return v.start([pick('REAR_DELT',exerciseId)])
+  }
+  await v.send(begin(row))
+  const at = ()=>v.active().position
+  if (path==='keep') {
+    await v.saved({type:'swap',at:at(),exerciseId})
+    v.days(-1)
+    await v.send({type:'refresh'})
+    assert.equal(v.active().canPrefer,false)
+    assert.notEqual((await v.send({type:'preferSwap',at:at(),exerciseId})).type,'Ok')
+  } else if (path==='swap') {
+    assert.notEqual((await v.send({type:'swap',at:at(),exerciseId})).type,'Saved')
+  } else {
+    const result = await v.send(path==='pain' ? painAt(v.core,'SHOULDER') : substitutes)
+    assert.ok(!result.exercises.some(e=>e.id===exerciseId))
+  }
+})
+
+for (const sets of [15,16]) test('review 3: swap charges the whole week including '+sets+' triceps sets',async t=>{
+  const v = await loadVisit(t,'week-cap-'+sets)
+  for (const n of [6,6,sets-12]) {
+    await v.start([pick('TRICEPS','rope_triceps_pushdown','overhead_cable_triceps_extension')])
+    for (let i=0;i<n;i++) await v.work(15000)
+    await v.finish()
+    v.days(n===6?2:1)
+  }
+  const exerciseId = 'machine_shoulder_press'
+  const row = [pick('FRONT_DELT','cable_front_raise')]
+  await v.send(planDay(row))
+  const day = v.core.getState().day
+  const cards = day.muscles.find(m=>m.muscle==='FRONT_DELT').suggestions
+  assert.ok(!cards.some(s=>s.exerciseId===exerciseId))
+  await v.send(begin(row))
+  const options = (await v.send(substitutes)).exercises
+  assert.equal(options.some(e=>e.id===exerciseId),sets===15)
+  const result = await v.send({type:'swap',at:v.active().position,exerciseId})
+  assert.equal(result.type==='Saved',sets===15)
+  if (sets===15) assert.equal(v.active().currentSlot.plannedSets,2)
+})
+
+test('review 4: kept fly and disabled upper chest preserve the shown order and ramp',async t=>{
+  const v = await loadVisit(t,'preview-kept')
+  const exerciseId = 'pec_deck_fly'
+  await v.send(begin(press))
+  await v.saved({type:'swap',at:v.active().position,exerciseId})
+  assert.equal((await v.send({type:'preferSwap',at:v.active().position,exerciseId})).type,'Ok')
+  await warm(v.core)
+  await v.work(15000)
+  await v.work(15000)
+  await v.finish()
+  v.days(3)
+  await v.send({type:'setMuscleLevel',muscle:'UPPER_CHEST',level:0})
+  await v.send({...planDay(null),focus:'PUSH'})
+  const day = v.core.getState().day
+  const picks = day.muscles.filter(m=>m.picked.length).map(m=>pick(m.muscle,...m.picked))
+  assert.equal((await v.send(begin(picks))).type,'Started')
+  assert.deepEqual(v.active().preview.slots,day.preview.slots)
+  assert.deepEqual(v.active().preview.warmup,day.preview.warmup)
+  assert.equal(v.active().preview.durationMinutes,day.preview.durationMinutes)
+})
+
+test('review 4: automatic preview matches start across splits and changing histories',async t=>{
+  const v = await loadVisit(t,'preview-history')
+  const exerciseId = 'dumbbell_lateral_raise'
+  await v.send(begin([pick('SIDE_DELT','machine_lateral_raise')]))
+  await v.saved({type:'swap',at:v.active().position,exerciseId})
+  assert.equal((await v.send({type:'preferSwap',at:v.active().position,exerciseId})).type,'Ok')
+  await v.finish()
+  for (let round=0;round<4;round++) {
+    await v.send({type:'setMuscleLevel',muscle:'UPPER_CHEST',level:round%2?0:1})
+    for (const focus of [null,'PUSH','PULL','KNEE_AND_BACK','SHOULDERS_ARMS','FULL_UPPER']) {
+      v.days(1+round%3)
+      await v.send({...planDay(null),focus})
+      const {preview,muscles} = v.core.getState().day
+      const picks = muscles.filter(m=>m.picked.length).map(m=>pick(m.muscle,...m.picked))
+      assert.equal((await v.send(begin(picks))).type,'Started')
+      const started = v.active().preview
+      assert.deepEqual(started.slots,preview.slots)
+      assert.deepEqual(started.warmup,preview.warmup)
+      assert.equal(started.durationMinutes,preview.durationMinutes)
+      await warm(v.core)
+      for (let i=0;i<3 && v.active().position;i++) await v.work(v.active().target.loadGrams??5000)
+      await v.finish()
+    }
+  }
+})
+
+for (const [load,step,expected] of [[35000,4000,32000],[5000,10000,null]]) {
+  test('review 5: grid floor before progression '+step,async t=>{
+    const v = await loadVisit(t,'floor-first-'+step)
+    async function success(grams) {
+      await v.start(latPicks)
+      while (v.active().position) { await v.saved({...entry(v.core),loadGrams:grams,reps:15}); await v.send({type:'skip'}) }
+      await v.finish()
+      v.days(2)
+    }
+    await success(load)
+    if (load!==5000) await success(load)
+    await latStep(v,step)
+    await v.start(latPicks)
+    assert.equal(v.active().target.loadGrams,expected)
+    if (expected===null) {
+      assert.equal(v.active().target.reason.code,'START_TOO_HEAVY')
+      return
+    }
+    while (v.active().position) { await v.saved({...entry(v.core),loadGrams:expected,reps:15}); await v.send({type:'skip'}) }
+    await v.finish()
+    v.days(2)
+    await success(expected)
+    await v.start(latPicks)
+    assert.equal(v.active().target.loadGrams,36000)
+  })
+}
+
+test('review 6: swapping the upcoming lift retains the preceding rest and undo',async t=>{
+  const v = await loadVisit(t,'keep-running-rest')
+  await v.start([pick('UPPER_CHEST','smith_incline_press'),pick('SIDE_DELT','machine_lateral_raise')])
+  await v.work(15000)
+  await v.work(15000)
+  await v.work(15000,'HARD',false)
+  const {timer,undoPosition,position} = v.active()
+  assert.equal(timer.totalSeconds,120)
+  await v.saved({type:'swap',at:position,exerciseId:'dumbbell_lateral_raise'})
+  await v.reopen()
+  assert.deepEqual(v.active().timer,timer)
+  assert.deepEqual(v.active().undoPosition,undoPosition)
+  await v.saved({type:'undo',at:undoPosition})
+  assert.deepEqual(v.active().position,undoPosition)
+  assert.equal(v.active().timer.type,'Idle')
+  await v.work(15000)
+  assert.equal(v.active().currentSlot.exercise.id,'dumbbell_lateral_raise')
+})
+
+test('review 7: unknown preference keys cannot erase valid siblings on a style save',async t=>{
+  const port = await indexedDBPort('pref-unknown')
+  const c = await connect(port,server().transport)
+  t.after(()=>c.close())
+  await onboard(c)
+  const rows = (await port.load()).rows
+  const row = rows.find(r=>r.table==='ProfileRow').row
+  const preferredLifts = {SIDE_DELT:'dumbbell_lateral_raise'}
+  for (const freeDay of ['MONDAY','FUNDAY']) {
+    const visitPreferences = {freeDay,preferredLifts:{UNKNOWN:'unknown',...preferredLifts}}
+    row.trainingStyle = JSON.stringify({...JSON.parse(row.trainingStyle),visitPreferences})
+    const fresh = await connect(await indexedDBPort("fresh-"+freeDay),server().transport)
+    t.after(()=>fresh.close())
+    await sync(fresh)
+    assert.equal((await inspect(fresh,snapshot(rows,now()))).type,'Valid')
+    assert.equal((await restore(fresh)).type,'Restored')
+    assert.equal((await fresh.dispatch({type:'save',step:{type:'TrainingStyle',bodyweight:false,clusters:false}})).type,'Ok')
+    assert.equal(fresh.getState().freeDay,freeDay==='MONDAY'?freeDay:null)
+    assert.deepEqual(fresh.getState().preferredLifts,preferredLifts)
+  }
+})
+
+test('seeded web swaps recheck gear, health, recovery and both weekly budgets',async t=>{
+  const v = await loadVisit(t,'seeded-swap')
+  let seed = 110725
+  const random = n => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) % n)
+  const sample = xs => xs[random(xs.length)]
+  const state = () => v.core.getState()
+  const original = state().equipment
+  const stations = ['cable','lat_pulldown_station','chest_machine','smith',
+    'seated_cable_row_station','lateral_raise_machine','dumbbell']
+  const tags = [...new Set(Object.values(state().catalog).flatMap(c=>c.exercise.tags))]
+  const history = []
+  let day = 0, blocked = 0, refused = 0, accepted = 0
+  for (let trial=0;trial<42;trial++) {
+    const gap = sample([1,1,1,2,3,14])
+    day += gap
+    v.days(gap)
+    const health = structuredClone(answers)
+    if (random(3)===0) {
+      const entries = sample([health.redFlags,health.conditions])
+      entries[sample(Object.keys(entries))] = sample(['UNKNOWN','YES'])
+    }
+    const excluded = tags.filter(()=>random(8)===0)
+    const items = original.map(g=>({...g,available:random(6)!==0,
+      stepGrams:stations.includes(g.type)?sample([100,3700,4000,5000,10000]):g.stepGrams}))
+    for (const command of [{type:'updateHealth',answers:health},limits(excluded),
+      {type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}}])
+      assert.equal((await v.send(command)).type,'Ok')
+    const s = state()
+    if (s.gate.type!=='Open') {
+      blocked++
+      assert.ok(!s.day)
+      assert.notEqual((await v.send(begin(null))).type,'Started')
+      continue
+    }
+    const muscles = new Map(s.muscles.map(m=>[m.muscle,m]))
+    const allowed = e => !e.careful && !e.tags.some(tag=>tag==='FLOOR_CONTACT'||excluded.includes(tag)) &&
+      e.requiredEquipmentTypes.every(type=>items.some(g=>g.type===type && g.available)) &&
+      muscles.get(e.muscle).ready && muscles.get(e.muscle).level>0 && muscles.get(e.muscle).exerciseIds.includes(e.id)
+    function fits(slots) {
+      const count = Object.fromEntries(s.muscles.map(m=>[m.muscle,m.weekHalfSets]))
+      let total = history.filter(d=>d>day-7).length
+      for (const {exercise,plannedSets} of slots) {
+        count[exercise.muscle] += 2*plannedSets
+        for (const helper of exercise.helpers) count[helper] += plannedSets
+        total += plannedSets
+      }
+      return total<=110 && Math.max(...Object.values(count))<=32
+    }
+    const slots = s.day.preview.slots
+    for (const group of s.day.muscles) for (const card of group.suggestions)
+      assert.ok(allowed(s.catalog[card.exerciseId].exercise),card.exerciseId)
+    if (!slots.length) continue
+    assert.equal((await v.send(begin(null))).type,'Started')
+    const slotOrder = random(slots.length)
+    for (let i=0;i<slotOrder;i++) await v.saved({type:'skipSlot',at:v.active().position})
+    const options = (await v.send({...substitutes,slotOrder})).exercises
+    for (const exercise of options) {
+      assert.ok(allowed(exercise),exercise.id)
+      assert.ok(fits(slots.map((slot,i)=>i===slotOrder?{exercise,plannedSets:2}:slot)),exercise.id)
+    }
+    const forbidden = Object.values(s.catalog).map(c=>c.exercise).filter(e=>!allowed(e))
+    const attempt = options.length && random(3)!==0 ? sample(options) : sample(forbidden)
+    const result = await v.send({type:'swap',at:v.active().position,exerciseId:attempt.id})
+    assert.equal(result.type==='Saved',options.some(e=>e.id===attempt.id))
+    if (result.type==='Saved') {
+      accepted++
+      const slot = v.active().currentSlot
+      assert.equal(slot.exercise.id,attempt.id)
+      assert.ok(allowed(slot.exercise) && slot.plannedSets>=2)
+      assert.ok(fits(v.active().preview.slots))
+    } else refused++
+    for (let left=3+random(9);left>0 && v.active().position;left--) {
+      const {position,target} = v.active()
+      await v.work(target.loadGrams??5000,sample(['OK','EASY','HARD']))
+      if (!position.isWarmup) history.push(day)
+    }
+    await v.finish()
+  }
+  assert.ok(blocked && accepted && refused)
+})
+
+test('a stale recovery offer is checked again on acceptance',async t=>{
+  const v = await loadVisit(t,'stale-recovery')
+  const exerciseId = 'face_pull'
+  await v.start([pick('REAR_DELT',exerciseId)])
+  await v.work(10000)
+  await v.work(10000)
+  await v.finish()
+  v.days(2)
+  const row = [pick('UPPER_BACK','seated_cable_row')]
+  assert.equal((await v.send(begin(row))).type,'Started')
+  assert.ok((await v.send(substitutes)).exercises.some(e=>e.id===exerciseId))
+  // The clock is corrected while the swap sheet is open.
+  const at = v.active().position
+  v.days(-1)
+  assert.notEqual((await v.send({type:'swap',at,exerciseId})).type,'Saved')
+  assert.equal(v.active().currentSlot.exercise.id,'seated_cable_row')
+})
+
+test('a return below a positive stack minimum explains the blank working load',async t=>{
+  const v = await loadVisit(t,'return-below-stack-min')
+  await v.start(latPicks)
+  await v.work(5000)
+  await v.finish()
+  v.days(60)
+  const station = v.core.getState().equipment.find(g=>g.type==='lat_pulldown_station')
+  assert.equal((await v.send({type:'updateEquipment',item:{...station,minGrams:5000}})).type,'Ok')
+  await v.start(latPicks)
+  assert.equal(v.active().target.loadGrams,null)
+  assert.equal(v.active().target.reason.code,'START_TOO_HEAVY')
+})
+
+test('the web grid caps even an easy calibration when gear changes between sets',async t=>{
+  const v = await loadVisit(t,'easy-visit-grid')
+  await v.start(latPicks)
+  assert.equal(v.active().target.reason.code,'START_ESTIMATE')
+  await v.work(15000,'EASY')
+  await latStep(v,4000)
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,12000)
+  assert.equal(v.active().records.at(-1).loadGrams,15000)
+})
+
+for (const id of ['lat_pulldown','assisted_pull_up','pull_up']) {
+  test('visit limit through grid and record changes: '+id, async t=>{
+    const steps = [100,3700,4000,5000,10000]
+    const trials = Number(process.env.RETURN_TRIALS ?? steps.length)
+    assert.ok(Number.isInteger(trials) && trials>=steps.length)
+    const assist = id==='assisted_pull_up', stack = id==='lat_pulldown'
+    let seed = 130711
+    const random = n => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) % n)
+    for (let i=0;i<trials;i++) {
+      const v = await loadVisit(t,'raw-'+id+'-'+i)
+      const s = v.core.getState()
+      const station = s.equipment.find(g=>g.type===s.catalog[id].exercise.equipmentType)
+      const grid = async stepGrams=>{
+        const minGrams = assist ? -Math.floor(120000/stepGrams)*stepGrams : 0
+        assert.equal((await v.send({type:'updateEquipment',item:{...station,stepGrams,minGrams}})).type,'Ok')
+      }
+      const step = steps[i%steps.length]
+      const days = [14,28,60][random(3)]
+      const percent = days===14?10:days===28?20:30
+      const grams = step*(stack?1+random(2):assist?-1-random(4):3+random(3))
+      let limit = stack ? grams*(100-percent)/100 : grams-step*percent/5
+      if (id==='pull_up') limit = Math.max(0,limit)
+      const picks = [pick('LATS',id)]
+      await grid(step)
+      await v.start(picks)
+      while (v.active().position) await v.work(grams)
+      await v.finish()
+      v.days(days)
+      assert.equal((await v.send(begin(picks))).type,'Started')
+      const stored = () => v.active().preview.loadCeilings[id]
+      assert.equal(stored(),limit)
+      const check = () => {
+        const {target} = v.active()
+        assert.ok(stored()<=limit,id+' raised limit at '+i)
+        limit = stored()
+        assert.ok(target.loadGrams===null || target.loadGrams<=limit,id+' exceeded limit at '+i)
+        if (stack) {
+          const g = v.core.getState().equipment.find(g=>g.id===station.id)
+          assert.equal(target.loadGrams,Math.floor(limit/g.stepGrams)*g.stepGrams||null)
+          if (target.loadGrams===null) assert.equal(target.reason.code,'START_TOO_HEAVY')
+        }
+      }
+      v.days(-1/1440)
+      await v.reopen()
+      while (v.active().position.isWarmup) await v.work(v.active().target.loadGrams??0)
+      check()
+      for (let index=1;index<3;index++) {
+        const manual = assist?0:grams+step
+        await v.work(manual,'OK',false)
+        check()
+        await v.saved({type:'undo',at:v.active().undoPosition})
+        check()
+        await v.work(manual,'OK')
+        const set = v.active().records.at(-1)
+        assert.equal(set.loadGrams,manual)
+        await v.saved({type:'editSet',setId:set.id,loadGrams:grams,reps:[9],rating:'OK'})
+        check()
+        await grid(steps[(i+index)%steps.length])
+        await v.reopen()
+        check()
+        for (const exerciseId of ['one_arm_dumbbell_row',id])
+          await v.saved({type:'swap',at:v.active().position,exerciseId})
+        check()
+      }
+      await v.close()
+    }
+  })
+}
+
+// Exercise the same commands as a phone, including the real four-visit offer.
+async function acceptCycle(v, id, grams) {
+  let prior
+  for (let day = 0; day < 4; day++) {
+    await v.start([pick('LATS',id),pick('SIDE_DELT','machine_lateral_raise'),pick('UPPER_CHEST','smith_incline_press')])
+    while (v.active().position) {
+      const loadGrams = v.active().currentSlot.exercise.id === id ? grams : 10000
+      await v.saved({...entry(v.core),loadGrams,rating:'HARD',reps:day===3 ? 8 : 12})
+      await v.send({type:'skip'})
+    }
+    if (day===2) prior = v.active().records.find(r=>!r.position.isWarmup && r.exerciseId===id).id
+    await v.finish()
+    v.days(2)
+  }
+  await v.reopen()
+  const offer = v.core.getState().day.preview.deloadOffer
+  assert.equal(offer.cause,'HARD_SETS_AND_REGRESSIONS')
+  assert.equal((await v.send({type:'answerDeload',offer,accept:true})).type,'Ok')
+  return prior
+}
+
+test('return uses the lightest actual work in the incomplete execution before the ramp', async t=>{
+  const v = await loadVisit(t,'incomplete-cycle')
+  const id = 'lat_pulldown'
+  const setId = await acceptCycle(v,id,35000)
+  await v.start([pick('LATS','one_arm_dumbbell_row')])
+  await v.work(10000)
+  await v.saved({type:'swap',at:v.active().position,exerciseId:id})
+  assert.equal(v.active().position.setIndex,1)
+  await v.work(5000,'HARD')
+  await v.finish()
+  v.days(2)
+  await v.reopen()
+  await sync(v.core)
+  await v.saved({type:'editSet',setId,rating:'PAIN',area:'SHOULDER',noteFa:null})
+  await v.reopen()
+  assert.equal((await v.send({type:'answerStillInPain',exerciseId:id,yes:false})).type,'Ok')
+  assert.equal((await v.send(begin(latPicks))).type,'Started')
+  assert.ok(v.active().preview.warmup.ramp.every(r=>r.loadGrams===null))
+  assert.equal(v.active().preview.loadCeilings[id],4500)
+  await warm(v.core)
+  assert.equal(v.active().target.loadGrams,null)
+  await v.work(35000,'EASY')
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,null)
+  await latStep(v,100)
+  assert.equal(v.active().target.loadGrams,4500)
+})
+
+for (const scenario of ['unknown','below range','below range with cycle']) {
+  test('blocked return through clock correction, swap, undo and edit: '+scenario, async t=>{
+    const v = await loadVisit(t,'blocked-'+scenario)
+    const id = scenario==='unknown' ? 'lat_pulldown' : 'pull_up'
+    const picks = [pick('LATS',id)]
+    if (scenario==='unknown') {
+      await v.send(begin(picks))
+      await v.pain('SHOULDER',2)
+    } else {
+      if (scenario.endsWith('cycle')) await acceptCycle(v,id,15000)
+      await v.start(picks)
+      while (v.active().position) await v.work(-5000,'HARD')
+      await v.finish()
+      v.days(60)
+      await v.reopen()
+    }
+    assert.equal((await v.send(begin(picks))).type,'Started')
+    assert.ok(v.active().preview.warmup.ramp.every(r=>r.loadGrams===null))
+    await warm(v.core)
+    const numeric = v.active().preview.loadCeilings?.[id]
+    if (scenario.endsWith('cycle')) assert.ok(numeric!=null && numeric<15000)
+    const blank = () => assert.equal(v.active().target.loadGrams,null)
+    blank()
+    v.days(scenario==='unknown' ? -1/1440 : -57)
+    await v.reopen()
+    blank()
+    for (const exerciseId of ['one_arm_dumbbell_row',id]) {
+      await v.saved({type:'swap',at:v.active().position,exerciseId})
+      await v.reopen()
+    }
+    blank()
+    await v.work(20000,'OK',false)
+    const limit = Math.min(20000,numeric ?? Infinity)
+    assert.equal(v.active().preview.loadCeilings[id],limit)
+    assert.equal(v.active().target.loadGrams,limit)
+    await v.saved({type:'undo',at:v.active().undoPosition})
+    await v.reopen()
+    blank()
+    await v.work(10000)
+    await v.saved({type:'editSet',setId:v.active().records.at(-1).id,loadGrams:35000,reps:[10],rating:'EASY'})
+    await v.reopen()
+    assert.equal(v.active().preview.loadCeilings[id],Math.min(limit,10000))
+    assert.equal(v.active().target.loadGrams,Math.min(limit,10000))
+  })
+}
+
+for (const grams of [-15000,-17500]) test('an off-grid HARD entry cannot save an assistance limit: '+grams,async t=>{
+  const v = await loadVisit(t,'temporary-'+grams)
+  const id = 'assisted_pull_up'
+  await v.start([pick('LATS',id)])
+  await v.work(grams,'HARD',false)
+  if (grams===-15000) {
+    const gear=v.core.getState().equipment.find(g=>g.type==='assisted_pullup_machine')
+    assert.equal((await v.send({type:'updateEquipment',item:{...gear,stepGrams:10000}})).type,'Ok')
+  }
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,-20000)
+  assert.equal(v.active().preview.loadCeilings?.[id],undefined)
+  await v.saved({type:'editSet',setId:v.active().records.at(-1).id,loadGrams:-10000,reps:[10],rating:'EASY'})
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,-10000)
+  assert.equal(v.active().preview.loadCeilings?.[id],undefined)
+})
+
+test('correcting the only historical band set cannot unblock a visit before its first entry',async t=>{
+  const v = await loadVisit(t,'corrected-band')
+  const id = 'pull_up', picks = [pick('LATS',id)]
+  await v.start(picks)
+  await v.work(-5000)
+  const setId = v.active().records.at(-1).id
+  await v.finish()
+  v.days(60)
+  await v.reopen()
+  await v.start(picks)
+  assert.equal(v.active().target.loadGrams,null)
+  await v.saved({type:'editSet',setId,loadGrams:30000,reps:[10],rating:'HARD'})
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,null)
+  assert.equal(v.active().preview.loadCeilings[id],0)
+  await v.work(10000,'EASY',false)
+  assert.equal(v.active().target.loadGrams,0)
+  await v.saved({type:'undo',at:v.active().undoPosition})
+  await v.reopen()
+  assert.equal(v.active().target.loadGrams,null)
 })
