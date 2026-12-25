@@ -1699,6 +1699,7 @@ for (const [change, initial, expected, work] of [
   ['lighter', 85000, [5000,5000,5000], 10000],
   ['heavier', 80000, [5000,10000,15000], 25000],
   ['limit', 85000, [10000,10000,15000], 20000],
+  ['health', 85000, [5000,10000,15000], 20000],
   ['equipment', 85000, [7000,7000,14000], 21000],
 ]) test('v5ramp: pending steps after '+change+' and reopen', async t=>{
   const v = await loadVisit(t,'ramp-'+change)
@@ -1710,6 +1711,10 @@ for (const [change, initial, expected, work] of [
   if (change==='limit') {
     await v.work(10000)
     assert.equal((await v.send(limits(['OVERHEAD']))).type,'Ok')
+  } else if (change==='health') {
+    assert.equal((await v.send({type:'updateHealth',answers:{...answers,relatedSurgery:'UNKNOWN'}})).type,'Ok')
+    assert.equal(v.active().target,null)
+    assert.equal((await v.send({...limits([]),fromSpecialist:true})).type,'Ok')
   } else if (change==='equipment') {
     const items = v.core.getState().equipment.map(g=>g.type==='chest_machine'?{...g,stepGrams:7000}:g)
     assert.equal((await v.send({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type,'Ok')
@@ -1889,7 +1894,9 @@ test('seeded visits keep signed reductions through edits, deletion, undo, swaps 
     return Math.floor(seed*n/4294967296)
   }
   const rating = () => ['OK','HARD','EASY'][random(3)]
-  for (let i=0;i<24;i++) {
+  const visits = Number(process.env.VISIT_SEEDS ?? 24)
+  assert.ok(Number.isSafeInteger(visits) && visits>=24)
+  for (let i=0;i<visits;i++) {
     const cause = ['absence','pain','ordinary','deload'][i%4]
     const assisted = (i&4)!==0
     const v = await loadVisit(t,'ceiling-'+i)
@@ -1898,9 +1905,11 @@ test('seeded visits keep signed reductions through edits, deletion, undo, swaps 
     const before = assisted ? [-20000,-20000,-20000] : [60000,40000,70000]
     const target = () => v.active().target.loadGrams
     const rounds = cause==='deload' ? 18 : 1
+    let prior
     for (let r=0;r<rounds;r++) {
       await v.start(picks)
       for (const grams of before) await v.work(grams)
+      prior = v.active().records.find(r=>!r.position.isWarmup)
       await v.finish()
       v.days(r%3===2 ? 3 : 2)
     }
@@ -1931,6 +1940,19 @@ test('seeded visits keep signed reductions through edits, deletion, undo, swaps 
           assert.equal(load,Math.min(before[0],...expected))
         } else assert.equal(load,before[v.active().position.setIndex])
       }
+    }
+    // Reopen before logging, across an absence boundary or a small clock correction.
+    const rewind = cause==='absence' ? 60 : 1/1440
+    v.days(-rewind)
+    await v.reopen()
+    check()
+    v.days(rewind)
+    await v.reopen()
+    check()
+    if (reduced) {
+      await v.saved({type:'editSet',setId:prior.id,loadGrams:assisted?-5000:95000,reps:[8],rating:'OK'})
+      await v.reopen()
+      check()
     }
     const amount = () => (assisted?-1:1)*(3+random(11))*5000
     const log = async () => {
