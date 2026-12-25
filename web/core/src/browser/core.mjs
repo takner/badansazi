@@ -271,6 +271,12 @@ export async function createCore({
       const cursor = changes.find(c => c.table === 'ActiveCursor')
       const next = { ...meta, revision: meta.revision + 1, lastId: rows.lastId(changes.filter(c => c.row), core.lastId()),
         owner: cursor ? (cursor.row ? meta.deviceId : null) : meta.owner, ...sync?.meta }
+      // The set can disappear locally before its stop is acknowledged.
+      // Drop only the link, never the exercise caution.
+      if (next.painStops && (sync || command?.type === 'deleteSet' || command?.type === 'undo')) {
+        next.painStops = {...next.painStops}
+        for (const id in next.painStops) if (!rows.lookup('SetLog',id).row) delete next.painStops[id]
+      }
       const entry = !sync && changes.length
         ? transaction(changes, now(), Math.max(meta.revision, outbox.at(-1)?.index ?? 0))
         : null

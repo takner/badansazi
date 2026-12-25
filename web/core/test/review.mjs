@@ -1046,3 +1046,37 @@ test('a competing edit before readback cannot confirm different pain details',as
   assert.equal(db.prepare('SELECT noteFa FROM PainRow').get().noteFa,'mine')
   assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
 })
+
+test('offline deletion in an expired visit removes an acknowledged stop marker immediately',async t=>{
+  const {a,b,set,open,count} = await visit(t)
+  tick(a,13)
+  await open(a)
+  cutHistory(a,'request')
+  assert.equal((await pain(a,set.id)).cause,'PAIN_UNCONFIRMED')
+  assert.equal((await a.port.load()).meta.painStops[set.id],set.exerciseId)
+  a.offline = true
+  assert.equal((await act(a,'deleteSet',{setId:set.id})).type,'Saved')
+  await open(a)
+  assert.deepEqual((await a.port.load()).meta.painStops,{})
+  assert.equal(active(a).painEvents.length,0)
+  a.offline = false
+  await flush(a,b)
+  assert.equal(count("ExercisePain WHERE status='NEEDS_CHECK'"),1)
+  assert.deepEqual((await b.port.load()).meta.painStops,{})
+})
+
+for (const cut of ['request','reply','read']) test('interrupted edit needs exact confirmation after lost '+cut,async t=>{
+  const {a,first,open,count} = await closedPress(t)
+  assert.equal((await pain(a,first.id)).type,'Saved')
+  cutHistory(a,cut)
+  const edit = ()=>markPain(a,first.id,'ELBOW','replacement')
+  assert.equal((await edit()).cause,'PAIN_UNCONFIRMED')
+  assert.equal(count("PainRow WHERE area='ELBOW'"),cut==='request'?0:1)
+  await open(a)
+  a.offline = false
+  a.before = a.after = null
+  assert.equal((await edit()).type,'Saved')
+  assert.equal(a.core.getState().history[0].painEvents[0].noteFa,'replacement')
+  assert.equal(count('changes WHERE "table"=\'PainRow\''),2)
+  assert.equal(count('changes WHERE painSet IS NOT NULL'),1)
+})
