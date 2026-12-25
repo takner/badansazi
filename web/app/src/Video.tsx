@@ -116,6 +116,11 @@ export function VisitGuide({ exercise }: { exercise: Exercise }) {
       const bottom = last.getBoundingClientRect().bottom + main.scrollTop
       const space = main.getBoundingClientRect().bottom - bottom
       setFits(space + box.offsetHeight >= box.querySelector('.video')!.clientHeight + tips.offsetHeight + 6)
+      // Folding the cues can move a focused field again after the keyboard resize.
+      // Observe the resulting layout too, so the field stays below the header.
+      const focused = document.activeElement
+      if (focused instanceof HTMLInputElement && fields.contains(focused))
+        focused.scrollIntoView({ block: 'nearest' })
     }
     const observer = new ResizeObserver(measure)
     for (const el of [main, ...main.children, tips]) observer.observe(el)

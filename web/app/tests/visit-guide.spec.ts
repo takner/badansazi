@@ -173,3 +173,19 @@ test('search opens the supplied URL only after a tap, without exposing the visit
   await tab.close()
   await expect(button(page, s.rating_ok)).toBeEnabled()
 })
+
+test('a focused load remains visible as cues fold for the keyboard and rotation', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 })
+  await visit(page)
+  const input = page.getByRole('textbox', { name: s.session_weight_header })
+  await expect(page.locator('.visit-tips')).toBeVisible()
+  await input.tap()
+  await input.fill('۶')
+  for (const [width, height] of [[412, 480], [915, 412], [412, 915]]) {
+    await page.setViewportSize({ width, height })
+    await expect(page.locator('.visit-tips')).toBeVisible({ visible: height === 915 })
+    await expect(input).toBeInViewport({ ratio: 1 })
+    await expect(input).toHaveValue('۶')
+    await expect(button(page, s.rating_ok)).toBeInViewport({ ratio: 1 })
+  }
+})
