@@ -50,6 +50,9 @@ data class SetTarget(
     val reps: Int, val clusterPattern: List<Int>?,  // [2,2,2], or null for a normal set
     val reason: Reason,
     val dropQuestion: DropQuestion? = null,
+    // A web prescription can have a limit even when no selectable load fits.
+    // Only SessionPreview.loadCeilings persists it, keyed by lift.
+    @kotlinx.serialization.Transient val visitLimitGrams: Int? = null,
 )
 
 @Serializable

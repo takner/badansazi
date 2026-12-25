@@ -22,11 +22,9 @@ internal fun GymStore.loweredCeilings(active: ActiveSession): Map<String, Int> {
             planner.canPerform(slot, inputs) -> workingTarget(plan, inputs, slot, 0, active.records, start = start)
             else -> null
         } ?: continue
-        val grams = target.loadGrams ?: continue
-        if (target.reason.code == ReasonCode.CLUSTER_IN_PROGRESS) continue
+        val grams = target.visitLimitGrams ?: continue
         val id = slot.exercise.id
         val saved = lowered[id] ?: plan.loadCeilings[id]
-        if (saved == null && !target.reason.code.reducesVisitLoad()) continue
         if (saved == null || grams < saved) lowered[id] = grams
     }
     return lowered
@@ -42,12 +40,13 @@ internal fun GymStore.retainCeiling(sessionId: Long, id: String, entered: Int?,
     val work = (records + listOfNotNull(replaced)).filter {
         it.exerciseId == id && !it.position.isWarmup && it.status == SetStatus.DONE
     }
-    if (saved == null && plan.deload == null && !suggested?.reason?.code.reducesVisitLoad() &&
-        work.none { it.reasonCode.reducesVisitLoad() } && painStates()[id]?.status != PainStatus.RETURNING) return
+    // Legacy visits may carry their only evidence in the working set log.
+    val legacy = if (saved == null && suggested?.visitLimitGrams == null)
+        work.filter { it.reasonCode.reducesVisitLoad() }.mapNotNull { it.suggestedLoadGrams }.minOrNull() else null
+    val reduced = listOfNotNull(saved, suggested?.visitLimitGrams, legacy).minOrNull()
+    if (reduced == null && plan.deload == null && painStates()[id]?.status != PainStatus.RETURNING) return
 
-    val limit = listOfNotNull(saved, entered, suggested?.loadGrams,
-        work.mapNotNull { it.loadGrams }.minOrNull(), work.mapNotNull { it.suggestedLoadGrams }.minOrNull()
-    ).minOrNull() ?: return
+    val limit = listOfNotNull(reduced, entered, work.mapNotNull { it.loadGrams }.minOrNull()).minOrNull() ?: return
     if (limit != saved)
         dao.update(visit.copy(plan = plan.copy(loadCeilings = plan.loadCeilings + (id to limit)).pack()))
 }

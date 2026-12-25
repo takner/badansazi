@@ -619,7 +619,7 @@ test('warm-up reductions bind every planned lift before publication, locked '+lo
   a.port.commit = commit
   assert.equal((await act(a,'refresh')).type,'Ok')
   const limits = active(a).preview.loadCeilings
-  assert.equal(limits.machine_chest_press,50000)
+  assert.equal(limits.machine_chest_press,54000)
   assert.ok(limits.assisted_pull_up < -20000)
   const stored = await a.port.load()
   if (locked) {

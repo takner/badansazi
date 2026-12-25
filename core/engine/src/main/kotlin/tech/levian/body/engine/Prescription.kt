@@ -38,7 +38,8 @@ private fun lastComparable(slot: PlannedSlot, index: Int, history: List<SessionS
 
 /** Seed an ordinary lift without treating its old mini-sets as progression evidence. */
 internal fun clusterSeed(slot: PlannedSlot, index: Int, history: List<SessionSummary>, gear: Equipment,
-    mode: BodyweightMode?, pain: PainState?, now: java.time.Instant? = null, deload: DeloadCause? = null): SetTarget? {
+    mode: BodyweightMode?, pain: PainState?, now: java.time.Instant? = null, deload: DeloadCause? = null,
+    web: Boolean = false): SetTarget? {
     if (slot.clusterPattern != null) return null
     fun matches(record: SetRecord): Boolean {
         val grams = record.loadGrams ?: return false
@@ -56,8 +57,9 @@ internal fun clusterSeed(slot: PlannedSlot, index: Int, history: List<SessionSum
         if (pain?.status == PainStatus.RETURNING) EngineConfig.painReturnDropPercent else 0,
         if (deload != null) EngineConfig.deloadDropPercent else 0,
         EngineConfig.absenceDrops.firstOrNull { days >= it.first }?.second ?: 0)
-    val load = reducedLoad(gear, slot.exercise.loadType, requireNotNull(source.loadGrams), drop)
-    return SetTarget(load, slot.exercise.repMin, null, Reason(ReasonCode.FROM_CLUSTER))
+    val limit = reductionLimit(gear, slot.exercise.loadType, requireNotNull(source.loadGrams), drop)
+    return SetTarget(limit?.let { roundDown(gear, it.toLong()) }, slot.exercise.repMin, null,
+        Reason(ReasonCode.FROM_CLUSTER), visitLimitGrams = limit.takeIf { web })
 }
 
 // No cluster history leaves calibration unchanged. A reduction below the grid stays unset.
@@ -84,9 +86,15 @@ fun nextUp(gear: Equipment, fromGrams: Int): Int? {
     return listOfNotNull(grid, gear.extraLoadsGrams.filter { it > fromGrams }.minOrNull()).minOrNull()
 }
 
-/** Each reduction in signed BW load moves down available steps, also when starting below zero. */
 internal fun reducedLoad(gear: Equipment, load: LoadType, grams: Int, dropPercent: Int): Int? {
-    if (load != LoadType.BODYWEIGHT) return roundDown(gear, grams.toLong() * (100 - dropPercent) / 100)
+    val limit = reductionLimit(gear, load, grams, dropPercent) ?: return null
+    return if (load == LoadType.BODYWEIGHT) limit else roundDown(gear, limit.toLong())
+}
+
+/** Weighted reductions are in grams before grid rounding. Signed bodyweight
+ * reductions are defined in available steps, including below zero. */
+internal fun reductionLimit(gear: Equipment, load: LoadType, grams: Int, dropPercent: Int): Int? {
+    if (load != LoadType.BODYWEIGHT) return (grams.toLong() * (100 - dropPercent) / 100).toInt()
     var current = grams
     repeat(dropPercent / EngineConfig.bodyweightDropPercentPerStep) {
         current = roundDown(gear, current.toLong() - 1) ?: return roundDown(gear, current.toLong())
