@@ -340,6 +340,8 @@ for (const cut of ['reply','read','before post']) test('pending restore survives
   assert.equal(a.core.getState().restorePending,false)
   assert.ok(!(await a.port.load()).meta.receipt)
   if (cut==='before post') {
+    const workout=previous.rows.find(c=>c.table==='Workout').row
+    workout.plan=JSON.stringify({...JSON.parse(workout.plan),visitExpired:true})
     assert.deepEqual((await a.port.load()).rows,previous.rows)
     assert.equal((await act(a,'editSet',edit)).type,'Saved')
   } else assert.equal(active(a),null)

@@ -135,7 +135,7 @@ export async function createCore({
       try { fn(state) } catch { /* A view exception cannot turn a committed write into a failed one. */ }
     }
   }
-  await refresh()
+  if ((await refresh()).type !== 'Ok') throw Error('Cannot load visit')
 
   function serialize(action) {
     const next = queue.then(() => closed ? failed('UNAVAILABLE') : action())
@@ -181,6 +181,20 @@ export async function createCore({
     return JSON.stringify([...answers].sort())
   }
 
+  // The locked snapshot is read-only. Overlay the saved observation for
+  // rendering, including after a clock rewind, without changing its rows.
+  async function render(activeOnly, sync) {
+    if (sync || !meta.expiredVisit) return publicValue(await core.state(activeOnly))
+    raw.run('SAVEPOINT observed')
+    try {
+      rows.apply([markExpired(committed.get(parentKey(meta.expiredVisit)))])
+      return publicValue(await core.state(activeOnly))
+    } finally {
+      raw.run('ROLLBACK TO observed')
+      raw.run('RELEASE observed')
+    }
+  }
+
   // SQLite is private to this queue. Pre-render inside the transaction, publish
   // only on IDB completion, and discard all changes on exception or abort.
   async function atomic(action, sync, activeOnly = false, command = null) {
@@ -209,8 +223,12 @@ export async function createCore({
         const status = committed.get(identity({table:'ExercisePain',key:row.exerciseId}))
         if (status) changes.push(status)
       }
-      const snapshot = sync && !changes.length ? state
-        : { ...state, ...publicValue(await core.state(activeOnly)) }
+      const snapshot = sync && !changes.length && !meta.receipt ? state
+        : { ...state, ...await render(activeOnly, sync) }
+      if (!sync && meta.receipt && snapshot.active?.expired && !snapshot.active.preview.visitExpired) {
+        saving = true
+        await saveMeta({expiredVisit:snapshot.active.id})
+      }
       const cursor = changes.find(c => c.table === 'ActiveCursor')
       const next = { ...meta, revision: meta.revision + 1, lastId: rows.lastId(changes.filter(c => c.row), core.lastId()),
         owner: cursor ? (cursor.row ? meta.deviceId : null) : meta.owner, ...sync?.meta }
@@ -260,8 +278,13 @@ export async function createCore({
   const expired = () => state.active && !state.active.preview.visitExpired &&
     (state.active.expired || Date.parse(now()) >= Date.parse(state.active.expiresAt))
   async function refresh() {
-    const next = publicValue(await core.state(false))
-    if (!meta.receipt && next.active?.expired && !next.active.preview.visitExpired) {
+    const next = await render(false)
+    if (next.active?.expired && !next.active.preview.visitExpired) {
+      if (meta.receipt) {
+        await saveMeta({expiredVisit:next.active.id})
+        publish(next)
+        return ok
+      }
       const fact = markExpired(committed.get(parentKey(next.active.id)))
       return atomic(() => { rows.apply([fact]); return ok }, null, false, {type:'expire'})
     }
@@ -479,7 +502,7 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { meta: { cursor, format, restoreRevision, restoreDropped, receipt: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const batch = { meta: { cursor, format, restoreRevision, restoreDropped, receipt: null, expiredVisit: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     return atomic(async () => {
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
@@ -524,6 +547,19 @@ export async function createCore({
         replace.push(repair)
         latest.set(identity(clearCursor),clearCursor)
         batch.meta.owner = null
+      }
+      if (meta.expiredVisit && cursorRow?.sessionId === meta.expiredVisit) {
+        const id = parentKey(meta.expiredVisit)
+        const current = latest.get(id)
+        if (live(current?.row) && !JSON.parse(current.row.plan).visitExpired) {
+          const fact = markExpired(current)
+          latest.set(id,fact)
+          const entry = transaction([fact],now(),Math.max(meta.revision,pending.at(-1)?.index ?? 0))
+          entry.expiry = true
+          entry.priorWorkout = current
+          pending.push(entry)
+          replace.push(entry)
+        }
       }
       const updates = [...latest].filter(([id, change]) =>
         JSON.stringify(committed.get(id)?.row ?? null) !== JSON.stringify(change.row)).map(([, change]) => change)
