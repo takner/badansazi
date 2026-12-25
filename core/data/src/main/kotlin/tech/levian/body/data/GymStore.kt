@@ -267,7 +267,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val gear = inputs.equipment.single { it.id == first.equipmentId }
         val working = progressionTarget(first, 0, first.clusterPattern?.let { 0 }, comparableHistory(first.exercise.id),
             gear, clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
-            inputs.pain[first.exercise.id], plan.deload, zone = clock.zone, start = startProfile(inputs))
+            inputs.pain[first.exercise.id], plan.deload, zone = clock.zone, start = startProfile(inputs),
+            visitCeiling = plan.loadCeilings[first.exercise.id])
         val warmup = planner.warmupForLoad(plan, inputs, working?.loadGrams) ?: return null
         if (working == null || working.reason.code !in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY))
             return warmup
@@ -297,7 +298,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             activeRecords.lastOrNull { it.isWorkingSetOf(slot) }?.loadGrams?.let(BodyweightMode::of) else null
         return progressionTarget(slot, at.setIndex, at.clusterPart, comparableHistory(slot.exercise.id), gear,
             clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
-            inputs.pain[slot.exercise.id], plan.deload, cursor.pendingLoad, answer?.choice, mode, activeRecords, clock.zone, startProfile(inputs))
+            inputs.pain[slot.exercise.id], plan.deload, cursor.pendingLoad, answer?.choice, mode, activeRecords, clock.zone,
+            startProfile(inputs), plan.loadCeilings[slot.exercise.id])
     }
 
     // Only read prior work for this exercise on the one-tap logging/render path.

@@ -71,6 +71,10 @@ data class SessionPreview(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val lastEntryAt: String? = null,
+    // Web only. Key by lift, not slot, so swaps and corrections cannot reset a return.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val loadCeilings: Map<String, Int> = emptyMap(),
 )
 
 /** daysUntilFriday counts both today and Friday, as does WeekStatus.daysLeft. */

@@ -150,10 +150,10 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
             if (error != null) return@atPosition LogResult.Failed(error)
             val parts = cursor.pendingReps?.unpack<List<Int>>().orEmpty() + reps
             val token = at.pack()
+            // Keep the prescription independent of the owner's pending cluster entry.
+            val suggested = if (action != Action.PART || store.flexibleVisits)
+                store.target(cursor.copy(pendingLoad = null), plan) else null
             if (action != Action.PART) {
-                // The pending load is the owner's actual entry. Record the engine's independent
-                // recommendation alongside the completed cluster.
-                val suggested = store.target(cursor.copy(pendingLoad = null), plan)
                 dao.insert(SetLog(sessionId = at.sessionId, token = token, exerciseId = slot.exercise.id,
                     equipmentId = slot.equipmentId, loadType = slot.exercise.loadType, loadGrams = grams,
                     reps = parts.pack(), rating = rating, estimatedRir = rating?.let(EngineConfig.estimatedRir::getValue),
@@ -173,6 +173,8 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
                 timerStartedAt = now.toString(), previousTimerStartedAt = cursor.timerStartedAt,
                 undoToken = token, previousTimerKind = cursor.timerKind, previousEndsAt = cursor.endsAt,
                 previousPendingLoad = cursor.pendingLoad, previousPendingReps = cursor.pendingReps))
+            if (store.flexibleVisits && !at.isWarmup)
+                store.retainCeiling(at.sessionId, slot.exercise.id, grams, suggested)
             LogResult.Saved(at)
         }
 
@@ -181,6 +183,11 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val token = at.pack()
         if (cursor == null || cursor.undoToken != token || !cursor.running(clock.instant()))
             return@write LogResult.Failed(LogFailure.UNDO_EXPIRED)
+        if (store.flexibleVisits && !at.isWarmup) {
+            // A visit opened by an older client may still have only the set as evidence.
+            val old = dao.sets(at.sessionId).firstOrNull { it.token == token }
+            if (old != null) store.retainCeiling(at.sessionId, old.exerciseId, old.loadGrams)
+        }
         dao.undoSet(at.sessionId, token)
         dao.forget(at.sessionId, token)
         dao.update(cursor.withoutUndo().copy(position = token, timerKind = cursor.previousTimerKind,
@@ -194,6 +201,8 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val record = dao.record(id)
         if (cursor == null || record == null || record.sessionId != cursor.sessionId) return@write LogResult.Failed(LogFailure.UNKNOWN_SET)
         change(record)?.let { return@write LogResult.Failed(it) }
+        if (store.flexibleVisits && !record.token.unpack<SetPosition>().isWarmup)
+            store.retainCeiling(cursor.sessionId, record.exerciseId, record.loadGrams, replaced = record.record())
         dao.update(cursor.withoutUndo())
         LogResult.Saved(record.token.unpack())
     }
@@ -286,6 +295,7 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         val done = dao.sets(workout.id).map(SetLog::record).filter { !it.position.isWarmup && it.status == SetStatus.DONE }
         done.map { it.exerciseId }.distinct().forEach { id -> store.changePain(id, PainState::finishReturn) }
         val closed = workout.copy(endedAt = end.toString(),
+            plan = if (plan.loadCeilings.isEmpty()) workout.plan else plan.copy(loadCeilings = emptyMap()).pack(),
             status = if (done.size * 2 >= workout.plannedWorkSets) SessionStatus.COMPLETED else SessionStatus.INCOMPLETE,
             unfinishedCluster = cursor.partial(plan) ?: workout.unfinishedCluster)
         dao.update(closed)
