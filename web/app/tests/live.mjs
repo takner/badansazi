@@ -169,10 +169,8 @@ async function onboard(p, answer = 'no', legacy) {
   await p.locator('.start').waitFor()
 }
 async function begin(p) {
-  // Keep the first compound lift, then choose a two-dumbbell isolation
-  // exercise to check per-hand storage with both-hands entry.
-  await p.locator('.pick[data-exercise="machine_lateral_raise"]').tap()
-  await p.locator('.pick[data-exercise="dumbbell_lateral_raise"]').tap()
+  // The two-dumbbell lateral raise is the default for the side shoulder.
+  // It checks per-hand storage with both-hands entry.
   await expect(p.locator('.pick[data-exercise="dumbbell_lateral_raise"]')).toHaveAttribute('aria-pressed','true')
   await shot(p, 'preview')
   await p.locator('.start').tap()
