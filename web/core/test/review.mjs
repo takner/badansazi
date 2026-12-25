@@ -412,3 +412,48 @@ test('only a less cautious legacy entry against a newer foreign health row is dr
     }
   }
 })
+
+const press = {muscle:'CHEST',exerciseIds:['machine_chest_press']}
+const begin = (d,pick=press) => act(d,'start',{variant:'FULL',picks:[pick],confirmedSameDay:true})
+for (const first of ['holder','displaced']) for (const assisted of [false,true])
+test('takeover merges the lower visit ceiling, first '+first+', assisted '+assisted,async t=>{
+  const pick = assisted ? {muscle:'LATS',exerciseIds:['assisted_pull_up']} : press
+  const lift = pick.exerciseIds[0]
+  const minimum = assisted ? -90000 : 10000
+  const {a,b,open,db} = await setup(t)
+  await onboard(a.core)
+  await begin(a,pick)
+  for (const value of assisted ? [-20000,-20000,-20000] : [60000,40000,60000]) await work(a,value)
+  await act(a,'finish')
+  for (const d of [a,b]) tick(d,30*24)
+  await begin(a,pick)
+  await work(a,assisted ? -50000 : 45000)
+  await flush(a,b)
+  const ceiling = d => active(d).preview.loadCeilings[lift]
+  async function lower(d,value) {
+    tick(d,0.05)
+    const low=await work(d,value)
+    assert.equal((await act(d,'deleteSet',{setId:low.id})).type,'Saved')
+    await open(d)
+    assert.equal(ceiling(d),value)
+  }
+  a.offline=true
+  await lower(a,minimum)
+  assert.equal((await act(b,'takeOver')).type,'Ok')
+  await lower(b,assisted ? -70000 : 30000)
+  a.offline=false
+  if (first==='holder') await flush(b)
+  await flush(a,b,a)
+  const plan = () => JSON.parse(db.prepare('SELECT plan FROM Workout WHERE id=?').get(id).plan)
+  const id=active(a).id
+  assert.equal(plan().loadCeilings[lift],minimum)
+  for (const d of [a,b]) {
+    await open(d)
+    assert.equal(ceiling(d),minimum)
+    assert.ok(active(d).target.loadGrams<=minimum)
+    assert.equal(d.core.getState().sync.otherDeviceActive,d===a)
+  }
+  assert.equal((await act(b,'finish')).type,'Finished')
+  await flush(b,a)
+  assert.equal(plan().loadCeilings,undefined)
+})

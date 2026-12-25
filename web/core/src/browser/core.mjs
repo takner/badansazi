@@ -43,6 +43,27 @@ const clearCursor = {table:'ActiveCursor',key:'1',row:null}
 const live = row => row?.status === 'ACTIVE' && row.endedAt == null
 const parentKey = sessionId => identity({table:'Workout',key:String(sessionId)})
 
+// Cursor ownership chooses the plan. Both devices can lower a signed
+// ceiling for that visit, including when more assistance is needed.
+function mergeVisit(winner, other) {
+  if (!live(winner?.row) || !live(other?.row)) return winner
+  const plan = JSON.parse(winner.row.plan)
+  const incoming = JSON.parse(other.row.plan)
+  let changed = false
+  if (incoming.visitExpired && !plan.visitExpired) {
+    plan.visitExpired = true
+    changed = true
+  }
+  for (const [lift, grams] of Object.entries(incoming.loadCeilings ?? {})) {
+    if (grams < (plan.loadCeilings?.[lift] ?? Infinity)) {
+      plan.loadCeilings ??= {}
+      plan.loadCeilings[lift] = grams
+      changed = true
+    }
+  }
+  return changed ? {...winner,row:{...winner.row,plan:JSON.stringify(plan)}} : winner
+}
+
 export async function createCore({
   port = indexedDBPort(), transport = post, autoSync = true, afterLogin = false,
   zone = null, now = () => new Date().toISOString(),
@@ -371,8 +392,16 @@ export async function createCore({
           if (live(current?.row) && !JSON.parse(current.row.plan).visitExpired) keep.push(markExpired(current))
           continue
         }
-        if (c.table === 'Workout' && live(c.row) && prior?.row && JSON.parse(prior.row.plan).visitExpired)
-          c = markExpired(c)
+        if (c.table === 'Workout') {
+          if (foreignCursor && affected.has(c.key)) {
+            const current = latest.get(id) ?? entry.priorWorkout ?? prior
+            const merged = mergeVisit(current,c)
+            if (merged !== current) keep.push(merged)
+            else if (current) latest.set(id,current)
+            continue
+          }
+          c = mergeVisit(c,prior)
+        }
         if (c.table === 'PainRow' && c.row?.id < 0) {
           const set = view.get(identity({table:'SetLog',key:String(-c.row.id)}))?.row
           if (set) c = {...c,row:{...c.row,token:set.token}}
@@ -391,10 +420,6 @@ export async function createCore({
         if (foreignCursor) {
           if (c.table === 'LogReceipt' && affected.has(String(JSON.parse(c.key)[0]))) {
             if (!latest.has(id)) latest.set(id,prior ?? {...c,row:null})
-            continue
-          }
-          if (c.table === 'Workout' && affected.has(c.key)) {
-            if (!latest.has(id) && (entry.priorWorkout || prior)) latest.set(id, entry.priorWorkout ?? prior)
             continue
           }
           if (c.table === 'ActiveCursor' &&
