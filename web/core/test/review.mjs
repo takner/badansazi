@@ -623,3 +623,28 @@ test('warm-up reductions bind every planned lift before publication, locked '+lo
   await flush(a)
   assert.deepEqual(JSON.parse(db.prepare("SELECT plan FROM Workout WHERE status='ACTIVE'").get().plan).loadCeilings,limits)
 })
+
+for (const cut of ['reply','read']) test('late pain blocks offline after lost '+cut, async t=>{
+  const {a,open,count} = await setup(t)
+  const exerciseId = 'machine_chest_press'
+  const begin = () => act(a,'start',{variant:'FULL',picks:[{muscle:'CHEST',exerciseIds:[exerciseId]}],confirmedSameDay:true})
+  await onboard(a.core)
+  await begin()
+  const set = await work(a,25000)
+  await act(a,'finish')
+  await flush(a)
+  tick(a,72)
+  await open(a)
+  a.after = (req,res) => {
+    const tx = req.transactions.find(x => x.changes.some(c => c.table==='PainRow'))
+    if (tx && res.applied.includes(tx.id)) {
+      a.offline = true
+      if (cut==='reply') throw Error('lost reply')
+    }
+  }
+  assert.equal((await pain(a,set.id)).type,'Failed')
+  assert.equal(count('PainRow'),1)
+  assert.equal(count("ExercisePain WHERE status='NEEDS_CHECK'"),1)
+  await open(a)
+  assert.equal((await begin()).type,'NoAllowedExercises')
+})
