@@ -269,7 +269,7 @@ export async function createCore({
         // Keep the precise question answered, even for reports with the same wall clock.
         entry.painBasis = changes.filter(c => c.table === 'ExercisePain').map(c =>
           [c.key, painEvents(c.key, committed)])
-        if (observationOnly) entry.observation = true
+        if (observed && observationOnly) entry.observation = true
         const workout = changes.find(c => c.table === 'Workout')
         if (workout) entry.priorWorkout = committed.get(identity(workout))
         entry.created = changes.filter(c => c.row && ['Workout','SetLog','PainRow'].includes(c.table)
@@ -425,7 +425,7 @@ export async function createCore({
       for (let c of mapped) {
         const id = identity(c)
         const prior = view.get(id)
-        if (entry.observation || entry.expiry) {
+        if (c.table === 'Workout' && (entry.observation || entry.expiry)) {
           const current = latest.get(id) ?? entry.priorWorkout
           const merged = mergeVisit(current,c)
           if (merged !== current) keep.push(merged)
