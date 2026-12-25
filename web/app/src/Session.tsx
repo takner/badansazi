@@ -654,7 +654,10 @@ function RecordedSets({
       {rows.map((r) => (
         <section key={r.id}>
           <b>{exerciseName(state, r.exerciseId)}</b>
-          {recordText(r, state)}
+          <span>
+            {!r.position.isWarmup && 'ست ' + fa(r.position.setIndex + 1) + ' · '}
+            {recordText(r, state)}
+          </span>
           {!remote && !r.position.isWarmup && <button onClick={() => edit(r)}>{s.edit_btn}</button>}
         </section>
       ))}
@@ -687,7 +690,9 @@ export function ExpiredVisit({ a }: { a: ActiveSession }) {
         </button>
         {saved && (
           <button className="subtle accent" onClick={() => set('sets')}>
-            {w.checkSets}
+            {a.records.some((r) => r.status === 'DONE' && !r.position.isWarmup)
+              ? w.checkSets
+              : 'دیدن ست‌های گرم‌کردن'}
           </button>
         )}
       </section>

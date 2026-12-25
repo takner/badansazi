@@ -488,6 +488,8 @@ for (const answer of ['yes','unknown']) test('red flag on first visit remains bl
 })
 
 async function importAndroid(p,name) {
+  // Resume tests and benchmarks run at the synthetic archive's creation time.
+  await p.clock.setFixedTime(new Date('2026-03-21T02:00:00Z'))
   await tap(p,s.onb_restore_backup)
   await p.getByLabel(s.backup_pick_file_button).setInputFiles(parity + name + '.bsbak')
   await p.getByLabel(s.backup_restore_password_label).fill(fixtureKey)
@@ -505,7 +507,6 @@ async function importAndroid(p,name) {
 }
 test('Android-import omits photos and preserves completed sets when replacing a retired squat', async t => {
   const host = await site(t), p = await host.device()
-  await p.clock.setFixedTime(new Date('2026-03-21T02:00:00Z'))
   await host.login(p)
   await importAndroid(p,'cluster')
   const data = await synced(p,host)
@@ -1382,4 +1383,30 @@ if (process.env.OFFLINE_STARTS) test('one-tap release upgrade and 100 offline st
     t.diagnostic(JSON.stringify({group,n:samples.length,median:at(.5),p95:at(.95),max:at(1),over8:samples.filter(t=>t>=8000).length}))
   }
   assert.equal(Object.values(times).flat().length,100)
+})
+
+test('expired offline visit keeps edits after reload and returns to Today without a summary',async t=>{
+  const host=await site(t), p=await setup(host)
+  await step(p)
+  await synced(p,host)
+  const before=allSets(host).length
+  await p.context().setOffline(true)
+  await p.clock.setFixedTime(new Date(Date.now()+86400000))
+  await p.reload()
+  await button(p,w.closeVisit).waitFor()
+  await expect(p.locator('.resume,.entry,.drill,[role=timer]')).toHaveCount(0)
+  await tap(p,w.checkSets)
+  await tap(p,s.edit_btn)
+  await input(p.getByRole('dialog')).fill('۲۵')
+  await tap(p,s.edit_set_save)
+  await p.getByText(s.edit_list_title).waitFor()
+  await p.reload()
+  await tap(p,w.closeVisit)
+  await p.locator('.start').waitFor()
+  await expect(p.getByText(s.summary_title)).toHaveCount(0)
+  await online(p)
+  await synced(p,host)
+  assert.equal(allSets(host).length,before)
+  assert.ok(allSets(host).some(x=>x.row.rating && x.row.loadGrams===25000))
+  assert.equal(host.rows().filter(x=>x.table==='ActiveCursor').length,0)
 })
