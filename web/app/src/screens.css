@@ -130,4 +130,4 @@ dialog [role=alert] { padding: 12px; border-radius: var(--inset); background: va
 details.extras .row { margin-top: 12px; }
 .records .record:has(.late-pain) { padding-block: 2px; }
 .late-pain { padding-inline-start: 10px; border-inline-start: 1px solid var(--stroke); border-radius: 0; white-space: nowrap; }
-.grid .connection-note { grid-column: 1 / -1; }
+.grid .connection-note { grid-column: 1 / -1; grid-row: 2; }

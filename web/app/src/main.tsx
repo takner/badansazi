@@ -186,7 +186,7 @@ function Shell({
         home()
         return
       }
-      if (result.type === 'Failed' && String(result.cause) === 'NEEDS_CONNECTION') {
+      if (result.type === 'Failed' && result.cause === 'NEEDS_CONNECTION') {
         publish(core.getState())
         return result
       }

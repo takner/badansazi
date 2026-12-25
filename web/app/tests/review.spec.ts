@@ -627,3 +627,86 @@ test('a stalled local open offers a retry without erasing saved training', async
   await button(page, w.retry).tap()
   await expect(button(page, s.resume)).toBeVisible()
 })
+
+test('restore waits for a connected tap, then requires a fresh export on a server race', async ({ page, context }) => {
+  await preview(page)
+  await page.route('**/api/export', (route) =>
+    route.fulfill({ headers: { 'X-Restore-Revision': 'demo-1' }, json: { rows: [] } }),
+  )
+  await download(page)
+  const confirm = page.getByRole('checkbox')
+  await confirm.check()
+  const restore = button(page, s.backup_confirm_restore_button)
+  await context.setOffline(true)
+  await restore.tap()
+  await expect(page.getByText(w.connection)).toBeInViewport()
+  await expect(confirm).toBeChecked()
+  await context.setOffline(false)
+  await page.evaluate(() => {
+    window.holdWrite = true
+    window.nextFailure = 'NEEDS_CONNECTION'
+  })
+  expect(await page.evaluate(() => window.commands)).toEqual([])
+  await restore.dblclick()
+  const waiting = page.locator('button[aria-busy=true]')
+  await expect(waiting).toBeDisabled()
+  await expect(waiting).toHaveText('در حال انجام…')
+  await page.evaluate(() => window.completeWrite!())
+  await expect(page.getByText(w.connection)).toBeInViewport()
+  await expect(confirm).toBeChecked()
+  expect(await page.evaluate(() => window.commands)).toEqual([
+    { type: 'restore', confirmed: true, exportedRevision: 'demo-1' },
+  ])
+  await page.evaluate(() => (window.nextFailure = 'EXPORT_OUTDATED'))
+  await restore.tap()
+  await expect(page.getByText(w.outdated)).toBeInViewport()
+  await expect(restore).toBeDisabled()
+  await expect(confirm).not.toBeChecked()
+  await download(page)
+  await expect(restore).toBeDisabled()
+  await confirm.check()
+  await restore.tap()
+  await expect(page.getByText(s.backup_restore_success_title, { exact: false })).toBeVisible()
+})
+
+test('a remote expired visit keeps the edit and pain forms offline and never queues a write', async ({
+  page, context,
+}) => {
+  await open(page, 'expired')
+  await page.evaluate(() => {
+    const st = window.snapshot!()
+    st.sync.otherDeviceActive = true
+    window.stage!(st)
+  })
+  await context.setOffline(true)
+  const note = page.getByText(w.connection)
+  await button(page, w.closeVisit).tap()
+  await expect(note).toBeInViewport()
+  await button(page, w.checkSets).tap()
+  await button(page, s.edit_btn).tap()
+  const dialog = page.getByRole('dialog')
+  const load = dialog.getByRole('textbox', { name: s.session_weight_header })
+  await load.fill('۶')
+  await button(page, s.edit_set_save).tap()
+  await expect(dialog.locator('.primary + .connection-note')).toBeInViewport()
+  await expect(load).toHaveValue('۶')
+  await button(page, s.edit_set_delete).tap()
+  await button(page, s.edit_set_delete).tap()
+  await expect(dialog.locator('.red + .connection-note')).toBeInViewport()
+  await button(page, s.pain_button).tap()
+  await button(page, s.area_knee).tap()
+  await dialog.locator('textarea').fill('نمونه')
+  await button(page, 'ثبت درد').tap()
+  await expect(dialog.getByText(w.connection)).toBeInViewport()
+  await context.setOffline(false)
+  await expect(dialog.locator('textarea')).toHaveValue('نمونه')
+  await expect(button(page, s.area_knee)).toHaveAttribute('aria-pressed', 'true')
+  expect(await page.evaluate(() => window.commands)).toEqual([])
+  await page.evaluate(() => (window.nextFailure = 'NEEDS_CONNECTION'))
+  await button(page, 'ثبت درد').tap()
+  await expect(dialog.getByText(w.connection)).toBeInViewport()
+  await expect(dialog.locator('textarea')).toHaveValue('نمونه')
+  expect(await page.evaluate(() => window.commands)).toEqual([
+    { type: 'editSet', setId: 1, rating: 'PAIN', area: 'KNEE', noteFa: 'نمونه' },
+  ])
+})

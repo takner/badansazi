@@ -1415,7 +1415,7 @@ test('expired offline visit keeps edits after reload and returns to Today withou
   assert.equal(host.rows().filter(x=>x.table==='ActiveCursor').length,0)
 })
 
-for (const closed of [false,true]) test('late pain persists offline on a ' + (closed?'closed':'previously expired') + ' visit', async t=>{
+for (const closed of [false,true]) test(closed ? 'closed visit needs a connected retry for late pain' : 'late pain persists offline on a previously expired visit', async t=>{
   const host=await site(t), p=await setup(host)
   await input(p).fill('۲۰')
   await tap(p,s.rating_hard)
@@ -1444,6 +1444,18 @@ for (const closed of [false,true]) test('late pain persists offline on a ' + (cl
   await tap(p,s.area_elbow)
   await p.locator('dialog textarea').fill('  نمونه  ')
   await tap(p,'ثبت درد')
+  if (closed) {
+    await expect(p.getByText(w.connection)).toBeInViewport()
+    await expect(p.locator('dialog textarea')).toHaveValue('  نمونه  ')
+    await expect(button(p,s.area_elbow)).toHaveAttribute('aria-pressed','true')
+    assert.equal((await local(p)).outbox.length,0)
+    await online(p)
+    await synced(p,host)
+    assert.equal(host.rows().filter(r=>r.table==='PainRow').length,0)
+    await tap(p,'ثبت درد')
+    await synced(p,host)
+    await p.context().setOffline(true)
+  } else await expect(p.getByText(w.connection)).toHaveCount(0)
   await expect(rows).toContainText('· درد')
   await expect(rows).not.toContainText(s.rating_hard)
   await expect(await reopen()).toContainText('· درد')

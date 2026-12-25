@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, useLayoutEffect } from 'react'
 import type { Command, Result } from './core/contract'
 import { useApp } from './ui'
 import { w } from './web'
@@ -25,6 +25,10 @@ export function SaveButton({
   const { send, busy, state } = useApp()
   const [waiting, setWaiting] = useState(false)
   const [retry, setRetry] = useState(false)
+  const note = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (retry) note.current?.scrollIntoView({ block: 'nearest' })
+  }, [retry])
   async function submit() {
     if (!command || busy || waiting) return
     if ((command.type === 'restore' || closed || state.sync.otherDeviceActive) && !navigator.onLine) {
@@ -35,7 +39,7 @@ export function SaveButton({
     setRetry(false)
     try {
       const result = await send(command)
-      if (result?.type === 'Failed' && String(result.cause) === 'NEEDS_CONNECTION') setRetry(true)
+      if (result?.type === 'Failed' && result.cause === 'NEEDS_CONNECTION') setRetry(true)
       else if (result) done(result)
     } finally {
       setWaiting(false)
@@ -52,7 +56,7 @@ export function SaveButton({
         {waiting ? 'در حال انجام…' : children}
       </button>
       {retry && (
-        <small role="status" className="connection-note">
+        <small ref={note} role="status" className="connection-note">
           {w.connection}
         </small>
       )}
