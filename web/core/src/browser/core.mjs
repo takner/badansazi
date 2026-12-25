@@ -1,3 +1,4 @@
+import pictures from '../../../../core/data/src/main/assets/media/moves/manifest.json'
 import init from 'sql.js/dist/sql-wasm-browser.js'
 import module from '../../build/compileSync/js/main/productionExecutable/kotlin/Badansazi-web-core.js'
 import { indexedDBPort } from './persistence.mjs'
@@ -10,7 +11,13 @@ export const { loadEntry } = module.tech.levian.body.data
 const { browserStore, stage } = module.tech.levian.body.data
 const ok = { type: 'Ok' }
 const failed = cause => ({ type: 'Failed', cause })
+const variants = pictures.filter(p => p.minStep).sort((a,b) => b.minStep-a.minStep)
+function picture(block) {
+  const variant = variants.find(p => p.moveId === block.moveId && block.step >= p.minStep)
+  return variant?.file.replace(/\.webp$/, '') ?? block.moveId
+}
 const publicValue = value => JSON.parse(JSON.stringify(value), (key, v) =>
+  v?.moveId && v.kind && v.step ? {...v,picture:picture(v)} :
   v?.code && Array.isArray(v.args) ? { ...v, careful: v.args.find(a => a.type === "Caution")?.careful ?? null } :
   key === 'missedWeek' || key === 'missedTrainingDate' || key === 'fullSetsByMuscle' ? undefined :
   key === 'type' && typeof v === 'string' && v.startsWith('tech.levian.body.model.') ? v.split('.').pop() : v)

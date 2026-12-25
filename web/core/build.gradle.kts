@@ -63,6 +63,7 @@ val installWeb = tasks.register<Exec>("installWeb") {
 
 val browserBundle = tasks.register<Exec>("browserBundle") {
     dependsOn(installWeb, "compileProductionExecutableKotlinJs")
+    inputs.file(rootProject.file("core/data/src/main/assets/media/moves/manifest.json"))
     inputs.files("bundle.mjs", "package-lock.json", fileTree("src/browser"), work.resolve("compileSync/js/main/productionExecutable/kotlin"))
     outputs.files(work.resolve("dist/core.mjs"), work.resolve("dist/sql-wasm-browser.wasm"))
     commandLine("node", "bundle.mjs")
