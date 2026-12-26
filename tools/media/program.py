@@ -3,7 +3,7 @@ import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from build import ROOT, delivery, frames_for, encode, source_record
+from build import ROOT, delivery, frames_for, encode, source_record, carry_review
 
 folder = ROOT.parents[1] / 'web/program'
 media = folder / 'media'
@@ -269,4 +269,8 @@ if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(render, poses()))
     records = [source_record(dict(id=key), media / (key + '.webp')) for key in targets]
-    (media / 'manifest.json').write_text(json.dumps(records, ensure_ascii=False, indent=2) + '\n')
+    manifest = media / 'manifest.json'
+    previous = {r['file']: r for r in json.loads(manifest.read_text())} if manifest.exists() else {}
+    for record in records:
+        carry_review(record, previous.get(record['file'], {}))
+    manifest.write_text(json.dumps(records, ensure_ascii=False, indent=2) + '\n')

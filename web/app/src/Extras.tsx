@@ -40,6 +40,11 @@ export function ExtraSettings() {
   )
 }
 
+// The core reserves this suffix when it writes a loaded timed place.
+function isCarry(item: Extra) {
+  return item.kind === 'SPEED' && item.id.endsWith('-carry')
+}
+
 function amount(item: Extra) {
   const reps = item.reps == null ? '' : fa(item.reps) + ' تکرار'
   const hold = item.seconds == null ? '' : (reps ? '، هر بار ' : '') + fa(item.seconds) + ' ثانیه'
@@ -63,7 +68,7 @@ function ExtraRow({ item, count }: { item: Extra; count: number }) {
       <div className="row">
         <Picture id={item.moveId} picture={item.picture} />
         <span className="grow">{name}</span>
-        {item.kind === 'SPEED' && item.perSide && !!item.seconds && item.loadGrams != null && <small>{kg(item.loadGrams)} کیلو</small>}
+        {isCarry(item) && item.loadGrams != null && <small>{kg(item.loadGrams)} کیلو</small>}
       <small>{count > 1 ? fa(count) + ' بار' : count ? 'انجام شد' : titles[item.kind]}</small>
       </div>
       <PictureHint item={item} />
@@ -262,7 +267,7 @@ function MoveScreen({
   const { state } = useApp()
   const name = useMove(item)
   const [easy, setEasy] = useState(false)
-  const carry = item.kind === 'SPEED' && item.perSide && !!item.seconds
+  const carry = isCarry(item)
   const bike = item.moveId === 'bike_intervals'
   const timed = carry || !!timedNames[item.moveId]
   const [weight, setWeight] = useState('')

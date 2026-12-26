@@ -319,3 +319,22 @@ test('adding and removing another muscle leaves each original prescription in pl
   await v.ok({type:'programDay',day:1,additions:[]})
   assert.deepEqual(v.state().day.preview.slots,before)
 })
+
+test('an 18-rep place cannot progress at the catalog ceiling of 15',async t=>{
+  const v=await visit(t,'place-range')
+  const id='seated_dumbbell_lateral_raise'
+  for(let round=0;round<5;round++){
+    await v.ok({type:'programDay',day:1,key:11,exerciseId:null})
+    await v.start()
+    await v.warm()
+    const {currentSlot:slot,target}=v.state().active
+    assert.equal(slot.exercise.id,id)
+    assert.equal(v.state().catalog[id].exercise.repMax,15)
+    assert.equal(slot.exercise.repMax,18)
+    if(round===2)assert.equal(target.loadGrams,20000)
+    if(round===4)assert.ok(target.loadGrams>20000,JSON.stringify(target))
+    for(let i=0;i<slot.plannedSets;i++)await v.work(20000,round<2?15:18)
+    await v.finish()
+    await v.advance(3*86400000)
+  }
+})

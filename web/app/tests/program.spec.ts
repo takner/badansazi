@@ -80,3 +80,25 @@ for(const height of [640,800])for(const theme of ['dark','light'] as const)
     await last.scrollIntoViewIfNeeded()
     await shot('best')
   })
+
+// Check actual bytes offline separately from the catalog's release approval gate.
+test('all weekly posters and animations decode from the offline cache',async({page,context})=>{
+  const {today}=await snapshots()
+  const files=Object.values(today.catalog).flatMap(({media})=>
+    media.type==='Animated'?[media.path,media.posterPath]:[])
+  expect(files).toHaveLength(2*Object.keys(today.catalog).length)
+  await page.goto('/?scene=home')
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.locator('.shell')).toBeVisible()
+  const count=await page.evaluate(async paths=>{
+    for(const path of paths){
+      const img=new Image()
+      img.src=path
+      await img.decode().catch(()=>{throw Error('Cannot decode '+path)})
+    }
+    return paths.length
+  },files)
+  expect(count).toBe(files.length)
+})
