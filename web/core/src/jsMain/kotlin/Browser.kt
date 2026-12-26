@@ -330,6 +330,8 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
         val previous = lastWork(closed, clock.zone)
         val weekly = !preferences.automatic && store.step() == OnboardingStep.COMPLETE
         val fixed = if (weekly) program(inputs, closed, today, rows, previous).plan(draft) else null
+        // Keep the draft in step with the visible additions when eligibility changes.
+        if (fixed != null) draft?.additions = fixed.view.additions
         val mode = if (weekly) SessionVariant.FULL else variant ?: user.profile?.let { defaultVariant(it.durationMinutes) } ?: SessionVariant.FULL
         picks = picks?.let(today::enabled)
         val selected = if (weekly) fixed?.selection else if (store.step() != OnboardingStep.COMPLETE) null else

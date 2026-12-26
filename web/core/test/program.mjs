@@ -839,3 +839,24 @@ test('unchanged edit writes nothing and leaves undo available',async t=>{
   assert.deepEqual(after,before)
   await v.ok({type:'undo',at:r.position},'Saved')
 })
+
+for(const reason of ['level','helper','limit','equipment'])test('discard stale additions before the next choice: '+reason,async t=>{
+  const v=await visit(t,'stale-'+reason)
+  const id='back_extension_45'
+  const retained=reason==='helper'?[{muscle:'LATS',exerciseIds:['lat_pulldown']}]:[]
+  const add={type:'programDay',day:1,additions:[{muscle:'HAMSTRINGS',exerciseIds:[id]},...retained]}
+  await v.ok(add)
+  if(reason==='level')await v.ok({type:'setMuscleLevel',muscle:'HAMSTRINGS',level:0})
+  if(reason==='helper')await v.ok({type:'setMuscleLevel',muscle:'LOWER_BACK',level:0})
+  if(reason==='limit')await v.ok({type:'setMovementLimits',tags:['HIP_HINGE'],fromSpecialist:false,noteFa:null})
+  if(reason==='equipment'){
+    const type=v.state().catalog[id].exercise.equipmentType
+    const items=v.state().equipment.map(e=>e.type===type?{...e,available:false}:e)
+    await v.ok({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})
+  }
+  assert.deepEqual(v.state().program.additions,retained)
+  await v.ok({type:'programDay',day:1,key:12,exerciseId:'machine_lateral_raise'})
+  assert.equal((await v.send(add)).cause,'EXERCISE_UNAVAILABLE')
+  await v.ok({type:'programDay',day:1,key:13,exerciseId:null})
+  assert.deepEqual(v.state().program.additions,retained)
+})
