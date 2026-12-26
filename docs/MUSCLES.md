@@ -730,3 +730,11 @@ Owner's decision, 2026-12-26, for the web app. It replaces the automatic choice 
 | 4 Push B | front and side shoulder, press 2x8-12; side shoulder 3x12-18 each side; upper chest, press 3x8-12; upper chest, fly 2x12-15; triceps, long head 3x10-15; forearm extensors 2x12-18 |
 | 5 Pull B | rear shoulder 3x12-18; latissimus dorsi and teres major 3x8-12; middle trapezius and rhomboids 3x8-12; biceps 3x10-12; brachialis and brachioradialis 2x10-15; spinal erectors 2x10-12 |
 | 6 Legs B | controlled speed without jumps, 10 rounds of 15 s fast and 45 s easy; quadriceps and glutes 3x8-12; gluteus maximus and hamstrings 3x10-12; quadriceps 2x12-15; gastrocnemius 3x12-18; rectus abdominis 2x12-15 |
+
+**Way back.** Releases before the weekly program drop the program position from an open visit and cannot show the new exercises, so
+they must not be installed again once a program visit has been logged. The way back is the setting for automatic visits, which must
+keep every program visit readable and editable, and otherwise a new release that fixes the problem. Before the first program visit
+the earlier image can still be used.
+
+**Exercises without added weight.** A program exercise whose guide says "without weight" has no weight field, no load advice and no
+added load, also not from an earlier entry. It progresses by repetitions only.
