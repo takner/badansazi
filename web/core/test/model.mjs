@@ -1,6 +1,6 @@
 import '../build/node_modules/fake-indexeddb/auto/index.mjs'
 import {createCore,indexedDBPort} from '../build/dist/core.mjs'
-import {onboard,entry,now,zone} from './training.mjs'
+import {onboardAutomatic as onboard,entry,now,zone} from './training.mjs'
 import assert from 'node:assert/strict'
 import {snapshot} from './snapshot.mjs'
 import {test} from 'node:test'

@@ -420,7 +420,37 @@ export interface SyncStatus {
   pending: number
   otherDeviceActive: boolean
 }
+export interface LastWork { exerciseId: string; date: string; grams: number; reps: number }
+export interface ProgramCard {
+  other: string[]
+  key: number
+  fa: string
+  en: string
+  low: number
+  high: number
+  seconds: number
+  slowSeconds: number
+  perSide: boolean
+  sets: number
+  choices: string[]
+  selected: string | null
+  last: LastWork | null
+  recoveryDays: number
+  atLimit: boolean
+  disabledMuscle: BodyMuscle | null
+}
+export interface WeeklyProgram {
+  weekdays: Weekday[]
+  day: number
+  intro: boolean
+  cards: ProgramCard[]
+  additions: DayPick[]
+  timed: string | null
+}
 export interface CoreState {
+  program?: WeeklyProgram | null
+  automatic?: boolean
+  best?: Record<string, LastWork>
   freeDay?: Weekday | null
   preferredLifts?: Partial<Record<MusclePart, string>>
   restorePending: boolean
@@ -444,7 +474,7 @@ export interface CoreState {
   timer: TimerState
   summary: SessionSummary | null
   history: SessionSummary[]
-  catalog: Record<string, { exercise: Exercise; media: ExerciseMedia }>
+  catalog: Record<string, { repsOnly?: boolean; exercise: Exercise; media: ExerciseMedia }>
   sync: SyncStatus
   importPreview: BackupInfo | null // photoCount is the number skipped
 }
@@ -473,10 +503,12 @@ export type Command =
   | { type: 'loadStep'; equipmentId: string; fromGrams: number; up: boolean }
   | { type: 'setMuscleLevel'; muscle: BodyMuscle; level: MuscleLevel }
   | { type: 'resetMuscleLevels' }
+  | { type: 'setAutomatic'; on: boolean }
+  | { type: 'programDay'; day: number; key?: number; exerciseId?: string | null; additions?: DayPick[] }
   | { type: 'setFreeDay'; day: Weekday | null }
   | { type: 'preferSwap'; at: SetPosition; exerciseId: string }
   | { type: 'clearPreference'; part: MusclePart }
-  | { type: 'finishExtra'; id: string; easy: boolean }
+  | { type: 'finishExtra'; loadGrams?: number; id: string; easy: boolean }
   | { type: 'skipExtra'; id: string }
   | { type: 'setExtras'; kind: ExtraKind; on: boolean }
   | { type: 'planDay'; focus?: DayFocus; variant: SessionVariant; picks: DayPick[] | null }
@@ -484,7 +516,7 @@ export type Command =
   | { type: 'answerStillInPain'; exerciseId: string; yes: boolean }
   | { type: 'reactivateManually'; exerciseId: string }
   | { type: 'substitutes'; sessionType: SessionType; slotOrder: number; swaps: Swaps }
-  | { type: 'start'; variant: SessionVariant; picks: DayPick[] | null; confirmedSameDay: boolean }
+  | { type: 'start'; programDay?: number; timed?: string | null; variant: SessionVariant; picks: DayPick[] | null; confirmedSameDay: boolean }
   | ({ type: 'logSet' | 'finishCluster'; rating: SetRating } & Entry)
   | ({ type: 'logWarmup' | 'logClusterPart' } & Entry)
   | { type: 'answerDrop'; at: SetPosition; question: DropQuestion; choice: DropChoice }
@@ -500,7 +532,8 @@ export type Command =
   | { type: 'dismissRestoreNotice' }
   | { type: 'restore'; confirmed: boolean; exportedRevision: string | null }
 
-export type Failure = LogFailure | BackupFailure | 'OTHER_DEVICE_ACTIVE' | 'INITIAL_SYNC_REQUIRED'
+export type Failure = 'DUPLICATE_EXERCISE' | 'DAY_EXERCISE_LIMIT' | 'DAY_SET_LIMIT' | 'WEEK_SET_LIMIT' | 'MUSCLE_SET_LIMIT'
+  | LogFailure | BackupFailure | 'OTHER_DEVICE_ACTIVE' | 'INITIAL_SYNC_REQUIRED'
   | 'NEEDS_CONNECTION' | 'PAIN_UNCONFIRMED' | 'PAIN_ALREADY_SAVED' | 'VISIT_EXPIRED' | 'CONFIRM_EXPORT_REQUIRED' | 'EXPORT_OUTDATED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
 export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure; stopped?: boolean }
   | { type: 'Ok' }

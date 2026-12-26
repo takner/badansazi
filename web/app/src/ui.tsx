@@ -23,6 +23,7 @@ export type Page =
   | 'muscles'
   | 'login'
   | 'settings'
+  | 'freeDay'
   | 'backup'
   | 'health'
   | 'specialist'

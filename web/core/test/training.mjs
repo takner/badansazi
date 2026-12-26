@@ -27,3 +27,10 @@ export function entry(c) {
   const at = c.getState().active.position
   return { type: at.isWarmup ? 'logWarmup' : 'logSet', at, loadGrams: 20000, reps: 8, rating: 'OK' }
 }
+
+// Legacy automatic-visit scenarios opt in explicitly on weekly-program builds.
+export async function onboardAutomatic(c, legacy = false) {
+  await onboard(c, legacy)
+  if (c.getState().automatic === false)
+    assert.equal((await c.dispatch({type:'setAutomatic',on:true})).type,'Ok')
+}

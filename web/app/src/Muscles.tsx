@@ -1,3 +1,4 @@
+import { ProgramIndex } from './Weekly'
 import { SaveButton } from './SaveButton'
 import { available } from './availability'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -126,7 +127,7 @@ export function Level({ level }: { level: number }) {
 function half(n: number) {
   return fa(n / 2).replace('.', '٫')
 }
-export type PlanChange = { command: Extract<Command, { type: 'planDay' }>; done: () => void }
+export type PlanChange = { command: Extract<Command, { type: 'planDay' | 'programDay' }>; done: () => void }
 
 export function MuscleSheet({
   item,
@@ -298,6 +299,7 @@ export function Muscles() {
           ))}
         </div>
       </section>
+      <ProgramIndex />
       <div className="row wrap">
         <h2>همهٔ عضلات</h2>
         <small className="list-hint">برای تغییر، عضله را بزن</small>

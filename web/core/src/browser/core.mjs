@@ -329,7 +329,7 @@ export async function createCore({
   const expired = () => state.active && !state.active.preview.visitExpired &&
     (state.active.expired || Date.parse(now()) >= Date.parse(state.active.expiresAt))
   function refresh() { return atomic(() => ok) }
-  const reads = new Set(['refresh','cancelImport','inspect','substitutes','loadStep','planDay'])
+  const reads = new Set(['refresh','cancelImport','inspect','substitutes','loadStep','planDay','programDay'])
   const locked = c => meta.receipt && !reads.has(c.type)
   async function local(c) {
     if (locked(c)) return failed('NEEDS_CONNECTION')
@@ -371,7 +371,7 @@ export async function createCore({
     if ((remote() && ['takeOver','finish'].includes(c.type)) ||
         (correction && (remote() || target?.sessionId !== state.active?.id)))
       return {type:'Online',visit:correction ? target?.sessionId : state.active?.id}
-    if (remote() && !['substitutes','loadStep','planDay'].includes(c.type)) return failed('OTHER_DEVICE_ACTIVE')
+    if (remote() && !['substitutes','loadStep','planDay','programDay'].includes(c.type)) return failed('OTHER_DEVICE_ACTIVE')
     if (c.type === 'takeOver') return ok
     const activeOnly = !!state.active && c.rating !== 'PAIN' && ['logWarmup', 'logSet', 'finishCluster', 'logClusterPart',
       'skip', 'adjust', 'editSet', 'undo', 'deleteSet', 'skipSlot', 'swap', 'answerDrop'].includes(c.type)

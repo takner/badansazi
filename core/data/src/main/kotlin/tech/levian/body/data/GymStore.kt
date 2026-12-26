@@ -16,12 +16,22 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     internal val closedCache: MutableMap<String, List<SessionSummary>>? = null,
     // A visit's monotonic write timestamp is not the date for recovery or weekly credit.
     private val planningTime: () -> Instant = clock::instant,
+    private val fixedProgram: (GymStore) -> Boolean = { false },
+    private val programDefaults: (GymStore) -> Boolean = { false },
+    private val programOnly: Set<String> = emptySet(),
+    private val timedOnly: Set<String> = emptySet(),
+    private val timedWork: (GymStore) -> List<Pair<Instant, String>> = { emptyList() },
+    placeChoices: (Int) -> List<String>? = { null },
 ) {
     val dao = db.gym()
     fun step(): OnboardingStep = onboarding().currentStep.let {
         if (flexibleVisits && it == OnboardingStep.SCHEDULE) OnboardingStep.COMPLETE else it
     }
-    val planner = Planner(data.exercises, data.healthRules)
+    val planner = Planner(data.exercises, data.healthRules, placeChoices)
+    fun levels() = buildMap {
+        if (fixedProgram(this@GymStore) && programDefaults(this@GymStore)) put(BodyMuscle.GLUTES, 3)
+        dao.priorities().forEach { put(it.muscle, it.level) }
+    }
     suspend fun <T> transaction(block: () -> T): T {
         // SQLITE_FULL can roll back at the SQLite level. Room's subsequent endTransaction
         // may then throw "no transaction is active", hiding the reason the write failed.
@@ -148,10 +158,12 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     fun inputs(): PlanInputs {
         val style = profile().trainingStyle?.unpack<OnboardingAnswer.TrainingStyle>()
         val off = if (flexibleVisits) {
-            val levels = dao.priorities().associate { it.muscle to it.level }
+            val levels = levels()
             BodyMuscle.entries.filter { (levels[it] ?: it.defaultLevel) == 0 }.toSet()
         } else emptySet()
-        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack(), web = flexibleVisits, disabledMuscles = off)
+        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack(), web = flexibleVisits, disabledMuscles = off,
+            excludedLifts = if (programOnly.isEmpty() || fixedProgram(this)) timedOnly else programOnly,
+            timedWork = timedWork(this))
     }
     // Older serialized plans predate body muscles. Enrich the read model without
     // changing the saved load, equipment, order, token or unsent row.
@@ -179,7 +191,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     // authority to accept a swap after another device changes the history.
     fun swapDay(inputs: PlanInputs): MuscleDay? = if (!flexibleVisits) null else
         MuscleDay(data.exercises, data.healthRules, inputs, history(),
-            dao.priorities().associate { it.muscle to it.level }, planningTime(), clock.zone)
+            levels(), planningTime(), clock.zone)
 
     fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
         val options = planner.substitutes(plan, order, inputs)
@@ -202,7 +214,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
 
     fun adjusted(slot: PlannedSlot, deload: DeloadCause?) =
-        if (deload == null) slot else slot.copy(plannedSets = deloadSets(slot.plannedSets))
+        if (deload == null || slot.programKey != null) slot else slot.copy(plannedSets = deloadSets(slot.plannedSets))
 
     fun preview(variant: SessionVariant): SessionPreview? {
         val last = dao.lastCompleted()
@@ -286,7 +298,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val first = plan.slots.firstOrNull() ?: return null
         val working = workingTarget(plan, inputs, first, 0)
         val warmup = planner.warmupForLoad(plan, inputs, working?.loadGrams) ?: return null
-        val estimated = working?.reason?.code in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY)
+        val estimated = working?.reason?.code in setOf(ReasonCode.START_ESTIMATE, ReasonCode.START_TOO_HEAVY) ||
+            (flexibleVisits && working?.reason?.code == ReasonCode.FIRST_LOG && first.exercise.id !in EngineConfig.startPercent)
         if (!estimated && (!flexibleVisits || first.exercise.loadType != LoadType.MACHINE_STACK)) return warmup
         val steps = warmup.ramp.filterNot { first.exercise.loadType == LoadType.MACHINE_STACK && it.loadGrams == 0 }
         return warmup.copy(ramp = steps.ifEmpty { listOf(warmup.ramp.first().copy(loadGrams = null)) }
@@ -319,7 +332,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val slot = plan.slots.single { it.order == at.slotOrder }
         if (!planner.canPerform(slot, inputs)) return null
         val gear = inputs.equipment.single { it.id == slot.equipmentId }
-        if (flexibleVisits && slot.exercise.id == "back_extension_45")
+        if (flexibleVisits && at.isWarmup && slot.exercise.id in EngineConfig.repsOnly)
             return SetTarget(0, slot.exercise.repMin, null, Reason(ReasonCode.BODYWEIGHT_MINIMUM))
         if (at.isWarmup) {
             val ramp = plan.warmup?.ramp?.getOrNull(at.setIndex) ?: return null
@@ -347,6 +360,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
             inputs.pain[slot.exercise.id], plan.deload, pending, choice, mode, activeRecords, clock.zone,
             start, saved, gridCap) ?: return null
+        // A legacy awaiting-entry marker must not require an invisible weight field.
+        if (flexibleVisits && slot.exercise.id in EngineConfig.repsOnly) return target
         // Undo restores the blank as soon as no working entry survives.
         // Continue calculating numeric reductions even while it is hidden.
         if (flexibleVisits && pending == null && last == null && plan.awaitingEntry(slot.exercise.id) && !target.awaitingEntry)

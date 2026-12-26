@@ -1,3 +1,4 @@
+import { BestSet } from './Weekly'
 import { SaveButton, useCommand } from './SaveButton'
 import { alternativeAvailable, upcoming } from './availability'
 import { ExtraScreen, Posture } from './Extras'
@@ -93,11 +94,6 @@ function useLoadStep(
   }
   return { step, suggestion, note, loadGrams: high ? null : (conversion?.stored ?? null) }
 }
-// The web core fixes this lift's target. Keep the supplied load and
-// leave only the repetition field editable.
-function bodyweightOnly(e: Exercise) {
-  return e.id === 'back_extension_45'
-}
 function weightButton(e: Exercise, up: boolean) {
   if (assisted(e)) return up ? 'کمک بیشتر، آسان‌تر' : 'کمک کمتر، سخت‌تر'
   return up ? s.cd_increase_weight : s.cd_decrease_weight
@@ -121,18 +117,23 @@ function Edit({
   const [pain, showPain] = useState(false)
   const { state, busy } = useApp()
   const e = state.catalog[r.exerciseId].exercise
-  const [load, setLoad] = useState(shown(state, e, r.loadGrams)),
+  const repsOnly = state.catalog[e.id].repsOnly
+  const initial = shown(state, e, r.loadGrams)
+  const [load, setLoad] = useState(initial),
     [values, setValues] = useState(r.reps.map(fa)),
     [rating, setRating] = useState(r.rating)
-  const { step, suggestion, note, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
+  const { step, suggestion, note, loadGrams: entered } = useLoadStep(e, r.equipmentId, load, setLoad)
+  const loadGrams = repsOnly ? (r.loadGrams ?? 0) : load === initial ? r.loadGrams : entered
   const [deleting, set] = useState(false)
   const reps = values.map(count)
+  const unchanged = (repsOnly || loadGrams === r.loadGrams) && rating === r.rating &&
+    reps.every((value, i) => value === r.reps[i])
   if (pain || (expired && r.correctedRating))
     return <Pain record={r} saved={close} close={r.correctedRating ? close : () => showPain(false)} />
   return (
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
-      {bodyweightOnly(e) ? (
-        <b>با وزن بدن، بدون وزنه</b>
+      {repsOnly ? (
+        <b>{r.loadGrams ? `ثبت‌شده با ${kg(r.loadGrams)} کیلو` : 'با وزن بدن، بدون وزنه'}</b>
       ) : (
         <>
           <div className="row">
@@ -182,17 +183,23 @@ function Edit({
           {s.pain_button}
         </button>
       )}
-      <SaveButton
-        className="primary"
-        command={
-          rating && loadGrams != null && reps.every((v) => v != null)
-            ? { type: 'editSet', setId: r.id, loadGrams, reps, rating }
-            : null
-        }
-        done={close}
-      >
-        {s.edit_set_save}
-      </SaveButton>
+      {unchanged ? (
+        <button className="primary" disabled={busy} onClick={close}>
+          {s.edit_set_save}
+        </button>
+      ) : (
+        <SaveButton
+          className="primary"
+          command={
+            rating && loadGrams != null && reps.every((v) => v != null)
+              ? { type: 'editSet', setId: r.id, loadGrams, reps, rating }
+              : null
+          }
+          done={close}
+        >
+          {s.edit_set_save}
+        </SaveButton>
+      )}
       {deleting ? (
         <div className="grid cols2">
           <SaveButton className="red" command={{ type: 'deleteSet', setId: r.id }} done={close}>
@@ -347,6 +354,7 @@ function Entry({
   const e = slot.exercise,
     gear = state.equipment.find((item) => item.id === slot.equipmentId),
     pattern = slot.clusterPattern
+  const repsOnly = state.catalog[e.id].repsOnly
   const [load, setLoad] = useState(shown(state, e, target.loadGrams)),
     [raw, setRaw] = useState(fa(target.reps))
   const [dismissed, dismiss] = useState(false)
@@ -376,7 +384,8 @@ function Entry({
     warm = a.preview.warmup,
     question = target.dropQuestion
   const { step, suggestion, note, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
-  const start = target.reason.code === 'START_ESTIMATE' || target.reason.code === 'START_TOO_HEAVY'
+  const first = target.reason.code === 'FIRST_LOG' && !last && !repsOnly
+  const start = !repsOnly && (first || target.reason.code === 'START_ESTIMATE' || target.reason.code === 'START_TOO_HEAVY')
   const cardioPlan = at.isWarmup && at.setIndex === 0 && !dismissed && warm && (
     <section className="row cardio">
       <div className="grow">
@@ -436,6 +445,7 @@ function Entry({
             ))}
           </div>
         )}
+        {!at.isWarmup && <BestSet item={state.best?.[e.id]} />}
         {cardioPlan}
         {cardioPlan && showCardio && (
           <Sheet title={s.session_warmup_cardio_title} close={() => setShowCardio(false)}>
@@ -475,7 +485,7 @@ function Entry({
                 : part != null
                   ? fmt(s.session_reps_cluster_header, part + 1)
                   : s.session_reps_header
-            if (weight && bodyweightOnly(e))
+            if (weight && repsOnly)
               return (
                 <section key={field} className="stepper fixed">
                   <Icon name="Body" />
@@ -526,12 +536,12 @@ function Entry({
         {note}
         {start && (
           <small className="center first-load">
-            {target.loadGrams == null ? w.heavyMinimum : reason(target.reason, state)}
+            {first ? w.firstLoad : reason(target.reason, state)}
           </small>
         )}
-        {!locked && suggestion}
+        {!repsOnly && !locked && suggestion}
         <Help exercise={e} load={load} />
-        {e.loadType === 'BODYWEIGHT' && !assisted(e) && !bodyweightOnly(e) && !locked && (
+        {e.loadType === 'BODYWEIGHT' && !assisted(e) && !repsOnly && !locked && (
           <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
         )}
         {!load && !locked && <small className="center">{s.load_empty_hint}</small>}
@@ -561,12 +571,12 @@ function Entry({
         )}
         {actions}
         <div className="reason">
-          {last ? (
+          {last && !repsOnly ? (
             <b>{recordText(last, state, true)}</b>
-          ) : at.setIndex === 0 ? (
+          ) : !first && !repsOnly && at.setIndex === 0 ? (
             <b>{s.session_first_log_title}</b>
           ) : null}
-          {!start && <small>{reason(target.reason, state)}</small>}
+          {!repsOnly && !start && <small>{reason(target.reason, state)}</small>}
         </div>
         <FinishButton title={s.session_finish_btn} />
       </main>

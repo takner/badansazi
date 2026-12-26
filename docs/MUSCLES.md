@@ -629,7 +629,7 @@ Command: { type: 'setMuscleLevel'; muscle; level } | { type: 'resetMuscleLevels'
   that look like a toy. The direct muscle glows in the accent colour, helpers in a pale tint of it, so the
   picture alone says which muscle works. The motion data the lead approved stays as it is.
 - Transparent background with a soft contact shadow, so the picture sits on light and dark cards.
-- Posters at most 20 KB. All animations together at most 20 MB. Lists use posters only.
+- Posters at most 20 KB. All animations together at most 30 MB (20 MB until the weekly program added its exercises on 2026-12-26). Lists use posters only.
 - The base picture: front and back of the same kind of figure as one SVG, each of the 21 muscles its own path
   with `data-muscle`, left and right together. Either draw it, or adapt an open one whose licence you checked
   at its source (MIT, CC0 or CC BY) and keep the notice and a source record. No copied stock art.
@@ -710,3 +710,31 @@ Owner's decisions, 2026-12-25, for the web app only. They win over the sections 
    The free day and the kept swaps live in the training style of the profile. An older app version keeps them until it changes the training style itself.
 7. **Upper chest is trained with dumbbells.** Automatic visits, extra places and added muscles take the dumbbell press. The dumbbell fly stays excluded by the `SHOULDER_STRETCH` rule, so a second place, which normal weeks do not have, takes the cable fly. A lift the owner kept for this part comes first. Another tool is used only when no dumbbell lift is allowed, for example after pain or without dumbbells. The other lifts stay available as a swap.
 8. **Front and side shoulders are trained with dumbbells and cables.** Press: dumbbell. Front raise: cable, then dumbbell. Lateral raise: dumbbell, then cable. Machines and the barbell are used automatically only when neither tool is allowed. The rest of rule 7 applies here too.
+
+## Weekly program by muscle
+
+Owner's decision, 2026-12-26, for the web app. It replaces the automatic choice of muscles; the rules above stay for everything it does not name.
+
+1. **Six fixed days.** The day after the weekly free day is day 1. Without a free day the next program day not yet done is offered. The owner can pick another day. A missed day is not owed.
+2. **Each place is a muscle, not an exercise.** The screen names the muscle in Persian with its Latin or English name, its sets and reps, and offers up to five exercises for that muscle: first the exact part, then the alternatives the program itself names, then other parts of the same muscle. The owner picks one.
+3. **The last choice is visible.** When the muscle comes up again, the exercise done last time is marked and selected. Work from before the program is marked too, but does not select. Without a last time in the program the owner's preferred tools (rules 7 and 8) decide, then the order of the program.
+4. **Every set shows the last best.** With the same exercise as before, each set shows the heaviest weight of the last visit and its reps. It is a record, never a demand: reductions after pain, a deload or a gap still decide the suggested load.
+5. Health filters, movement limits, the `careful` list, pain and missing equipment remove an exercise before anything is shown. If the program's main exercise is removed, the next allowed one takes its place. The owner confirmed on 2026-12-26 that the program's `careful` lifts stay hidden. An honest empty state remains if none is left.
+6. Rest stays by effort (60, 90, 120 seconds). In the first two program weeks a strength place has at most two sets.
+
+| Day | Places: muscle, sets x reps |
+|---|---|
+| 1 Push A | upper chest, press 3x8-12; side shoulder 4x12-18; upper chest, fly 2x12-15; mid chest 2x8-12; triceps, long head 3x10-15; obliques and deep abdominals, carry 2x30 s each side |
+| 2 Pull A | middle trapezius and rhomboids 3x8-12; latissimus dorsi and teres major 3x8-12; rear shoulder 3x12-18; lower trapezius 2x10-15; biceps, short head 3x10-15; brachialis and brachioradialis 2x10-15 |
+| 3 Legs A | gluteus medius 2x10-12 each side; hamstrings and gluteus maximus, hip 3x8-10; hamstrings, knee 3x10-15; quadriceps and glutes, light 2x8-12; soleus 3x12-18; obliques and deep abdominals 2x10-12 each side |
+| 4 Push B | front and side shoulder, press 2x8-12; side shoulder 3x12-18 each side; upper chest, press 3x8-12; upper chest, fly 2x12-15; triceps, long head 3x10-15; forearm extensors 2x12-18 |
+| 5 Pull B | rear shoulder 3x12-18; latissimus dorsi and teres major 3x8-12; middle trapezius and rhomboids 3x8-12; biceps 3x10-12; brachialis and brachioradialis 2x10-15; spinal erectors 2x10-12 |
+| 6 Legs B | controlled speed without jumps, 10 rounds of 15 s fast and 45 s easy; quadriceps and glutes 3x8-12; gluteus maximus and hamstrings 3x10-12; quadriceps 2x12-15; gastrocnemius 3x12-18; rectus abdominis 2x12-15 |
+
+**Way back.** Releases before the weekly program drop the program position from an open visit and cannot show the new exercises, so
+they must not be installed again once a program visit has been logged. The way back is the setting for automatic visits, which must
+keep every program visit readable and editable, and otherwise a new release that fixes the problem. Before the first program visit
+the earlier image can still be used.
+
+**Exercises without added weight.** A program exercise whose guide says "without weight" has no weight field, no load advice and no
+added load, also not from an earlier entry. It progresses by repetitions only.

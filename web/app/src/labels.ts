@@ -1,9 +1,13 @@
 import { loadEntry } from '../../core/index.mjs'
-import type { Command, Equipment, CoreState, Exercise, LoadType, Reason, Result, SetRecord } from './core/contract'
+import type { Command, Equipment, CoreState, Exercise, LoadType, Reason, Result, SetRecord, Weekday } from './core/contract'
 import s from './generated/strings'
 import { fa, kg } from './input'
 import { w } from './web'
 export { s }
+export const weekdays: Record<Weekday, string> = {
+  SATURDAY: 'شنبه', SUNDAY: 'یکشنبه', MONDAY: 'دوشنبه', TUESDAY: 'سه‌شنبه',
+  WEDNESDAY: 'چهارشنبه', THURSDAY: 'پنجشنبه', FRIDAY: 'جمعه',
+}
 export function fmt(pattern: string, ...args: (number | string)[]) {
   return pattern.replace(/%(\d+)\$s/g, (_, i) =>
     typeof args[i - 1] === 'number' ? fa(args[i - 1]) : String(args[i - 1]),
@@ -187,6 +191,11 @@ export function failure(result: Result, command?: Command) {
             CONFIRM_EXPORT_REQUIRED: w.replace,
             EXPORT_OUTDATED: w.outdated,
             INVALID_INPUT: s.save_result_invalid,
+            DUPLICATE_EXERCISE: 'این حرکت در تمرین امروز هست.',
+            DAY_EXERCISE_LIMIT: 'تعداد حرکت‌های امروز به سقف رسیده است.',
+            DAY_SET_LIMIT: 'با افزودن این حرکت، تعداد ست‌های امروز از سقف می‌گذرد.',
+            WEEK_SET_LIMIT: 'با افزودن این حرکت، تعداد ست‌های هفته از سقف می‌گذرد.',
+            MUSCLE_SET_LIMIT: 'با افزودن این حرکت، یکی از عضله‌های درگیر از سقف ست‌های هفتگی می‌گذرد.',
             STALE_OFFER: s.choice_failed,
             TOO_LARGE: w.syncLabels.TOO_LARGE,
             SYNC_FAILED: w.syncLabels.ERROR,

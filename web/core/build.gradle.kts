@@ -4,7 +4,7 @@ plugins {
 }
 
 val generateBridge = tasks.register<Exec>("generateBridge") {
-    inputs.files("generate.py", rootProject.file("app/src/main/kotlin/tech/levian/body/ui/format/LoadEntry.kt"), rootProject.fileTree("core/data/src/main") { exclude("assets/media/*.webp") },
+    inputs.files("generate.py", fileTree("../program") { include("**/*.json") }, rootProject.file("app/src/main/kotlin/tech/levian/body/ui/format/LoadEntry.kt"), rootProject.fileTree("core/data/src/main") { exclude("assets/media/*.webp") },
         rootProject.fileTree("core/data/schemas"), rootProject.fileTree("core/data/src/test/kotlin"),
         rootProject.fileTree("core/engine/src/test/kotlin"))
     outputs.dir(layout.buildDirectory.dir("bridge"))
@@ -72,6 +72,7 @@ val webTest = tasks.register<Exec>("webTest") {
     group = "verification"
     description = "Run the shared Kotlin suites, JVM parity trace and bundled IndexedDB tests under Node."
     dependsOn(browserBundle, "compileTestDevelopmentExecutableKotlinJs", ":core:data:testDebugUnitTest")
-    commandLine("node", "--test", "--test-reporter=spec", "test/shared.mjs", "test/browser.mjs", "test/model.mjs")
+    commandLine("node", "--test", "--test-reporter=spec", "test/shared.mjs", "test/browser.mjs", "test/model.mjs",
+        "test/program-data.mjs", "test/program.mjs")
 }
 tasks.named("check") { dependsOn(webTest) }

@@ -66,7 +66,8 @@ fun SessionPreview.estimatedMinutes(extras: List<Extra>, records: List<SetRecord
     fun minutes(upper: Boolean): Int {
         fun IntRange.bound() = if (upper) last else first
         fun Extra.duration() = sets * ((seconds ?: 0) * (if (perSide) 2 else 1) +
-            (reps ?: 0) * EngineConfig.secondsPerRep.bound()) + (sets - 1) * (restSeconds ?: 0)
+            (reps ?: 0) * EngineConfig.secondsPerRep.bound()) +
+            (if (kind == ExtraKind.SPEED && seconds != null) sets else sets - 1) * (restSeconds ?: 0)
         // The measured time to first work includes changing, cardio, ramp and balance.
         // Speed and finishing stretches are additional. Never count a ramp twice.
         val warm = warmup

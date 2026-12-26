@@ -116,7 +116,8 @@ Do not add server or Traefik configuration.
 | M3 | New design and screens for the web app | MUSCLES.md | W4 | done |
 | M4 | Join, fresh review, phone-size test, update the live site | MUSCLES.md | M1, M2, M3 | done |
 | M5 | Changes after the first real workout: shorter visits, rest by effort, 4 kg steps, kept swaps, weekly free day | MUSCLES.md | M4 | done |
-| M6 | Upper chest with dumbbells, front and side shoulders with dumbbells and cables, owner's decisions of 2026-12-25 | MUSCLES.md | M5 | doing |
+| M6 | Upper chest with dumbbells, front and side shoulders with dumbbells and cables, owner's decisions of 2026-12-25 | MUSCLES.md | M5 | done |
+| M7 | Weekly program by muscle: five choices each, last choice and last best shown | MUSCLES.md | M6 | doing |
 
 Version 0.1 was delivered to the owner on 2026-12-11 (tag `v0.1`, database schema 3). From now on
 every release must install over it without losing data. The owner chose photos and goals as the

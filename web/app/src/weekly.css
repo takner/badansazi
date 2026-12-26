@@ -1,0 +1,27 @@
+.weekly { display: grid; gap: 12px; min-width: 0; }
+.weekly .group { margin: 0; }
+.weekly small, .best-set { display: block; overflow-wrap: anywhere; }
+.weekly small[dir=ltr] { text-align: right; }
+.program-days, .program-options {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+}
+.program-days { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.program-days button {
+  display: flex; flex-direction: column; gap: 2px; justify-content: flex-start;
+  padding: 10px 6px; font-size: var(--caption); line-height: 1.55; white-space: normal;
+}
+.program-days button span { font-weight: 500; text-wrap: balance; }
+.free-day-hint { text-align: start; font-size: var(--caption); }
+.weekly .other-part { font-size: .75rem; font-weight: 500; color: inherit; }
+.weekly .program-options .pick { height: 100%; }
+.program-options { margin-block: 8px; }
+.program-options .pick { padding-top: 44px; }
+.program-options .program-info { position: absolute; top: 0; left: 0; }
+.program-options .soft { flex-direction: column; padding-inline: 4px; font-size: var(--caption); }
+.weekly summary { cursor: pointer; padding-block: 10px; }
+.weekly details + details { border-top: 1px solid var(--line); }
+@media (max-width: 24em) {
+  .program-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

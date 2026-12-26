@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-import { now, zone, answers, onboard, entry } from './training.mjs'
+import { now, zone, answers, onboard as onboardWeekly, onboardAutomatic as onboard, entry } from './training.mjs'
 import { snapshot } from './snapshot.mjs'
 const connect = (port, transport, deviceNumber = 42) => createCore({ port, transport, autoSync: false, now, zone, deviceNumber })
 const sync = c => c.dispatch({ type: 'sync' })
@@ -52,7 +52,8 @@ test('fresh offline, 401, 409, paged pull, lost push response and retry', async 
   assert.equal(c.getState().sync.ready, false)
   assert.equal((await c.dispatch({type:'updateHealth',answers})).cause, 'INITIAL_SYNC_REQUIRED')
   mode = 'ok'
-  await setup(c)
+  await onboardWeekly(c)
+  assert.equal((await c.dispatch(begin(null))).type,'Started')
   const original = await port.load()
   for (const [code, status] of [[401, 'LOGIN_EXPIRED'], [409, 'SCHEMA_CONFLICT'], ['lost', 'OFFLINE']]) {
     mode = code
@@ -1891,6 +1892,7 @@ test('clpain: a hard return from a painful cluster cannot jump to the heavier se
     await v.reopen()
   }
   await v.pain('KNEE',30)
+  assert.equal((await v.send({type:'setAutomatic',on:true})).type,'Ok')
   await v.start([pick('KNEE_QUADS','leg_press')])
   assert.equal(v.active().target.reason.code,'FROM_CLUSTER')
   assert.equal(v.active().target.loadGrams,22500)

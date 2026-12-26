@@ -14,6 +14,10 @@ object EngineConfig {
     const val startMinimumTolerancePercent = 20
     const val startEasyStepPercent = 10
 
+    // These web movements have no loaded variant on their prescribed equipment.
+    val repsOnly = setOf("back_extension_45", "high_bench_stand", "supported_squat",
+        "supported_calf_raise", "supported_hip_abduction", "supported_toe_tap", "bench_push_up")
+
     // Percent in the catalog's logging unit. Negative entries mean minimum assistance.
     val startPercent = mapOf(
         "machine_chest_press" to 30,
@@ -150,6 +154,10 @@ object EngineConfig {
         MusclePart.SIDE_DELT to listOf(Tool("dumbbell"), Tool("cable")),
     )
 
+    const val programIntroDays = 14
+    const val programIntroSets = 2
+    const val programChoices = 5
+    const val easyBikeSeconds = 600
     val needWeights = listOf(4, 3, 2, 1)
     const val coverageDays = 7
     const val partDays = 14

@@ -167,6 +167,11 @@ async function onboard(p, answer = 'no', legacy) {
   await expect(p.getByText('روزها و ساعت معمول تمرین')).toHaveCount(0)
   await tap(p, w.saveToday)
   await p.locator('.start').waitFor()
+  // These scenarios exercise the automatic split, now an explicit setting.
+  await tap(p,s.home_nav_settings)
+  await tap(p,'پیشنهاد خودکار')
+  await tap(p,s.preview_back)
+  await p.locator('.start').waitFor()
 }
 async function begin(p) {
   // The two-dumbbell lateral raise is the default for the side shoulder.
@@ -596,9 +601,13 @@ test('video is tap-only, with a real verified embed', async t => {
 test('media paths from the real core cover every exercise and extra in the production cache', async t => {
   await import('../../core/build/node_modules/fake-indexeddb/auto/index.mjs')
   const {createCore,indexedDBPort} = await import('../../core/index.mjs')
-  const c = await createCore({port:await indexedDBPort('pictures'),autoSync:false})
+  const {onboard,now,zone} = await import('../../core/test/training.mjs')
+  const c = await createCore({port:await indexedDBPort('pictures'),autoSync:false,now,zone,
+    transport:async()=>({status:200,data:{applied:[],changes:[],cursor:0,more:false}})})
   t.after(() => c.close())
+  await onboard(c)
   const state = c.getState()
+  assert.ok(state.program)
   const {exercises,moves} = JSON.parse(readFileSync('dist/catalog.json'))
   const worker = readFileSync('dist/sw.js','utf8')
   const cached = JSON.parse(worker.match(/const files = (.*)/)[1])
@@ -1688,4 +1697,43 @@ for (const theme of ['light','dark']) test('late pain survives a lost history re
     assert.deepEqual(rows.filter(c=>c.table==='PainRow'),original)
     assert.equal(rows.find(c=>c.table==='ExercisePain').row.status,'RETURNING')
   }
+})
+
+async function weeklyToday(host, p) {
+  await host.login(p)
+  await onboard(p)
+  await tap(p,s.home_nav_settings)
+  await tap(p,'هفتگی بر اساس عضله')
+  await tap(p,s.preview_back)
+  await p.locator('.program-days').waitFor()
+  await synced(p,host)
+}
+
+test('weekly muscle sheet can add a hamstring helper on day one', async t=>{
+  const host=await site(t), p=await host.device()
+  await weeklyToday(host,p)
+  await p.context().setOffline(true)
+  await tap(p,'عضلهٔ دیگر')
+  await p.locator('[data-add-muscle="HAMSTRINGS"]').tap()
+  await p.locator('[data-add="back_extension_45"]').tap()
+  await expect(button(p,'برداشتن حرکت اضافه')).toBeVisible()
+  await shot(p,'helper')
+  await tap(p,'برداشتن حرکت اضافه')
+  await expect(button(p,'برداشتن حرکت اضافه')).toHaveCount(0)
+})
+
+test('weekly day picker refreshes offline across midnight without a free day before Start',async t=>{
+  const host=await site(t), p=await host.device()
+  await p.clock.install({time:new Date('2026-04-02T23:58:00Z')})
+  await weeklyToday(host,p)
+  await p.context().setOffline(true)
+  const days=p.locator('.program-days button')
+  await days.nth(2).tap()
+  await expect(days.nth(2)).toHaveAttribute('aria-pressed','true')
+  await p.clock.fastForward(125000)
+  await expect(days.first()).toHaveAttribute('aria-pressed','true')
+  await p.locator('.start').tap()
+  await p.locator('.entry, .drill').waitFor()
+  const workout=(await local(p)).rows.find(r=>r.table==='Workout')
+  assert.equal(JSON.parse(workout.row.plan).slots[0].programKey,11)
 })

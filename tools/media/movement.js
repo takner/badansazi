@@ -21,7 +21,7 @@ export function orbit(track, t, side) {
   const offset = v(...track.offset).applyAxisAngle(axis, angleAt(track.angle, t));
   return mirror(offset.add(v(...track.pivot)), side);
 }
-export function movement(spec, t) {
+export function movement(spec, t, phase) {
   const root = {
     pelvis: point(spec.trunk.path ?? [spec.trunk.pelvis, spec.trunk.pelvis], t),
     pitch: angleAt(spec.trunk.pitch, t),
@@ -157,6 +157,12 @@ export function movement(spec, t) {
       if (leg.followShin) footPitch -= angleAt(leg.shin, t);
     } else {
       ankle = mirror(point(leg.feet, t), side);
+      if (leg.stride) {
+        // Alternating stance and swing for a short walking stride.
+        const cycle = 2 * Math.PI * phase;
+        ankle.z *= side;
+        ankle.y += leg.stride * Math.max(0, side * Math.sin(cycle)) ** 2;
+      }
       if (leg.stepClearance) {
         const [start, end] = leg.feet;
         ankle.y =

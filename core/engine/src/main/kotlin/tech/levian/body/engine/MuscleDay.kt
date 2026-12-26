@@ -57,6 +57,7 @@ class MuscleDay(
     private val comparable = mutableMapOf<String, SetRecord>()
     private var span = 0
     private var total = 0
+    val weekWorkSets get() = total
     private var expiringInTwoDays = 0
     private var expiringTomorrow = 0
     private val kneeNext: Boolean
@@ -79,6 +80,17 @@ class MuscleDay(
         val used = mutableMapOf<String, Instant>()
         var latest: Instant? = null
         val recordOrder = compareBy(SetRecord::loggedAt, SetRecord::id)
+        for ((at, id) in inputs.timedWork) {
+            val exercise = byId[id] ?: continue
+            val days = age(at).coerceAtLeast(0)
+            if (days < Config.volumeDays) {
+                total++
+                exercise.credit(volume, 1)
+            }
+            val muscle = requireNotNull(exercise.muscle)
+            val counts = direct.getOrPut(muscle) { mutableMapOf() }
+            counts[days] = (counts[days] ?: 0) + 1
+        }
         for (session in history) {
             if (session.status == SessionStatus.ACTIVE) continue
             for (set in session.records) {
@@ -428,10 +440,11 @@ class MuscleDay(
 
     // Only enrich the rendered selection, not every candidate considered by the day planner.
     fun startingLoads(groups: List<DayMuscle>, profile: StartProfile?, deload: DeloadCause?): List<DayMuscle> {
-        if (profile == null || deload != null) return groups
+        if (profile == null) return groups
         return groups.map { group ->
             group.copy(suggestions = group.suggestions.map { item ->
-                if (item.lastLoadGrams != null) item else {
+                if (item.exerciseId in Config.repsOnly) item.copy(lastLoadGrams = null)
+                else if (deload != null || item.lastLoadGrams != null) item else {
                     val lift = byId.getValue(item.exerciseId)
                     val slot = daySlot(0, group.muscle, lift, filters, Reason(ReasonCode.PLANNED))
                     val first = progressionTarget(slot, 0, null, history, requireNotNull(filters.equipment(lift)), now,

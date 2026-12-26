@@ -140,6 +140,14 @@ function torso(root, tint, cuff, lateral, unilateral, plank) {
       [0.099, 0.48],
       [0.011, 0.382]
     ]);
+    // Inferior fibers converge from the lower thoracic spine to the scapular spine.
+    draw('LOWER_TRAPS', [
+      [0.007, 0.217],
+      [0.008, 0.412],
+      [0.108, 0.457],
+      [0.147, 0.45],
+      [0.088, 0.376]
+    ]);
     draw('UPPER_BACK', [
       [0.012, 0.363],
       [0.105, 0.473],
@@ -682,7 +690,7 @@ export function athlete(scene, spec) {
         if (spec.apparatus.cable?.vertical) axis = Y;
         if (arm.vertical) axis = Y;
         if (
-          spec.apparatus.rotateBell ||
+          (spec.apparatus.rotateBell && kit.handles[i]) ||
           spec.apparatus.machine === 'ez' ||
           spec.apparatus.cable?.rope ||
           (spec.trunk.spine && kit.handles[i]) ||

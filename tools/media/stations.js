@@ -150,7 +150,7 @@ function cable(g, config, handles) {
     const span = config.split;
     tube(g, [-span, y, z], [span, y, z], 0.034);
     for (const [i, side] of [-1, 1].entries()) {
-      const wheel = v(side * span, y, z);
+      const wheel = v((config.crossed ? -side : side) * span, y, z);
       pulley(g, wheel.toArray(), axis);
       const grip = group(g);
       tube(grip, [-0.079, 0, 0], [0.079, 0, 0], 0.018, c.rubber);

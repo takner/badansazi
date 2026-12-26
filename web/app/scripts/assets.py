@@ -13,6 +13,12 @@ generated = Path('src/generated')
 generated.mkdir(parents=True, exist_ok=True)
 public.mkdir(exist_ok=True)
 copytree(data / 'media', public / 'media', dirs_exist_ok=True)
+program = Path('../program')
+for image in (program / 'media').glob('*.webp'):
+    copy(image, public / 'media')
+sources = public / 'media/manifest.json'
+sources.write_text(json.dumps(json.loads(sources.read_text()) +
+                              json.loads((program / 'media/manifest.json').read_text()), ensure_ascii=False))
 # Retired moves can still appear in saved history. Include their approved
 # stills without restoring them to the engine's choices (see 6463f15).
 moves = public / 'media/moves'
@@ -25,7 +31,9 @@ for record in json.loads(Path('retired/manifest.json').read_text()):
 manifest.write_text(json.dumps(pictures, ensure_ascii=False))
 copytree(data / 'body', public / 'body', dirs_exist_ok=True)
 copy(data / 'body/figure.source.json', public)
-copy(data / 'catalog.json', public)
+catalog = json.loads((data / 'catalog.json').read_text())
+catalog['exercises'].extend(json.loads((program / 'lifts.json').read_text()))
+(public / 'catalog.json').write_text(json.dumps(catalog, ensure_ascii=False))
 copy(main / 'assets/licenses/Vazirmatn-OFL.txt', public)
 copy(main / 'res/font/vazirmatn_variable.ttf', public)
 copytree('icons', public, dirs_exist_ok=True)
