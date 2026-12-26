@@ -22,6 +22,7 @@ import { ago, Figure, Level, MuscleSheet, names, partNames, type PlanChange } fr
 import { Picture } from './Picture'
 import { Video } from './Video'
 import './plan.css'
+import { ProgramPlaces } from './Weekly'
 
 export function cardio(plan: WarmupPlan) {
   const names = {
@@ -304,14 +305,15 @@ function picks(day: DayPlan) {
   return day.muscles.map(({ muscle, picked }) => ({ muscle, exerciseIds: picked }))
 }
 function Start({ day }: { day: DayPlan }) {
-  const { go } = useApp()
+  const { go, state: { program } } = useApp()
   const { submit, busy, note } = useCommand()
   const [confirm, setConfirm] = useState(false)
   const chosen = picks(day).filter((m) => m.exerciseIds.length)
   const sets = day.preview.slots.reduce((sum, slot) => sum + slot.plannedSets, 0)
   async function start(confirmedSameDay: boolean) {
     const r = await submit(
-      { type: 'start', confirmedSameDay, variant: day.variant, picks: chosen },
+      { type: 'start', confirmedSameDay, variant: day.variant, picks: chosen,
+        ...(program ? { programDay: program.day, timed: program.timed } : {}) },
       undefined,
       () => setConfirm(true),
     )
@@ -479,6 +481,7 @@ function Today({ day }: { day: DayPlan }) {
   const [tip, show] = useState(() => !localStorage.getItem('priorityTipSeen'))
   const [adding, setAdding] = useState(false)
   const [selected, choose] = useState<BodyMuscle>()
+  const program = state.program
   const current = state.muscles.find((m) => m.muscle === selected)
   const included = (id: BodyMuscle) => day.muscles.some((m) => m.muscle === id && m.picked.length)
   const candidate = current?.exerciseIds.find(
@@ -509,6 +512,14 @@ function Today({ day }: { day: DayPlan }) {
   }
   const short = day.variant === 'SHORT'
   function update(muscle: BodyMuscle, exerciseIds: string[] | null): PlanChange {
+    if (program) {
+      const additions = program.additions.filter(p => p.muscle !== muscle)
+      if (exerciseIds?.length) additions.push({ muscle, exerciseIds: exerciseIds.slice(-1) })
+      return {
+        command: { type: 'programDay', day: program.day, additions },
+        done: () => { choose(undefined); setAdding(false) },
+      }
+    }
     const next = picks(day).filter((m) => exerciseIds !== null || m.muscle !== muscle)
     if (exerciseIds) {
       const existing = next.find((m) => m.muscle === muscle)
@@ -568,7 +579,7 @@ function Today({ day }: { day: DayPlan }) {
               month: 'long',
             }).format(new Date())}
           </small>
-          <SaveButton
+          {!program && <SaveButton
             className="bare shorter"
             role="switch"
             aria-checked={short}
@@ -582,7 +593,7 @@ function Today({ day }: { day: DayPlan }) {
           >
             تمرین کوتاه
             <i />
-          </SaveButton>
+          </SaveButton>}
         </div>
         {day.isFreeDay ? (
           <>
@@ -590,7 +601,8 @@ function Today({ day }: { day: DayPlan }) {
             <small>اگر دوست داری، می‌توانی تمرین کنی.</small>
           </>
         ) : <Headline days={day.daysSinceSession} />}
-        <RecentVisits day={day} />
+        {!program && <RecentVisits day={day} />}
+        {program && <b>روز {fa(program.day)} از ۶ · برنامهٔ هفتگی</b>}
         <Figure view="today" choose={choose} />
       </div>
       {day.advice === 'REST_ADVISED' && <HomeCard />}
@@ -601,7 +613,7 @@ function Today({ day }: { day: DayPlan }) {
         <Empty />
       ) : (
         !day.preview.slots.length &&
-        (groups.some((m) => m.suggestions.length) ? (
+        (program || groups.some((m) => m.suggestions.length) ? (
           <aside>برای شروع، یک حرکت انتخاب کن.</aside>
         ) : (
           <SaveButton command={{ type: 'planDay', variant: day.variant, picks: null }}>
@@ -609,7 +621,8 @@ function Today({ day }: { day: DayPlan }) {
           </SaveButton>
         ))
       )}
-      {groups.map((m, index) => {
+      {program && <ProgramPlaces program={program} />}
+      {!program && groups.map((m, index) => {
         const status = state.muscles.find((x) => x.muscle === m.muscle)
         return (
           <Fragment key={m.muscle}>
@@ -700,14 +713,14 @@ function Today({ day }: { day: DayPlan }) {
       {current && (
         <MuscleSheet
           item={current}
-          pick={(id) =>
+          pick={program && included(current.muscle) ? undefined : (id) =>
             update(current.muscle, [
               ...(day.muscles.find((m) => m.muscle === current.muscle)?.picked ?? []),
               id,
             ])
           }
           close={() => choose(undefined)}
-          remove={included(current.muscle) ? update(current.muscle, null) : undefined}
+          remove={included(current.muscle) && (!program || program.additions.some(p=>p.muscle===current.muscle)) ? update(current.muscle, null) : undefined}
           add={!included(current.muscle) && candidate ? update(current.muscle, [candidate]) : undefined}
         />
       )}

@@ -91,7 +91,7 @@ export function Settings() {
     go,
     prefs,
     change,
-    state: { sync, freeDay, preferredLifts = {}, catalog },
+    state: { sync, automatic, freeDay, preferredLifts = {}, catalog },
     notify,
     signOut,
   } = useApp()
@@ -151,6 +151,13 @@ export function Settings() {
           <Refusal message={notificationError} />
           {prefs.notifications === 'DENIED' && <aside>{w.denied}</aside>}
           {prefs.notifications === 'UNSUPPORTED' && <aside>{w.unsupported}</aside>}
+        </section>
+        <section>
+          <h3>برنامهٔ تمرین</h3>
+          <div className="grid cols2">
+            <SaveButton aria-pressed={!automatic} command={{ type: 'setAutomatic', on: false }}>هفتگی بر اساس عضله</SaveButton>
+            <SaveButton aria-pressed={!!automatic} command={{ type: 'setAutomatic', on: true }}>پیشنهاد خودکار</SaveButton>
+          </div>
         </section>
         <section>
           <h3>روز استراحت هفتگی</h3>

@@ -1,3 +1,4 @@
+import { BestSet } from './Weekly'
 import { SaveButton, useCommand } from './SaveButton'
 import { alternativeAvailable, upcoming } from './availability'
 import { ExtraScreen, Posture } from './Extras'
@@ -436,10 +437,12 @@ function Entry({
             ))}
           </div>
         )}
+        {!at.isWarmup && <BestSet item={state.best?.[e.id]} />}
         {cardioPlan}
         {cardioPlan && showCardio && (
           <Sheet title={s.session_warmup_cardio_title} close={() => setShowCardio(false)}>
-            {cardioPlan}
+            {!at.isWarmup && <BestSet item={state.best?.[e.id]} />}
+        {cardioPlan}
           </Sheet>
         )}
         {question && (

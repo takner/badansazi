@@ -420,7 +420,34 @@ export interface SyncStatus {
   pending: number
   otherDeviceActive: boolean
 }
+export interface LastWork { exerciseId: string; date: string; grams: number; reps: number }
+export interface ProgramCard {
+  key: number
+  fa: string
+  en: string
+  low: number
+  high: number
+  seconds: number
+  slowSeconds: number
+  perSide: boolean
+  sets: number
+  choices: string[]
+  selected: string | null
+  last: LastWork | null
+  recoveryDays: number
+  atLimit: boolean
+}
+export interface WeeklyProgram {
+  day: number
+  intro: boolean
+  cards: ProgramCard[]
+  additions: DayPick[]
+  timed: string | null
+}
 export interface CoreState {
+  program?: WeeklyProgram | null
+  automatic?: boolean
+  best?: Record<string, LastWork>
   freeDay?: Weekday | null
   preferredLifts?: Partial<Record<MusclePart, string>>
   restorePending: boolean
@@ -473,10 +500,12 @@ export type Command =
   | { type: 'loadStep'; equipmentId: string; fromGrams: number; up: boolean }
   | { type: 'setMuscleLevel'; muscle: BodyMuscle; level: MuscleLevel }
   | { type: 'resetMuscleLevels' }
+  | { type: 'setAutomatic'; on: boolean }
+  | { type: 'programDay'; day: number; key?: number; exerciseId?: string | null; additions?: DayPick[] }
   | { type: 'setFreeDay'; day: Weekday | null }
   | { type: 'preferSwap'; at: SetPosition; exerciseId: string }
   | { type: 'clearPreference'; part: MusclePart }
-  | { type: 'finishExtra'; id: string; easy: boolean }
+  | { type: 'finishExtra'; loadGrams?: number; id: string; easy: boolean }
   | { type: 'skipExtra'; id: string }
   | { type: 'setExtras'; kind: ExtraKind; on: boolean }
   | { type: 'planDay'; focus?: DayFocus; variant: SessionVariant; picks: DayPick[] | null }
@@ -484,7 +513,7 @@ export type Command =
   | { type: 'answerStillInPain'; exerciseId: string; yes: boolean }
   | { type: 'reactivateManually'; exerciseId: string }
   | { type: 'substitutes'; sessionType: SessionType; slotOrder: number; swaps: Swaps }
-  | { type: 'start'; variant: SessionVariant; picks: DayPick[] | null; confirmedSameDay: boolean }
+  | { type: 'start'; programDay?: number; timed?: string | null; variant: SessionVariant; picks: DayPick[] | null; confirmedSameDay: boolean }
   | ({ type: 'logSet' | 'finishCluster'; rating: SetRating } & Entry)
   | ({ type: 'logWarmup' | 'logClusterPart' } & Entry)
   | { type: 'answerDrop'; at: SetPosition; question: DropQuestion; choice: DropChoice }
