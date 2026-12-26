@@ -1,0 +1,55 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+
+const data = name => JSON.parse(readFileSync(new URL(name,import.meta.url)))
+const places = data('../../program/places.json')
+const added = data('../../program/lifts.json')
+const catalog = data('../../../core/data/src/main/assets/catalog.json').exercises
+const byId = new Map([...catalog,...added].map(e=>[e.id,e]))
+
+test('all 216 program names have a movement or an explicit exclusion',()=>{
+  assert.equal(places.length,36)
+  assert.equal(byId.size,catalog.length+added.length)
+  for (const [i,row] of places.entries()) {
+    assert.deepEqual([row.day,row.place],[1+Math.floor(i/6),1+i%6])
+    assert.equal(row.ids.length,6)
+    assert.ok(row.fa && row.en && row.sets>0)
+    assert.ok(row.seconds>0 || row.low>=8 && row.high>=row.low)
+    let usable=0
+    for (const id of [...row.ids,...row.fill]) {
+      if (/^!(gear|machine|part|back|bar|knee|pose|protocol)$/.test(id)) continue
+      if (['bike_intervals','bike_easy'].includes(id)) {
+        assert.equal(i,30)
+      } else {
+        const lift=byId.get(id)
+        assert.ok(lift,id)
+        if (lift.careful) continue
+        assert.ok(lift.parts.some(p=>row.parts.includes(p)),id)
+        assert.ok(!lift.tags.includes('FLOOR_CONTACT'))
+      }
+      usable++
+    }
+    assert.ok(usable,row.en)
+  }
+})
+
+test('web-only movement equipment, cues and original offline media',()=>{
+  const gear = new Set(catalog.flatMap(e=>e.requiredEquipmentTypes))
+  const sources = data('../../program/media/manifest.json')
+  assert.equal(sources.length,added.length)
+  for (const e of added) {
+    assert.ok(places.some(p=>p.ids.includes(e.id)))
+    assert.ok(e.requiredEquipmentTypes.every(t=>gear.has(t)))
+    assert.ok(e.requiredEquipmentTypes.includes(e.equipmentType))
+    assert.equal(e.cuesFa.length,2)
+    assert.ok(!e.youtubeVideoId)
+    const source=sources.find(s=>s.exerciseId===e.id)
+    for(const [file,hash] of [['file','sha256'],['posterFile','posterSha256']]){
+      const bytes=readFileSync(new URL('../../program/media/'+source[file],import.meta.url))
+      assert.equal(createHash('sha256').update(bytes).digest('hex'),source[hash])
+      if (file==='file') assert.ok(bytes.includes('ANIM'))
+    }
+  }
+})
