@@ -21,6 +21,92 @@ def seated(spec):
 
 
 def poses():
+    p = pose('lat_pulldown')
+    p['arms']['left'] = pose('cable_lateral_raise')['arms']['left']
+    del p['apparatus']['load']
+    p['apparatus'].update(single=True)
+    p['apparatus']['cable'].update(single=True, outlet=[.31, 1.95, .15])
+    yield 'single_lat_pulldown', p
+
+    p = pose('seated_dumbbell_shoulder_press')
+    del p['apparatus']['load']
+    p['apparatus']['cable'] = dict(outlet=[0, .125, -.34], stack=[0, -.7], height=1.85, split=.77)
+    yield 'seated_cable_shoulder_press', p
+
+    p = pose('cable_lateral_raise')
+    p['arms'] = dict(mode='reach', grip=[[.09, 1.395, .58], [.77, 1.395, .12]],
+                     pole=[1, -.25, -.8], space='world', left=p['arms']['left'])
+    p['apparatus']['cable'].update(outlet=[-.55, 1.4, .9], stack=[-.55, 1.2])
+    p['camera']['direction'] = [1.25, .91, -2.15]
+    yield 'single_reverse_cable_fly', p
+
+    for y in (False, True):
+        p = pose('cable_lateral_raise')
+        del p['arms']['left']
+        if y:
+            p['arms'].update(upper=[8, 143], lower=[14, 151], flare=[10, 34], lowerFlare=[8, 36])
+        p['apparatus'] = dict(kind='station', cable=dict(outlet=[0, .125, .49],
+                               stack=[0, .86], height=1.62, split=.61, crossed=True))
+        p['camera']['direction'] = [1.55, .64, 2]
+        yield 'double_cable_y_raise' if y else 'double_cable_lateral_raise', p
+
+    p = pose('incline_dumbbell_curl')
+    del p['apparatus']['underhand']
+    p['apparatus'].update(gripAxis='z', rotateBell=True)
+    p['arms'].update(lowerFlare=[1, 0], lower=[18, 126])
+    yield 'incline_hammer_curl', p
+
+    p = pose('hammer_curl')
+    p['apparatus'].update(single=True)
+    p['arms'].update(upper=[4, 19], lower=[17, 129], flare=[9, -10], lowerFlare=[-4, -52],
+                     left=pose('cable_lateral_raise')['arms']['left'])
+    p['camera']['direction'] = [1.6, .55, 2.8]
+    yield 'cross_hammer_curl', p
+
+    p = pose('incline_bench_preacher_curl')
+    del p['apparatus']['load']
+    p['apparatus'].update(cable=dict(outlet=[.18, .125, 1.06], stack=[.18, 1.4], single=True, height=1.36))
+    yield 'cable_preacher_curl', p
+
+    p = pose('chest_supported_rear_delt_raise')
+    p['arms'].update(upper=[5, 5], lower=[18, 121], flare=[13, 13], lowerFlare=[5, 5])
+    p['apparatus'].update(gripAxis='x', underhand=True)
+    yield 'spider_curl', p
+
+    p = pose('dumbbell_lateral_raise')
+    p['arms']['left'] = pose('standing_cable_hip_abduction')['arms']['left']
+    p['apparatus'].update(single=True, post=[-.615, .12, 1.41])
+    yield 'supported_lateral_raise', p
+
+    p = pose('incline_dumbbell_fly')
+    del p['apparatus']['load']
+    p['arms'].update(spread=[72, 4], bend=22)
+    p['apparatus'].update(cable=dict(outlet=[0, .18, -.78], stack=[0, -1.12], height=1.43, split=1.14))
+    yield 'incline_cable_fly', p
+
+    p = pose('goblet_squat')
+    p['trunk']['path'][1] = [0, .628, -.192]
+    p['arms'] = dict(mode='fk', upper=[75, 85], lower=[82, 92], flare=[2, 2], lowerFlare=[0, 0])
+    p['apparatus'] = dict(kind='station', bench=dict(
+        pads=[[[0, .494, -.32], [.55, .082, .52], 0]], posts=[[0, -.53, .47], [0, -.11, .47]]))
+    yield 'high_bench_stand', p
+
+    p = pose('seated_calf_raise')
+    seated(p)
+    p['legs']['left'] = dict(p['legs'])
+    p['legs'].update(toePivot=True, shoe=[0, 26])
+    p['apparatus'] = dict(kind='station', load='bells', single=True, light=True, bench=p['apparatus']['bench'])
+    p['arms'].update(grip=[[.14, .675, .353], [.14, .728, .353]],
+                     left=pose('cable_lateral_raise')['arms']['left'])
+    yield 'single_seated_calf_raise', p
+
+    p = pose('seated_dumbbell_shoulder_press')
+    del p['apparatus']['load']
+    p['legs'] = dict(mode='fk', thigh=[87, 87], shin=[6, 79], shoe=[0, -67], left=p['legs'])
+    p['arms'] = dict(mode='fk', upper=[8, 8], lower=[29, 29], flare=[9, 9], lowerFlare=[0, 0])
+    p['apparatus'].update(cable=dict(outlet=[.16, .14, -.54], stack=[.16, -.85], height=1.45, cuff='ankle'))
+    yield 'seated_cable_leg_extension', p
+
     p = pose('dumbbell_lateral_raise')
     seated(p)
     p['arms'].update(flare=[18, 78], lowerFlare=[19, 70])

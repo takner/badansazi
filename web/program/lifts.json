@@ -522,5 +522,527 @@
     "speed": false,
     "compound": false,
     "careful": null
+  },
+  {
+    "id": "single_lat_pulldown",
+    "nameFa": "لت سیم‌کش تک‌دست نشسته",
+    "nameEn": "Single Lat Pulldown",
+    "primaryMuscle": "BACK",
+    "bodyPosition": "SEATED",
+    "loadType": "MACHINE_STACK",
+    "equipmentType": "lat_pulldown_station",
+    "requiredEquipmentTypes": [
+      "lat_pulldown_station",
+      "cable"
+    ],
+    "repMin": 8,
+    "repMax": 12,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "OVERHEAD",
+      "GRIP"
+    ],
+    "substitutes": [
+      "pull_up"
+    ],
+    "cuesFa": [
+      "ران‌ها را زیر پد ثابت کن و دسته را با یک دست بگیر.",
+      "آرنج را به پهلو بکش، تنه را نچرخان و دست را عوض کن."
+    ],
+    "muscle": "LATS",
+    "helpers": [
+      "UPPER_BACK",
+      "BICEPS"
+    ],
+    "parts": [
+      "LATS_UPPER"
+    ],
+    "speed": false,
+    "compound": true,
+    "dayOnly": true
+  },
+  {
+    "id": "seated_cable_shoulder_press",
+    "nameFa": "پرس سرشانه سیم‌کش نشسته از پایین",
+    "nameEn": "Seated Cable Shoulder Press",
+    "primaryMuscle": "SHOULDERS",
+    "bodyPosition": "SEATED",
+    "loadType": "MACHINE_STACK",
+    "equipmentType": "cable",
+    "requiredEquipmentTypes": [
+      "cable",
+      "bench"
+    ],
+    "repMin": 8,
+    "repMax": 12,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "OVERHEAD",
+      "AXIAL"
+    ],
+    "substitutes": [
+      "machine_shoulder_press"
+    ],
+    "cuesFa": [
+      "پشتی را صاف کن و دسته‌ها را هم‌ارتفاع شانه بگیر.",
+      "با تکیه به پشتی به بالا فشار بده و کمر را قوس نده."
+    ],
+    "muscle": "FRONT_DELT",
+    "helpers": [
+      "SIDE_DELT",
+      "TRICEPS"
+    ],
+    "parts": [
+      "FRONT_DELT"
+    ],
+    "speed": false,
+    "compound": true,
+    "dayOnly": true
+  },
+  {
+    "id": "single_reverse_cable_fly",
+    "nameFa": "فلای معکوس تک‌دست سیم‌کش",
+    "nameEn": "Single Reverse Cable Fly",
+    "primaryMuscle": "SHOULDERS",
+    "bodyPosition": "STANDING",
+    "loadType": "MACHINE_STACK",
+    "equipmentType": "cable",
+    "requiredEquipmentTypes": [
+      "cable"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "GRIP"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "قرقره را هم‌سطح شانه بگذار و دستهٔ سمت مقابل را بگیر.",
+      "بازو را تا کنار بدن باز کن، تنه را ثابت نگه دار و دست را عوض کن."
+    ],
+    "muscle": "REAR_DELT",
+    "helpers": [
+      "UPPER_BACK"
+    ],
+    "parts": [
+      "REAR_DELT_HEAD"
+    ],
+    "speed": false,
+    "compound": false,
+    "dayOnly": true
+  },
+  {
+    "id": "double_cable_y_raise",
+    "nameFa": "نشر Y با دو سیم‌کش",
+    "nameEn": "Double Cable Y Raise",
+    "primaryMuscle": "BACK",
+    "bodyPosition": "STANDING",
+    "loadType": "MACHINE_STACK",
+    "equipmentType": "cable",
+    "requiredEquipmentTypes": [
+      "cable"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "OVERHEAD",
+      "GRIP"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "دو دستهٔ پایین را ضربدری بگیر.",
+      "دست‌ها را به شکل هفت بالا ببر، شانه‌ها را بالا نکش."
+    ],
+    "muscle": "UPPER_BACK",
+    "helpers": [
+      "REAR_DELT"
+    ],
+    "dayOnly": true,
+    "parts": [
+      "LOWER_TRAPS"
+    ],
+    "speed": false,
+    "compound": false
+  },
+  {
+    "id": "double_cable_lateral_raise",
+    "nameFa": "نشر جانب با دو سیم‌کش از پایین",
+    "nameEn": "Double Cable Lateral Raise",
+    "primaryMuscle": "SHOULDERS",
+    "bodyPosition": "STANDING",
+    "loadType": "MACHINE_STACK",
+    "equipmentType": "cable",
+    "requiredEquipmentTypes": [
+      "cable"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "GRIP"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "دسته‌های پایین را ضربدری بگیر و تنه را صاف نگه دار.",
+      "هر دو دست را با آرنج کمی خم تا ارتفاع شانه ببر و آرام برگردان."
+    ],
+    "muscle": "SIDE_DELT",
+    "helpers": [],
+    "dayOnly": true,
+    "parts": [
+      "SIDE_DELT"
+    ],
+    "speed": false,
+    "compound": false
+  },
+  {
+    "id": "incline_hammer_curl",
+    "nameFa": "چکشی دمبل روی میز شیب‌دار",
+    "nameEn": "Incline Hammer Curl",
+    "primaryMuscle": "BICEPS",
+    "bodyPosition": "SEATED",
+    "loadType": "PER_HAND",
+    "equipmentType": "dumbbell",
+    "requiredEquipmentTypes": [
+      "dumbbell",
+      "bench"
+    ],
+    "repMin": 10,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 2,
+    "tags": [
+      "GRIP",
+      "SHOULDER_EXTENSION"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "پشت و سر را روی تکیه‌گاه شیب‌دار بگذار.",
+      "کف دست‌ها رو به هم باشد و بازو را ثابت نگه دار."
+    ],
+    "muscle": "INNER_ARM",
+    "helpers": [
+      "BICEPS",
+      "FOREARMS"
+    ],
+    "parts": [
+      "BRACHIALIS",
+      "BRACHIORADIALIS"
+    ],
+    "speed": false,
+    "compound": false,
+    "dayOnly": true
+  },
+  {
+    "id": "cross_hammer_curl",
+    "nameFa": "چکشی ضربدری دمبل",
+    "nameEn": "Cross Hammer Curl",
+    "primaryMuscle": "BICEPS",
+    "bodyPosition": "STANDING",
+    "loadType": "TOTAL",
+    "equipmentType": "dumbbell",
+    "requiredEquipmentTypes": [
+      "dumbbell"
+    ],
+    "repMin": 10,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "GRIP"
+    ],
+    "substitutes": [
+      "dumbbell_curl",
+      "cable_curl"
+    ],
+    "cuesFa": [
+      "دمبل را با یک دست، شست رو به بالا بگیر.",
+      "به سمت شانهٔ مقابل جمع کن، تنه را نچرخان و سمت را عوض کن."
+    ],
+    "muscle": "INNER_ARM",
+    "helpers": [
+      "BICEPS",
+      "FOREARMS"
+    ],
+    "parts": [
+      "BRACHIALIS",
+      "BRACHIORADIALIS"
+    ],
+    "speed": false,
+    "compound": false,
+    "dayOnly": true
+  },
+  {
+    "id": "cable_preacher_curl",
+    "nameFa": "لاری سیم‌کش از پایین",
+    "nameEn": "Cable Preacher Curl",
+    "primaryMuscle": "BICEPS",
+    "bodyPosition": "SUPPORTED",
+    "loadType": "MACHINE_STACK",
+    "equipmentType": "cable",
+    "requiredEquipmentTypes": [
+      "cable",
+      "bench"
+    ],
+    "repMin": 10,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "GRIP"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "نیمکت را روبه‌روی قرقرهٔ پایین بگذار و بازو را تکیه بده.",
+      "دسته را با آرنج ثابت جمع کن، آرام پایین ببر و دست را عوض کن."
+    ],
+    "muscle": "INNER_ARM",
+    "helpers": [
+      "BICEPS"
+    ],
+    "dayOnly": true,
+    "parts": [
+      "BICEPS_SHORT"
+    ],
+    "speed": false,
+    "compound": false
+  },
+  {
+    "id": "spider_curl",
+    "nameFa": "جلوبازو دمبل روی میز شیب‌دار در حالت دمر",
+    "nameEn": "Spider Curl",
+    "primaryMuscle": "BICEPS",
+    "bodyPosition": "SUPPORTED",
+    "loadType": "PER_HAND",
+    "equipmentType": "dumbbell",
+    "requiredEquipmentTypes": [
+      "dumbbell",
+      "bench"
+    ],
+    "repMin": 10,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 2,
+    "tags": [
+      "GRIP"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "سینه را به نیمکت شیب‌دار تکیه بده و بازوها را آویزان کن.",
+      "بدون حرکت دادن شانه، دمبل‌ها را به طرف خودت جمع کن."
+    ],
+    "muscle": "INNER_ARM",
+    "helpers": [
+      "BICEPS"
+    ],
+    "dayOnly": true,
+    "parts": [
+      "BICEPS_SHORT"
+    ],
+    "speed": false,
+    "compound": false
+  },
+  {
+    "id": "supported_lateral_raise",
+    "nameFa": "نشر جانب تک‌دمبل با تکیه",
+    "nameEn": "Supported Lateral Raise",
+    "primaryMuscle": "SHOULDERS",
+    "bodyPosition": "SUPPORTED",
+    "loadType": "TOTAL",
+    "equipmentType": "dumbbell",
+    "requiredEquipmentTypes": [
+      "dumbbell",
+      "bench"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "GRIP"
+    ],
+    "substitutes": [
+      "machine_lateral_raise"
+    ],
+    "cuesFa": [
+      "با دست آزاد تکیه‌گاه محکم را بگیر.",
+      "دمبل را تا ارتفاع شانه ببر و آرام پایین بیاور، سپس دست را عوض کن."
+    ],
+    "muscle": "SIDE_DELT",
+    "helpers": [],
+    "parts": [
+      "SIDE_DELT"
+    ],
+    "speed": false,
+    "compound": false,
+    "dayOnly": true
+  },
+  {
+    "id": "incline_cable_fly",
+    "nameFa": "فلای سیم‌کش خوابیده روی میز بالاسینه",
+    "nameEn": "Incline Cable Fly",
+    "primaryMuscle": "CHEST",
+    "bodyPosition": "LYING_ON_BENCH",
+    "loadType": "MACHINE_STACK",
+    "equipmentType": "cable",
+    "requiredEquipmentTypes": [
+      "cable",
+      "bench"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "SHOULDER_EXTENSION",
+      "GRIP"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "روی نیمکت شیب‌دار بین دو قرقرهٔ پایین دراز بکش.",
+      "آرنج‌ها کمی خم بمانند و هنگام باز کردن دست‌ها شانه را عقب نبر."
+    ],
+    "muscle": "UPPER_CHEST",
+    "helpers": [
+      "FRONT_DELT"
+    ],
+    "dayOnly": true,
+    "parts": [
+      "UPPER_CHEST"
+    ],
+    "speed": false,
+    "compound": false
+  },
+  {
+    "id": "high_bench_stand",
+    "nameFa": "نشستن و برخاستن از نیمکت بلند",
+    "nameEn": "High Bench Stand",
+    "primaryMuscle": "QUADS",
+    "bodyPosition": "SUPPORTED",
+    "loadType": "BODYWEIGHT",
+    "equipmentType": "bench",
+    "requiredEquipmentTypes": [
+      "bench"
+    ],
+    "repMin": 10,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": false,
+    "implementCount": 1,
+    "tags": [
+      "DEEP_KNEE",
+      "HIP_HINGE",
+      "HIGH_BRACING"
+    ],
+    "substitutes": [
+      "goblet_squat"
+    ],
+    "cuesFa": [
+      "جلوی نیمکت بلند و ثابت بایست، کف پا روی زمین باشد.",
+      "با کنترل بنشین و بدون وزنه بلند شو، زانو را به داخل نبر."
+    ],
+    "muscle": "QUADS",
+    "helpers": [
+      "GLUTES",
+      "KNEE_QUADS"
+    ],
+    "parts": [
+      "QUADS",
+      "VASTUS_LATERALIS"
+    ],
+    "speed": false,
+    "compound": true,
+    "dayOnly": true
+  },
+  {
+    "id": "single_seated_calf_raise",
+    "nameFa": "ساق نشسته تک‌پا با دمبل",
+    "nameEn": "Single Seated Calf Raise",
+    "primaryMuscle": "CALVES",
+    "bodyPosition": "SEATED",
+    "loadType": "TOTAL",
+    "equipmentType": "dumbbell",
+    "requiredEquipmentTypes": [
+      "dumbbell",
+      "bench"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "GRIP"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "بنشین و دمبل سبک را با دست روی ران، بالای زانو نگه دار.",
+      "پنجه ثابت باشد، پاشنه را آرام بالا و پایین ببر و پا را عوض کن."
+    ],
+    "muscle": "CALVES",
+    "helpers": [],
+    "parts": [
+      "SOLEUS"
+    ],
+    "speed": false,
+    "compound": false,
+    "dayOnly": true
+  },
+  {
+    "id": "seated_cable_leg_extension",
+    "nameFa": "جلو پا نشسته با پابند سیم‌کش از پشت",
+    "nameEn": "Seated Cable Leg Extension",
+    "primaryMuscle": "QUADS",
+    "bodyPosition": "SEATED",
+    "loadType": "MACHINE_STACK",
+    "equipmentType": "cable",
+    "requiredEquipmentTypes": [
+      "cable",
+      "bench"
+    ],
+    "repMin": 10,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "DEEP_KNEE"
+    ],
+    "substitutes": [
+      "goblet_squat"
+    ],
+    "cuesFa": [
+      "روی نیمکت ثابت بنشین و پابند قرقرهٔ پایین را از پشت به مچ ببند.",
+      "ران ثابت باشد، زانو را بدون قفل کردن باز کن و پا را عوض کن."
+    ],
+    "muscle": "KNEE_QUADS",
+    "helpers": [
+      "QUADS"
+    ],
+    "parts": [
+      "VASTUS_MEDIALIS",
+      "RECTUS_FEMORIS"
+    ],
+    "speed": false,
+    "compound": false,
+    "dayOnly": true
   }
 ]

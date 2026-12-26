@@ -682,7 +682,7 @@ export function athlete(scene, spec) {
         if (spec.apparatus.cable?.vertical) axis = Y;
         if (arm.vertical) axis = Y;
         if (
-          spec.apparatus.rotateBell ||
+          (spec.apparatus.rotateBell && kit.handles[i]) ||
           spec.apparatus.machine === 'ez' ||
           spec.apparatus.cable?.rope ||
           (spec.trunk.spine && kit.handles[i]) ||
