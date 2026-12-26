@@ -441,8 +441,7 @@ function Entry({
         {cardioPlan}
         {cardioPlan && showCardio && (
           <Sheet title={s.session_warmup_cardio_title} close={() => setShowCardio(false)}>
-            {!at.isWarmup && <BestSet item={state.best?.[e.id]} />}
-        {cardioPlan}
+            {cardioPlan}
           </Sheet>
         )}
         {question && (
