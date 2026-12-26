@@ -22,6 +22,7 @@
 !web/app/icons/**
 !web/app/retired/**
 !web/app/scripts/**
+!web/program/**
 web/app/src/generated
 !web/core/index.mjs
 !web/core/index.d.mts
