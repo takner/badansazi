@@ -188,7 +188,7 @@ export async function createCore({
       raw.run('ROLLBACK')
       throw error
     }
-    if (fresh.meta.lastRestore !== meta.lastRestore || updates.some(endsDraft)) clearDraft()
+    if (updates.some(endsDraft)) clearDraft()
     committed.clear()
     for (const [key, value] of next) committed.set(key, value)
     meta = fresh.meta
@@ -262,7 +262,7 @@ export async function createCore({
       const stops = pendingStops(sync?.meta.painStops, sync?.pending)
       if (stop) stops[stop.setId] = stop.exerciseId
       core.setStops(stops)
-      // A restore can replace the draft without changing a single SQL row.
+      // A switch to automatic and back can end a draft without changing any rows.
       if (sync?.endDraft) clearDraft()
       const {snapshot,observed} = sync && !sync.endDraft && observationOnly && !meta.receipt &&
           JSON.stringify(stops) === JSON.stringify(pendingStops())
@@ -431,9 +431,8 @@ export async function createCore({
 
   // Never hold the local action queue during fetch. Rebase the response on
   // the *current* pending queue, including edits made while it was in flight.
-  async function reconcile(changes, applied, cursor, reset, restoreRevision, lastRestore) {
-    const restored = lastRestore !== meta.lastRestore
-    if (!restored && meta.ready && !reset && !changes.length && !applied.size && meta.cursor === cursor && meta.restoreRevision === restoreRevision && !outbox.length) return ok
+  async function reconcile(changes, applied, cursor, reset, restoreRevision) {
+    if (meta.ready && !reset && !changes.length && !applied.size && meta.cursor === cursor && meta.restoreRevision === restoreRevision && !outbox.length) return ok
     const pending = [], remove = [], replace = []
     const latest = new Map()
     if (reset) {
@@ -614,7 +613,7 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { endDraft: restored || changes.some(endsDraft), meta: { cursor, format, painStops, lastRestore, restoreRevision, restoreDropped, receipt: null, observed: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const batch = { endDraft: changes.some(endsDraft), meta: { cursor, format, painStops, restoreRevision, restoreDropped, receipt: null, observed: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     const installed = await atomic(async () => {
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
@@ -732,7 +731,7 @@ export async function createCore({
         }
         const result = await serialize(() => {
           if (meta.cursor !== startingCursor || meta.reset !== start.reset || meta.receipt !== restoring) return {type:'Retry'}
-          return reconcile(changes, applied, cursor, reset, restoreRevision, page.lastRestore)
+          return reconcile(changes, applied, cursor, reset, restoreRevision)
         })
         if (result.type === 'Retry') { pull = true; continue }
         if (result.type !== 'Ok') {

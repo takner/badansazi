@@ -307,7 +307,8 @@ test('one hamstring station explains the duplicate in the plan and index',async(
 })
 
 for(const mode of ['logout','offline','local','erase','expired'] as const)
-  test('weekly draft ends on '+mode,async({page,context})=>{
+  test(mode==='offline'?'offline logout keeps the session, preferences and weekly draft':'weekly draft ends on '+mode,async({page,context})=>{
+    if(mode==='offline')await page.addInitScript(()=>localStorage.setItem('prefs',JSON.stringify({notifications:'ON'})))
     await weeklyOff(page,'GLUTES')
     await page.locator('.add').click()
     await page.locator('[data-add-muscle=LATS]').click()
@@ -332,7 +333,16 @@ for(const mode of ['logout','offline','local','erase','expired'] as const)
       await page.getByRole('button',{name,exact:true}).click()
       const dialog=page.getByRole('dialog')
       if(mode==='erase')await dialog.getByLabel(w.password).fill('fixture')
+      const account=()=>page.evaluate(()=>[localStorage.owner,localStorage.prefs,JSON.stringify(sessionStorage)])
+      const before=mode==='offline'?await account():null
       await dialog.getByRole('button',{name,exact:true}).click()
+      if(mode==='offline'){
+        await expect(dialog.getByRole('alert').filter({hasText:w.offline})).toHaveText(w.offline)
+        expect(await account()).toEqual(before)
+        await page.reload()
+        await expect(page.locator('.weekly>section.row')).toHaveCount(1)
+        return
+      }
       await expect(page.getByRole('button',{name:w.login,exact:true})).toBeVisible()
       await expect(page.locator('input[type=password]')).toBeVisible()
     }

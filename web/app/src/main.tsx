@@ -257,18 +257,19 @@ function Shell({
   }
   async function signOut(action: 'erase' | 'logout' | 'local', password: string) {
     const erase = action !== 'logout'
-    if (prefs.notifications === 'ON' && !erase) {
-      if (navigator.onLine) {
-        if (!sync.otherDeviceActive) await schedule(null, notify)
-        await notifications(false)
-      }
+    const disableNotifications = !erase && prefs.notifications === 'ON'
+    if (disableNotifications) {
+      if (!sync.otherDeviceActive) await schedule(null, notify)
+      await notifications(false)
+    }
+    if (action === 'erase') await api.erase(password)
+    else if (action === 'logout') await api.logout()
+    else if (navigator.onLine) await api.logout().catch(() => {})
+    if (disableNotifications) {
       const disabled = { ...prefs, notifications: 'OFF' as const }
       setPrefs(disabled)
       localStorage.setItem('prefs', JSON.stringify(disabled))
     }
-    if (action === 'erase') await api.erase(password)
-    else if (action === 'logout' && navigator.onLine) await api.logout()
-    else if (navigator.onLine) await api.logout().catch(() => {})
     await core.discardDraft?.()
     localStorage.setItem('owner', 'signed-out')
     if (erase) {

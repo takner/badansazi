@@ -41,13 +41,7 @@ function page(db: DB, cursor: number, requester?: string) {
     previous = tx
     cursor = Number(seq)
   }
-  // Identical restores have a receipt but no change sequence. The UUIDv8
-  // prefix lets SQLite look up just the restore receipts via the primary key.
-  const lastRestore = requester && db.prepare(
-    "SELECT id FROM transactions WHERE id GLOB '0000????-????-8*' ORDER BY rowid DESC LIMIT 1"
-  ).get()?.id
-  return { cursor, more: false, changes, ...(requester ? {restoreRevision: restoreRevision(db)} : {}),
-    ...(lastRestore ? {lastRestore} : {}) }
+  return { cursor, more: false, changes, ...(requester ? {restoreRevision: restoreRevision(db)} : {}) }
 }
 
 export function sync(db: DB, input: Fields, session: string) {
