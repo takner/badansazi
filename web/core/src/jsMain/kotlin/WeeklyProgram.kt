@@ -65,11 +65,14 @@ internal fun lastWork(closed: List<SessionSummary>, zone: ZoneId): Map<String, L
     }
 }
 
+internal enum class EmptyReason { DUPLICATE_EXERCISE, SET_LIMIT, DAY_FULL }
+
 @Serializable
 internal data class ProgramCard(
     val key: Int, val fa: String, val en: String, val sets: Int, val low: Int, val high: Int,
     val seconds: Int, val slowSeconds: Int, val perSide: Boolean, val choices: List<String>,
-    val other: List<String>, val selected: String?, val last: LastWork?, val recoveryDays: Int, val atLimit: Boolean,
+    val other: List<String>, val selected: String?, val last: LastWork?, val recoveryDays: Int,
+    val emptyReason: EmptyReason? = null,
     val disabledMuscle: BodyMuscle? = null,
 )
 
@@ -286,8 +289,7 @@ internal class WeeklyProgram(
             if (p.day == day && wanted != null) add(wanted, sets, p.key, visible, p)
             val muscle = byId[wanted]?.muscle ?: p.parts.firstOrNull()?.parent
             return ProgramCard(p.key, p.fa, p.en, sets, p.low, p.high, p.seconds, p.slowSeconds, p.perSide,
-                visible, p.other, wanted, last, muscle?.let { today.statuses[it.ordinal].readyInDays } ?: 0,
-                eligible.isNotEmpty() && options.isEmpty())
+                visible, p.other, wanted, last, muscle?.let { today.statuses[it.ordinal].readyInDays } ?: 0)
         }
         val cards = places.filterNot { it in pending }.map { card(it) }.toMutableList()
         var failure: AdditionFailure? = null
@@ -342,8 +344,15 @@ internal class WeeklyProgram(
                     )).any { visibleChoice(it, issue(it)) }
                 }
             }
-            card.copy(choices = visible(options, card.selected, card.last), disabledMuscle = disabled,
-                atLimit = options.isEmpty() && eligible.isNotEmpty())
+            val failures = eligible.mapNotNull { blocked[card.key to it] }
+            val reason = when {
+                card.selected != null || eligible.isEmpty() || failures.size < eligible.size -> null
+                failures.all { it == AdditionFailure.DUPLICATE_EXERCISE } -> EmptyReason.DUPLICATE_EXERCISE
+                failures.any { it == AdditionFailure.DAY_EXERCISE_LIMIT || it == AdditionFailure.DAY_SET_LIMIT } ->
+                    EmptyReason.DAY_FULL
+                else -> EmptyReason.SET_LIMIT
+            }
+            card.copy(choices = visible(options, card.selected, card.last), disabledMuscle = disabled, emptyReason = reason)
         }
         val followUps = store.data.exercises.mapIndexedNotNull { i, e ->
             when (inputs.pain[e.id]?.status) {
