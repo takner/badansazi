@@ -82,10 +82,12 @@ internal enum class AdditionFailure {
 }
 
 internal data class ProgramDay(val view: ProgramView, val selection: DaySelection, val extra: Extra?,
-    val additionFailure: AdditionFailure?)
+    val additionFailure: AdditionFailure?, val blocked: Map<Pair<Int, String>, AdditionFailure>)
 
 // Edits are a draft for this local date only. Only a started session persists its places.
-internal class ProgramDraft(val date: LocalDate, val day: Int) {
+@Serializable
+internal class ProgramDraft(val date: String, val day: Int) {
+    var filled: Map<Int, String>? = null
     val edits = mutableMapOf<Int, String?>()
     var additions = emptyList<DayPick>()
 }
@@ -192,7 +194,7 @@ internal class WeeklyProgram(
 
     fun plan(draft: ProgramDraft?): ProgramDay? {
         if (filters.health.gate != TrainingGate.Open) return null
-        val current = draft?.takeIf { it.date == date }
+        val current = draft?.takeIf { it.date == date.toString() }
         val day = current?.day ?: scheduled
         val edits = current?.edits.orEmpty()
         val slots = mutableListOf<PlannedSlot>()
@@ -200,11 +202,21 @@ internal class WeeklyProgram(
         var block: Extra? = null
         val counts = today.statuses.associate { it.muscle to it.weekHalfSets }.toMutableMap()
         var total = today.weekWorkSets
-        fun limit(id: String, sets: Int): AdditionFailure? {
+        fun dayLimit(sets: Int): AdditionFailure? = when {
+            slots.size >= Config.maxDayExercises -> AdditionFailure.DAY_EXERCISE_LIMIT
+            slots.sumOf { it.plannedSets } + sets > Config.maxDaySets -> AdditionFailure.DAY_SET_LIMIT
+            else -> null
+        }
+        fun limit(id: String, sets: Int, replacing: ProgramCard? = null, omitExtras: Boolean = false): AdditionFailure? {
             val e = byId[id] ?: return if (id == BIKE || id == EASY) null else AdditionFailure.EXERCISE_UNAVAILABLE
-            if (slots.any { it.exercise.id == id }) return AdditionFailure.DUPLICATE_EXERCISE
-            if (total + sets > Config.weekSets) return AdditionFailure.WEEK_SET_LIMIT
+            if (slots.any { it.exercise.id == id && it.programKey != replacing?.key }) return AdditionFailure.DUPLICATE_EXERCISE
+            val selected = byId[replacing?.selected]
+            val omitted = if (omitExtras) slots.filter { it.programKey == day * 10 } else emptyList()
+            if (selected == null && total + sets - omitted.sumOf { it.plannedSets } > Config.weekSets)
+                return AdditionFailure.WEEK_SET_LIMIT
             val projected = counts.toMutableMap()
+            omitted.forEach { it.exercise.credit(projected, -it.plannedSets) }
+            selected?.credit(projected, -sets)
             e.credit(projected, sets)
             return if (projected.values.any { it > Config.maxWeeklyMuscleSets * Config.directHalfSets })
                 AdditionFailure.MUSCLE_SET_LIMIT else null
@@ -237,35 +249,47 @@ internal class WeeklyProgram(
         }
         val candidates = places.associate { it.key to allowed(it) }
         val allocated = mutableMapOf<Int, MutableSet<String>>()
+        val filled = current?.filled
         // A fallback in an earlier place cannot take a later place's actual choice.
         val reservations = places.associate { p ->
-            val requested = if (p.day == day && p.key in edits) edits[p.key] else programChoices[p.key]
+            val requested = when {
+                p.key in filled.orEmpty() -> filled?.get(p.key)
+                p.day == day && p.key in edits -> edits[p.key]
+                else -> programChoices[p.key]
+            }
             p.key to requested?.takeIf { it in candidates.getValue(p.key) }
         }
-        val cards = places.map { p ->
+        // Reserve the already filled places and the owner's additions before trying a
+        // newly eligible place. A fresh request still has to fit the existing plan.
+        val pending = places.filter { it.day == day && filled != null && filled[it.key] !in candidates.getValue(it.key) }
+        fun card(p: Place, pendingFill: Boolean = false): ProgramCard {
             val eligible = candidates.getValue(p.key)
             val sets = if (p.seconds > 0) p.sets else dose(p.sets)
             val taken = allocated.getOrPut(p.day) { mutableSetOf() }
             val options = eligible.filter { id ->
-                id !in taken && (p.day != day || limit(id, sets) == null) &&
+                id !in taken && (pendingFill || p.day != day || limit(id, sets) == null) &&
                     (reservations[p.key] == id || reservations.none { (key, value) ->
                         key / 10 == p.day && key > p.key && value == id
                     })
             }
-            val wanted = when {
+            val choice = when {
+                p.day == day && filled?.get(p.key) in options -> filled?.get(p.key)
                 p.day != day || p.key !in edits -> preferred(p, options)
                 edits[p.key] == null -> null
                 else -> edits[p.key]?.takeIf { it in options } ?: preferred(p, options)
             }
+            val wanted = choice?.takeUnless { pendingFill &&
+                (limit(it, sets) != null || p.seconds == 0 && dayLimit(sets) != null) }
             if (wanted != null) taken += wanted
             val last = last(p)
             val visible = visible(options, wanted, last)
             if (p.day == day && wanted != null) add(wanted, sets, p.key, visible, p)
             val muscle = byId[wanted]?.muscle ?: p.parts.firstOrNull()?.parent
-            ProgramCard(p.key, p.fa, p.en, sets, p.low, p.high, p.seconds, p.slowSeconds, p.perSide,
+            return ProgramCard(p.key, p.fa, p.en, sets, p.low, p.high, p.seconds, p.slowSeconds, p.perSide,
                 visible, p.other, wanted, last, muscle?.let { today.statuses[it.ordinal].readyInDays } ?: 0,
                 eligible.isNotEmpty() && options.isEmpty())
         }
+        val cards = places.filterNot { it in pending }.map { card(it) }.toMutableList()
         var failure: AdditionFailure? = null
         val additions = current?.additions.orEmpty().filter { pick ->
             val id = pick.exerciseIds.singleOrNull()
@@ -276,9 +300,7 @@ internal class WeeklyProgram(
             val issue = when {
                 id == null || status.level == 0 || id !in status.exerciseIds || id in timedIds ->
                     AdditionFailure.EXERCISE_UNAVAILABLE
-                slots.size >= Config.maxDayExercises -> AdditionFailure.DAY_EXERCISE_LIMIT
-                slots.sumOf { it.plannedSets } + sets > Config.maxDaySets -> AdditionFailure.DAY_SET_LIMIT
-                else -> limit(id, sets)
+                else -> dayLimit(sets) ?: limit(id, sets)
             }
             if (issue != null) {
                 if (failure == null) failure = issue
@@ -287,29 +309,37 @@ internal class WeeklyProgram(
             add(requireNotNull(id), sets, day * 10, listOf(id), null, pick.muscle)
             true
         }
+        pending.forEach { cards += card(it, pendingFill = true) }
+        // Restore program order, keeping additions (place zero) in the owner's order.
+        val order = slots.indices.sortedBy { slots[it].programKey?.takeUnless { key -> key == day * 10 } ?: Int.MAX_VALUE }
         // A different choice must leave all other places, additions and the carry intact.
-        val checked = cards.map { card ->
+        val blocked = mutableMapOf<Pair<Int, String>, AdditionFailure>()
+        val checked = cards.sortedBy { it.key }.map { card ->
             val taken = allocated[card.key / 10].orEmpty()
-            val selected = byId[card.selected]
-            fun available(id: String): Boolean {
-                if (card.key / 10 != day) return id == card.selected || id !in taken
-                val exercise = byId[id] ?: return true
-                if (slots.any { it.programKey != card.key && it.exercise.id == id }) return false
-                if (selected == null && total + card.sets > Config.weekSets) return false
-                val projected = counts.toMutableMap()
-                selected?.credit(projected, -card.sets)
-                exercise.credit(projected, card.sets)
-                return projected.values.all { it <= Config.maxWeeklyMuscleSets * Config.directHalfSets }
+            fun issue(id: String): AdditionFailure? {
+                if (card.key / 10 != day) return if (id == card.selected || id !in taken) null
+                    else AdditionFailure.DUPLICATE_EXERCISE
+                return limit(id, card.sets, card)
+                    ?: if (card.selected == null && card.seconds == 0) dayLimit(card.sets) else null
             }
+            // A blocked choice can still be shown if removing additions would let it fit.
+            // The exact failure above is enforced again before accepting a tap.
+            fun visibleChoice(id: String, reason: AdditionFailure?) = reason == null ||
+                (card.selected == null && additions.isNotEmpty() && reason != AdditionFailure.DUPLICATE_EXERCISE &&
+                    limit(id, card.sets, omitExtras = true) == null)
             val eligible = candidates.getValue(card.key)
-            val options = eligible.filter(::available)
+            val options = eligible.filter { id ->
+                val reason = issue(id)
+                if (reason != null) blocked[card.key to id] = reason
+                visibleChoice(id, reason)
+            }
             // Only offer a switch when changing that one level would restore a real choice.
             val disabled = if (eligible.isNotEmpty()) null else {
                 val place = byKey.getValue(card.key)
                 place.parts.map { it.parent }.firstOrNull { muscle ->
                     muscle in inputs.disabledMuscles && allowed(place, Filters(
                         inputs.copy(disabledMuscles = inputs.disabledMuscles - muscle), filters.health
-                    )).any(::available)
+                    )).any { visibleChoice(it, issue(it)) }
                 }
             }
             card.copy(choices = visible(options, card.selected, card.last), disabledMuscle = disabled,
@@ -326,9 +356,9 @@ internal class WeeklyProgram(
             (1..6).map { DayOfWeek.values()[(free.ordinal + it) % 7].name }
         }.orEmpty()
         return ProgramDay(ProgramView(day, weekdays, intro, checked, additions, block?.moveId),
-            DaySelection(groups, slots, followUps,
+            DaySelection(order.map { groups[it] }, order.mapIndexed { index, i -> slots[i].copy(order = index) }, followUps,
                 if (today.daysInRow >= Config.restAfter) DayAdvice.REST_ADVISED else DayAdvice.NONE,
-                DayFocus.CUSTOM), block, failure)
+                DayFocus.CUSTOM), block, failure, blocked)
     }
 }
 

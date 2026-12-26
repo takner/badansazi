@@ -1,5 +1,6 @@
 // Compiled only with --mode test. Drive the immutable fake through a real browser
 // transaction so tests can interrupt a save and reopen the same committed snapshot.
+import { createCore, indexedDBPort, type Change, type Metadata } from '../../core/index.mjs'
 import { pictures } from './pictures'
 import { demo } from '../src/core/demo'
 import type { Scenario } from '../src/core/fake'
@@ -7,6 +8,7 @@ import type { Core, CoreState, Command, Failure, OnboardingStep } from '../src/c
 
 declare global {
   interface Window {
+    weeklySeed?: { rows: Change[]; meta: Metadata }
     commands: Command[]
     delaySave?: number
     failSave?: boolean
@@ -24,6 +26,13 @@ declare global {
   }
 }
 export async function fixture(): Promise<Core> {
+  if (window.weeklySeed) {
+    const port = await indexedDBPort()
+    if (!(await port.load()).meta) await port.commit({
+      changes: window.weeklySeed.rows, meta: {...window.weeklySeed.meta, revision: 1}, append: null,
+    })
+    return createCore({port, autoSync:false, transport:async()=>({status:503,data:null})})
+  }
   const params = new URLSearchParams(location.search)
   const fake = await demo((params.get('scene') as Scenario) ?? 'home')
   const present = params.has('pictures') ? await pictures() : (s: CoreState) => s

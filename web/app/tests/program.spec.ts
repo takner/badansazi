@@ -238,3 +238,55 @@ for (const [theme,day,place] of [['light',3,31],['dark',6,63]] as const)
       await expect(activate).toHaveCount(0)
     } finally {await c.close()}
   })
+
+async function weeklyOff(page:import('@playwright/test').Page,muscle:string) {
+  const core=(path:string)=>import(new URL('../../core/'+path,import.meta.url).href)
+  await core('build/node_modules/fake-indexeddb/auto/index.mjs')
+  const {createCore,indexedDBPort}=await core('build/dist/core.mjs')
+  const {onboard,zone,now}=await core('test/training.mjs')
+  const port=await indexedDBPort(crypto.randomUUID())
+  const c=await createCore({port,zone,now,autoSync:false,
+    transport:async()=>({status:200,data:{applied:[],changes:[],cursor:0,more:false}})})
+  try {
+    await onboard(c)
+    if(muscle==='HAMSTRINGS'){
+      const items=(c.getState() as CoreState).equipment.map(e=>
+        ['cable','lying_leg_curl_machine','back_extension_bench'].includes(e.type)?{...e,available:false}:e)
+      expect((await c.dispatch({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})).type).toBe('Ok')
+    }
+    expect((await c.dispatch({type:'setMuscleLevel',muscle,level:0})).type).toBe('Ok')
+    await page.addInitScript(seed=>{window.weeklySeed=seed},await port.load())
+  } finally {await c.close()}
+  await page.goto('/')
+  await page.locator('.program-days button').nth(2).click()
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+  await page.context().setOffline(true)
+}
+
+test('a full offline day keeps all five additions when glutes return',async({page})=>{
+  await weeklyOff(page,'GLUTES')
+  for(const [m,id] of [['UPPER_CHEST','incline_dumbbell_press'],['SIDE_DELT','machine_lateral_raise'],
+    ['LATS','lat_pulldown'],['BICEPS','dumbbell_curl'],['TRICEPS','rope_triceps_pushdown']]){
+    await page.locator('.add').click()
+    await page.locator('[data-add-muscle='+m+']').click()
+    await page.locator('[data-add='+id+']').click()
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+  }
+  const extra=page.locator('.weekly>section.row')
+  await expect(extra).toHaveCount(5)
+  const card=page.locator('[data-place="31"]')
+  await card.getByText('روشنش کن').click()
+  await expect(card.locator('.pick').first()).toBeVisible()
+  await expect(extra).toHaveCount(5)
+  await expect(card.locator('[aria-pressed=true]')).toHaveCount(0)
+  await page.reload()
+  await expect(extra).toHaveCount(5)
+  const choice=card.locator('.pick').first()
+  await choice.click()
+  await expect(card).toContainText('تعداد حرکت‌های امروز به سقف رسیده است.')
+  await expect(extra).toHaveCount(5)
+  await extra.last().getByRole('button').click()
+  await choice.click()
+  await expect(choice).toHaveAttribute('aria-pressed','true')
+  await expect(extra).toHaveCount(4)
+})
