@@ -371,7 +371,7 @@ test('exact choices precede named alternatives and other parts, with no duplicat
   assert.equal(slots[0].exercise.repMin,8)
 })
 
-test('automatic history is marked but only program work overrides kept and preferred tools',async t=>{
+test('pre-program history only marks, later work overrides kept and preferred tools',async t=>{
   const v=await visit(t,'program-only')
   const press='smith_incline_press', db='incline_dumbbell_press', machine='plate_incline_chest_press'
   const card=key=>v.state().program.cards.find(c=>c.key===key)
@@ -401,12 +401,16 @@ test('automatic history is marked but only program work overrides kept and prefe
   await v.work(25000,11)
   await v.finish()
   await v.advance(4*86400000)
-  await automatic(db)
   await v.reopen()
   assert.equal(v.state().preferredLifts.UPPER_CHEST,machine)
   assert.equal(card(11).selected,press)
   assert.equal(card(43).selected,press)
   assert.ok(!card(44).choices.includes(press))
+  await automatic(db)
+  await v.reopen()
+  assert.equal(card(11).selected,db)
+  assert.equal(card(43).selected,db)
+  assert.equal(card(11).last.exerciseId,db)
 })
 
 test('two overlapping places retain the row, the real triceps alternative repeats across days',async t=>{
@@ -626,3 +630,37 @@ test('unconfigured first lifts ask for a light entry on ramp and work without es
     await v.finish()
   }
 })
+
+for(const source of ['addition','automatic']){
+  test('last shoulder choice includes later '+source+' work after the program begins',async t=>{
+    const v=await visit(t,'later-'+source)
+    const id='machine_lateral_raise', first='seated_dumbbell_lateral_raise'
+    const pick={muscle:'SIDE_DELT',exerciseIds:[id]}
+    const train=async(lift,grams,reps)=>{
+      while(v.state().active.currentSlot.exercise.id!==lift)
+        await v.ok({type:'skipSlot',at:v.state().active.position},'Saved')
+      await v.warm()
+      await v.work(grams,reps)
+      await v.finish()
+      await v.advance(4*86400000)
+    }
+    await v.start()
+    await train(first,7500,12)
+    if(source==='addition'){
+      await v.ok({type:'programDay',day:2,additions:[pick]})
+      await v.start()
+    }else{
+      await v.ok({type:'setAutomatic',on:true})
+      await v.ok({type:'start',variant:'FULL',picks:[pick],confirmedSameDay:true},'Started')
+    }
+    await train(id,15000,14)
+    await v.ok({type:'setAutomatic',on:false})
+    await v.reopen()
+    for(const key of [12,42]){
+      const card=v.state().program.cards.find(c=>c.key===key)
+      assert.equal(card.selected,id)
+      assert.deepEqual(card.last,v.state().best[id])
+      assert.equal(card.last.grams,15000)
+    }
+  })
+}

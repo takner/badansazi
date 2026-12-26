@@ -100,7 +100,9 @@ internal class WeeklyProgram(
     private val byId = store.data.exercises.associateBy { it.id }
     private val filters = Filters(inputs, store.data.healthRules.assess(inputs.screening))
     private val visits = closed.filter { it.doneWorkSets > 0 && it.plannedSlots.firstOrNull()?.programKey != null }
-    private val first = visits.minOfOrNull { it.startedAt.atZone(clock.zone).toLocalDate() }
+    private val visitOrder = compareBy<SessionSummary> { it.startedAt }.thenBy { it.id }
+    private val firstVisit = visits.minWithOrNull(visitOrder)
+    private val first = firstVisit?.startedAt?.atZone(clock.zone)?.toLocalDate()
     private val intro = first == null || date.toEpochDay() - first.toEpochDay() < Config.programIntroDays
     private val cycle = store.deload()
     private val used = visits.sortedBy { it.endedAt }.map { requireNotNull(it.plannedSlots.first().programKey) / 10 }
@@ -127,19 +129,21 @@ internal class WeeklyProgram(
     // Read the actual exercise from the log, since the plan may contain a later
     // swap. A second place on the same day has its own choice (hip/knee, press/fly).
     private val byKey = places.associateBy { it.key }
-    private val programWork = visits.sortedByDescending { it.endedAt }.map { visit ->
-        val sources = visit.plannedSlots.associate { it.order to byKey[it.programKey] }
-        visit.records.filter { it.status == SetStatus.DONE && !it.position.isWarmup }
-            .sortedWith(compareByDescending<SetRecord> { it.loggedAt }.thenByDescending { it.id })
-            .mapNotNull { set -> sources[set.position.slotOrder]?.let { it to set.exerciseId } }
-            .distinctBy { it.first.key }
-    }
+    // Automatic visits and additional muscles have no fixed place. Only work
+    // since the first program visit participates in selection.
+    private val programWork = closed.filter { firstVisit != null && visitOrder.compare(it, firstVisit) >= 0 }
+        .sortedByDescending { it.endedAt }.map { visit ->
+            val sources = visit.plannedSlots.associate { it.order to byKey[it.programKey] }
+            visit.records.filter { it.status == SetStatus.DONE && !it.position.isWarmup }
+                .sortedWith(compareByDescending<SetRecord> { it.loggedAt }.thenByDescending { it.id })
+                .map { set -> sources[set.position.slotOrder] to set.exerciseId }
+        }
 
     private val programChoices = places.associate { place ->
         val choices = place.choices.toSet()
         val last = programWork.firstNotNullOfOrNull { work ->
             work.firstOrNull { (source, id) ->
-                (source.key == place.key || source.day != place.day && source.family == place.family) &&
+                (source == null || source.key == place.key || source.day != place.day && source.family == place.family) &&
                     id in choices
             }?.second
         }
