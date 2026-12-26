@@ -63,7 +63,7 @@ function ExtraRow({ item, count }: { item: Extra; count: number }) {
       <div className="row">
         <Picture id={item.moveId} picture={item.picture} />
         <span className="grow">{name}</span>
-        {item.moveId === 'suitcase_carry' && item.loadGrams != null && <small>{kg(item.loadGrams)} کیلو</small>}
+        {item.kind === 'SPEED' && item.perSide && !!item.seconds && item.loadGrams != null && <small>{kg(item.loadGrams)} کیلو</small>}
       <small>{count > 1 ? fa(count) + ' بار' : count ? 'انجام شد' : titles[item.kind]}</small>
       </div>
       <PictureHint item={item} />
@@ -262,7 +262,7 @@ function MoveScreen({
   const { state } = useApp()
   const name = useMove(item)
   const [easy, setEasy] = useState(false)
-  const carry = item.moveId === 'suitcase_carry'
+  const carry = item.kind === 'SPEED' && item.perSide && !!item.seconds
   const bike = item.moveId === 'bike_intervals'
   const timed = carry || !!timedNames[item.moveId]
   const [weight, setWeight] = useState('')

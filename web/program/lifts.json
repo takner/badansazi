@@ -1044,5 +1044,265 @@
     "speed": false,
     "compound": false,
     "dayOnly": true
+  },
+  {
+    "id": "ez_wrist_extension",
+    "nameFa": "باز کردن مچ با میله خم",
+    "nameEn": "Ez Wrist Extension",
+    "primaryMuscle": "BICEPS",
+    "bodyPosition": "SEATED",
+    "loadType": "TOTAL",
+    "equipmentType": "ez_bar",
+    "requiredEquipmentTypes": [
+      "ez_bar",
+      "bench"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "GRIP"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "میلهٔ خم سبک را با کف دست رو به پایین بگیر و ساعد را تکیه بده.",
+      "فقط مچ را با دامنهٔ کوتاه بالا ببر و آرام برگردان."
+    ],
+    "muscle": "FOREARMS",
+    "helpers": [],
+    "dayOnly": true,
+    "parts": [
+      "FOREARM_EXTENSORS"
+    ],
+    "speed": false,
+    "compound": false
+  },
+  {
+    "id": "supported_toe_tap",
+    "nameFa": "لمس زمین از کنار با پنجه و تکیه",
+    "nameEn": "Supported Toe Tap",
+    "primaryMuscle": "GLUTES",
+    "bodyPosition": "SUPPORTED",
+    "loadType": "BODYWEIGHT",
+    "equipmentType": "bench",
+    "requiredEquipmentTypes": [
+      "bench"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": false,
+    "implementCount": 1,
+    "tags": [
+      "DEEP_KNEE",
+      "HIP_HINGE"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "تکیه‌گاه ثابت را بگیر و وزن را روی پای نزدیک به آن بینداز.",
+      "با پنجهٔ پای دیگر آرام به کنار ضربه بزن، برگرد و سمت را عوض کن."
+    ],
+    "muscle": "GLUTES",
+    "helpers": [],
+    "dayOnly": true,
+    "parts": [
+      "GLUTES"
+    ],
+    "speed": false,
+    "compound": false
+  },
+  {
+    "id": "bench_push_up",
+    "nameFa": "شنا با دست روی نیمکت ثابت",
+    "nameEn": "Bench Push Up",
+    "primaryMuscle": "CHEST",
+    "bodyPosition": "SUPPORTED",
+    "loadType": "BODYWEIGHT",
+    "equipmentType": "bench",
+    "requiredEquipmentTypes": [
+      "bench"
+    ],
+    "repMin": 8,
+    "repMax": 12,
+    "clusterEligible": false,
+    "autoLoad": false,
+    "implementCount": 1,
+    "tags": [
+      "GRIP",
+      "HIGH_BRACING",
+      "SHOULDER_EXTENSION"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "دست‌ها را روی نیمکت محکم و ثابت بگذار و بدن را صاف نگه دار.",
+      "با آرنج‌ها نزدیک تنه، کمی پایین برو و پیش از کشش شانه برگرد."
+    ],
+    "muscle": "CHEST",
+    "helpers": [
+      "FRONT_DELT",
+      "TRICEPS"
+    ],
+    "parts": [
+      "CHEST_MID"
+    ],
+    "speed": false,
+    "compound": true,
+    "dayOnly": true
+  },
+  {
+    "id": "supported_squat",
+    "nameFa": "اسکوات با تکیه به ستون ثابت",
+    "nameEn": "Supported Squat",
+    "primaryMuscle": "QUADS",
+    "bodyPosition": "SUPPORTED",
+    "loadType": "BODYWEIGHT",
+    "equipmentType": "bench",
+    "requiredEquipmentTypes": [
+      "bench"
+    ],
+    "repMin": 10,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": false,
+    "implementCount": 1,
+    "tags": [
+      "DEEP_KNEE",
+      "HIP_HINGE",
+      "HIGH_BRACING"
+    ],
+    "substitutes": [
+      "goblet_squat"
+    ],
+    "cuesFa": [
+      "دو دست را به ستون محکم تکیه‌گاه بگیر و پاها را ثابت بگذار.",
+      "بدون وزنه، با دامنهٔ کم بنشین و آهسته برگرد."
+    ],
+    "muscle": "QUADS",
+    "helpers": [
+      "GLUTES",
+      "KNEE_QUADS"
+    ],
+    "parts": [
+      "QUADS",
+      "VASTUS_LATERALIS"
+    ],
+    "speed": false,
+    "compound": true,
+    "dayOnly": true
+  },
+  {
+    "id": "suitcase_march",
+    "nameFa": "درجا زدن با دمبل یک‌طرفه",
+    "nameEn": "Suitcase March",
+    "primaryMuscle": "CORE",
+    "bodyPosition": "STANDING",
+    "loadType": "TOTAL",
+    "equipmentType": "dumbbell",
+    "requiredEquipmentTypes": [
+      "dumbbell"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": false,
+    "implementCount": 1,
+    "tags": [
+      "GRIP",
+      "AXIAL",
+      "HIGH_BRACING",
+      "DEEP_KNEE"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "با یک دمبل سبک صاف بایست و آهسته پاها را به نوبت بالا بیاور.",
+      "تنه را خم نکن، سمت را عوض کن و در صورت نداشتن تعادل ادامه نده."
+    ],
+    "muscle": "OBLIQUES",
+    "helpers": [
+      "TRAPS",
+      "FOREARMS"
+    ],
+    "dayOnly": true,
+    "parts": [
+      "OBLIQUES"
+    ],
+    "speed": false,
+    "compound": false,
+    "careful": null
+  },
+  {
+    "id": "suitcase_hold",
+    "nameFa": "نگه داشتن دمبل در یک دست ایستاده",
+    "nameEn": "Suitcase Hold",
+    "primaryMuscle": "CORE",
+    "bodyPosition": "STANDING",
+    "loadType": "TOTAL",
+    "equipmentType": "dumbbell",
+    "requiredEquipmentTypes": [
+      "dumbbell"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": false,
+    "implementCount": 1,
+    "tags": [
+      "AXIAL",
+      "GRIP",
+      "HIGH_BRACING"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "پاها را به عرض لگن بگذار و دمبل سبک را کنار ران نگه دار.",
+      "تنه را صاف نگه دار، نفس را حبس نکن و سپس دست را عوض کن."
+    ],
+    "muscle": "OBLIQUES",
+    "helpers": [
+      "TRAPS",
+      "FOREARMS"
+    ],
+    "dayOnly": true,
+    "parts": [
+      "OBLIQUES"
+    ],
+    "speed": false,
+    "compound": false,
+    "careful": null
+  },
+  {
+    "id": "side_lying_lateral_raise",
+    "nameFa": "نشر جانب دمبل به پهلو روی میز شیب‌دار",
+    "nameEn": "Side Lying Incline Lateral Raise",
+    "primaryMuscle": "SHOULDERS",
+    "bodyPosition": "LYING_ON_BENCH",
+    "loadType": "TOTAL",
+    "equipmentType": "dumbbell",
+    "requiredEquipmentTypes": [
+      "dumbbell",
+      "bench"
+    ],
+    "repMin": 12,
+    "repMax": 15,
+    "clusterEligible": false,
+    "autoLoad": true,
+    "implementCount": 1,
+    "tags": [
+      "GRIP"
+    ],
+    "substitutes": [],
+    "cuesFa": [
+      "روی پهلو به نیمکت شیب‌دار ثابت تکیه بده و پاها را محکم بگذار.",
+      "دمبل سبک را تا راستای شانه بالا ببر، آرام پایین بیاور و سمت را عوض کن."
+    ],
+    "muscle": "SIDE_DELT",
+    "helpers": [],
+    "parts": [
+      "SIDE_DELT"
+    ],
+    "speed": false,
+    "compound": false,
+    "dayOnly": true
   }
 ]

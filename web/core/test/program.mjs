@@ -284,3 +284,38 @@ test('remove and restore a place, timed-only carry and easy bike fallback',async
   await v.start()
   assert.equal(v.state().active.extras.find(e=>e.moveId==='bike_easy').seconds,600)
 })
+
+test('carry variations persist the actual weight, reserve volume, and stay out of strength choices',async t=>{
+  const v=await visit(t,'timed')
+  const card=()=>v.state().program.cards.find(c=>c.key===16)
+  const options=card().choices
+  assert.deepEqual(options,['suitcase_carry','suitcase_march','suitcase_hold'])
+  assert.ok(v.state().muscles.every(m=>m.exerciseIds.every(id=>!options.includes(id))))
+  await v.ok({type:'programDay',day:1,key:16,exerciseId:'suitcase_hold'})
+  await v.start()
+  await v.warm()
+  await v.work(20000,10)
+  while(v.state().active.position)await v.ok({type:'skipSlot',at:v.state().active.position},'Saved')
+  const carry=v.state().active.extras.find(e=>e.moveId==='suitcase_hold')
+  const done={type:'finishExtra',id:carry.id,easy:false}
+  assert.notEqual((await v.send(done)).type,'Ok')
+  await v.ok({...done,loadGrams:6000})
+  await v.finish()
+  await v.reopen()
+  assert.equal(card().last.grams,6000)
+  assert.equal(card().selected,'suitcase_hold')
+  assert.equal(v.state().muscles.find(m=>m.muscle==='OBLIQUES').weekHalfSets,4)
+  await v.ok({type:'programDay',day:1})
+  assert.equal(v.state().program.timed,'suitcase_hold')
+})
+
+test('adding and removing another muscle leaves each original prescription in place',async t=>{
+  const v=await visit(t,'addition')
+  const before=v.state().day.preview.slots
+  const additions=[{muscle:'LATS',exerciseIds:['lat_pulldown']}]
+  await v.ok({type:'programDay',day:1,additions})
+  assert.deepEqual(v.state().day.preview.slots.slice(0,-1),before)
+  assert.equal(v.state().day.preview.slots.at(-1).exercise.id,'lat_pulldown')
+  await v.ok({type:'programDay',day:1,additions:[]})
+  assert.deepEqual(v.state().day.preview.slots,before)
+})

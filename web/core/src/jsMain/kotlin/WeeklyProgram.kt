@@ -25,8 +25,8 @@ internal val programLifts by lazy {
 internal fun timedWork(store: GymStore): List<Pair<Instant, String>> =
     store.dao.extras().filter { it.slot.endsWith("-carry") }.flatMap { row ->
         val extra = row.detail.unpack<Extra>()
-        if (extra.moveId != CARRY || extra.state == ExtraState.SKIPPED) emptyList()
-        else List(extra.sets) { Instant.parse(row.at) to CARRY }
+        if (extra.moveId !in carries || extra.state == ExtraState.SKIPPED) emptyList()
+        else List(extra.sets) { Instant.parse(row.at) to extra.moveId }
     }
 
 internal fun TrainingData.withProgram(): TrainingData {
@@ -70,10 +70,10 @@ internal class ProgramDraft(val date: LocalDate, val day: Int) {
     var additions = emptyList<DayPick>()
 }
 
-internal const val CARRY = "suitcase_carry"
+internal val carries by lazy { places.single { it.seconds > 0 && it.perSide }.choices.toSet() }
 internal const val BIKE = "bike_intervals"
 internal const val EASY = "bike_easy"
-internal val timedIds = setOf(CARRY, BIKE, EASY)
+internal val timedIds by lazy { carries + setOf(BIKE, EASY) }
 
 internal class WeeklyProgram(
     private val store: GymStore, private val inputs: PlanInputs, private val today: MuscleDay,
@@ -102,12 +102,29 @@ internal class WeeklyProgram(
         (1..6).first { it !in done }
     }
 
-    private fun last(place: Place): LastWork? = previous.values.firstOrNull { it.exerciseId in place.choices }
+    private val finished = closed.map { it.id }.toSet()
+    private val lastTimed = rows.filter { it.sessionId in finished }
+        .mapNotNull { row ->
+            val extra = row.detail.unpack<Extra>()
+            if (extra.state != ExtraState.DONE || extra.moveId !in timedIds) null
+            else Instant.parse(row.at) to extra
+        }.sortedByDescending { it.first }
+
+    private fun last(place: Place): LastWork? {
+        if (place.seconds == 0) return previous.values.firstOrNull { it.exerciseId in place.choices }
+        val (at, block) = lastTimed.firstOrNull { it.second.moveId in place.choices } ?: return null
+        return LastWork(block.moveId, at.atZone(clock.zone).toLocalDate().toString(), block.loadGrams ?: 0, 0)
+    }
 
     private fun allowed(place: Place): List<String> = place.choices.filter { id ->
         if (id in timedIds) return@filter allowedTimed(id, inputs, store, speedEnabled, rows, cycle.active != null)
         val e = byId[id] ?: return@filter false
         e.parts.any { it in place.parts } && filters.exclude(e) == null
+    }
+
+    private fun visible(options: List<String>, selected: String?): List<String> {
+        if (selected == null || options.indexOf(selected) < Config.programChoices) return options.take(Config.programChoices)
+        return options.take(Config.programChoices - 1) + selected
     }
 
     private fun preferred(place: Place, options: List<String>): String? {
@@ -165,13 +182,17 @@ internal class WeeklyProgram(
             val count = if (intro) minOf(n, Config.programIntroSets) else n
             return if (cycle.active != null) deloadSets(count) else count
         }
+        val candidates = places.associate { it.key to allowed(it) }
         val cards = places.map { p ->
-            val eligible = allowed(p)
+            val eligible = candidates.getValue(p.key)
             val sets = if (p.seconds > 0) p.sets else dose(p.sets)
             val options = if (p.day == day) eligible.filter { fits(it, sets) } else eligible
-            val wanted = if (p.day == day && p.key in edits) edits[p.key]?.takeIf { it in options } else preferred(p, options)
-            val visible = options.take(Config.programChoices).toMutableList()
-            if (wanted != null && wanted !in visible) visible[visible.lastIndex] = wanted
+            val wanted = when {
+                p.day != day || p.key !in edits -> preferred(p, options)
+                edits[p.key] == null -> null
+                else -> edits[p.key]?.takeIf { it in options } ?: preferred(p, options)
+            }
+            val visible = visible(options, wanted)
             if (p.day == day && wanted != null) add(wanted, sets, p.key, visible, p)
             val muscle = byId[wanted]?.muscle ?: p.parts.firstOrNull()?.parent
             ProgramCard(p.key, p.fa, p.en, sets, p.low, p.high, p.seconds, p.slowSeconds, p.perSide,
@@ -188,6 +209,21 @@ internal class WeeklyProgram(
             add(id, sets, day * 10, listOf(id), null)
             true
         }
+        // A different choice must leave all other places, additions and the carry intact.
+        val checked = cards.map { card ->
+            if (card.key / 10 != day) return@map card
+            val selected = byId[card.selected]
+            val options = candidates.getValue(card.key).filter { id ->
+                val exercise = byId[id] ?: return@filter true
+                if (slots.any { it.programKey != card.key && it.exercise.id == id }) return@filter false
+                if (selected == null && total + card.sets > Config.weekSets) return@filter false
+                val projected = counts.toMutableMap()
+                selected?.credit(projected, -card.sets)
+                exercise.credit(projected, card.sets)
+                projected.values.all { it <= Config.maxWeeklyMuscleSets * Config.directHalfSets }
+            }
+            card.copy(choices = visible(options, card.selected), atLimit = options.isEmpty() && candidates.getValue(card.key).isNotEmpty())
+        }
         val followUps = store.data.exercises.mapIndexedNotNull { i, e ->
             when (inputs.pain[e.id]?.status) {
                 PainStatus.NEEDS_CHECK -> PainFollowUp(i, e.id, PainFollowUpKind.ASK_IF_STILL_IN_PAIN)
@@ -195,7 +231,7 @@ internal class WeeklyProgram(
                 else -> null
             }
         }
-        return ProgramDay(ProgramView(day, intro, cards, additions, block?.moveId),
+        return ProgramDay(ProgramView(day, intro, checked, additions, block?.moveId),
             DaySelection(groups, slots, followUps,
                 if (today.daysInRow >= Config.restAfter) DayAdvice.REST_ADVISED else DayAdvice.NONE,
                 DayFocus.CUSTOM), block)
@@ -206,8 +242,8 @@ internal fun allowedTimed(id: String, inputs: PlanInputs, store: GymStore, speed
     rows: List<ExtraRow>, deload: Boolean): Boolean {
     val health = store.data.healthRules.assess(inputs.screening)
     if (health.gate != TrainingGate.Open || inputs.screening.answers.currentPain != HealthAnswer.NO) return false
-    val filters = Filters(if (id == CARRY) inputs.copy(excludedLifts = inputs.excludedLifts - CARRY) else inputs, health)
-    if (id == CARRY) return filters.exclude(store.data.exercises.single { it.id == CARRY }) == null
+    val filters = Filters(if (id in carries) inputs.copy(excludedLifts = inputs.excludedLifts - id) else inputs, health)
+    if (id in carries) return filters.exclude(store.data.exercises.single { it.id == id }) == null
     if (filters.exclude(id, setOf(BioTag.DEEP_KNEE), setOf("bike")) != null) return false
     if (id == EASY) return true
     if (id != BIKE || !speed || deload || !health.allowClustersAndLoadIncrease || BioTag.HIGH_BRACING in health.forbidden)
@@ -215,7 +251,7 @@ internal fun allowedTimed(id: String, inputs: PlanInputs, store: GymStore, speed
     val today = LocalDate.now(store.clock).toEpochDay()
     val recent = rows.filter { it.sessionId != 0L }.mapNotNull { row ->
         val extra = row.detail.unpack<Extra>()
-        if (extra.kind == ExtraKind.SPEED && extra.moveId !in setOf(CARRY,EASY) && extra.state == ExtraState.DONE)
+        if (extra.kind == ExtraKind.SPEED && extra.moveId !in carries && extra.moveId != EASY && extra.state == ExtraState.DONE)
             today - Instant.parse(row.at).atZone(store.clock.zone).toLocalDate().toEpochDay() else null
     }.filter { it < Config.volumeDays }
     return recent.none { it < Config.speedGap } && recent.distinct().size < Config.speedFrequency

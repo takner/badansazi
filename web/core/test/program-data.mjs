@@ -19,7 +19,7 @@ test('all 216 program names have a movement or an explicit exclusion',()=>{
     assert.ok(row.seconds>0 || row.low>=8 && row.high>=row.low)
     let usable=0
     for (const id of [...row.ids,...row.fill]) {
-      if (/^!(gear|machine|part|back|bar|knee|pose|protocol)$/.test(id)) continue
+      if (/^!(gear|machine|part|back|bar|knee|protocol)$/.test(id)) continue
       if (['bike_intervals','bike_easy'].includes(id)) {
         assert.equal(i,30)
       } else {

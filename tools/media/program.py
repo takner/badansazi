@@ -21,6 +21,47 @@ def seated(spec):
 
 
 def poses():
+    p = pose('incline_dumbbell_press')
+    p['trunk'].update(roll=-90, pelvis=[0, .588, 0])
+    p['legs']['feet'] = [[.105, .092, .462], [.105, .092, .462]]
+    p['legs']['pole'] = [1, 0, .32]
+    p['arms'] = dict(mode='fk', upper=[66, 138], lower=[72, 142], flare=[10, 12],
+                     lowerFlare=[11, 11], left=dict(mode='fk', upper=[60, 60],
+                     lower=[90, 90], flare=[-46, -46], lowerFlare=[-14, -14]))
+    p['apparatus'].update(single=True, light=True)
+    p['camera']['direction'] = [-2.2, 1.05, 1.33]
+    yield 'side_lying_lateral_raise', p
+
+    p = pose('seated_dumbbell_reverse_wrist_curl')
+    p['arms'].update(lowerFlare=[0, 0], wrist=[31, -29])
+    del p['apparatus']['load']
+    p['apparatus'].update(machine='ez', underhand=False)
+    yield 'ez_wrist_extension', p
+
+    p = pose('standing_cable_hip_abduction')
+    p['apparatus'] = dict(kind='station', post=[-.615, .12, 1.41])
+    p['trunk'].update(path=[[0, .912, 0], [-.021, .859, 0]])
+    p['legs'] = dict(mode='feet', feet=[[.135, .104, 0], [.393, .092, 0]],
+                     pole=[.18, 0, 1], left=p['legs']['left'])
+    yield 'supported_toe_tap', p
+
+    p = pose('goblet_squat')
+    p['arms'] = dict(mode='reach', grip=[[.244, .535, 1.104], [.244, .535, 1.104]],
+                     pole=[.72, .05, -1], space='world')
+    p['trunk'] = dict(pelvis=[0, .655, .587], pitch=[47, 56], pivot=[0, .092, 0])
+    p['legs'] = dict(mode='feet', feet=[[.155, .092, 0], [.155, .092, 0]],
+                     pole=[.06, 0, 1], shoe=[34, 34])
+    p['apparatus'] = dict(kind='station', bench=dict(
+        pads=[[[0, .453, 1.14], [.94, .081, .35], 0]], posts=[[-.34, 1.14, .43], [.34, 1.14, .43]]))
+    yield 'bench_push_up', p
+
+    p = pose('goblet_squat')
+    p['trunk']['path'][1] = [0, .636, -.168]
+    p['apparatus'] = dict(kind='station', post=[0, .532, 1.43])
+    p['arms'] = dict(mode='reach', grip=[[.048, 1.19, .532], [.048, 1.19, .532]],
+                     pole=[.65, -.88, -.34], space='world', vertical=True)
+    yield 'supported_squat', p
+
     p = pose('lat_pulldown')
     p['arms']['left'] = pose('cable_lateral_raise')['arms']['left']
     del p['apparatus']['load']
@@ -193,7 +234,22 @@ def poses():
     p['camera']['direction'] = [1.8, .55, 2.64]
     p['durationMs'] = 1960
     p['poster'] = .55
-    yield 'suitcase_carry', p
+    yield 'suitcase_carry', json.loads(json.dumps(p))
+
+    p['legs'].update(feet=[[.129, .092, -.018], [.129, .092, .018]], stride=.172)
+    p['poster'] = .25
+    p['camera']['direction'] = [2.4, .67, 1.53]
+    yield 'suitcase_march', json.loads(json.dumps(p))
+
+    # A static hold: show the hand settling the bell at the hip without a side bend.
+    p['legs'].pop('stride')
+    p['trunk']['pitch'] = [2, 0]
+    p['arms'].update(flare=[26, 15], lowerFlare=[12, 6], lower=[16, 5],
+                     left=pose('cable_lateral_raise')['arms']['left'])
+    p['durationMs'] = 3400
+    p['poster'] = .5
+    p['camera']['direction'] = [1.19, .46, 2.5]
+    yield 'suitcase_hold', p
 
 
 def render(item):

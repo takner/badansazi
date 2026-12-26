@@ -17,7 +17,9 @@ export function BestSet({item}: {item?: LastWork | null}) {
   if (!item) return null
   const lift = state.catalog[item.exerciseId]?.exercise
   if (!lift) return null
-  const unit = loadLabel(state, lift.loadType, item.grams, lift)
+  if (item.reps === 0) return <small>دفعهٔ قبل · {shown(state,lift,item.grams)} کیلو</small>
+  const gear = state.equipment.find(e=>e.type===lift.equipmentType && e.available)
+  const unit = loadLabel(state, lift.loadType, item.grams, lift, gear?.barWeightGrams)
   return <small className="best-set">
     دفعهٔ قبل، بهترین ست: <b>{shown(state,lift,item.grams)} کیلو × {fa(item.reps)}</b>
     {unit && <span> · {unit}</span>}
@@ -110,7 +112,7 @@ export function ProgramIndex() {
         <h3>روز {fa(Math.floor(item.key/10))}</h3>
         <Dose item={item}/>
         {item.last && <>
-          <b>{state.catalog[item.last.exerciseId]?.exercise.nameFa} · {date(item.last.date)}</b>
+          <b>{state.catalog[item.last.exerciseId]?.exercise.nameFa ?? timedNames[item.last.exerciseId]} · {date(item.last.date)}</b>
           <BestSet item={item.last}/>
         </>}
         <Choices item={item}/>

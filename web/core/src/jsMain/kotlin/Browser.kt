@@ -70,7 +70,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
         fixedProgram = { s ->
             val current = s.dao.cursor()?.let { s.dao.workout(it.sessionId).plan.unpack<SessionPreview>() }
             if (current != null) current.slots.firstOrNull()?.programKey != null else !s.visitPreferences().automatic
-        }, timedOnly = setOf(CARRY), timedWork = ::timedWork,
+        }, timedOnly = carries, timedWork = ::timedWork,
         placeChoices = { key -> places.firstOrNull { it.key == key }?.choices })
     val gym = GymRepositories(store)
     private val machines = machineGear(Context(), training)
@@ -176,7 +176,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
     private fun extras(inputs: PlanInputs, closed: List<SessionSummary>, rows: List<ExtraRow>, exclude: Long? = null) =
         Extras(training.moves, training.healthRules, inputs, closed, rows.filter { it.sessionId != 0L && it.sessionId != exclude }
             .map { ExtraResult(it.detail.unpack(), it.easy, Instant.parse(it.at)) }
-            .filterNot { it.extra.moveId == CARRY || it.extra.moveId == EASY }, disabled(rows), clock.instant(), clock.zone)
+            .filterNot { it.extra.moveId in carries || it.extra.moveId == EASY }, disabled(rows), clock.instant(), clock.zone)
 
     private fun blocks(plan: SessionPreview, inputs: PlanInputs, closed: List<SessionSummary>, rows: List<ExtraRow>,
         timed: Extra?): List<Extra> {
@@ -188,7 +188,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
     private fun startExtras(id: Long, plan: SessionPreview, inputs: PlanInputs, timed: Extra?) {
         val blocks = blocks(plan, inputs, store.history(), store.dao.extras(), timed)
         for ((index, block) in blocks.withIndex()) {
-            val extra = block.copy(id = if (block.moveId == CARRY) "$id-carry" else "$id-$index")
+            val extra = block.copy(id = if (block.moveId in carries) "$id-carry" else "$id-$index")
             store.dao.put(ExtraRow(id, extra.id, extra.pack(), false, clock.instant().toString()))
         }
     }
@@ -233,7 +233,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
         if (block.state != ExtraState.OPEN) return true
         if (active.painEvents.isNotEmpty() || !allowedTimed(block.moveId, store.inputs(), store,
                 ExtraKind.SPEED !in disabled(rows), rows, active.preview.deload != null)) return false
-        return if (block.moveId == CARRY) active.position == null
+        return if (block.moveId in carries) active.position == null
         else active.position != null && active.records.none { it.status == SetStatus.DONE }
     }
 
@@ -248,12 +248,12 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
                     listOfNotNull(rest(active, rows, completing = true))
             }
             val block = options.single { it.id == id && it.state == ExtraState.OPEN }
-            if (!skip && block.moveId == CARRY) {
+            if (!skip && block.moveId in carries) {
                 val gear = store.gear().first { it.type == "dumbbell" && it.available }
                 require(load != null && load > 0 && load <= gear.maxGrams)
             }
             val result = block.copy(state = if (skip) ExtraState.SKIPPED else ExtraState.DONE,
-                loadGrams = if (!skip && block.moveId == CARRY) load else block.loadGrams)
+                loadGrams = if (!skip && block.moveId in carries) load else block.loadGrams)
             val sessionId = if (block.kind == ExtraKind.HOME) HOME_SESSION else requireNotNull(active).id
             store.dao.put(ExtraRow(sessionId, id, result.pack(), easy, clock.instant().toString()))
         }
@@ -364,6 +364,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
             "moves" to training.moves.wire(), "home" to home(rows).wire(), "homeHistory" to homeHistory(rows),
             "extrasEnabled" to ExtraKind.entries.associate { it.name to (it !in disabled(rows)) }.wire(),
             "catalog" to (if (weekly || active?.preview?.slots?.firstOrNull()?.programKey != null ||
+                rows.any { it.slot.endsWith("-carry") } ||
                 previous.keys.any { key -> programLifts.any { it.id == key } }) catalog else classicCatalog), "muscles" to today.statuses.wire(), "day" to plan,
             "active" to session, "timer" to (session?.timer ?: "Idle".tag()),
             "history" to history, "summary" to history.firstOrNull())
@@ -493,7 +494,13 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
                 if (c.additions != null) next.additions = decode(c.additions)
                 val inputs = store.inputs()
                 val closed = store.history()
-                val result = requireNotNull(program(inputs, closed, decision(inputs, closed), store.dao.extras()).plan(next))
+                val weekly = program(inputs, closed, decision(inputs, closed), store.dao.extras())
+                if (c.key != null && c.exerciseId != null) {
+                    val original = draft?.takeIf { it.day == day && it.date == date } ?: ProgramDraft(date, day)
+                    val card = requireNotNull(weekly.plan(original)).view.cards.single { it.key == c.key }
+                    require(c.exerciseId as String in card.choices)
+                }
+                val result = requireNotNull(weekly.plan(next))
                 if (c.key != null) require(result.view.cards.single { it.key == c.key }.selected == c.exerciseId)
                 require(result.view.additions == next.additions)
                 draft = next
