@@ -170,3 +170,117 @@ test('four weeks use exact doses, last choices, capped credit and effort rests',
     console.log(JSON.stringify({week:week+1,sets,durations,work:totals.slice(-6)}))
   }
 })
+
+test('latest finished visit, tie on reps, edit, undo, sync, recovery warning and swap',async t=>{
+  const v=await visit(t,'latest')
+  const lift='smith_incline_press'
+  const pick=(day,key,id)=>v.ok({type:'programDay',day,key,exerciseId:id})
+  const card=key=>v.state().program.cards.find(c=>c.key===key)
+  assert.equal(card(11).last,null)
+  await pick(1,11,lift)
+  await v.start()
+  await v.warm()
+  await v.work(30000,9)
+  const first=v.state().active.records.at(-1).id
+  await v.ok({type:'logSet',at:v.state().active.position,loadGrams:40000,reps:9,rating:'OK'},'Saved')
+  await v.ok({type:'undo',at:v.state().active.undoPosition},'Saved')
+  await v.work(20000,12)
+  await v.ok({type:'editSet',setId:first,loadGrams:20000,reps:[10],rating:'OK'},'Saved')
+  assert.ok(!v.state().best[lift])
+  await v.finish()
+  await v.ok({type:'programDay',day:4})
+  assert.equal(card(43).selected,lift)
+  assert.ok(card(43).recoveryDays>0)
+  const best={exerciseId:lift,date:'2026-03-21',grams:20000,reps:12}
+  assert.deepEqual(card(43).last,best)
+  await v.ok({type:'sync'})
+  const peer=await createCore({port:await indexedDBPort('weekly-peer'),transport:v.transport,
+    zone,now,autoSync:false,deviceNumber:73})
+  t.after(()=>peer.close())
+  assert.equal((await peer.dispatch({type:'sync'})).type,'Ok')
+  assert.deepEqual(peer.getState().best[lift],best)
+  assert.deepEqual(peer.getState().program.cards.find(p=>p.key===43).last,best)
+  await v.advance(4*86400000)
+  await v.ok({type:'programDay',day:1})
+  await v.start()
+  const other='incline_dumbbell_press'
+  const substitutes=await v.send({type:'substitutes',sessionType:'MUSCLE_DAY',slotOrder:0,swaps:{}})
+  assert.ok(substitutes.exercises.some(e=>e.id===other))
+  assert.ok(substitutes.exercises.every(e=>card(11).choices.includes(e.id)))
+  await v.ok({type:'swap',at:v.state().active.position,exerciseId:other},'Saved')
+  const slot=v.state().active.currentSlot
+  assert.deepEqual([slot.exercise.id,slot.exercise.repMin,slot.exercise.repMax],[other,8,12])
+  assert.ok(!v.state().best[other])
+  await v.warm()
+  await v.work(10000,11)
+  await v.finish()
+  await v.reopen()
+  assert.equal(card(43).selected,other)
+  assert.equal(card(11).last.exerciseId,other)
+  await v.ok({type:'setAutomatic',on:true})
+  await v.ok({type:'sync'})
+  await peer.dispatch({type:'sync'})
+  assert.equal(peer.getState().program,null)
+})
+
+test('top of the place range earns progression and a lighter last visit replaces an old best',async t=>{
+  const v=await visit(t,'progress')
+  for(let round=0;round<3;round++){
+    await v.ok({type:'programDay',day:1,key:11,exerciseId:'smith_incline_press'})
+    await v.start()
+    await v.warm()
+    const slot=v.state().active.currentSlot
+    if(round===2)assert.ok(v.state().active.target.loadGrams>50000,JSON.stringify(v.state().active.target))
+    for(let i=0;i<slot.plannedSets;i++)await v.work(round===2?40000:50000,slot.exercise.repMax)
+    await v.finish()
+    await v.advance(3*86400000)
+  }
+  assert.equal(v.state().best.smith_incline_press.grams,40000)
+})
+
+test('each place checks pain, equipment and explicit limits before selection and at start',async t=>{
+  const v=await visit(t,'checks')
+  const pres=v.state()
+  const ids=new Set(pres.program.cards.flatMap(c=>c.choices))
+  const tags=[...new Set([...ids].flatMap(id=>pres.catalog[id]?.exercise.tags??[]))]
+  await v.ok({type:'setMovementLimits',tags,fromSpecialist:false,noteFa:null})
+  for(const p of v.state().program.cards){
+    for(const id of p.choices)assert.deepEqual(pres.catalog[id]?.exercise.tags,[])
+  }
+  await v.ok({type:'setMovementLimits',tags:[],fromSpecialist:false,noteFa:null})
+  const items=pres.equipment.map(item=>({...item,available:false}))
+  await v.ok({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})
+  for(const p of v.state().program.cards)assert.deepEqual(p.choices,[],p.fa)
+  await v.ok({type:'save',step:{type:'Gym',items:pres.equipment,dumbbellMode:'PER_HAND'}})
+  await v.ok({type:'sync'})
+  const db=await indexedDBPort('checks')
+  const load=await db.load()
+  await db.close()
+  const painRows=[...ids].map(exerciseId=>({table:'ExercisePain',key:exerciseId,
+    row:{exerciseId,status:'NEEDS_CHECK',lastEvent:now()}}))
+  const port=await indexedDBPort('pain-rows')
+  const c=await createCore({port:{...port,load:async()=>({...load,rows:[...load.rows,...painRows]})},
+    transport:v.transport,zone,now,autoSync:false})
+  t.after(()=>c.close())
+  for(const p of c.getState().program.cards){
+    assert.ok(p.choices.every(id=>!ids.has(id)),p.fa)
+    assert.ok(!ids.has(p.selected))
+  }
+  const result=await c.dispatch({type:'start',variant:'FULL',picks:pres.day.muscles.map(m=>({
+    muscle:m.muscle,exerciseIds:m.picked})),confirmedSameDay:true})
+  assert.notEqual(result.type,'Started')
+})
+
+test('remove and restore a place, timed-only carry and easy bike fallback',async t=>{
+  const v=await visit(t,'draft')
+  assert.ok(!v.state().muscles.some(m=>m.exerciseIds.includes('suitcase_carry')))
+  await v.ok({type:'programDay',day:1,key:11,exerciseId:null})
+  assert.equal(v.state().day.preview.slots.length,4)
+  await v.ok({type:'programDay',day:1,key:11,exerciseId:'incline_dumbbell_press'})
+  assert.equal(v.state().day.preview.slots.length,5)
+  await v.ok({type:'setExtras',kind:'SPEED',on:false})
+  await v.ok({type:'programDay',day:6})
+  assert.equal(v.state().program.timed,'bike_easy')
+  await v.start()
+  assert.equal(v.state().active.extras.find(e=>e.moveId==='bike_easy').seconds,600)
+})

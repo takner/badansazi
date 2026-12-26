@@ -167,6 +167,11 @@ async function onboard(p, answer = 'no', legacy) {
   await expect(p.getByText('روزها و ساعت معمول تمرین')).toHaveCount(0)
   await tap(p, w.saveToday)
   await p.locator('.start').waitFor()
+  // These scenarios exercise the automatic split, now an explicit setting.
+  await tap(p,s.home_nav_settings)
+  await tap(p,'پیشنهاد خودکار')
+  await tap(p,s.preview_back)
+  await p.locator('.start').waitFor()
 }
 async function begin(p) {
   // The two-dumbbell lateral raise is the default for the side shoulder.

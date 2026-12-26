@@ -91,6 +91,7 @@ test('2ae90e3 browser and server upgrade with an open split, history and offline
   assert.equal(api.db.prepare('SELECT count(*) n FROM SetLog').get().n,
     c.getState().history.flatMap(s => s.records).length)
 
+  assert.equal((await c.dispatch({type:'setAutomatic',on:true})).type,'Ok')
   const { newEquipment, equipment, muscles } = c.getState()
   assert.equal(newEquipment.length, 17)
   assert.ok(newEquipment.every(e => e.available))
