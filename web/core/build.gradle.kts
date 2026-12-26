@@ -72,6 +72,7 @@ val webTest = tasks.register<Exec>("webTest") {
     group = "verification"
     description = "Run the shared Kotlin suites, JVM parity trace and bundled IndexedDB tests under Node."
     dependsOn(browserBundle, "compileTestDevelopmentExecutableKotlinJs", ":core:data:testDebugUnitTest")
-    commandLine("node", "--test", "--test-reporter=spec", "test/shared.mjs", "test/browser.mjs", "test/model.mjs")
+    commandLine("node", "--test", "--test-reporter=spec", "test/shared.mjs", "test/browser.mjs", "test/model.mjs",
+        "test/program-data.mjs", "test/program.mjs")
 }
 tasks.named("check") { dependsOn(webTest) }

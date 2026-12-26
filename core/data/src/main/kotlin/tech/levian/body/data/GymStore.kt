@@ -18,6 +18,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     private val planningTime: () -> Instant = clock::instant,
     private val fixedProgram: (GymStore) -> Boolean = { false },
     private val programOnly: Set<String> = emptySet(),
+    private val timedOnly: Set<String> = emptySet(),
     private val timedWork: (GymStore) -> List<Pair<Instant, String>> = { emptyList() },
     placeChoices: (Int) -> List<String>? = { null },
 ) {
@@ -160,7 +161,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             BodyMuscle.entries.filter { (levels[it] ?: it.defaultLevel) == 0 }.toSet()
         } else emptySet()
         return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack(), web = flexibleVisits, disabledMuscles = off,
-            excludedLifts = if (programOnly.isEmpty() || fixedProgram(this)) emptySet() else programOnly,
+            excludedLifts = if (programOnly.isEmpty() || fixedProgram(this)) timedOnly else programOnly,
             timedWork = timedWork(this))
     }
     // Older serialized plans predate body muscles. Enrich the read model without

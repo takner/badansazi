@@ -70,7 +70,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
         fixedProgram = { s ->
             val current = s.dao.cursor()?.let { s.dao.workout(it.sessionId).plan.unpack<SessionPreview>() }
             if (current != null) current.slots.firstOrNull()?.programKey != null else !s.visitPreferences().automatic
-        }, timedWork = ::timedWork,
+        }, timedOnly = setOf(CARRY), timedWork = ::timedWork,
         placeChoices = { key -> places.firstOrNull { it.key == key }?.choices })
     val gym = GymRepositories(store)
     private val machines = machineGear(Context(), training)
@@ -175,7 +175,8 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
 
     private fun extras(inputs: PlanInputs, closed: List<SessionSummary>, rows: List<ExtraRow>, exclude: Long? = null) =
         Extras(training.moves, training.healthRules, inputs, closed, rows.filter { it.sessionId != 0L && it.sessionId != exclude }
-            .map { ExtraResult(it.detail.unpack(), it.easy, Instant.parse(it.at)) }, disabled(rows), clock.instant(), clock.zone)
+            .map { ExtraResult(it.detail.unpack(), it.easy, Instant.parse(it.at)) }
+            .filterNot { it.extra.moveId == CARRY || it.extra.moveId == EASY }, disabled(rows), clock.instant(), clock.zone)
 
     private fun blocks(plan: SessionPreview, inputs: PlanInputs, closed: List<SessionSummary>, rows: List<ExtraRow>,
         timed: Extra?): List<Extra> {
@@ -518,33 +519,33 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
                 var timed: Extra? = null
                 RoomSessions(store).startChecked(decode(c.confirmedSameDay),
                     onStart = { id, plan, inputs -> startExtras(id, plan, inputs, timed) }) { inputs ->
-                val mode = decode<SessionVariant>(c.variant)
-                val requested = decode<List<DayPick>?>(c.picks)
-                val closed = store.history()
-                val today = decision(inputs, closed)
-                if (!store.visitPreferences().automatic) {
-                    val rows = store.dao.extras()
-                    val current = program(inputs, closed, today, rows).plan(draft) ?: return@startChecked null
-                    val chosen = current.selection.muscles.map { DayPick(it.muscle, it.picked) }
-                    if (requested != null && requested != chosen || c.programDay != null &&
-                        (c.programDay != current.view.day || c.timed != current.view.timed)) return@startChecked null
-                    timed = current.extra
-                    val base = preview(SessionVariant.FULL, inputs, current.selection)
-                    return@startChecked base.copy(durationMinutes = base.estimatedMinutes(blocks(base, inputs, closed, rows, timed)))
+                    val mode = decode<SessionVariant>(c.variant)
+                    val requested = decode<List<DayPick>?>(c.picks)
+                    val closed = store.history()
+                    val today = decision(inputs, closed)
+                    if (!store.visitPreferences().automatic) {
+                        val rows = store.dao.extras()
+                        val current = program(inputs, closed, today, rows).plan(draft) ?: return@startChecked null
+                        val chosen = current.selection.muscles.map { DayPick(it.muscle, it.picked) }
+                        if (requested != null && requested != chosen || c.programDay != null &&
+                            (c.programDay != current.view.day || c.timed != current.view.timed)) return@startChecked null
+                        timed = current.extra
+                        val base = preview(SessionVariant.FULL, inputs, current.selection)
+                        return@startChecked base.copy(durationMinutes = base.estimatedMinutes(blocks(base, inputs, closed, rows, timed)))
+                    }
+                    require(c.programDay == null)
+                    // Older tabs echo the checked cards even for an untouched plan.
+                    // Recognize only an exact match to a fresh automatic selection.
+                    val auto = if (picks == null && requested != null) today.select(mode, null, focus) else null
+                    val unchanged = auto?.takeIf { selection ->
+                        selection.muscles.filter { it.picked.isNotEmpty() }.map { DayPick(it.muscle, it.picked) } == requested
+                    }
+                    (unchanged ?: today.select(mode, requested, focus))?.let {
+                        val base = preview(mode, inputs, it)
+                        val blocks = extras(inputs, closed, store.dao.extras()).plan(base)
+                        base.fitVisit(blocks, today.statuses)
+                    }
                 }
-                require(c.programDay == null)
-                // Older tabs echo the checked cards even for an untouched plan.
-                // Recognize only an exact match to a fresh automatic selection.
-                val auto = if (picks == null && requested != null) today.select(mode, null, focus) else null
-                val unchanged = auto?.takeIf { selection ->
-                    selection.muscles.filter { it.picked.isNotEmpty() }.map { DayPick(it.muscle, it.picked) } == requested
-                }
-                (unchanged ?: today.select(mode, requested, focus))?.let {
-                    val base = preview(mode, inputs, it)
-                    val blocks = extras(inputs, closed, store.dao.extras()).plan(base)
-                    base.fitVisit(blocks, today.statuses)
-                }
-            }
             }
             "logWarmup" -> gym.logWarmup(position(), grams(), reps())
             "logClusterPart" -> gym.logClusterPart(position(), grams(), reps())
@@ -581,6 +582,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
                 val end = last?.takeIf { active.preview.visitExpired || now >= it.plus(EngineConfig.resumeConfirmationAfter) } ?: now
                 val finished = RoomSessions(store).finishAt(end)
                 if (finished != null) closeExtras(finished.id)
+                draft = null
                 picks = null
                 focus = null
                 variant = null

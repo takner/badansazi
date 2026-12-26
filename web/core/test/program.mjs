@@ -109,3 +109,64 @@ test('every place has its own allowed options and prescription, never an exclude
     await v.finish()
   }
 })
+
+test('four weeks use exact doses, last choices, capped credit and effort rests', async t=>{
+  const v=await visit(t,'weeks')
+  const totals=[]
+  const span=86400000
+  for (let week=0;week<4;week++){
+    const sets={}, durations=[]
+    for(let day=1;day<=6;day++){
+      const s=v.state()
+      assert.equal(s.program.day,day)
+      assert.equal(s.program.intro,week<2)
+      const preview=s.day.preview
+      assert.equal(preview.slots.length,day===1 || day===6 ? 5 : 6)
+      const weekly=Object.fromEntries(s.muscles.map(m=>[m.muscle,m.weekHalfSets/2]))
+      const add=(e,n)=>{
+        for(const m of [e.muscle,...e.helpers]){
+          const credit=m===e.muscle?n:n/2
+          sets[m]=(sets[m]??0)+credit
+          weekly[m]+=credit
+          assert.ok(weekly[m]<=16,m)
+        }
+      }
+      for(const slot of preview.slots){
+        const p=s.program.cards.find(c=>c.key===slot.programKey)
+        assert.equal(slot.plannedSets,p.sets)
+        if(week<2) assert.ok(slot.plannedSets<=2)
+        add(slot.exercise,slot.plannedSets)
+      }
+      if(day===1) add(s.catalog.suitcase_carry.exercise,2)
+      totals.push(preview.slots.reduce((sum,slot)=>sum+slot.plannedSets,day===1?2:0))
+      assert.ok(totals.slice(-6).reduce((a,b)=>a+b,0)<=110)
+      await v.start()
+      const effort=['OK','EASY','HARD','OK'][week]
+      while(v.state().active.position){
+        const {position,currentSlot,extras}=v.state().active
+        const bike=extras.find(e=>e.moveId.startsWith('bike_') && e.state==='OPEN')
+        if(bike){
+          assert.equal(day,6)
+          assert.deepEqual([bike.sets,bike.seconds,bike.restSeconds],[10,15,45])
+          await v.ok({type:'finishExtra',id:bike.id,easy:false})
+        }
+        if(position.isWarmup){await v.work();continue}
+        const e=currentSlot.exercise
+        const load=e.loadType==='BODYWEIGHT'?0:20000
+        await v.ok({type:'logSet',at:position,loadGrams:load,reps:e.repMax,rating:effort},'Saved')
+        if(v.state().active.position)assert.equal(v.state().timer.totalSeconds,{EASY:60,HARD:120,OK:90}[effort])
+        await v.send({type:'skip'})
+      }
+      if(day===1){
+        const carry=v.state().active.extras.find(e=>e.moveId==='suitcase_carry')
+        assert.deepEqual([carry.sets,carry.seconds,carry.perSide],[2,30,true])
+        await v.ok({type:'finishExtra',id:carry.id,easy:false,loadGrams:5000})
+      }
+      durations.push(v.state().active.preview.durationMinutes)
+      await v.finish()
+      if(day===1)assert.equal(v.state().history[0].extras.find(e=>e.moveId==='suitcase_carry').loadGrams,5000)
+      await v.advance(day===6?2*span:span)
+    }
+    console.log(JSON.stringify({week:week+1,sets,durations,work:totals.slice(-6)}))
+  }
+})

@@ -42,7 +42,7 @@ internal data class LastWork(val exerciseId: String, val date: String, val grams
 internal fun lastWork(closed: List<SessionSummary>, zone: ZoneId): Map<String, LastWork> = buildMap {
     for (visit in closed.sortedByDescending { it.endedAt }) {
         val sets = visit.records.filter { it.status == SetStatus.DONE && !it.position.isWarmup && it.loadGrams != null }
-        for ((id, records) in sets.groupBy { it.exerciseId }) {
+        for ((id, records) in sets.sortedByDescending { it.loggedAt }.groupBy { it.exerciseId }) {
             if (id in this) continue
             val best = records.maxWith(compareBy<SetRecord> { it.loadGrams }.thenBy { it.reps.sum() })
             put(id, LastWork(id, best.loggedAt.atZone(zone).toLocalDate().toString(),
@@ -102,7 +102,7 @@ internal class WeeklyProgram(
         (1..6).first { it !in done }
     }
 
-    private fun last(place: Place): LastWork? = place.choices.mapNotNull(previous::get).maxByOrNull { it.date }
+    private fun last(place: Place): LastWork? = previous.values.firstOrNull { it.exerciseId in place.choices }
 
     private fun allowed(place: Place): List<String> = place.choices.filter { id ->
         if (id in timedIds) return@filter allowedTimed(id, inputs, store, speedEnabled, rows, cycle.active != null)
@@ -206,7 +206,7 @@ internal fun allowedTimed(id: String, inputs: PlanInputs, store: GymStore, speed
     rows: List<ExtraRow>, deload: Boolean): Boolean {
     val health = store.data.healthRules.assess(inputs.screening)
     if (health.gate != TrainingGate.Open || inputs.screening.answers.currentPain != HealthAnswer.NO) return false
-    val filters = Filters(inputs, health)
+    val filters = Filters(if (id == CARRY) inputs.copy(excludedLifts = inputs.excludedLifts - CARRY) else inputs, health)
     if (id == CARRY) return filters.exclude(store.data.exercises.single { it.id == CARRY }) == null
     if (filters.exclude(id, setOf(BioTag.DEEP_KNEE), setOf("bike")) != null) return false
     if (id == EASY) return true

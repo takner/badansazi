@@ -1,7 +1,7 @@
 // Independent review at 46b1ce8. Run from web/core after building the server.
 import '../build/node_modules/fake-indexeddb/auto/index.mjs'
 import { createCore, indexedDBPort } from '../build/dist/core.mjs'
-import { answers, entry, now, onboard, zone } from './training.mjs'
+import { answers, entry, now, onboardAutomatic as onboard, zone } from './training.mjs'
 import { snapshot } from './snapshot.mjs'
 import { legacyGroups } from '../src/browser/legacy.mjs'
 import { DatabaseSync } from 'node:sqlite'
