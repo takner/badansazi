@@ -952,3 +952,23 @@ test('a weekly muscle limit wins over duplicates only when a distinct lift excee
   assert.equal(card(33).emptyReason,'SET_LIMIT')
   assert.equal((await v.send({type:'programDay',day:3,key:33,exerciseId:'lying_leg_curl'})).cause,'MUSCLE_SET_LIMIT')
 })
+
+test('a 401 clears both copies of the draft before login can be renewed',async t=>{
+  const port=await indexedDBPort('expired-draft'),api=server()
+  let expired=false
+  const c=await createCore({port,zone,now,autoSync:false,transport:req=>expired?{status:401}:api.transport(req)})
+  t.after(()=>c.close())
+  await onboard(c)
+  const key='weekly-draft:'+(await port.load()).meta.deviceId
+  const draft={type:'programDay',day:3,additions:[{muscle:'LATS',exerciseIds:['lat_pulldown']}]}
+  assert.equal((await c.dispatch(draft)).type,'Ok')
+  assert.ok(sessionStorage.getItem(key))
+  expired=true
+  assert.equal((await c.dispatch({type:'sync'})).cause,'SYNC_FAILED')
+  assert.equal(c.getState().sync.status,'LOGIN_EXPIRED')
+  assert.equal(sessionStorage.getItem(key),null)
+  assert.equal(c.getState().program.day,1)
+  expired=false
+  assert.equal((await c.dispatch({type:'loginSync'})).type,'Ok')
+  assert.deepEqual(c.getState().program.additions,[])
+})

@@ -122,6 +122,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
     }
 
     private var draft: ProgramDraft? = null
+    fun clearDraft() { draft = null }
     fun saveDraft() = draft?.takeIf { it.additions.isNotEmpty() }?.pack()
     fun restoreDraft(value: String) {
         draft = runCatching { value.unpack<ProgramDraft>() }.getOrNull()?.takeIf {
@@ -671,6 +672,7 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dy
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     return json(
         "tables" to schema.map { json("name" to it.name, "keys" to it.keys.toTypedArray(), "auto" to it.auto) }.toTypedArray(),
+        "clearDraft" to { browser.clearDraft() },
         "saveDraft" to { browser.saveDraft() },
         "restoreDraft" to { value: String -> browser.restoreDraft(value) },
         "setStops" to { stops: dynamic -> db.setStops(decode(stops)) },

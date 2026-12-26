@@ -50,7 +50,10 @@ export async function receipt(transport, {deviceId,cursor,receipt:restore}) {
 export async function uploadRestore(transport, meta, changes, at, saveMeta) {
   const {deviceId,cursor} = meta
   const parts = chunks(changes,true)
-  const restore = {id:crypto.randomUUID(),revision:meta.restoreRevision ?? String(cursor)}
+  // An import can have an empty diff. Reserve a UUIDv8 namespace for its
+  // existing transaction receipt so peers can recognize it even in that case.
+  const uuid = crypto.randomUUID()
+  const restore = {id:'0000'+uuid.slice(4,14)+'8'+uuid.slice(15),revision:meta.restoreRevision ?? String(cursor)}
   const total = parts.length
   for (let part=0; part<total; part++) {
     const final = part === total-1
@@ -108,5 +111,5 @@ export async function exchangePages(transport, {deviceId, cursor, reset}, pendin
     if (transactions.length && !page.rebase && sending.some(e => !applied.has(e.id))) return {status:400}
     cursor = page.cursor
   } while (page.staged || page.more)
-  return {status:200,changes,applied,cursor,restoreRevision:page.restoreRevision ?? String(cursor)}
+  return {status:200,changes,applied,cursor,lastRestore:page.lastRestore,restoreRevision:page.restoreRevision ?? String(cursor)}
 }

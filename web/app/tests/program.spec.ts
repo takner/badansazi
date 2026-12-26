@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { join } from 'node:path'
 import type { CoreState } from '../src/core/contract'
 import s from '../src/generated/strings'
+import { w } from '../src/web'
 
 // Use the actual bundled engine for the snapshots. Only the account and HTTP peer are synthetic.
 async function snapshots() {
@@ -304,3 +305,36 @@ test('one hamstring station explains the duplicate in the plan and index',async(
   await group.locator('summary').click()
   await expect(group).toContainText('حرکت مجازی این بخش را در همان روز در بخش دیگری داری.')
 })
+
+for(const mode of ['logout','offline','local','erase','expired'] as const)
+  test('weekly draft ends on '+mode,async({page,context})=>{
+    await weeklyOff(page,'GLUTES')
+    await page.locator('.add').click()
+    await page.locator('[data-add-muscle=LATS]').click()
+    await page.locator('[data-add=lat_pulldown]').click()
+    const drafts=()=>page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('weekly-draft:')))
+    await expect(page.locator('.weekly>section.row')).toHaveCount(1)
+    expect(await drafts()).toHaveLength(1)
+    if(mode==='expired'){
+      await page.route('**/api/me',r=>r.fulfill({status:401}))
+      await context.setOffline(false)
+      await page.reload()
+      await expect(page.getByText(w.expired,{exact:false})).toBeVisible()
+      await expect(page.locator('.weekly>section.row')).toHaveCount(0)
+    }else{
+      if(mode!=='offline' && mode!=='local'){
+        await page.route('**/api/logout',r=>r.fulfill({json:{}}))
+        await page.route('**/api/erase',r=>r.fulfill({json:{}}))
+        await context.setOffline(false)
+      }
+      await page.getByRole('button',{name:s.home_nav_settings,exact:true}).click()
+      const name=mode==='erase'?w.erase:mode==='local'?w.eraseLocal:w.logout
+      await page.getByRole('button',{name,exact:true}).click()
+      const dialog=page.getByRole('dialog')
+      if(mode==='erase')await dialog.getByLabel(w.password).fill('fixture')
+      await dialog.getByRole('button',{name,exact:true}).click()
+      await expect(page.getByRole('button',{name:w.login,exact:true})).toBeVisible()
+      await expect(page.locator('input[type=password]')).toBeVisible()
+    }
+    expect(await drafts()).toEqual([])
+  })

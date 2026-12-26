@@ -56,7 +56,10 @@ function Shell({
   // Lists returned by Kotlin are valid only for the inputs that produced them.
   const sessionBasis = JSON.stringify([state.screening, state.equipment, state.muscles.map((m) => m.level)])
   const [expiredLogin, setExpired] = useState(expired)
-  useEffect(() => setExpired(expired), [expired])
+  useEffect(() => {
+    setExpired(expired)
+    if (expired) void core.discardDraft?.()
+  }, [core, expired])
   const locked = useRef(false)
   useEffect(() => {
     if (workerError) notify(workerError)
@@ -255,21 +258,24 @@ function Shell({
   async function signOut(action: 'erase' | 'logout' | 'local', password: string) {
     const erase = action !== 'logout'
     if (prefs.notifications === 'ON' && !erase) {
-      if (!sync.otherDeviceActive) await schedule(null, notify)
-      await notifications(false)
+      if (navigator.onLine) {
+        if (!sync.otherDeviceActive) await schedule(null, notify)
+        await notifications(false)
+      }
       const disabled = { ...prefs, notifications: 'OFF' as const }
       setPrefs(disabled)
       localStorage.setItem('prefs', JSON.stringify(disabled))
     }
     if (action === 'erase') await api.erase(password)
-    else if (action === 'logout') await api.logout()
+    else if (action === 'logout' && navigator.onLine) await api.logout()
     else if (navigator.onLine) await api.logout().catch(() => {})
+    await core.discardDraft?.()
     localStorage.setItem('owner', 'signed-out')
     if (erase) {
       localStorage.removeItem('prefs')
       localStorage.removeItem('extra-timer')
       // A blocked deletion is pending. It resumes when the last tab closes.
-      await eraseLocal(() => notify('برای پایان پاک‌سازی، صفحه‌های دیگر برنامه را ببند.'))
+      await eraseLocal(core, () => notify('برای پایان پاک‌سازی، صفحه‌های دیگر برنامه را ببند.'))
     }
     location.reload()
   }
@@ -519,7 +525,10 @@ function App() {
   }, [core, error, login])
   useEffect(() => {
     function signedOut() {
-      if (localStorage.getItem('owner') === 'signed-out') location.reload()
+      if (localStorage.getItem('owner') === 'signed-out') {
+        if (core?.discardDraft) void core.discardDraft().finally(() => location.reload())
+        else location.reload()
+      }
     }
     function changed(e: StorageEvent) {
       if (e.key === 'owner' && e.newValue === 'signed-out') signedOut()

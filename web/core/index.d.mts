@@ -14,6 +14,7 @@ export interface Metadata {
   reset?: boolean
   serverSession?: number | null
   restoreRevision?: string
+  lastRestore?: string
   restoreDropped?: boolean
   receipt?: RestoreReceipt | null
   painStops?: Record<string,string>
@@ -43,6 +44,7 @@ export interface SyncRequest {
   transactions: Transaction[]
 }
 export interface SyncResponse {
+  lastRestore?: string
   applied: string[]
   rebase?: boolean
   staged?: boolean
