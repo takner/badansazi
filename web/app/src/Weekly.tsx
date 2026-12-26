@@ -75,7 +75,9 @@ function Choices({item,day}: {item:ProgramCard; day?:number}) {
       ? 'حرکت مجازی این بخش را همین امروز در بخش دیگری داری.'
       : 'حرکت مجازی این بخش را در همان روز در بخش دیگری داری.',
     SET_LIMIT: 'این جایگاه از سقف ست‌های هفته می‌گذرد.',
-    DAY_FULL: 'برنامهٔ این روز پر است. برای انتخاب حرکت، یکی از حرکت‌های اضافه را بردار.',
+    DAY_FULL: state.program?.additions.length && Math.floor(item.key/10)===state.program.day
+      ? 'برنامهٔ این روز پر است. برای انتخاب حرکت، یک یا چند حرکت اضافه را بردار.'
+      : 'برنامهٔ این روز پر است.',
   }
   const reason=item.emptyReason && message[item.emptyReason]
   if (!item.choices.length) return <aside>{reason || 'حرکت مجازی برای این جایگاه نمانده است.'}</aside>

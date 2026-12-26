@@ -282,7 +282,7 @@ test('a full offline day keeps all five additions when glutes return',async({pag
   await expect(card.locator('[aria-pressed=true]')).toHaveCount(0)
   await page.reload()
   await expect(extra).toHaveCount(5)
-  await expect(card).toContainText('برنامهٔ این روز پر است.')
+  await expect(card).toContainText('برنامهٔ این روز پر است. برای انتخاب حرکت، یک یا چند حرکت اضافه را بردار.')
   const choice=card.locator('.pick').first()
   await choice.click()
   await expect(card).toContainText('تعداد حرکت‌های امروز به سقف رسیده است.')
@@ -338,3 +338,17 @@ for(const mode of ['logout','offline','local','erase','expired'] as const)
     }
     expect(await drafts()).toEqual([])
   })
+
+test('full day with no additions does not suggest removing one',async({page})=>{
+  const {today}=await snapshots()
+  const program=today.program!
+  const card=program.cards.find(c=>Math.floor(c.key/10)===program.day)!
+  expect(program.additions).toHaveLength(0)
+  card.selected=null
+  card.emptyReason='DAY_FULL'
+  await page.goto('/?scene=home')
+  await page.waitForFunction(()=>!!window.stage)
+  await page.evaluate(st=>window.stage!(st),today)
+  await expect(page.locator('[data-place="'+card.key+'"] aside').filter({hasText:'برنامهٔ این روز'}))
+    .toHaveText('برنامهٔ این روز پر است.')
+})
