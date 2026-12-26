@@ -629,7 +629,7 @@ Command: { type: 'setMuscleLevel'; muscle; level } | { type: 'resetMuscleLevels'
   that look like a toy. The direct muscle glows in the accent colour, helpers in a pale tint of it, so the
   picture alone says which muscle works. The motion data the lead approved stays as it is.
 - Transparent background with a soft contact shadow, so the picture sits on light and dark cards.
-- Posters at most 20 KB. All animations together at most 20 MB. Lists use posters only.
+- Posters at most 20 KB. All animations together at most 30 MB (20 MB until the weekly program added its exercises on 2026-12-26). Lists use posters only.
 - The base picture: front and back of the same kind of figure as one SVG, each of the 21 muscles its own path
   with `data-muscle`, left and right together. Either draw it, or adapt an open one whose licence you checked
   at its source (MIT, CC0 or CC BY) and keep the notice and a source record. No copied stock art.
@@ -716,8 +716,8 @@ Owner's decisions, 2026-12-25, for the web app only. They win over the sections 
 Owner's decision, 2026-12-26, for the web app. It replaces the automatic choice of muscles; the rules above stay for everything it does not name.
 
 1. **Six fixed days.** The day after the weekly free day is day 1. Without a free day the next program day not yet done is offered. The owner can pick another day. A missed day is not owed.
-2. **Each place is a muscle, not an exercise.** The screen names the muscle in Persian with its Latin or English name, its sets and reps, and offers up to five exercises for exactly that muscle. The owner picks one.
-3. **The last choice is visible.** When the muscle comes up again, the exercise done last time is marked and selected. Without a last time the owner's preferred tools (rules 7 and 8) decide, then the order of the program.
+2. **Each place is a muscle, not an exercise.** The screen names the muscle in Persian with its Latin or English name, its sets and reps, and offers up to five exercises for that muscle: first the exact part, then the alternatives the program itself names, then other parts of the same muscle. The owner picks one.
+3. **The last choice is visible.** When the muscle comes up again, the exercise done last time is marked and selected. Work from before the program is marked too, but does not select. Without a last time in the program the owner's preferred tools (rules 7 and 8) decide, then the order of the program.
 4. **Every set shows the last best.** With the same exercise as before, each set shows the heaviest weight of the last visit and its reps. It is a record, never a demand: reductions after pain, a deload or a gap still decide the suggested load.
 5. Health filters, movement limits, the `careful` list, pain and missing equipment remove an exercise before anything is shown. If the program's main exercise is removed, the next allowed one takes its place. The owner confirmed on 2026-12-26 that the program's `careful` lifts stay hidden. An honest empty state remains if none is left.
 6. Rest stays by effort (60, 90, 120 seconds). In the first two program weeks a strength place has at most two sets.
