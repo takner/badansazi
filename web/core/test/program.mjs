@@ -558,3 +558,36 @@ test('automatic fallback keeps unsent program work, editing, last choice and the
   assert.deepEqual(card.last,v.state().best[id])
   assert.deepEqual(keys(v.state().history[0].plannedSlots),expected)
 })
+
+for(const mode of ['planned','skipped','pain','swapped']){
+  test('automatic catalog keeps program references after sync: '+mode,async t=>{
+    const v=await visit(t,'references-'+mode)
+    const id='seated_dumbbell_lateral_raise'
+    await v.ok({type:'programDay',day:4,key:42,exerciseId:id})
+    await v.start()
+    if(mode!=='planned'){
+      await v.ok({type:'skipSlot',at:v.state().active.position},'Saved')
+      if(mode==='swapped'){
+        await v.ok({type:'swap',at:v.state().active.position,exerciseId:'dumbbell_lateral_raise'},'Saved')
+        await v.ok({type:'swap',at:v.state().active.position,exerciseId:id},'Saved')
+      }
+      if(mode==='pain')await v.send({type:'reportPain',at:v.state().active.position,area:'SHOULDER',noteFa:null})
+      else await v.ok({type:'skipSlot',at:v.state().active.position},'Saved')
+    }
+    await v.finish()
+    await v.ok({type:'setAutomatic',on:true})
+    await v.ok({type:'sync'})
+    const peer=await createCore({port:await indexedDBPort('ref-peer-'+mode),transport:v.transport,
+      zone,now,autoSync:false,deviceNumber:73})
+    t.after(()=>peer.close())
+    assert.equal((await peer.dispatch({type:'sync'})).type,'Ok')
+    for(const s of [v.state(),peer.getState()]){
+      assert.ok(s.summary.plannedSlots.some(slot=>slot.exercise.id===id))
+      assert.ok(!s.best[id])
+      assert.ok(s.catalog[id]?.exercise.nameFa)
+      assert.equal(s.catalog[id].media.type,'Animated')
+      assert.ok(!s.muscles.some(m=>m.exerciseIds.includes(id)))
+      if(mode==='pain')assert.ok(s.day.preview.painFollowUps.some(p=>p.exerciseId===id))
+    }
+  })
+}

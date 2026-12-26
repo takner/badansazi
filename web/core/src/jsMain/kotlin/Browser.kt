@@ -65,8 +65,9 @@ private fun SessionSummary.summary(rows: List<ExtraRow>, pending: List<PainRow>)
 internal val training by lazy { TrainingData.load(Context().assets).withProgram() }
 
 private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () -> Instant) {
+    private val programIds = programLifts.map { it.id }.toSet()
     val store = GymStore(db, training, clock, flexibleVisits = true, closedCache = mutableMapOf(),
-        planningTime = planningTime, programOnly = programLifts.map { it.id }.toSet(),
+        planningTime = planningTime, programOnly = programIds,
         fixedProgram = { s ->
             val current = s.dao.cursor()?.let { s.dao.workout(it.sessionId).plan.unpack<SessionPreview>() }
             if (current != null) current.slots.firstOrNull()?.programKey != null else !s.visitPreferences().automatic
@@ -321,9 +322,10 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
         val user = store.onboarding()
         val health = store.screening()
         val assessment = training.healthRules.assess(health)
-        val inputs = store.inputs()
-        val today = decision(inputs, closed)
         val preferences = store.visitPreferences()
+        // The active controller follows the saved plan. Offers follow the selected mode.
+        val inputs = store.inputs().let { if (preferences.automatic) it.copy(excludedLifts = programIds) else it }
+        val today = decision(inputs, closed)
         val previous = lastWork(closed, clock.zone)
         val weekly = !preferences.automatic && store.step() == OnboardingStep.COMPLETE
         val fixed = if (weekly) program(inputs, closed, today, rows, previous).plan(draft) else null
@@ -349,6 +351,13 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
                 "muscles" to today.startingLoads(if (fixed != null) it.muscles else today.cards(it.muscles, preview.slots), store.startProfile(inputs), preview.deload).wire(),
                 "preview" to preview.wire())
         }
+        // Names and media are also needed for unperformed slots and pain stops.
+        // Eligibility is independently derived from the filtered muscle options.
+        val needsProgramCatalog = weekly || active?.preview?.slots?.any { it.programKey != null ||
+            it.exercise.id in programIds } == true || rows.any { it.slot.endsWith("-carry") } ||
+            inputs.pain.keys.any { it in programIds } || preferences.preferredLifts.values.any { it in programIds } ||
+            closed.any { visit -> visit.plannedSlots.any { it.exercise.id in programIds } ||
+                visit.records.any { it.exerciseId in programIds } || visit.painEvents.any { it.exerciseId in programIds } }
         fun step(answer: OnboardingAnswer?) = answer.wire()
         return json(
             "freeDay" to preferences.freeDay?.name, "automatic" to preferences.automatic,
@@ -364,9 +373,8 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
             "newEquipment" to (if (user.gym != null) missing(inputs.equipment) else emptyList()).wire(),
             "moves" to training.moves.wire(), "home" to home(rows).wire(), "homeHistory" to homeHistory(rows),
             "extrasEnabled" to ExtraKind.entries.associate { it.name to (it !in disabled(rows)) }.wire(),
-            "catalog" to (if (weekly || active?.preview?.slots?.firstOrNull()?.programKey != null ||
-                rows.any { it.slot.endsWith("-carry") } ||
-                previous.keys.any { key -> programLifts.any { it.id == key } }) catalog else classicCatalog), "muscles" to today.statuses.wire(), "day" to plan,
+            "catalog" to (if (needsProgramCatalog) catalog else classicCatalog),
+            "muscles" to today.statuses.wire(), "day" to plan,
             "active" to session, "timer" to (session?.timer ?: "Idle".tag()),
             "history" to history, "summary" to history.firstOrNull())
     }
