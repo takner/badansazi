@@ -53,3 +53,17 @@ test('web-only movement equipment, cues and original offline media',()=>{
     }
   }
 })
+
+test('the complete web animation bundle fits in 30 MB',()=>{
+  let bytes=0
+  for(const root of ['../../../core/data/src/main/assets/media/','../../program/media/']){
+    for(const row of data(root+'manifest.json')){
+      const size=readFileSync(new URL(root+row.file,import.meta.url)).length
+      assert.ok(size<=300_000,row.file)
+      if(row.posterFile) assert.ok(readFileSync(new URL(root+row.posterFile,import.meta.url)).length<=20_000,row.posterFile)
+      bytes+=size
+    }
+  }
+  assert.ok(bytes<=30_000_000,String(bytes))
+  console.log('Web animation bytes',bytes)
+})

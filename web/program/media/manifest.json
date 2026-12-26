@@ -11,11 +11,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "d3d4f4721d3220b86c60cb14b44763499071cbb1bfa6cb1ca25e87640c0f90c8"
+    "sha256": "d3d4f4721d3220b86c60cb14b44763499071cbb1bfa6cb1ca25e87640c0f90c8",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "seated_hammer_curl",
@@ -29,11 +30,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "7bf9e31a2b2c3992f34176e757612df37cc4986a808c07ee1ab8c4a3374d3c3e"
+    "sha256": "7bf9e31a2b2c3992f34176e757612df37cc4986a808c07ee1ab8c4a3374d3c3e",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "rope_hammer_curl",
@@ -47,11 +49,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "bbb82be68f8be898785bfd5db32ab7caa163d06055ea750b565a626505f7fa4a"
+    "sha256": "bbb82be68f8be898785bfd5db32ab7caa163d06055ea750b565a626505f7fa4a",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "supported_hip_abduction",
@@ -65,11 +68,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "9c2d28b276b30967e5673a1a9531a7cf4a66733c0a7a8dea8591efd8e0a33b8a"
+    "sha256": "9c2d28b276b30967e5673a1a9531a7cf4a66733c0a7a8dea8591efd8e0a33b8a",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "supported_calf_raise",
@@ -83,11 +87,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "61cf7a9bd30a08a59dcc887b17f924b4b374ab5a1991070f11b60ae50df8a110"
+    "sha256": "61cf7a9bd30a08a59dcc887b17f924b4b374ab5a1991070f11b60ae50df8a110",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "double_dumbbell_calf_raise",
@@ -101,11 +106,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "36b43af21f60c28ad6524c9ec9a66d63892adfff3ffe82399556560085bcfe59"
+    "sha256": "36b43af21f60c28ad6524c9ec9a66d63892adfff3ffe82399556560085bcfe59",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "seated_dumbbell_calf_raise",
@@ -119,11 +125,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "733ac5b5161e0f6ec572e98b4b6be7163db0eec2f9d256581f711a4413ab95a6"
+    "sha256": "733ac5b5161e0f6ec572e98b4b6be7163db0eec2f9d256581f711a4413ab95a6",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "seated_pallof_press",
@@ -137,11 +144,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "909a57ae74c168af60482a7e03c0a5fdddd2c38b45204b7cff62bbf818826509"
+    "sha256": "909a57ae74c168af60482a7e03c0a5fdddd2c38b45204b7cff62bbf818826509",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "standing_cable_leg_curl",
@@ -155,17 +163,18 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "6ce67353df2b76420285a51b729166b4352fe01e828bd2f96caf46cf7ad70a2e"
+    "sha256": "6ce67353df2b76420285a51b729166b4352fe01e828bd2f96caf46cf7ad70a2e",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "cable_wrist_extension",
     "file": "cable_wrist_extension.webp",
     "posterFile": "cable_wrist_extension.poster.webp",
-    "posterSha256": "ba5a89a5eb53a488ed7f93e756ab806acd876f513b01e3f683b26b8449b09b68",
+    "posterSha256": "6f7bf2d2aecf13dac4ad2824b7897189c7b06dd97ab0897af9c556a06352d49a",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -177,13 +186,13 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "9bc7d8551774d09806609b65c27a8e915aa679c91317262b9b78f23ebab1c865"
+    "sha256": "c37b8650a0a09eea4fbb258ffbd28fa407989b955a3bf10d4dec1283dac90f49"
   },
   {
     "exerciseId": "cable_y_raise",
     "file": "cable_y_raise.webp",
     "posterFile": "cable_y_raise.poster.webp",
-    "posterSha256": "1f9fe72c1f5a992d771c1f0e45824bf752b2e66594af87387435ebec5e8af424",
+    "posterSha256": "d1f03b5aeb38f5ec956663cf10760e2a75c49f62fcf62cda7613e4afa2509a32",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -195,7 +204,7 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "6626f5aa73daca0e6efa5743da5a7bd6dd5cc510e5ea88c6f54e09e6e7db4404"
+    "sha256": "991db5eae8e8b93ffc745015c63b02f3bbd4ad3dfcfbf3689f5134cf96a52d97"
   },
   {
     "exerciseId": "cable_reverse_fly",
@@ -209,11 +218,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "7015d88ddfe08a593d334cb000ff754d483320586fec35268c50e339022e9171"
+    "sha256": "7015d88ddfe08a593d334cb000ff754d483320586fec35268c50e339022e9171",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "incline_cable_press",
@@ -227,11 +237,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "7640c283603b559ed507181d50916dfe1be0b0286872bd4a5f8f1f791e84531b"
+    "sha256": "7640c283603b559ed507181d50916dfe1be0b0286872bd4a5f8f1f791e84531b",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "seated_cable_chest_press",
@@ -245,11 +256,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "43a053a6cfbbd917ffeb04bb5d2a8927003131ed8001bfd2e53f99d850d5ca50"
+    "sha256": "43a053a6cfbbd917ffeb04bb5d2a8927003131ed8001bfd2e53f99d850d5ca50",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "suitcase_carry",
@@ -263,11 +275,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "0b8e8b20f048bb3a62381b8ba17a967942cac85c3739083167a5a270012018bb"
+    "sha256": "0b8e8b20f048bb3a62381b8ba17a967942cac85c3739083167a5a270012018bb",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "single_lat_pulldown",
@@ -281,11 +294,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "145b5a132662874331e03f4ef345bf54dd0fc628e3f4f819fc708c124616ce8d"
+    "sha256": "145b5a132662874331e03f4ef345bf54dd0fc628e3f4f819fc708c124616ce8d",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "seated_cable_shoulder_press",
@@ -299,11 +313,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "92422ef587d337add541c3cd8caf119167e64ac0d13c7bcdc733cd16be0df425"
+    "sha256": "92422ef587d337add541c3cd8caf119167e64ac0d13c7bcdc733cd16be0df425",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "single_reverse_cable_fly",
@@ -317,17 +332,18 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "e5a68e7ed8f73808ec1b2e0d48a02f23a59c0770bb715353fc44345c1747311a"
+    "sha256": "e5a68e7ed8f73808ec1b2e0d48a02f23a59c0770bb715353fc44345c1747311a",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "double_cable_y_raise",
     "file": "double_cable_y_raise.webp",
     "posterFile": "double_cable_y_raise.poster.webp",
-    "posterSha256": "d020c78ac13b1e9ed6b7c90ebb24880a3c5f9af7940a2ca66081688a53afbee0",
+    "posterSha256": "3542736b91180f1c26808b09c8a00e819b58bf3513930537a90fca9e119f2fdf",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -339,7 +355,7 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "92d96fcf7881d2b73aa34dcaca46dc3cd7a75f3e77bd026745d1ea43c5a95413"
+    "sha256": "822d1bbb21f31a2512408cdefb42edaf8908f1211875edf2552264ae9b7ac424"
   },
   {
     "exerciseId": "double_cable_lateral_raise",
@@ -353,11 +369,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "df6aee5ca921acddeb68d618a7d3b84a2f0b0e590fe807dbe40d653f992a39c2"
+    "sha256": "df6aee5ca921acddeb68d618a7d3b84a2f0b0e590fe807dbe40d653f992a39c2",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "incline_hammer_curl",
@@ -371,11 +388,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "9b2e81e6cc2dfa735819b76b9cfb9ef8307fef6bd8d9a64d15f50795d2a8c060"
+    "sha256": "9b2e81e6cc2dfa735819b76b9cfb9ef8307fef6bd8d9a64d15f50795d2a8c060",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "cross_hammer_curl",
@@ -389,11 +407,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "dc139995f372537a0780f97902cdc6f6ca133ef5051849977d987e1c7641c9af"
+    "sha256": "dc139995f372537a0780f97902cdc6f6ca133ef5051849977d987e1c7641c9af",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "cable_preacher_curl",
@@ -407,17 +426,18 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "0e1d7e7cad4c9f6026fdfc801eadfc9f26945ee30480dde9eeb0df50610332e1"
+    "sha256": "0e1d7e7cad4c9f6026fdfc801eadfc9f26945ee30480dde9eeb0df50610332e1",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "spider_curl",
     "file": "spider_curl.webp",
     "posterFile": "spider_curl.poster.webp",
-    "posterSha256": "fb4309ab70d4aeb04bcf880533a1664980e44106e420b64e7dadf4197ab90cf0",
+    "posterSha256": "7d6d9019f83379443192f2e47cead8bd0e7e3634e1d66aaa8a5fb5455b3fae4d",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -429,7 +449,7 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "638a3398b5db3edebcbfb2f7346a4c8ec720c9fad551147c4c5a13b70a8a4aa5"
+    "sha256": "1e3a9c41c99d16ff40870a023a06e3880eff51ed934a29aebf0a94c7c48dd217"
   },
   {
     "exerciseId": "supported_lateral_raise",
@@ -443,11 +463,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "68c72d9eef07646b4fb13880800a9d26e010644bed3928b55bc5bc9a192d2795"
+    "sha256": "68c72d9eef07646b4fb13880800a9d26e010644bed3928b55bc5bc9a192d2795",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "incline_cable_fly",
@@ -461,11 +482,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "dbeefab8ae9372bd011c98ead2fa9959e3ae9f904e790f8f76b8308b46f7383f"
+    "sha256": "dbeefab8ae9372bd011c98ead2fa9959e3ae9f904e790f8f76b8308b46f7383f",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "high_bench_stand",
@@ -479,11 +501,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "e41bbf579a6b03d5dd94cdde2046e2b1f6a6a3a1b1a0ce5d15fd5944113b982f"
+    "sha256": "e41bbf579a6b03d5dd94cdde2046e2b1f6a6a3a1b1a0ce5d15fd5944113b982f",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "single_seated_calf_raise",
@@ -497,11 +520,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "9ddf2e6697e0d85b3da0d83b03a8f3f86598a7115b86de8068eb9c351f662087"
+    "sha256": "9ddf2e6697e0d85b3da0d83b03a8f3f86598a7115b86de8068eb9c351f662087",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "seated_cable_leg_extension",
@@ -515,11 +539,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "a8bb142ff3d61466e1c5d33d688d468c7381f0e4887b58854f1e235430ace0c5"
+    "sha256": "a8bb142ff3d61466e1c5d33d688d468c7381f0e4887b58854f1e235430ace0c5",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "ez_wrist_extension",
@@ -533,11 +558,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "2d0a99cbae7e1bf35da2bf6811a43402c1d9107b2b25147498a22493f5f0eb4f"
+    "sha256": "2d0a99cbae7e1bf35da2bf6811a43402c1d9107b2b25147498a22493f5f0eb4f",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "supported_toe_tap",
@@ -551,11 +577,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "832a0f0615213a58ec7a74d7a33f65b46819a229af84b231f8ba082d619b2156"
+    "sha256": "832a0f0615213a58ec7a74d7a33f65b46819a229af84b231f8ba082d619b2156",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "bench_push_up",
@@ -569,11 +596,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "a620741e64921c8a04ae24ab88ff146b098e042d1b4675f819f4ce14a0964827"
+    "sha256": "a620741e64921c8a04ae24ab88ff146b098e042d1b4675f819f4ce14a0964827",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "supported_squat",
@@ -587,11 +615,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "f1c7a43f37a880cae59a4e8436810b81022b5942d9426f357b6f4e54a7907e47"
+    "sha256": "f1c7a43f37a880cae59a4e8436810b81022b5942d9426f357b6f4e54a7907e47",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "suitcase_march",
@@ -605,11 +634,12 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "9d1a7130df00c1918f05cd66f4afc8bb79cfd02725d02319e2b9248a1b597fb1"
+    "sha256": "9d1a7130df00c1918f05cd66f4afc8bb79cfd02725d02319e2b9248a1b597fb1",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "suitcase_hold",
@@ -623,17 +653,18 @@
     "license": "Original project artwork",
     "licenseNote": "ساخته‌شده برای همین اپ",
     "attribution": "GPT (OpenAI Codex)",
-    "reviewedAt": null,
-    "reviewNote": null,
-    "releaseReady": false,
+    "reviewedAt": "2026-12-26",
+    "reviewNote": "Approved in the weekly program review.",
+    "releaseReady": true,
     "retrievedAt": null,
-    "sha256": "76ef8b271fbb884548cdccc74a3e23f49c480c2458c16be1a59fafad942fe3bd"
+    "sha256": "76ef8b271fbb884548cdccc74a3e23f49c480c2458c16be1a59fafad942fe3bd",
+    "reviewer": "lead"
   },
   {
     "exerciseId": "side_lying_lateral_raise",
     "file": "side_lying_lateral_raise.webp",
     "posterFile": "side_lying_lateral_raise.poster.webp",
-    "posterSha256": "ffaa38b8771e84a926658301d926bb94e5ef2289026caee5183d7f699ec874ae",
+    "posterSha256": "5a297050edfbea4f4db8a463788ba6af3742e0eaee8c8847c561d7f3f3c59c8b",
     "source": "BUNDLED",
     "sourceName": "GPT (OpenAI Codex), original Three.js rig rendered in Chrome",
     "sourceUrl": null,
@@ -645,6 +676,6 @@
     "reviewNote": null,
     "releaseReady": false,
     "retrievedAt": null,
-    "sha256": "c9870afbedc757d24969659a2fefde2a52399ca354065c15528fd986fda18cc9"
+    "sha256": "922d92a6b63966e6fc89ace36026b65f51627b6f6a8140bd9cfea71bf94a484c"
   }
 ]

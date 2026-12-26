@@ -29,7 +29,7 @@ def poses():
                      lowerFlare=[11, 11], left=dict(mode='fk', upper=[60, 60],
                      lower=[90, 90], flare=[-46, -46], lowerFlare=[-14, -14]))
     p['apparatus'].update(single=True, light=True)
-    p['camera']['direction'] = [-2.2, 1.05, 1.33]
+    p['camera']['direction'] = [2.5, 1.19, .95]
     yield 'side_lying_lateral_raise', p
 
     p = pose('seated_dumbbell_reverse_wrist_curl')
@@ -88,7 +88,7 @@ def poses():
             p['arms'].update(upper=[8, 143], lower=[14, 151], flare=[10, 34], lowerFlare=[8, 36])
         p['apparatus'] = dict(kind='station', cable=dict(outlet=[0, .125, .49],
                                stack=[0, .86], height=1.62, split=.61, crossed=True))
-        p['camera']['direction'] = [1.55, .64, 2]
+        p['camera']['direction'] = [1.05, .5, -2.72] if y else [1.55, .64, 2]
         yield 'double_cable_y_raise' if y else 'double_cable_lateral_raise', p
 
     p = pose('incline_dumbbell_curl')
@@ -112,6 +112,7 @@ def poses():
     p = pose('chest_supported_rear_delt_raise')
     p['arms'].update(upper=[5, 5], lower=[18, 121], flare=[13, 13], lowerFlare=[5, 5])
     p['apparatus'].update(gripAxis='x', underhand=True)
+    p['camera']['direction'] = [1.6, .3, 2.69]
     yield 'spider_curl', p
 
     p = pose('dumbbell_lateral_raise')
@@ -201,11 +202,14 @@ def poses():
     p['arms']['lowerFlare'] = [0, 0]
     p['apparatus'].update(load='handle', half=.26, cable=dict(outlet=[0, .11, .89],
                                                               height=1.4, stack=[0, 1.16]))
+    p['camera']['direction'] = [2.4, 1.02, .53]
     yield 'cable_wrist_extension', p
 
     p = pose('cable_lateral_raise')
     p['arms'].update(upper=[8, 143], lower=[14, 151], flare=[10, 34], lowerFlare=[8, 36])
     p['apparatus']['cable'].update(outlet=[-.4, .13, .48], stack=[-.69, .48])
+    p['camera']['direction'] = [1.02, .4, -2.8]
+    p['unilateral'] = True
     yield 'cable_y_raise', p
 
     p = pose('cable_lateral_raise')
@@ -264,7 +268,12 @@ def render(item):
 
 if __name__ == '__main__':
     lifts = json.loads((folder / 'lifts.json').read_text())
+    # Highlight the specific part worked, even when the ledger groups it more broadly.
     targets = {e['id']: [e['muscle'], *e['helpers']] for e in lifts}
+    for lift in lifts:
+        if 'LOWER_TRAPS' in lift['parts']:
+            targets[lift['id']][0] = 'LOWER_TRAPS'
+    targets['spider_curl'] = ['BICEPS']
     assert set(targets) == {key for key, _ in poses()}
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(render, poses()))

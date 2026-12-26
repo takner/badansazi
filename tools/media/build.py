@@ -362,7 +362,10 @@ def main():
         items, sources = map(list, zip(*pool.map(inspect, keys)))
     if poses:
         assert poses.wait() == 0
-    assert sum((MEDIA / (k + '.webp')).stat().st_size for k in keys) <= 20_000_000
+    web = ROOT.parents[1] / 'web/program/media'
+    extras = json.loads((web / 'manifest.json').read_text())
+    total = sum((MEDIA / (k + '.webp')).stat().st_size for k in keys)
+    assert total + sum((web / r['file']).stat().st_size for r in extras) <= 30_000_000
     if args.sheets:
         from contact import export
         export(items, MEDIA, args.sheets)
