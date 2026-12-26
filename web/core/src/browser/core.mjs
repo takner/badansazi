@@ -158,6 +158,19 @@ export async function createCore({
     return next
   }
 
+  // Use the order in the sync log, independent of device clocks. Inspect every
+  // transition before a later row can mask it (automatic followed by weekly).
+  function endsDraft({table,key,row,deviceId,seq}) {
+    if (!row || deviceId === meta.deviceId || seq <= meta.cursor) return false
+    if (table === 'ProfileRow') {
+      try { return JSON.parse(row.trainingStyle)?.visitPreferences?.automatic === true }
+      catch { return false } // Legacy styles have no program preference.
+    }
+    if (table !== 'Workout') return false
+    const previous = committed.get(identity({table,key}))?.row
+    return !previous || (!previous.endedAt && !!row.endedAt)
+  }
+
   // Read one consistent snapshot after a sibling commit. Do not replay the
   // losing gesture against a different cursor or a changed questionnaire.
   async function catchUp() {
@@ -165,18 +178,19 @@ export async function createCore({
     const fresh = await port.load()
     if (!fresh.meta) throw new Error('Storage unavailable')
     const next = new Map(fresh.rows.map(c => [identity(c), c]))
+    const updates = diff(committed, next)
     raw.run('BEGIN')
     try {
-      rows.apply(diff(committed, next))
+      rows.apply(updates)
       raw.run('DELETE FROM dirty')
       raw.run('COMMIT')
     } catch (error) {
       raw.run('ROLLBACK')
       throw error
     }
+    if (fresh.meta.lastRestore !== meta.lastRestore || updates.some(endsDraft)) clearDraft()
     committed.clear()
     for (const [key, value] of next) committed.set(key, value)
-    if (fresh.meta.lastRestore !== meta.lastRestore) clearDraft()
     meta = fresh.meta
     outbox = fresh.outbox
     preview = null
@@ -600,7 +614,7 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { endDraft: restored, meta: { cursor, format, painStops, lastRestore, restoreRevision, restoreDropped, receipt: null, observed: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const batch = { endDraft: restored || changes.some(endsDraft), meta: { cursor, format, painStops, lastRestore, restoreRevision, restoreDropped, receipt: null, observed: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     const installed = await atomic(async () => {
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.

@@ -972,3 +972,39 @@ test('a 401 clears both copies of the draft before login can be renewed',async t
   assert.equal((await c.dispatch({type:'loginSync'})).type,'Ok')
   assert.deepEqual(c.getState().program.additions,[])
 })
+
+for(const event of ['automatic','start','finish','start and finish'])test('remote '+event+' ends the draft, ordinary sync keeps it',async t=>{
+  const v=await visit(t,'draft-'+event)
+  const sync=()=>v.ok({type:'sync'})
+  await sync()
+  const peer=await createCore({port:await indexedDBPort('other-'+event),transport:v.transport,
+    zone,now,autoSync:false,deviceNumber:73})
+  t.after(()=>peer.close())
+  const send=async (cmd,type='Ok')=>assert.equal((await peer.dispatch(cmd)).type,type)
+  await send({type:'sync'})
+  const draft={type:'programDay',day:3,additions:[{muscle:'LATS',exerciseIds:['lat_pulldown']}]}
+  await v.ok(draft)
+  await send({type:'setFreeDay',day:'MONDAY'})
+  await send({type:'save',step:{...peer.getState().onboarding.profile,bodyWeightGrams:80000}})
+  await send({type:'sync'})
+  await sync()
+  assert.deepEqual(v.state().program.additions,draft.additions)
+  if(event==='automatic'){
+    await send({type:'setAutomatic',on:true})
+    await send({type:'setAutomatic',on:false})
+  }else{
+    await send({type:'start',variant:'FULL',picks:null,confirmedSameDay:true},'Started')
+    if(event==='finish'){
+      await send({type:'sync'})
+      await sync()
+      await v.ok(draft)
+      assert.deepEqual(v.state().program.additions,draft.additions)
+    }
+    if(event!=='start')await send({type:'finish'},'Finished')
+  }
+  await send({type:'sync'})
+  await sync()
+  assert.deepEqual(v.state().program.additions,[])
+  await v.reopen()
+  assert.deepEqual(v.state().program.additions,[])
+})
