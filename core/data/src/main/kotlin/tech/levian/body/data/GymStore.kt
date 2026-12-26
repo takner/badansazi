@@ -360,6 +360,8 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
             clock.instant(), data.healthRules.assess(inputs.screening).allowClustersAndLoadIncrease,
             inputs.pain[slot.exercise.id], plan.deload, pending, choice, mode, activeRecords, clock.zone,
             start, saved, gridCap) ?: return null
+        // A legacy awaiting-entry marker must not require an invisible weight field.
+        if (flexibleVisits && slot.exercise.id in EngineConfig.repsOnly) return target
         // Undo restores the blank as soon as no working entry survives.
         // Continue calculating numeric reductions even while it is hidden.
         if (flexibleVisits && pending == null && last == null && plan.awaitingEntry(slot.exercise.id) && !target.awaitingEntry)

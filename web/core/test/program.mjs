@@ -713,3 +713,24 @@ test('an addition at the exercise limit identifies the day limit without changin
   assert.equal((await v.send({type:'programDay',day:1,additions})).cause,'DAY_EXERCISE_LIMIT')
   assert.deepEqual(v.state().day.preview.slots,plan)
 })
+
+test('an old awaiting-entry marker cannot block a repetitions-only field after reopening',async t=>{
+  const name='legacy-unloaded', id='supported_squat'
+  const v=await visit(t,name)
+  await isolate(v,id)
+  await v.warm()
+  const db=await indexedDBPort(name)
+  const saved=await db.load()
+  await db.close()
+  const workout=saved.rows.find(r=>r.table==='Workout').row
+  const plan=JSON.parse(workout.plan)
+  plan.loadCeilings={['awaiting-entry:'+id]:0}
+  workout.plan=JSON.stringify(plan)
+  const port=await indexedDBPort(name)
+  const restored=await createCore({port:{...port,load:async()=>saved},zone,now,deviceNumber:42,autoSync:false})
+  t.after(()=>restored.close())
+  assert.equal(restored.getState().active.target.loadGrams,0)
+  const logged=await restored.dispatch({...entry(restored),loadGrams:0})
+  assert.equal(logged.type,'Saved',JSON.stringify(logged))
+  assert.equal(restored.getState().active.target.loadGrams,0)
+})

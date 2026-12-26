@@ -186,7 +186,8 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
             deload == null && pain?.status != PainStatus.RETURNING && !latestExecution.painful &&
             Duration.between(prior.loggedAt, now).toDays() < EngineConfig.absenceDrops.minOf { it.first }
         val reps = if (advance) requireNotNull(prior).reps.single().coerceIn(min - 1, lift.repMax - 1) + 1 else min
-        return target(0, reps, ReasonCode.BODYWEIGHT_MINIMUM)
+        val configuredStart = latestExecution == null && EngineConfig.startPercent[lift.id] == 0
+        return target(0, reps, if (configuredStart) ReasonCode.START_ESTIMATE else ReasonCode.BODYWEIGHT_MINIMUM)
     }
     // Assistance and zero are consecutive stops on the same stack. A mode change must
     // never reach past a harder or more recent set to find older progression evidence.
