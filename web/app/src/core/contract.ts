@@ -422,6 +422,7 @@ export interface SyncStatus {
 }
 export interface LastWork { exerciseId: string; date: string; grams: number; reps: number }
 export interface ProgramCard {
+  other: string[]
   key: number
   fa: string
   en: string
@@ -438,6 +439,7 @@ export interface ProgramCard {
   atLimit: boolean
 }
 export interface WeeklyProgram {
+  weekdays: Weekday[]
   day: number
   intro: boolean
   cards: ProgramCard[]

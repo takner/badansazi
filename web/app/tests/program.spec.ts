@@ -29,11 +29,16 @@ async function snapshots() {
     expect((await c.dispatch({...entry(c),reps:12})).type).toBe('Saved')
     await c.dispatch({type:'finish'})
     clock+=3*86400000
-    await c.dispatch({type:'programDay',day:1})
+    const noFree:CoreState=structuredClone(c.getState())
+    expect((await c.dispatch({type:'setFreeDay',day:'MONDAY'})).type).toBe('Ok')
     const today:CoreState=structuredClone(c.getState())
     await warm()
     const active:CoreState=structuredClone(c.getState())
-    return {today,active}
+    await c.dispatch({type:'finish'})
+    clock+=6*86400000
+    await c.dispatch({type:'refresh'})
+    const free:CoreState=structuredClone(c.getState())
+    return {today,active,noFree,free}
   } finally {await c.close()}
 }
 
@@ -42,6 +47,8 @@ for(const height of [640,800])for(const theme of ['dark','light'] as const)
     const {today,active}=await snapshots()
     await page.setViewportSize({width:360,height})
     await page.emulateMedia({colorScheme:theme})
+    // Keep the browser's Persian date aligned with the engine's synthetic Tuesday.
+    await page.clock.setFixedTime(new Date('2026-03-24T09:00:00Z'))
     await page.goto('/?scene=home')
     await page.waitForFunction(()=>!!window.stage)
     await page.evaluate(st=>{
@@ -59,13 +66,25 @@ for(const height of [640,800])for(const theme of ['dark','light'] as const)
     await expect(first).toContainText('دفعهٔ قبل')
     await expect(first.locator('[aria-pressed=true]')).toHaveAttribute('data-exercise','incline_dumbbell_press')
     await expect(page.locator('[data-place]')).toHaveCount(6)
+    await expect(page.locator('.day-heading h1')).toHaveText('سه‌شنبه · بالاسینه و عرض شانه')
+    await expect(page.locator('.program-days button')).toHaveCount(6)
+    await expect(page.locator('.program-days button').last()).toContainText('یکشنبه')
     await shot('today')
+    await page.locator('.program-days').evaluate(e=>e.scrollIntoView({block:'start'}))
+    await shot('days')
+    const triceps=page.locator('[data-place="15"]')
+    await expect(triceps.locator('.pick')).toHaveCount(4)
+    await expect(triceps.locator('[data-exercise="rope_triceps_pushdown"]')).toContainText('بخش دیگر همین عضله')
+    await triceps.evaluate(e=>e.scrollIntoView({block:'start'}))
+    await shot('triceps')
     await first.evaluate(e=>e.scrollIntoView({block:'start'}))
     await shot('choices')
     await page.getByRole('button',{name:'عضلات',exact:true}).tap()
     const muscle=page.locator('.weekly details').first()
+    await expect(muscle.locator('summary')).toContainText('سه‌شنبه و جمعه')
     await muscle.locator('summary').tap()
     await expect(muscle).toContainText('بهترین ست')
+    await page.evaluate(()=>new Promise(requestAnimationFrame))
     await muscle.evaluate(e=>e.scrollIntoView({block:'start'}))
     await shot('muscle')
     await page.goto('/?scene=home')
@@ -101,4 +120,21 @@ test('all weekly posters and animations decode from the offline cache',async({pa
     return paths.length
   },files)
   expect(count).toBe(files.length)
+})
+
+
+test('free-day shortcut opens its setting, Monday is optional and still allows training',async({page})=>{
+  const {noFree,free}=await snapshots()
+  await page.goto('/?scene=home')
+  await page.waitForFunction(()=>!!window.stage)
+  await page.evaluate(st=>window.stage!(st),noFree)
+  await page.getByRole('button',{name:/روز استراحت را انتخاب کن/}).tap()
+  await expect(page.getByRole('heading',{name:'روز استراحت هفتگی'})).toBeInViewport()
+  await expect(page.getByRole('button',{name:'دوشنبه',exact:true})).toBeInViewport()
+  await page.getByRole('button',{name:s.preview_back}).tap()
+  await page.evaluate(st=>window.stage!(st),free)
+  await expect(page.locator('.day-heading h1')).toHaveText('امروز روز استراحت توست')
+  await expect(page.locator('.day-heading')).toContainText('سه‌شنبه · بالاسینه و عرض شانه')
+  await expect(page.locator('.program-days button').first()).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('.start')).toBeEnabled()
 })

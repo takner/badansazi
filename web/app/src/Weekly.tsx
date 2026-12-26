@@ -2,11 +2,39 @@ import { useApp, Icon } from './ui'
 import { SaveButton } from './SaveButton'
 import { Picture } from './Picture'
 import { date, fa } from './input'
-import { loadLabel, shown } from './labels'
+import { loadLabel, shown, weekdays } from './labels'
 import type { LastWork, WeeklyProgram, ProgramCard } from './core/contract'
 import './weekly.css'
 
-const titles = ['فشار الف', 'کشش الف', 'پا الف', 'فشار ب', 'کشش ب', 'پا ب']
+const titles = [
+  'بالاسینه و عرض شانه', 'پشت و کنترل کتف', 'پشت ران و تعادل',
+  'سرشانه و بالاسینه', 'پشت شانه، زیربغل و بازو', 'سرعت و جلو ران',
+]
+
+function dayName(program: WeeklyProgram, day: number) {
+  const weekday=program.weekdays[day-1]
+  return weekday ? weekdays[weekday] : 'روز '+fa(day)
+}
+
+function FreeDayHint() {
+  const {go}=useApp()
+  return <button className="bare free-day-hint" onClick={()=>go('freeDay')}>
+    <span>برای دیدن نام روزهای هفته، <u>روز استراحت را انتخاب کن</u>.</span>
+  </button>
+}
+
+export function ProgramHeading({program,rest}: {program:WeeklyProgram; rest:boolean}) {
+  const day=program.day
+  return <>
+    {rest ? <>
+      <h1>امروز روز استراحت توست</h1>
+      <small>اگر دوست داری، می‌توانی تمرین کنی.</small>
+      <b>{dayName(program,day)} · {titles[day-1]}</b>
+    </> : <h1>{dayName(program,day)} · {titles[day-1]}</h1>}
+    {!program.weekdays.length && <FreeDayHint/>}
+  </>
+}
+
 export const timedNames: Record<string, string> = {
   bike_intervals: 'دوچرخهٔ ثابت، تند و آرام',
   bike_easy: '۱۰ دقیقه رکاب زدن آرام',
@@ -44,6 +72,7 @@ function Choices({item,day}: {item:ProgramCard; day?:number}) {
       const label=<>
         {lift ? <Picture id={id}/> : <Icon name="Clock"/>}
         <span>{name}</span>
+        {item.other.includes(id) && <small className="other-part">بخش دیگر همین عضله</small>}
         {last && <small className="accent">دفعهٔ قبل · {date(item.last!.date)}</small>}
       </>
       if (!day) return <button key={id} className="soft" disabled={!lift}
@@ -69,7 +98,7 @@ export function ProgramPlaces({program}: {program:WeeklyProgram}) {
     <div className="program-days" aria-label="انتخاب روز برنامه">
       {titles.map((title,i)=><SaveButton key={title} aria-pressed={day===i+1}
         command={{type:'programDay',day:i+1}}>
-        {fa(i+1)} · {title}
+        <b>{dayName(program,i+1)}</b><span>{title}</span>
       </SaveButton>)}
     </div>
     {program.intro && <small>دو هفتهٔ اول، برای هر حرکت قدرتی حداکثر ۲ ست داری.</small>}
@@ -97,19 +126,21 @@ export function ProgramPlaces({program}: {program:WeeklyProgram}) {
 
 export function ProgramIndex() {
   const {state} = useApp()
-  if (!state.program) return null
+  const program=state.program
+  if (!program) return null
   const groups = new Map<string, ProgramCard[]>()
-  for(const p of state.program.cards) {
+  for(const p of program.cards) {
     const key=p.en
     groups.set(key,[...(groups.get(key)??[]),p])
   }
   return <section className="weekly">
     <h2>عضلات برنامهٔ هفتگی</h2>
+    {!program.weekdays.length && <FreeDayHint/>}
     {[...groups.entries()].map(([name,items])=><details key={name}>
       <summary><b>{items[0].fa}</b><small dir="ltr">{name}</small>
-        <small>روزهای {items.map(x=>fa(Math.floor(x.key/10))).join(' و ')}</small></summary>
+        <small>{items.map(x=>dayName(program,Math.floor(x.key/10))).join(' و ')}</small></summary>
       {items.map(item=><div key={item.key}>
-        <h3>روز {fa(Math.floor(item.key/10))}</h3>
+        <h3>{dayName(program,Math.floor(item.key/10))} · {titles[Math.floor(item.key/10)-1]}</h3>
         <Dose item={item}/>
         {item.last && <>
           <b>{state.catalog[item.last.exerciseId]?.exercise.nameFa ?? timedNames[item.last.exerciseId]} · {date(item.last.date)}</b>

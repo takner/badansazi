@@ -345,6 +345,8 @@ function Shell({
       return <Detail id={page.exercise} visit={page.visit} />
     }
     switch (page) {
+      case 'freeDay':
+        return <Settings showFreeDay />
       case 'settings':
         return <Settings />
       case 'backup':

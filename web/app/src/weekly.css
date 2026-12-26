@@ -7,7 +7,15 @@
   grid-template-columns: repeat(3,minmax(0,1fr));
   gap: 8px;
 }
-.program-days button { padding-inline: 4px; font-size: var(--caption); }
+.program-days { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.program-days button {
+  display: flex; flex-direction: column; gap: 2px; justify-content: flex-start;
+  padding: 10px 6px; font-size: var(--caption); line-height: 1.55; white-space: normal;
+}
+.program-days button span { font-weight: 500; text-wrap: balance; }
+.free-day-hint { text-align: start; font-size: var(--caption); }
+.weekly .other-part { font-size: .75rem; font-weight: 500; color: inherit; }
+.weekly .program-options .pick { height: 100%; }
 .program-options { margin-block: 8px; }
 .program-options .pick { padding-top: 44px; }
 .program-options .program-info { position: absolute; top: 0; left: 0; }

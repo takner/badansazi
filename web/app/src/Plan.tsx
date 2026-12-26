@@ -22,7 +22,7 @@ import { ago, Figure, Level, MuscleSheet, names, partNames, type PlanChange } fr
 import { Picture } from './Picture'
 import { Video } from './Video'
 import './plan.css'
-import { ProgramPlaces } from './Weekly'
+import { ProgramHeading, ProgramPlaces } from './Weekly'
 
 export function cardio(plan: WarmupPlan) {
   const names = {
@@ -595,14 +595,13 @@ function Today({ day }: { day: DayPlan }) {
             <i />
           </SaveButton>}
         </div>
-        {day.isFreeDay ? (
+        {program ? <ProgramHeading program={program} rest={!!day.isFreeDay} /> : day.isFreeDay ? (
           <>
             <h1>امروز روز استراحت توست</h1>
             <small>اگر دوست داری، می‌توانی تمرین کنی.</small>
           </>
         ) : <Headline days={day.daysSinceSession} />}
         {!program && <RecentVisits day={day} />}
-        {program && <b>روز {fa(program.day)} از ۶ · برنامهٔ هفتگی</b>}
         <Figure view="today" choose={choose} />
       </div>
       {day.advice === 'REST_ADVISED' && <HomeCard />}

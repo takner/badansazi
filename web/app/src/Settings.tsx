@@ -6,7 +6,7 @@ import { useState, useEffect, useRef } from 'react'
 import { api, HttpError } from './api'
 import { notifications, schedule } from './browser'
 import { date, fa } from './input'
-import { s, fmt } from './labels'
+import { s, fmt, weekdays } from './labels'
 import { Choices, Icon, Header, Sheet, Toggle, useApp } from './ui'
 import chart from '../../../core/data/src/main/assets/body/figure.svg?raw'
 import { w } from './web'
@@ -81,12 +81,11 @@ export function Login({
     </main>
   )
 }
-const weekdays: Record<Weekday, string> = {
-  SATURDAY: 'شنبه', SUNDAY: 'یکشنبه', MONDAY: 'دوشنبه', TUESDAY: 'سه‌شنبه',
-  WEDNESDAY: 'چهارشنبه', THURSDAY: 'پنجشنبه', FRIDAY: 'جمعه',
-}
-
-export function Settings() {
+export function Settings({showFreeDay=false}: {showFreeDay?:boolean}) {
+  const freeDaySection=useRef<HTMLElement>(null)
+  useEffect(()=>{
+    if (showFreeDay) freeDaySection.current?.scrollIntoView({block:'start'})
+  },[showFreeDay])
   const {
     go,
     prefs,
@@ -159,7 +158,7 @@ export function Settings() {
             <SaveButton aria-pressed={!!automatic} command={{ type: 'setAutomatic', on: true }}>پیشنهاد خودکار</SaveButton>
           </div>
         </section>
-        <section>
+        <section ref={freeDaySection}>
           <h3>روز استراحت هفتگی</h3>
           <small>در این روز هم می‌توانی تمرین کنی.</small>
           <div className="grid cols2">
