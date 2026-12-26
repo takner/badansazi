@@ -18,15 +18,28 @@ test('all 216 program names have a movement or an explicit exclusion',()=>{
     assert.ok(row.fa && row.en && row.sets>0)
     assert.ok(row.seconds>0 || row.low>=8 && row.high>=row.low)
     let usable=0
-    for (const id of [...row.ids,...row.fill]) {
-      if (/^!(gear|machine|part|back|bar|knee|protocol)$/.test(id)) continue
+    const other=row.other??[]
+    for (const id of [...row.ids,...row.fill,...other]) {
+      if (/^!(gear|machine|back|bar|knee|protocol)$/.test(id)) continue
       if (['bike_intervals','bike_easy'].includes(id)) {
         assert.equal(i,30)
       } else {
         const lift=byId.get(id)
         assert.ok(lift,id)
         if (lift.careful) continue
-        assert.ok(lift.parts.some(p=>row.parts.includes(p)),id)
+        if(other.includes(id)){
+          const parts={
+            TRICEPS_LONG:['TRICEPS_LATERAL','TRICEPS_MEDIAL'],
+            MID_BACK:['LATS_LOWER','LOWER_TRAPS'],LOWER_TRAPS:['MID_BACK'],
+            UPPER_CHEST:['CHEST_MID','CHEST_LOWER'],BICEPS_SHORT:['BICEPS'],BICEPS:['BICEPS_SHORT'],
+            GLUTES:['GLUTES'],HAM_HIP:['HAM_KNEE'],HAM_KNEE:['HAM_HIP'],
+            QUADS:['VASTUS_MEDIALIS','RECTUS_FEMORIS'],VASTUS_MEDIALIS:['QUADS'],
+            SOLEUS:['GASTROCNEMIUS'],GASTROCNEMIUS:['SOLEUS'],UPPER_ABS:['LOWER_ABS'],
+            FOREARM_EXTENSORS:['FOREARM_FLEXORS','BRACHIORADIALIS'],
+          }
+          assert.ok(lift.parts.some(p=>parts[row.parts[0]]?.includes(p)),id)
+          assert.ok(!lift.careful)
+        }else assert.ok(lift.parts.some(p=>row.parts.includes(p)),id)
         assert.ok(!lift.tags.includes('FLOOR_CONTACT'))
       }
       usable++

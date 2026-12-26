@@ -12,9 +12,23 @@ internal data class Place(
     val day: Int, val place: Int, val parts: List<MusclePart>, val fa: String, val en: String,
     val sets: Int, val low: Int, val high: Int, val seconds: Int, val slowSeconds: Int, val perSide: Boolean,
     val ids: List<String>, val fill: List<String>,
+    val other: List<String> = emptyList(),
 ) {
     val key get() = day * 10 + place
-    val choices get() = (ids + fill).filterNot { it.startsWith("!") }.distinct()
+
+    // Parts can share a program choice without changing their actual volume accounts.
+    // An exercise appearing on two unrelated lists (e.g. row and lat) is not enough.
+    val family get() = when (val part = parts.firstOrNull()) {
+        MusclePart.BICEPS_SHORT -> MusclePart.BICEPS
+        MusclePart.VASTUS_MEDIALIS -> MusclePart.QUADS
+        MusclePart.SOLEUS -> MusclePart.GASTROCNEMIUS
+        else -> part
+    }
+
+    // Keep the source order within each tier. A named alternative on a different
+    // part comes after the exact catalog fill and before the remaining alternatives.
+    val choices get() = ((ids + fill).filterNot { it.startsWith("!") || it in other } +
+        ids.filter { it in other } + other).distinct()
 }
 
 internal val places by lazy { resources.getValue("places").unpack<List<Place>>() }
@@ -55,11 +69,11 @@ internal fun lastWork(closed: List<SessionSummary>, zone: ZoneId): Map<String, L
 internal data class ProgramCard(
     val key: Int, val fa: String, val en: String, val sets: Int, val low: Int, val high: Int,
     val seconds: Int, val slowSeconds: Int, val perSide: Boolean, val choices: List<String>,
-    val selected: String?, val last: LastWork?, val recoveryDays: Int, val atLimit: Boolean,
+    val other: List<String>, val selected: String?, val last: LastWork?, val recoveryDays: Int, val atLimit: Boolean,
 )
 
 @Serializable
-internal data class ProgramView(val day: Int, val intro: Boolean, val cards: List<ProgramCard>,
+internal data class ProgramView(val day: Int, val weekdays: List<String>, val intro: Boolean, val cards: List<ProgramCard>,
     val additions: List<DayPick>, val timed: String?)
 
 internal data class ProgramDay(val view: ProgramView, val selection: DaySelection, val extra: Extra?)
@@ -110,8 +124,31 @@ internal class WeeklyProgram(
             else Instant.parse(row.at) to extra
         }.sortedByDescending { it.first }
 
+    // Read the actual exercise from the log, since the plan may contain a later
+    // swap. A second place on the same day has its own choice (hip/knee, press/fly).
+    private val byKey = places.associateBy { it.key }
+    private val programWork = visits.sortedByDescending { it.endedAt }.map { visit ->
+        val sources = visit.plannedSlots.associate { it.order to byKey[it.programKey] }
+        visit.records.filter { it.status == SetStatus.DONE && !it.position.isWarmup }
+            .sortedWith(compareByDescending<SetRecord> { it.loggedAt }.thenByDescending { it.id })
+            .mapNotNull { set -> sources[set.position.slotOrder]?.let { it to set.exerciseId } }
+            .distinctBy { it.first.key }
+    }
+
+    private val programChoices = places.associate { place ->
+        val choices = place.choices.toSet()
+        val last = programWork.firstNotNullOfOrNull { work ->
+            work.firstOrNull { (source, id) ->
+                (source.key == place.key || source.day != place.day && source.family == place.family) &&
+                    id in choices
+            }?.second
+        }
+        place.key to last
+    }
+
     private fun last(place: Place): LastWork? {
-        if (place.seconds == 0) return previous.values.firstOrNull { it.exerciseId in place.choices }
+        if (place.seconds == 0) return previous[programChoices[place.key]]
+            ?: previous.values.firstOrNull { it.exerciseId in place.choices }
         val (at, block) = lastTimed.firstOrNull { it.second.moveId in place.choices } ?: return null
         return LastWork(block.moveId, at.atZone(clock.zone).toLocalDate().toString(), block.loadGrams ?: 0, 0)
     }
@@ -119,16 +156,19 @@ internal class WeeklyProgram(
     private fun allowed(place: Place): List<String> = place.choices.filter { id ->
         if (id in timedIds) return@filter allowedTimed(id, inputs, store, speedEnabled, rows, cycle.active != null)
         val e = byId[id] ?: return@filter false
-        e.parts.any { it in place.parts } && filters.exclude(e) == null
+        if (place.parts.all { it.parent in inputs.disabledMuscles }) return@filter false
+        (id in place.other || e.parts.any { it in place.parts }) && filters.exclude(e) == null
     }
 
-    private fun visible(options: List<String>, selected: String?): List<String> {
-        if (selected == null || options.indexOf(selected) < Config.programChoices) return options.take(Config.programChoices)
-        return options.take(Config.programChoices - 1) + selected
+    private fun visible(options: List<String>, selected: String?, last: LastWork?): List<String> {
+        val pinned = setOfNotNull(selected, last?.exerciseId).intersect(options.toSet())
+        val remaining = options.filterNot { it in pinned }.take(Config.programChoices - pinned.size)
+        return options.filter { it in pinned || it in remaining }
     }
 
     private fun preferred(place: Place, options: List<String>): String? {
-        last(place)?.exerciseId?.takeIf { it in options }?.let { return it }
+        val choice = if (place.seconds > 0) last(place)?.exerciseId else programChoices[place.key]
+        choice?.takeIf { it in options }?.let { return it }
         for (part in place.parts) {
             prefs.preferredLifts[part]?.takeIf { it in options }?.let { return it }
             for (tool in Config.preferredEquipmentByPart[part].orEmpty()) {
@@ -183,20 +223,34 @@ internal class WeeklyProgram(
             return if (cycle.active != null) deloadSets(count) else count
         }
         val candidates = places.associate { it.key to allowed(it) }
+        val allocated = mutableMapOf<Int, MutableSet<String>>()
+        // A fallback in an earlier place cannot take a later place's actual choice.
+        val reservations = places.associate { p ->
+            val requested = if (p.day == day && p.key in edits) edits[p.key] else programChoices[p.key]
+            p.key to requested?.takeIf { it in candidates.getValue(p.key) }
+        }
         val cards = places.map { p ->
             val eligible = candidates.getValue(p.key)
             val sets = if (p.seconds > 0) p.sets else dose(p.sets)
-            val options = if (p.day == day) eligible.filter { fits(it, sets) } else eligible
+            val taken = allocated.getOrPut(p.day) { mutableSetOf() }
+            val options = eligible.filter { id ->
+                id !in taken && (p.day != day || fits(id, sets)) &&
+                    (reservations[p.key] == id || reservations.none { (key, value) ->
+                        key / 10 == p.day && key > p.key && value == id
+                    })
+            }
             val wanted = when {
                 p.day != day || p.key !in edits -> preferred(p, options)
                 edits[p.key] == null -> null
                 else -> edits[p.key]?.takeIf { it in options } ?: preferred(p, options)
             }
-            val visible = visible(options, wanted)
+            if (wanted != null) taken += wanted
+            val last = last(p)
+            val visible = visible(options, wanted, last)
             if (p.day == day && wanted != null) add(wanted, sets, p.key, visible, p)
             val muscle = byId[wanted]?.muscle ?: p.parts.firstOrNull()?.parent
             ProgramCard(p.key, p.fa, p.en, sets, p.low, p.high, p.seconds, p.slowSeconds, p.perSide,
-                visible, wanted, last(p), muscle?.let { today.statuses[it.ordinal].readyInDays } ?: 0,
+                visible, p.other, wanted, last, muscle?.let { today.statuses[it.ordinal].readyInDays } ?: 0,
                 eligible.isNotEmpty() && options.isEmpty())
         }
         val additions = current?.additions.orEmpty().filter { pick ->
@@ -211,7 +265,11 @@ internal class WeeklyProgram(
         }
         // A different choice must leave all other places, additions and the carry intact.
         val checked = cards.map { card ->
-            if (card.key / 10 != day) return@map card
+            val taken = allocated[card.key / 10].orEmpty()
+            if (card.key / 10 != day) {
+                val available = candidates.getValue(card.key).filter { it == card.selected || it !in taken }
+                return@map card.copy(choices = visible(available, card.selected, card.last))
+            }
             val selected = byId[card.selected]
             val options = candidates.getValue(card.key).filter { id ->
                 val exercise = byId[id] ?: return@filter true
@@ -222,7 +280,7 @@ internal class WeeklyProgram(
                 exercise.credit(projected, card.sets)
                 projected.values.all { it <= Config.maxWeeklyMuscleSets * Config.directHalfSets }
             }
-            card.copy(choices = visible(options, card.selected), atLimit = options.isEmpty() && candidates.getValue(card.key).isNotEmpty())
+            card.copy(choices = visible(options, card.selected, card.last), atLimit = options.isEmpty() && candidates.getValue(card.key).isNotEmpty())
         }
         val followUps = store.data.exercises.mapIndexedNotNull { i, e ->
             when (inputs.pain[e.id]?.status) {
@@ -231,7 +289,10 @@ internal class WeeklyProgram(
                 else -> null
             }
         }
-        return ProgramDay(ProgramView(day, intro, checked, additions, block?.moveId),
+        val weekdays = prefs.freeDay?.let { free ->
+            (1..6).map { DayOfWeek.values()[(free.ordinal + it) % 7].name }
+        }.orEmpty()
+        return ProgramDay(ProgramView(day, weekdays, intro, checked, additions, block?.moveId),
             DaySelection(groups, slots, followUps,
                 if (today.daysInRow >= Config.restAfter) DayAdvice.REST_ADVISED else DayAdvice.NONE,
                 DayFocus.CUSTOM), block)

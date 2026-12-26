@@ -62,15 +62,18 @@ test('weekly default follows local weekdays, free day, midnight and missed dates
   const v=await visit(t,'calendar')
   const day=()=>v.state().program.day
   assert.equal(day(),1)
+  assert.deepEqual(v.state().program.weekdays,[])
   assert.deepEqual(v.state().preferredLifts,{})
   await v.ok({type:'setFreeDay',day:'MONDAY'})
   assert.equal(day(),5)
+  assert.deepEqual(v.state().program.weekdays,['TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'])
   await v.advance(86400000-1124)
   assert.equal(day(),5)
   await v.advance(1)
   assert.equal(day(),6)
   await v.advance(86400000)
   assert.equal(v.state().day.isFreeDay,true)
+  assert.equal(day(),1)
   await v.advance(86400000)
   assert.equal(day(),1)
   await v.advance(3*86400000)
@@ -337,4 +340,98 @@ test('an 18-rep place cannot progress at the catalog ceiling of 15',async t=>{
     await v.finish()
     await v.advance(3*86400000)
   }
+})
+
+test('exact choices precede named alternatives and other parts, with no duplicate lift on a day',async t=>{
+  const v=await visit(t,'wider')
+  const card=key=>v.state().program.cards.find(p=>p.key===key)
+  assert.deepEqual(card(15).choices,['overhead_cable_triceps_extension','rope_triceps_pushdown',
+    'cable_triceps_pushdown','horizontal_cable_triceps_extension'])
+  assert.deepEqual(card(45).choices,card(15).choices)
+  for(const [key,id] of [[15,'rope_triceps_pushdown'],[21,'one_arm_dumbbell_row'],[32,'lying_leg_curl'],
+    [31,'cable_glute_kickback'],[63,'machine_hip_abduction'],[64,'high_bench_stand'],
+    [34,'leg_extension'],[66,'captains_chair_knee_raise']]){
+    assert.ok(card(key).other.includes(id),id)
+    assert.ok(card(key).choices.includes(id),id)
+  }
+  for(let day=1;day<=6;day++){
+    await v.ok({type:'programDay',day})
+    const cards=v.state().program.cards.filter(c=>Math.floor(c.key/10)===day)
+    for(const c of cards){
+      assert.equal(c.choices.length,new Set(c.choices).size)
+      for(const other of cards)if(c!==other)assert.ok(!c.choices.includes(other.selected))
+    }
+  }
+  await v.ok({type:'programDay',day:6,key:62,exerciseId:'seated_cable_leg_extension'})
+  assert.ok(!card(64).choices.includes('seated_cable_leg_extension'))
+  assert.notEqual((await v.send({type:'programDay',day:6,key:64,exerciseId:'seated_cable_leg_extension'})).type,'Ok')
+  await v.start()
+  const slots=v.state().active.preview.slots
+  assert.equal(slots.length,new Set(slots.map(s=>s.exercise.id)).size)
+  assert.equal(slots[0].exercise.repMin,8)
+})
+
+test('automatic history is marked but only program work overrides kept and preferred tools',async t=>{
+  const v=await visit(t,'program-only')
+  const press='smith_incline_press', db='incline_dumbbell_press', machine='plate_incline_chest_press'
+  const card=key=>v.state().program.cards.find(c=>c.key===key)
+  const automatic=async id=>{
+    await v.ok({type:'setAutomatic',on:true})
+    await v.ok({type:'start',variant:'FULL',confirmedSameDay:true,
+      picks:[{muscle:'UPPER_CHEST',exerciseIds:[id]}]},'Started')
+    await v.warm()
+    await v.work(20000,10)
+    await v.finish()
+    await v.advance(4*86400000)
+    await v.ok({type:'setAutomatic',on:false})
+  }
+  await automatic(press)
+  assert.equal(card(11).last.exerciseId,press)
+  assert.equal(card(11).selected,db)
+  assert.equal(card(43).selected,db)
+  await v.start()
+  await v.ok({type:'swap',at:v.state().active.position,exerciseId:machine},'Saved')
+  await v.ok({type:'preferSwap',at:v.state().active.position,exerciseId:machine})
+  await v.finish()
+  assert.equal(card(11).selected,machine)
+  assert.equal(card(11).last.exerciseId,press)
+  await v.ok({type:'programDay',day:1,key:11,exerciseId:press})
+  await v.start()
+  await v.warm()
+  await v.work(25000,11)
+  await v.finish()
+  await v.advance(4*86400000)
+  await automatic(db)
+  await v.reopen()
+  assert.equal(v.state().preferredLifts.UPPER_CHEST,machine)
+  assert.equal(card(11).selected,press)
+  assert.equal(card(43).selected,press)
+  assert.ok(!card(44).choices.includes(press))
+})
+
+test('two overlapping places retain the row, the real triceps alternative repeats across days',async t=>{
+  const v=await visit(t,'repeat-parts')
+  const card=key=>v.state().program.cards.find(c=>c.key===key)
+  await v.ok({type:'programDay',day:2,key:21,exerciseId:'one_arm_dumbbell_row'})
+  await v.start()
+  await v.warm()
+  await v.work(10000,10)
+  while(v.state().active.position.slotOrder<3)
+    await v.ok({type:'skipSlot',at:v.state().active.position},'Saved')
+  await v.warm()
+  await v.work(5000,11)
+  await v.finish()
+  assert.equal(card(53).selected,'one_arm_dumbbell_row')
+  await v.advance(4*86400000)
+  await v.ok({type:'programDay',day:1,key:15,exerciseId:'rope_triceps_pushdown'})
+  await v.start()
+  while(v.state().active.position.slotOrder<4)
+    await v.ok({type:'skipSlot',at:v.state().active.position},'Saved')
+  await v.warm()
+  await v.work(15000,11)
+  await v.finish()
+  assert.equal(card(45).selected,'rope_triceps_pushdown')
+  assert.equal(card(45).last.grams,15000)
+  await v.ok({type:'setMovementLimits',tags:['OVERHEAD'],fromSpecialist:false,noteFa:null})
+  assert.ok(!card(45).choices.includes('overhead_cable_triceps_extension'))
 })
