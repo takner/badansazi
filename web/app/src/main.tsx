@@ -131,8 +131,9 @@ function Shell({
     [core],
   )
   const refresh = useCallback(() => background('refresh'), [background])
+  const refreshAtMidnight = !!(state.freeDay || state.program)
   useEffect(() => {
-    if (!state.freeDay) return
+    if (!refreshAtMidnight) return
     let id: number
     function midnight() {
       const next = new Date()
@@ -144,7 +145,7 @@ function Shell({
     }
     midnight()
     return () => clearTimeout(id)
-  }, [state.freeDay, refresh])
+  }, [refreshAtMidnight, refresh])
   const syncNow = useCallback(() => background('sync'), [background])
   useEffect(() => {
     function visible() {
