@@ -65,6 +65,11 @@ function Dose({item}: {item: ProgramCard}) {
 
 function Choices({item,day}: {item:ProgramCard; day?:number}) {
   const {state,go} = useApp()
+  if (item.disabledMuscle) return <aside className="stack">
+    <span>این عضله خاموش است.</span>
+    {day && <SaveButton className="primary"
+      command={{type:'setMuscleLevel',muscle:item.disabledMuscle,level:2}}>روشنش کن</SaveButton>}
+  </aside>
   if (!item.choices.length) return <aside>{item.atLimit ? 'این جایگاه از سقف ست‌های هفته می‌گذرد.' : 'حرکت مجازی برای این جایگاه نمانده است.'}</aside>
   return <div className="program-options">
     {item.choices.map(id=>{

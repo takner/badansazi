@@ -70,6 +70,7 @@ internal data class ProgramCard(
     val key: Int, val fa: String, val en: String, val sets: Int, val low: Int, val high: Int,
     val seconds: Int, val slowSeconds: Int, val perSide: Boolean, val choices: List<String>,
     val other: List<String>, val selected: String?, val last: LastWork?, val recoveryDays: Int, val atLimit: Boolean,
+    val disabledMuscle: BodyMuscle? = null,
 )
 
 @Serializable
@@ -162,11 +163,12 @@ internal class WeeklyProgram(
         return LastWork(block.moveId, at.atZone(clock.zone).toLocalDate().toString(), block.loadGrams ?: 0, 0)
     }
 
-    private fun allowed(place: Place): List<String> = place.choices.filter { id ->
+    private fun allowed(place: Place, policy: Filters = filters): List<String> = place.choices.filter { id ->
+        val inputs = policy.inputs
         if (id in timedIds) return@filter allowedTimed(id, inputs, store, speedEnabled, rows, cycle.active != null)
         val e = byId[id] ?: return@filter false
         if (place.parts.all { it.parent in inputs.disabledMuscles }) return@filter false
-        (id in place.other || e.parts.any { it in place.parts }) && filters.exclude(e) == null
+        (id in place.other || e.parts.any { it in place.parts }) && policy.exclude(e) == null
     }
 
     private fun visible(options: List<String>, selected: String?, last: LastWork?): List<String> {
@@ -288,21 +290,30 @@ internal class WeeklyProgram(
         // A different choice must leave all other places, additions and the carry intact.
         val checked = cards.map { card ->
             val taken = allocated[card.key / 10].orEmpty()
-            if (card.key / 10 != day) {
-                val available = candidates.getValue(card.key).filter { it == card.selected || it !in taken }
-                return@map card.copy(choices = visible(available, card.selected, card.last))
-            }
             val selected = byId[card.selected]
-            val options = candidates.getValue(card.key).filter { id ->
-                val exercise = byId[id] ?: return@filter true
-                if (slots.any { it.programKey != card.key && it.exercise.id == id }) return@filter false
-                if (selected == null && total + card.sets > Config.weekSets) return@filter false
+            fun available(id: String): Boolean {
+                if (card.key / 10 != day) return id == card.selected || id !in taken
+                val exercise = byId[id] ?: return true
+                if (slots.any { it.programKey != card.key && it.exercise.id == id }) return false
+                if (selected == null && total + card.sets > Config.weekSets) return false
                 val projected = counts.toMutableMap()
                 selected?.credit(projected, -card.sets)
                 exercise.credit(projected, card.sets)
-                projected.values.all { it <= Config.maxWeeklyMuscleSets * Config.directHalfSets }
+                return projected.values.all { it <= Config.maxWeeklyMuscleSets * Config.directHalfSets }
             }
-            card.copy(choices = visible(options, card.selected, card.last), atLimit = options.isEmpty() && candidates.getValue(card.key).isNotEmpty())
+            val eligible = candidates.getValue(card.key)
+            val options = eligible.filter(::available)
+            // Only offer a switch when changing that one level would restore a real choice.
+            val disabled = if (eligible.isNotEmpty()) null else {
+                val place = byKey.getValue(card.key)
+                place.parts.map { it.parent }.firstOrNull { muscle ->
+                    muscle in inputs.disabledMuscles && allowed(place, Filters(
+                        inputs.copy(disabledMuscles = inputs.disabledMuscles - muscle), filters.health
+                    )).any(::available)
+                }
+            }
+            card.copy(choices = visible(options, card.selected, card.last), disabledMuscle = disabled,
+                atLimit = options.isEmpty() && eligible.isNotEmpty())
         }
         val followUps = store.data.exercises.mapIndexedNotNull { i, e ->
             when (inputs.pain[e.id]?.status) {

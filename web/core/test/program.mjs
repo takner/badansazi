@@ -734,3 +734,48 @@ test('an old awaiting-entry marker cannot block a repetitions-only field after r
   assert.equal(logged.type,'Saved',JSON.stringify(logged))
   assert.equal(restored.getState().active.target.loadGrams,0)
 })
+
+test('off weekly places name only a muscle that can restore a choice, even offline',async t=>{
+  const v=await visit(t,'off-place')
+  const card=key=>v.state().program.cards.find(p=>p.key===key)
+  const levels=()=>v.state().muscles.map(m=>[m.muscle,m.level])
+  const set=(muscle,level)=>v.ok({type:'setMuscleLevel',muscle,level})
+  await set('GLUTES',0)
+  const off=levels()
+  for(const [day,key] of [[3,31],[6,63]]){
+    await v.ok({type:'programDay',day})
+    assert.equal(card(key).disabledMuscle,'GLUTES')
+    assert.deepEqual(card(key).choices,[])
+    assert.equal(card(key).atLimit,false)
+    assert.deepEqual(levels(),off)
+  }
+  await set('GLUTES',2)
+  assert.deepEqual(levels(),off.map(([m,l])=>[m,m==='GLUTES'?2:l]))
+  for(const key of [31,63]){
+    assert.equal(card(key).disabledMuscle,null)
+    assert.ok(card(key).choices.includes(card(key).selected))
+  }
+  await v.reopen()
+  assert.equal(new Map(levels()).get('GLUTES'),2)
+  await set('INNER_ARM',0)
+  assert.ok(card(26).choices.length)
+  assert.equal(card(26).disabledMuscle,null)
+  await set('OBLIQUES',0)
+  assert.equal(card(16).disabledMuscle,'OBLIQUES')
+  assert.equal(card(61).disabledMuscle,null)
+})
+
+test('a health limit beats the off action before and after enabling glutes',async t=>{
+  const v=await visit(t,'off-health')
+  await v.ok({type:'setMuscleLevel',muscle:'GLUTES',level:0})
+  await v.ok({type:'setMovementLimits',tags:['HIP_HINGE'],fromSpecialist:false,noteFa:null})
+  for(const level of [0,2]){
+    if(level)await v.ok({type:'setMuscleLevel',muscle:'GLUTES',level})
+    for(const key of [31,63]){
+      const card=v.state().program.cards.find(p=>p.key===key)
+      assert.deepEqual(card.choices,[])
+      assert.equal(card.disabledMuscle,null)
+      assert.equal(card.atLimit,false)
+    }
+  }
+})

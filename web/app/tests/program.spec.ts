@@ -192,3 +192,49 @@ test('a new weighted lift asks for a light weight and cannot log a blank field',
   await load.fill('۵')
   await expect(save).toBeEnabled()
 })
+
+for (const [theme,day,place] of [['light',3,31],['dark',6,63]] as const)
+  test('offline switch restores the glute place at 130% '+theme,async({page,context})=>{
+    const core = (path:string) => import(new URL('../../core/'+path,import.meta.url).href)
+    await core('build/node_modules/fake-indexeddb/auto/index.mjs')
+    const {createCore,indexedDBPort}=await core('build/dist/core.mjs')
+    const {onboard,now,zone}=await core('test/training.mjs')
+    const c=await createCore({port:await indexedDBPort(crypto.randomUUID()),zone,autoSync:false,now,
+      transport:async()=>({status:200,data:{applied:[],changes:[],cursor:0,more:false}})})
+    try {
+      await onboard(c)
+      await c.dispatch({type:'programDay',day})
+      const enable={type:'setMuscleLevel',muscle:'GLUTES',level:2}
+      await c.dispatch({...enable,level:0})
+      const off:CoreState=structuredClone(c.getState())
+      const name=off.program!.cards.find(card=>card.key===place)!.en
+      await page.emulateMedia({colorScheme:theme})
+      await page.goto('/?scene=home')
+      await page.waitForFunction(()=>!!window.stage)
+      await page.evaluate(async state=>{
+        await navigator.serviceWorker.ready
+        document.documentElement.style.fontSize='130%'
+        window.stage!(state)
+      },off)
+      await context.setOffline(true)
+      const card=page.locator('[data-place="'+place+'"]')
+      const activate=page.getByRole('button',{name:'روشنش کن',exact:true})
+      await expect(card).toContainText('این عضله خاموش است.')
+      await page.getByRole('button',{name:'عضلات',exact:true}).tap()
+      const group=page.locator('.weekly details').filter({hasText:name})
+      await group.locator('summary').tap()
+      await expect(group.getByText('این عضله خاموش است.')).toBeVisible()
+      await expect(activate).toHaveCount(0)
+      await page.getByRole('button',{name:'امروز',exact:true}).tap()
+      await card.evaluate(e=>e.scrollIntoView({block:'center'}))
+      await expect(activate).toBeVisible()
+      expect(await page.evaluate(()=>window.commands)).toEqual([])
+      if(process.env.SHOTS)await page.screenshot({path:join(process.env.SHOTS,'off-'+theme+'.png')})
+      await c.dispatch(enable)
+      await page.evaluate(state=>{window.scripted=[state]},structuredClone(c.getState()))
+      await activate.tap()
+      expect(await page.evaluate(()=>window.commands)).toEqual([enable])
+      await expect(card.locator('.pick[aria-pressed=true]')).toHaveCount(1)
+      await expect(activate).toHaveCount(0)
+    } finally {await c.close()}
+  })

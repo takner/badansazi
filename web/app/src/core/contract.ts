@@ -437,6 +437,7 @@ export interface ProgramCard {
   last: LastWork | null
   recoveryDays: number
   atLimit: boolean
+  disabledMuscle: BodyMuscle | null
 }
 export interface WeeklyProgram {
   weekdays: Weekday[]
