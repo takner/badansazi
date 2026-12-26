@@ -746,7 +746,7 @@ test('off weekly places name only a muscle that can restore a choice, even offli
     await v.ok({type:'programDay',day})
     assert.equal(card(key).disabledMuscle,'GLUTES')
     assert.deepEqual(card(key).choices,[])
-    assert.equal(card(key).atLimit,false)
+    assert.equal(card(key).emptyReason,null)
     assert.deepEqual(levels(),off)
   }
   await set('GLUTES',2)
@@ -775,7 +775,7 @@ test('a health limit beats the off action before and after enabling glutes',asyn
       const card=v.state().program.cards.find(p=>p.key===key)
       assert.deepEqual(card.choices,[])
       assert.equal(card.disabledMuscle,null)
-      assert.equal(card.atLimit,false)
+      assert.equal(card.emptyReason,null)
     }
   }
 })
@@ -859,4 +859,96 @@ for(const reason of ['level','helper','limit','equipment'])test('discard stale a
   assert.equal((await v.send(add)).cause,'EXERCISE_UNAVAILABLE')
   await v.ok({type:'programDay',day:1,key:13,exerciseId:null})
   assert.deepEqual(v.state().program.additions,retained)
+})
+
+const handPicks=[
+  ['UPPER_CHEST','incline_dumbbell_press'],['SIDE_DELT','machine_lateral_raise'],
+  ['LATS','lat_pulldown'],['BICEPS','dumbbell_curl'],['TRICEPS','rope_triceps_pushdown'],
+].map(([muscle,id])=>({muscle,exerciseIds:[id]}))
+
+test('restoring glutes keeps every hand pick and rejects overflow without changing the draft',async t=>{
+  for(let i=0;i<handPicks.length;i++){
+    const v=await visit(t,'full-glutes-'+i)
+    const set=level=>v.ok({type:'setMuscleLevel',muscle:'GLUTES',level})
+    await set(0)
+    const additions=handPicks.slice(i).concat(handPicks.slice(0,i))
+    const day={type:'programDay',day:3}
+    for(let j=1;j<=5;j++)await v.ok({...day,additions:additions.slice(0,j)})
+    const before=v.state().day.preview.slots
+    assert.equal(before.length,10)
+    await set(2)
+    const card=()=>v.state().program.cards.find(x=>x.key===31)
+    assert.deepEqual(v.state().program.additions,additions)
+    assert.deepEqual(v.state().day.preview.slots,before)
+    assert.equal(card().selected,null)
+    assert.equal(card().emptyReason,'DAY_FULL')
+    assert.ok(card().choices.length)
+    const pick={...day,key:31,exerciseId:card().choices[0]}
+    assert.equal((await v.send(pick)).cause,'DAY_EXERCISE_LIMIT')
+    assert.deepEqual(v.state().day.preview.slots,before)
+    await v.ok({...day,additions:additions.slice(1)})
+    await v.ok(pick)
+    assert.equal(card().selected,pick.exerciseId)
+    assert.deepEqual(v.state().program.additions,additions.slice(1))
+    await v.start()
+  }
+})
+
+test('a new hip place cannot take a manual back extension',async t=>{
+  const v=await visit(t,'duplicate-manual')
+  const level=value=>v.ok({type:'setMuscleLevel',muscle:'HAMSTRINGS',level:value})
+  await level(0)
+  const day={type:'programDay',day:3}
+  const exerciseId='back_extension_45'
+  const additions=[{muscle:'LOWER_BACK',exerciseIds:[exerciseId]}]
+  await v.ok({...day,additions})
+  await level(2)
+  const card=key=>v.state().program.cards.find(p=>p.key===key)
+  assert.deepEqual(v.state().program.additions,additions)
+  assert.equal(card(32).selected,null)
+  assert.equal(card(33).selected,'seated_leg_curl')
+  assert.equal((await v.send({...day,key:32,exerciseId})).cause,'DUPLICATE_EXERCISE')
+  assert.deepEqual(v.state().program.additions,additions)
+  await v.ok({...day,additions:[]})
+  await v.ok({...day,key:32,exerciseId})
+  assert.equal(card(32).selected,exerciseId)
+})
+
+test('one shared hamstring lift leaves a duplicate, not a weekly cap',async t=>{
+  const v=await visit(t,'duplicate-hamstring')
+  const items=v.state().equipment.map(e=>['cable','lying_leg_curl_machine','back_extension_bench'].includes(e.type)
+    ?{...e,available:false}:e)
+  await v.ok({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})
+  const set=level=>v.ok({type:'setMuscleLevel',muscle:'HAMSTRINGS',level})
+  const card=key=>v.state().program.cards.find(p=>p.key===key)
+  await set(0)
+  await v.ok({type:'programDay',day:3})
+  assert.equal(card(33).disabledMuscle,'HAMSTRINGS')
+  await set(2)
+  assert.equal(card(32).selected,'seated_leg_curl')
+  assert.deepEqual(card(33).choices,[])
+  assert.equal(card(33).emptyReason,'DUPLICATE_EXERCISE')
+  assert.equal(card(32).emptyReason,null)
+  await v.ok({type:'programDay',day:1})
+  assert.equal(card(33).emptyReason,'DUPLICATE_EXERCISE')
+})
+
+test('a weekly muscle limit wins over duplicates only when a distinct lift exceeds it',async t=>{
+  const v=await visit(t,'mixed-limit')
+  for(let i=0;i<7;i++){
+    await isolate(v,'seated_leg_curl')
+    await v.warm()
+    for(let n=0;n<2;n++)await v.work(5000,10)
+    await v.finish()
+    await v.advance(3600000)
+  }
+  assert.equal(v.state().muscles.find(m=>m.muscle==='HAMSTRINGS').weekHalfSets,28)
+  const items=v.state().equipment.map(e=>e.type==='back_extension_bench'?{...e,available:false}:e)
+  await v.ok({type:'save',step:{type:'Gym',items,dumbbellMode:'PER_HAND'}})
+  await v.ok({type:'programDay',day:3})
+  const card=key=>v.state().program.cards.find(p=>p.key===key)
+  assert.equal(card(32).selected,'seated_leg_curl')
+  assert.deepEqual(card(33).choices,[])
+  assert.equal(card(33).emptyReason,'SET_LIMIT')
+  assert.equal((await v.send({type:'programDay',day:3,key:33,exerciseId:'lying_leg_curl'})).cause,'MUSCLE_SET_LIMIT')
 })

@@ -82,6 +82,12 @@ export async function createCore({
   if (!Number.isInteger(meta.deviceNumber) || meta.deviceNumber < 0 || meta.deviceNumber > 999)
     throw new RangeError('deviceNumber')
   const core = browserStore(sql, raw, meta.deviceNumber, zone, now)
+  // Tab-local only. Restored picks pass through the same filters as live edits.
+  const draftKey = 'weekly-draft:' + meta.deviceId
+  try {
+    const saved = globalThis.sessionStorage?.getItem(draftKey)
+    if (saved) core.restoreDraft(saved)
+  } catch { /* Storage may be unavailable in a private tab. */ }
   const rows = rowStore(raw, core.tables)
   // A pre-upgrade snapshot can itself contain a dangling cursor. Never
   // render it, even offline or before SQLite checks foreign keys.
@@ -130,6 +136,11 @@ export async function createCore({
     state = { ...snapshot, restorePending: !!meta.receipt, restoreDropped: !!meta.restoreDropped, restoreRevision, restoreNeedsExport: needsExport(committed), importPreview: preview?.info ?? null, sync: {
       status, pending: outbox.length, ready: meta.ready, otherDeviceActive: remote(),
     } }
+    try {
+      const draft = core.saveDraft()
+      if (draft) globalThis.sessionStorage?.setItem(draftKey, draft)
+      else globalThis.sessionStorage?.removeItem(draftKey)
+    } catch { /* Keep the in-memory draft. */ }
     scheduleExpiry(snapshot)
     for (const fn of listeners) {
       try { fn(state) } catch { /* A view exception cannot turn a committed write into a failed one. */ }

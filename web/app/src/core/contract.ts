@@ -436,7 +436,7 @@ export interface ProgramCard {
   selected: string | null
   last: LastWork | null
   recoveryDays: number
-  atLimit: boolean
+  emptyReason: 'DUPLICATE_EXERCISE' | 'SET_LIMIT' | 'DAY_FULL' | null
   disabledMuscle: BodyMuscle | null
 }
 export interface WeeklyProgram {

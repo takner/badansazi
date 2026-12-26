@@ -70,8 +70,16 @@ function Choices({item,day}: {item:ProgramCard; day?:number}) {
     {day && <SaveButton className="primary"
       command={{type:'setMuscleLevel',muscle:item.disabledMuscle,level:2}}>روشنش کن</SaveButton>}
   </aside>
-  if (!item.choices.length) return <aside>{item.atLimit ? 'این جایگاه از سقف ست‌های هفته می‌گذرد.' : 'حرکت مجازی برای این جایگاه نمانده است.'}</aside>
-  return <div className="program-options">
+  const message = {
+    DUPLICATE_EXERCISE: Math.floor(item.key/10)===state.program?.day
+      ? 'حرکت مجازی این بخش را همین امروز در بخش دیگری داری.'
+      : 'حرکت مجازی این بخش را در همان روز در بخش دیگری داری.',
+    SET_LIMIT: 'این جایگاه از سقف ست‌های هفته می‌گذرد.',
+    DAY_FULL: 'برنامهٔ این روز پر است. برای انتخاب حرکت، یکی از حرکت‌های اضافه را بردار.',
+  }
+  const reason=item.emptyReason && message[item.emptyReason]
+  if (!item.choices.length) return <aside>{reason || 'حرکت مجازی برای این جایگاه نمانده است.'}</aside>
+  const options = <div className="program-options">
     {item.choices.map(id=>{
       const lift=state.catalog[id]?.exercise
       const name=lift?.nameFa ?? timedNames[id]
@@ -96,6 +104,7 @@ function Choices({item,day}: {item:ProgramCard; day?:number}) {
       </div>
     })}
   </div>
+  return <>{reason && <aside>{reason}</aside>}{options}</>
 }
 
 export function ProgramPlaces({program}: {program:WeeklyProgram}) {
@@ -118,7 +127,7 @@ export function ProgramPlaces({program}: {program:WeeklyProgram}) {
         </div>
         <Dose item={item}/>
         {item.recoveryDays>0 && <aside>تازه تمرینش داده‌ای. تا آمادگی معمول {fa(item.recoveryDays)} روز مانده است.</aside>}
-        {!item.selected && !!item.choices.length && <small>برای برگرداندن، یک حرکت را انتخاب کن.</small>}
+        {!item.selected && !item.emptyReason && !!item.choices.length && <small>برای برگرداندن، یک حرکت را انتخاب کن.</small>}
         <Choices item={item} day={day}/>
       </section>)}
     {additions.map((p,i)=><section className="row" key={p.exerciseIds[0]}>

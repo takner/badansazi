@@ -122,6 +122,12 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
     }
 
     private var draft: ProgramDraft? = null
+    fun saveDraft() = draft?.takeIf { it.additions.isNotEmpty() }?.pack()
+    fun restoreDraft(value: String) {
+        draft = runCatching { value.unpack<ProgramDraft>() }.getOrNull()?.takeIf {
+            it.date == LocalDate.now(clock).toString() && it.day in 1..6
+        }
+    }
     private fun program(inputs: PlanInputs, closed: List<SessionSummary>, today: MuscleDay,
         rows: List<ExtraRow>, previous: Map<String, LastWork> = lastWork(closed, clock.zone)) =
         WeeklyProgram(store, inputs, today, closed, previous, rows, ExtraKind.SPEED !in disabled(rows))
@@ -331,7 +337,12 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
         val weekly = !preferences.automatic && store.step() == OnboardingStep.COMPLETE
         val fixed = if (weekly) program(inputs, closed, today, rows, previous).plan(draft) else null
         // Keep the draft in step with the visible additions when eligibility changes.
-        if (fixed != null) draft?.additions = fixed.view.additions
+        if (fixed != null) draft?.let {
+            it.additions = fixed.view.additions
+            it.filled = if (it.additions.isEmpty()) null else fixed.view.cards
+                .filter { card -> card.key / 10 == it.day && card.selected != null }
+                .associate { card -> card.key to requireNotNull(card.selected) }
+        }
         val mode = if (weekly) SessionVariant.FULL else variant ?: user.profile?.let { defaultVariant(it.durationMinutes) } ?: SessionVariant.FULL
         picks = picks?.let(today::enabled)
         val selected = if (weekly) fixed?.selection else if (store.step() != OnboardingStep.COMPLETE) null else
@@ -493,18 +504,21 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
             "resetMuscleLevels" -> store.transaction { store.dao.resetPriorities() }
             "programDay" -> {
                 require(!store.visitPreferences().automatic && store.step() == OnboardingStep.COMPLETE)
-                val date = LocalDate.now(clock)
+                val date = LocalDate.now(clock).toString()
                 val day = decode<Int>(c.day)
                 require(day in 1..6)
                 val next = ProgramDraft(date, day)
                 draft?.takeIf { it.date == date && it.day == day }?.let {
                     next.edits.putAll(it.edits)
                     next.additions = it.additions
+                    next.filled = it.filled
                 }
                 if (c.key != null) {
                     val key = decode<Int>(c.key)
                     require(places.any { it.day == day && it.key == key })
-                    next.edits[key] = c.exerciseId as String?
+                    val id = c.exerciseId as String?
+                    next.edits[key] = id
+                    next.filled = next.filled?.let { if (id == null) it - key else it + (key to id) }
                 }
                 if (c.additions != null) next.additions = decode(c.additions)
                 val inputs = store.inputs()
@@ -512,8 +526,10 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
                 val weekly = program(inputs, closed, decision(inputs, closed), store.dao.extras())
                 if (c.key != null && c.exerciseId != null) {
                     val original = draft?.takeIf { it.day == day && it.date == date } ?: ProgramDraft(date, day)
-                    val card = requireNotNull(weekly.plan(original)).view.cards.single { it.key == c.key }
-                    require(c.exerciseId as String in card.choices)
+                    val before = requireNotNull(weekly.plan(original))
+                    val id = c.exerciseId as String
+                    before.blocked[decode<Int>(c.key) to id]?.let { return json("type" to "Failed", "cause" to it.name) }
+                    require(id in before.view.cards.single { it.key == c.key }.choices)
                 }
                 val result = requireNotNull(weekly.plan(next))
                 if (c.key != null) require(result.view.cards.single { it.key == c.key }.selected == c.exerciseId)
@@ -655,6 +671,8 @@ fun browserStore(sql: dynamic, raw: dynamic, device: Int, zone: String?, now: dy
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     return json(
         "tables" to schema.map { json("name" to it.name, "keys" to it.keys.toTypedArray(), "auto" to it.auto) }.toTypedArray(),
+        "saveDraft" to { browser.saveDraft() },
+        "restoreDraft" to { value: String -> browser.restoreDraft(value) },
         "setStops" to { stops: dynamic -> db.setStops(decode(stops)) },
         "state" to { activeOnly: Boolean -> scope.promise { browser.state(activeOnly) } },
         "reportPain" to { prior: dynamic, at: String ->
