@@ -138,3 +138,41 @@ test('free-day shortcut opens its setting, Monday is optional and still allows t
   await expect(page.locator('.program-days button').first()).toHaveAttribute('aria-pressed','true')
   await expect(page.locator('.start')).toBeEnabled()
 })
+
+async function strengthEntry(id:string) {
+  const core = (path:string) => import(new URL('../../core/'+path,import.meta.url).href)
+  await core('build/node_modules/fake-indexeddb/auto/index.mjs')
+  const { createCore, indexedDBPort } = await core('build/dist/core.mjs')
+  const { onboard, entry, now, zone } = await core('test/training.mjs')
+  const c=await createCore({port:await indexedDBPort(crypto.randomUUID()),zone,autoSync:false,now,
+    transport:async()=>({status:200,data:{applied:[],changes:[],cursor:0,more:false}})})
+  try {
+    await onboard(c)
+    const muscle=c.getState().catalog[id].exercise.muscle
+    for(const key of [21,22,23,24,25,26])
+      await c.dispatch({type:'programDay',day:2,key,exerciseId:null})
+    await c.dispatch({type:'programDay',day:2,additions:[{muscle,exerciseIds:[id]}]})
+    expect((await c.dispatch({type:'start',variant:'FULL',picks:null,confirmedSameDay:true})).type).toBe('Started')
+    const warmup:CoreState=structuredClone(c.getState())
+    while(c.getState().active.position.isWarmup){
+      expect((await c.dispatch({...entry(c),loadGrams:c.getState().active.target.loadGrams??5000})).type).toBe('Saved')
+      await c.dispatch({type:'skip'})
+    }
+    for(const extra of c.getState().active.extras)
+      if(extra.state==='OPEN')await c.dispatch({type:'skipExtra',id:extra.id})
+    return {warmup,work:structuredClone(c.getState()) as CoreState}
+  } finally {await c.close()}
+}
+
+test('the bench stand accepts repetitions without a weight field',async({page})=>{
+  const {work}=await strengthEntry('high_bench_stand')
+  await page.goto('/?scene=home')
+  await page.waitForFunction(()=>!!window.stage)
+  await page.evaluate(st=>window.stage!(st),work)
+  await page.getByRole('button',{name:s.resume,exact:true}).tap()
+  await expect(page.locator('.entry .fixed')).toContainText('بدون وزنه')
+  await expect(page.getByRole('textbox',{name:s.session_weight_header})).toHaveCount(0)
+  await expect(page.locator('.first-load')).toHaveCount(0)
+  await page.getByRole('button',{name:s.rating_ok,exact:true}).tap()
+  expect(await page.evaluate(()=>window.commands.at(-1))).toMatchObject({type:'logSet',loadGrams:0})
+})

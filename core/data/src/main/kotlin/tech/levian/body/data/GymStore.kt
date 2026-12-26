@@ -330,7 +330,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
         val slot = plan.slots.single { it.order == at.slotOrder }
         if (!planner.canPerform(slot, inputs)) return null
         val gear = inputs.equipment.single { it.id == slot.equipmentId }
-        if (flexibleVisits && slot.exercise.id == "back_extension_45")
+        if (flexibleVisits && at.isWarmup && slot.exercise.id in EngineConfig.repsOnly)
             return SetTarget(0, slot.exercise.repMin, null, Reason(ReasonCode.BODYWEIGHT_MINIMUM))
         if (at.isWarmup) {
             val ramp = plan.warmup?.ramp?.getOrNull(at.setIndex) ?: return null

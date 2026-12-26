@@ -14,6 +14,10 @@ object EngineConfig {
     const val startMinimumTolerancePercent = 20
     const val startEasyStepPercent = 10
 
+    // These web movements have no loaded variant on their prescribed equipment.
+    val repsOnly = setOf("back_extension_45", "high_bench_stand", "supported_squat",
+        "supported_calf_raise", "supported_hip_abduction", "supported_toe_tap", "bench_push_up")
+
     // Percent in the catalog's logging unit. Negative entries mean minimum assistance.
     val startPercent = mapOf(
         "machine_chest_press" to 30,

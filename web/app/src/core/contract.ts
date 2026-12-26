@@ -473,7 +473,7 @@ export interface CoreState {
   timer: TimerState
   summary: SessionSummary | null
   history: SessionSummary[]
-  catalog: Record<string, { exercise: Exercise; media: ExerciseMedia }>
+  catalog: Record<string, { repsOnly?: boolean; exercise: Exercise; media: ExerciseMedia }>
   sync: SyncStatus
   importPreview: BackupInfo | null // photoCount is the number skipped
 }

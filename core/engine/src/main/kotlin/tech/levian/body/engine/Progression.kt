@@ -179,6 +179,15 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     val recentFirst = compareByDescending<Performance> { it.lastWorkAt }.thenByDescending { it.session.id }
     val executions = history.mapNotNull { it.performance(slot) }.sortedWith(recentFirst)
     val latestExecution = executions.firstOrNull { it.work.isNotEmpty() }
+    // Never use an old added load as evidence for an unloaded movement.
+    if (start != null && lift.id in EngineConfig.repsOnly) {
+        val prior = latestExecution?.at(setIndex)
+        val advance = prior?.loadGrams == 0 && prior.rating != SetRating.HARD && allowIncrease &&
+            deload == null && pain?.status != PainStatus.RETURNING && !latestExecution.painful &&
+            Duration.between(prior.loggedAt, now).toDays() < EngineConfig.absenceDrops.minOf { it.first }
+        val reps = if (advance) requireNotNull(prior).reps.single().coerceIn(min - 1, lift.repMax - 1) + 1 else min
+        return target(0, reps, ReasonCode.BODYWEIGHT_MINIMUM)
+    }
     // Assistance and zero are consecutive stops on the same stack. A mode change must
     // never reach past a harder or more recent set to find older progression evidence.
     val mode = if (!assistance && lift.loadType == LoadType.BODYWEIGHT)

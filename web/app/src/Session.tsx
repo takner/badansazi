@@ -94,11 +94,6 @@ function useLoadStep(
   }
   return { step, suggestion, note, loadGrams: high ? null : (conversion?.stored ?? null) }
 }
-// The web core fixes this lift's target. Keep the supplied load and
-// leave only the repetition field editable.
-function bodyweightOnly(e: Exercise) {
-  return e.id === 'back_extension_45'
-}
 function weightButton(e: Exercise, up: boolean) {
   if (assisted(e)) return up ? 'کمک بیشتر، آسان‌تر' : 'کمک کمتر، سخت‌تر'
   return up ? s.cd_increase_weight : s.cd_decrease_weight
@@ -122,7 +117,8 @@ function Edit({
   const [pain, showPain] = useState(false)
   const { state, busy } = useApp()
   const e = state.catalog[r.exerciseId].exercise
-  const [load, setLoad] = useState(shown(state, e, r.loadGrams)),
+  const repsOnly = state.catalog[e.id].repsOnly
+  const [load, setLoad] = useState(shown(state, e, repsOnly ? 0 : r.loadGrams)),
     [values, setValues] = useState(r.reps.map(fa)),
     [rating, setRating] = useState(r.rating)
   const { step, suggestion, note, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
@@ -132,7 +128,7 @@ function Edit({
     return <Pain record={r} saved={close} close={r.correctedRating ? close : () => showPain(false)} />
   return (
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
-      {bodyweightOnly(e) ? (
+      {repsOnly ? (
         <b>با وزن بدن، بدون وزنه</b>
       ) : (
         <>
@@ -348,6 +344,7 @@ function Entry({
   const e = slot.exercise,
     gear = state.equipment.find((item) => item.id === slot.equipmentId),
     pattern = slot.clusterPattern
+  const repsOnly = state.catalog[e.id].repsOnly
   const [load, setLoad] = useState(shown(state, e, target.loadGrams)),
     [raw, setRaw] = useState(fa(target.reps))
   const [dismissed, dismiss] = useState(false)
@@ -477,7 +474,7 @@ function Entry({
                 : part != null
                   ? fmt(s.session_reps_cluster_header, part + 1)
                   : s.session_reps_header
-            if (weight && bodyweightOnly(e))
+            if (weight && repsOnly)
               return (
                 <section key={field} className="stepper fixed">
                   <Icon name="Body" />
@@ -531,9 +528,9 @@ function Entry({
             {target.loadGrams == null ? w.heavyMinimum : reason(target.reason, state)}
           </small>
         )}
-        {!locked && suggestion}
+        {!repsOnly && !locked && suggestion}
         <Help exercise={e} load={load} />
-        {e.loadType === 'BODYWEIGHT' && !assisted(e) && !bodyweightOnly(e) && !locked && (
+        {e.loadType === 'BODYWEIGHT' && !assisted(e) && !repsOnly && !locked && (
           <button onClick={() => setLoad(sign(load))}>{s.keypad_toggle_sign}</button>
         )}
         {!load && !locked && <small className="center">{s.load_empty_hint}</small>}
@@ -563,12 +560,12 @@ function Entry({
         )}
         {actions}
         <div className="reason">
-          {last ? (
+          {last && !repsOnly ? (
             <b>{recordText(last, state, true)}</b>
-          ) : at.setIndex === 0 ? (
+          ) : !repsOnly && at.setIndex === 0 ? (
             <b>{s.session_first_log_title}</b>
           ) : null}
-          {!start && <small>{reason(target.reason, state)}</small>}
+          {!repsOnly && !start && <small>{reason(target.reason, state)}</small>}
         </div>
         <FinishButton title={s.session_finish_btn} />
       </main>

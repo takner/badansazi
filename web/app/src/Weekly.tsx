@@ -45,6 +45,8 @@ export function BestSet({item}: {item?: LastWork | null}) {
   if (!item) return null
   const lift = state.catalog[item.exerciseId]?.exercise
   if (!lift) return null
+  if (state.catalog[item.exerciseId].repsOnly)
+    return <small className="best-set">دفعهٔ قبل، بهترین ست: {fa(item.reps)} تکرار</small>
   if (item.reps === 0) return <small>دفعهٔ قبل · {shown(state,lift,item.grams)} کیلو</small>
   const gear = state.equipment.find(e=>e.type===lift.equipmentType && e.available)
   const unit = loadLabel(state, lift.loadType, item.grams, lift, gear?.barWeightGrams)

@@ -435,3 +435,78 @@ test('two overlapping places retain the row, the real triceps alternative repeat
   await v.ok({type:'setMovementLimits',tags:['OVERHEAD'],fromSpecialist:false,noteFa:null})
   assert.ok(!card(45).choices.includes('overhead_cable_triceps_extension'))
 })
+
+async function isolate(v,id){
+  const day=2
+  await v.ok({type:'programDay',day})
+  for(const c of v.state().program.cards.filter(c=>Math.floor(c.key/10)===day))
+    await v.ok({type:'programDay',day,key:c.key,exerciseId:null})
+  const muscle=v.state().catalog[id].exercise.muscle
+  await v.ok({type:'programDay',day,additions:[{muscle,exerciseIds:[id]}]})
+  await v.start()
+  assert.equal(v.state().active.currentSlot.exercise.id,id)
+}
+
+for(const id of ['high_bench_stand','supported_squat','supported_calf_raise','supported_hip_abduction',
+  'supported_toe_tap','bench_push_up','back_extension_45']){
+  test('repetitions only through ramp, log, edit and return: '+id,async t=>{
+    const v=await visit(t,'unloaded-'+id)
+    await isolate(v,id)
+    const active=()=>v.state().active
+    assert.equal(active().target.loadGrams,0)
+    assert.ok(active().preview.warmup.ramp.every(r=>!r.loadGrams))
+    const log=grams=>v.send({type:active().position.isWarmup?'logWarmup':'logSet',
+      at:active().position,loadGrams:grams,reps:10,rating:'OK'})
+    assert.equal((await log(5000)).cause,'INVALID_LOAD')
+    await v.warm()
+    assert.equal((await log(-5000)).cause,'INVALID_LOAD')
+    assert.equal((await log(5000)).cause,'INVALID_LOAD')
+    await v.work(0,10)
+    assert.equal(active().target.loadGrams,0)
+    const setId=active().records.at(-1).id
+    const port=await indexedDBPort('unloaded-'+id)
+    assert.equal((await port.load()).rows.find(r=>r.table==='SetLog' && r.row.id===setId).row.suggestedLoadGrams,0)
+    await port.close()
+    const edit={type:'editSet',setId,loadGrams:5000,reps:[11],rating:'OK'}
+    assert.equal((await v.send(edit)).cause,'INVALID_LOAD')
+    await v.ok({...edit,loadGrams:0},'Saved')
+    await v.work(0,11)
+    await v.finish()
+    await v.advance(4*86400000)
+    await isolate(v,id)
+    await v.warm()
+    assert.equal(active().target.loadGrams,0)
+    assert.ok(active().target.reps>=active().currentSlot.exercise.repMin)
+    assert.equal(v.state().catalog[id].repsOnly,true)
+  })
+}
+
+test('a synced legacy bench load stays in history and cannot seed a new set',async t=>{
+  const v=await visit(t,'bench-peer')
+  const id='high_bench_stand'
+  await isolate(v,id)
+  await v.warm()
+  await v.work(0,10)
+  await v.finish()
+  await v.ok({type:'sync'})
+  const legacy=async req=>{
+    const result=structuredClone(await v.transport(req))
+    for(const r of result.data.changes)
+      if(r.table==='SetLog' && r.row?.exerciseId===id)r.row.loadGrams=5000
+    return result
+  }
+  const peer=await createCore({port:await indexedDBPort('bench-receiver'),transport:legacy,
+    zone,now:()=>new Date(Date.parse(now())+4*86400000).toISOString(),autoSync:false,deviceNumber:73})
+  t.after(()=>peer.close())
+  assert.equal((await peer.dispatch({type:'sync'})).type,'Ok')
+  assert.equal(peer.getState().history[0].records.at(-1).loadGrams,5000)
+  await peer.dispatch({type:'programDay',day:3,key:34,exerciseId:id})
+  for(const key of [31,32,33])await peer.dispatch({type:'programDay',day:3,key,exerciseId:null})
+  assert.equal((await peer.dispatch({type:'start',variant:'FULL',picks:null,confirmedSameDay:true})).type,'Started')
+  while(peer.getState().active.position.isWarmup){
+    assert.equal((await peer.dispatch({...entry(peer),loadGrams:0})).type,'Saved')
+    await peer.dispatch({type:'skip'})
+  }
+  assert.equal(peer.getState().active.currentSlot.exercise.id,id)
+  assert.equal(peer.getState().active.target.loadGrams,0)
+})

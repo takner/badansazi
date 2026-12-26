@@ -443,7 +443,8 @@ class MuscleDay(
         if (profile == null || deload != null) return groups
         return groups.map { group ->
             group.copy(suggestions = group.suggestions.map { item ->
-                if (item.lastLoadGrams != null) item else {
+                if (item.exerciseId in Config.repsOnly) item.copy(lastLoadGrams = null)
+                else if (item.lastLoadGrams != null) item else {
                     val lift = byId.getValue(item.exerciseId)
                     val slot = daySlot(0, group.muscle, lift, filters, Reason(ReasonCode.PLANNED))
                     val first = progressionTarget(slot, 0, null, history, requireNotNull(filters.equipment(lift)), now,

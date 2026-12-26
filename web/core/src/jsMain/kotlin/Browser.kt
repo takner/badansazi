@@ -147,7 +147,8 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
         val result = json()
         for (exercise in training.exercises) {
             if (!all && exercise in programLifts) continue
-            result[exercise.id] = json("exercise" to exercise.forMuscleDay().wire(), "media" to gym.catalog.media(exercise.id).wire())
+            result[exercise.id] = json("repsOnly" to (exercise.id in EngineConfig.repsOnly),
+                "exercise" to exercise.forMuscleDay().wire(), "media" to gym.catalog.media(exercise.id).wire())
         }
         return result
     }
