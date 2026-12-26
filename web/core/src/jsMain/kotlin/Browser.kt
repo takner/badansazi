@@ -68,6 +68,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
     private val programIds = programLifts.map { it.id }.toSet()
     val store = GymStore(db, training, clock, flexibleVisits = true, closedCache = mutableMapOf(),
         planningTime = planningTime, programOnly = programIds,
+        programDefaults = { it.visitPreferences().programDefaults },
         fixedProgram = { s ->
             val current = s.dao.cursor()?.let { s.dao.workout(it.sessionId).plan.unpack<SessionPreview>() }
             if (current != null) current.slots.firstOrNull()?.programKey != null else !s.visitPreferences().automatic
@@ -425,7 +426,10 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
                 val answer = decode<OnboardingAnswer>(step)
                 require(answer !is OnboardingAnswer.Schedule)
                 if (answer is OnboardingAnswer.Gym) validateEquipment(answer.items, store.onboarding().gym == null)
-                val prefs = if (answer is OnboardingAnswer.TrainingStyle) store.visitPreferences() else null
+                val prefs = if (answer is OnboardingAnswer.TrainingStyle) {
+                    if (store.profile().trainingStyle == null) VisitPreferences(programDefaults = true)
+                    else store.visitPreferences()
+                } else null
                 gym.save(answer)
                 if (prefs != null && prefs != VisitPreferences()) store.transaction { store.savePreferences(prefs) }
                 Unit

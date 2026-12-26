@@ -61,3 +61,34 @@ test('3831f76 open visit, offline sets and a round trip to the old phone',async 
   assert.equal(peer.getState().active,null)
   assert.deepEqual(peer.getState().history.map(h=>h.records),c.getState().history.map(h=>h.records))
 })
+
+test('3831f76 glutes level two then Off stays off locally and on a synced phone',async t=>{
+  const old=await import(pathToFileURL(resolve(process.env.RELEASE_ROOT,'web/core/build/dist/core.mjs')))
+  const api=await fixture(t), cookie=await api.login()
+  const options={transport:body=>api.sync(cookie,body),now,zone,autoSync:false}
+  const name='glutes-off'
+  const port=await old.indexedDBPort(name)
+  const previous=await old.createCore({...options,port})
+  await onboard(previous)
+  for(const level of [2,0]){
+    assert.equal((await previous.dispatch({type:'setMuscleLevel',muscle:'GLUTES',level})).type,'Ok')
+    assert.equal((await previous.dispatch({type:'sync'})).type,'Ok')
+  }
+  const before=await port.load()
+  assert.ok(!before.rows.some(r=>r.table==='MusclePriority' && r.key==='GLUTES'))
+  await previous.close()
+  for(const device of [name,name+'-peer']){
+    const db=await indexedDBPort(device)
+    const c=await createCore({...options,port:db})
+    t.after(()=>c.close())
+    if(device===name)assert.deepEqual(await db.load(),before)
+    assert.equal((await c.dispatch({type:'sync'})).type,'Ok')
+    const level=()=>c.getState().muscles.find(m=>m.muscle==='GLUTES').level
+    assert.equal(level(),0)
+    for(const key of [31,63])assert.deepEqual(c.getState().program.cards.find(p=>p.key===key).choices,[])
+    await c.dispatch({type:'save',step:{type:'TrainingStyle',bodyweight:true,clusters:false}})
+    assert.equal(level(),0)
+    await c.dispatch({type:'setMuscleLevel',muscle:'GLUTES',level:2})
+    assert.equal(level(),2)
+  }
+})

@@ -17,6 +17,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     // A visit's monotonic write timestamp is not the date for recovery or weekly credit.
     private val planningTime: () -> Instant = clock::instant,
     private val fixedProgram: (GymStore) -> Boolean = { false },
+    private val programDefaults: (GymStore) -> Boolean = { false },
     private val programOnly: Set<String> = emptySet(),
     private val timedOnly: Set<String> = emptySet(),
     private val timedWork: (GymStore) -> List<Pair<Instant, String>> = { emptyList() },
@@ -28,7 +29,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
     val planner = Planner(data.exercises, data.healthRules, placeChoices)
     fun levels() = buildMap {
-        if (fixedProgram(this@GymStore)) put(BodyMuscle.GLUTES, 3)
+        if (fixedProgram(this@GymStore) && programDefaults(this@GymStore)) put(BodyMuscle.GLUTES, 3)
         dao.priorities().forEach { put(it.muscle, it.level) }
     }
     suspend fun <T> transaction(block: () -> T): T {

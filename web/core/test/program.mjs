@@ -591,3 +591,16 @@ for(const mode of ['planned','skipped','pain','swapped']){
     }
   })
 }
+
+test('new glutes default is program-only and explicit Off survives a style save',async t=>{
+  const v=await visit(t,'fresh-levels')
+  const level=()=>v.state().muscles.find(m=>m.muscle==='GLUTES').level
+  assert.equal(level(),3)
+  await v.ok({type:'setAutomatic',on:true})
+  assert.equal(level(),0)
+  await v.ok({type:'setAutomatic',on:false})
+  await v.ok({type:'setMuscleLevel',muscle:'GLUTES',level:0})
+  await v.ok({type:'save',step:{type:'TrainingStyle',bodyweight:true,clusters:false}})
+  await v.reopen()
+  assert.equal(level(),0)
+})
