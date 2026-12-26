@@ -150,6 +150,10 @@ object EngineConfig {
         MusclePart.SIDE_DELT to listOf(Tool("dumbbell"), Tool("cable")),
     )
 
+    const val programIntroDays = 14
+    const val programIntroSets = 2
+    const val programChoices = 5
+    const val easyBikeSeconds = 600
     val needWeights = listOf(4, 3, 2, 1)
     const val coverageDays = 7
     const val partDays = 14

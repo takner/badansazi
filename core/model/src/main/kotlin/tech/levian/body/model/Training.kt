@@ -187,6 +187,10 @@ data class PlannedSlot(
     val plannedSets: Int, val clusterPattern: List<Int>?, val restSeconds: Int,
     val intraClusterSeconds: Int?, val reason: Reason,
     val targetMuscle: BodyMuscle? = null,
+    // Web only. The day and position outlive a swap, unlike the exercise ID.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val programKey: Int? = null,
 )
 @Serializable
 data class RemovedSlot(val order: Int, val exerciseId: String, val reason: Reason)

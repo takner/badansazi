@@ -4,7 +4,7 @@ plugins {
 }
 
 val generateBridge = tasks.register<Exec>("generateBridge") {
-    inputs.files("generate.py", rootProject.file("app/src/main/kotlin/tech/levian/body/ui/format/LoadEntry.kt"), rootProject.fileTree("core/data/src/main") { exclude("assets/media/*.webp") },
+    inputs.files("generate.py", fileTree("../program") { include("**/*.json") }, rootProject.file("app/src/main/kotlin/tech/levian/body/ui/format/LoadEntry.kt"), rootProject.fileTree("core/data/src/main") { exclude("assets/media/*.webp") },
         rootProject.fileTree("core/data/schemas"), rootProject.fileTree("core/data/src/test/kotlin"),
         rootProject.fileTree("core/engine/src/test/kotlin"))
     outputs.dir(layout.buildDirectory.dir("bridge"))

@@ -16,12 +16,20 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     internal val closedCache: MutableMap<String, List<SessionSummary>>? = null,
     // A visit's monotonic write timestamp is not the date for recovery or weekly credit.
     private val planningTime: () -> Instant = clock::instant,
+    private val fixedProgram: (GymStore) -> Boolean = { false },
+    private val programOnly: Set<String> = emptySet(),
+    private val timedWork: (GymStore) -> List<Pair<Instant, String>> = { emptyList() },
+    placeChoices: (Int) -> List<String>? = { null },
 ) {
     val dao = db.gym()
     fun step(): OnboardingStep = onboarding().currentStep.let {
         if (flexibleVisits && it == OnboardingStep.SCHEDULE) OnboardingStep.COMPLETE else it
     }
-    val planner = Planner(data.exercises, data.healthRules)
+    val planner = Planner(data.exercises, data.healthRules, placeChoices)
+    fun levels() = buildMap {
+        if (fixedProgram(this@GymStore)) put(BodyMuscle.GLUTES, 3)
+        dao.priorities().forEach { put(it.muscle, it.level) }
+    }
     suspend fun <T> transaction(block: () -> T): T {
         // SQLITE_FULL can roll back at the SQLite level. Room's subsequent endTransaction
         // may then throw "no transaction is active", hiding the reason the write failed.
@@ -148,10 +156,12 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     fun inputs(): PlanInputs {
         val style = profile().trainingStyle?.unpack<OnboardingAnswer.TrainingStyle>()
         val off = if (flexibleVisits) {
-            val levels = dao.priorities().associate { it.muscle to it.level }
+            val levels = levels()
             BodyMuscle.entries.filter { (levels[it] ?: it.defaultLevel) == 0 }.toSet()
         } else emptySet()
-        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack(), web = flexibleVisits, disabledMuscles = off)
+        return PlanInputs(screening(), gear(), style?.bodyweight ?: true, clusters = false, painStates(), focus = settings().muscles.unpack(), web = flexibleVisits, disabledMuscles = off,
+            excludedLifts = if (programOnly.isEmpty() || fixedProgram(this)) emptySet() else programOnly,
+            timedWork = timedWork(this))
     }
     // Older serialized plans predate body muscles. Enrich the read model without
     // changing the saved load, equipment, order, token or unsent row.
@@ -179,7 +189,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     // authority to accept a swap after another device changes the history.
     fun swapDay(inputs: PlanInputs): MuscleDay? = if (!flexibleVisits) null else
         MuscleDay(data.exercises, data.healthRules, inputs, history(),
-            dao.priorities().associate { it.muscle to it.level }, planningTime(), clock.zone)
+            levels(), planningTime(), clock.zone)
 
     fun substitutes(plan: SessionPreview, order: Int, inputs: PlanInputs): List<Exercise> {
         val options = planner.substitutes(plan, order, inputs)
@@ -202,7 +212,7 @@ internal class GymStore(val db: GymDatabase, val data: TrainingData, val clock: 
     }
 
     fun adjusted(slot: PlannedSlot, deload: DeloadCause?) =
-        if (deload == null) slot else slot.copy(plannedSets = deloadSets(slot.plannedSets))
+        if (deload == null || slot.programKey != null) slot else slot.copy(plannedSets = deloadSets(slot.plannedSets))
 
     fun preview(variant: SessionVariant): SessionPreview? {
         val last = dao.lastCompleted()

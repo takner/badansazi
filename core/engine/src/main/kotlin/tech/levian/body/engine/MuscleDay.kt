@@ -57,6 +57,7 @@ class MuscleDay(
     private val comparable = mutableMapOf<String, SetRecord>()
     private var span = 0
     private var total = 0
+    val weekWorkSets get() = total
     private var expiringInTwoDays = 0
     private var expiringTomorrow = 0
     private val kneeNext: Boolean
@@ -79,6 +80,17 @@ class MuscleDay(
         val used = mutableMapOf<String, Instant>()
         var latest: Instant? = null
         val recordOrder = compareBy(SetRecord::loggedAt, SetRecord::id)
+        for ((at, id) in inputs.timedWork) {
+            val exercise = byId[id] ?: continue
+            val days = age(at).coerceAtLeast(0)
+            if (days < Config.volumeDays) {
+                total++
+                exercise.credit(volume, 1)
+            }
+            val muscle = requireNotNull(exercise.muscle)
+            val counts = direct.getOrPut(muscle) { mutableMapOf() }
+            counts[days] = (counts[days] ?: 0) + 1
+        }
         for (session in history) {
             if (session.status == SessionStatus.ACTIVE) continue
             for (set in session.records) {

@@ -35,6 +35,9 @@ import kotlinx.coroutines.flow.Flow
 with (out/'Packaged.kt').open('w') as f:
     print(header, file=f)
     print('internal val resources = mapOf(', file=f)
+    program = Path('../program')
+    for key, path in [('places', 'places.json'), ('lifts', 'lifts.json'), ('sources', 'media/manifest.json')]:
+        print(quote(key), 'to', quote((program / path).read_text()), ',', file=f)
     for asset in payloads:
         print(quote(str(asset.relative_to(assets))), 'to', quote(asset.read_text()), ',', file=f)
     print(')', file=f)

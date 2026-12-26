@@ -13,6 +13,8 @@ data class PlanInputs(
     val focus: Set<Muscle> = emptySet(),
     val web: Boolean = false,
     val disabledMuscles: Set<BodyMuscle> = emptySet(),
+    val excludedLifts: Set<String> = emptySet(),
+    val timedWork: List<Pair<java.time.Instant, String>> = emptyList(),
 )
 
 internal class Filters(val inputs: PlanInputs, val health: Assessment) {
@@ -40,7 +42,7 @@ internal class Filters(val inputs: PlanInputs, val health: Assessment) {
     fun exclude(exercise: Exercise): Reason? {
         if (health.gate != TrainingGate.Open) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
         exclude(exercise.id, exercise.tags, exercise.requiredEquipmentTypes, exercise.careful)?.let { return it }
-        if (inputs.web && exercise.muscle in inputs.disabledMuscles) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
+        if (inputs.web && (exercise.muscle in inputs.disabledMuscles || exercise.id in inputs.excludedLifts)) return Reason(ReasonCode.NO_ALLOWED_SUBSTITUTE)
         if (!inputs.bodyweight && exercise.loadType == LoadType.BODYWEIGHT) return Reason(ReasonCode.BODYWEIGHT_DISABLED)
         if (equipment(exercise) == null) {
             return Reason(ReasonCode.MISSING_EQUIPMENT, listOf(ReasonArg.EquipmentType(exercise.equipmentType)))
@@ -49,7 +51,9 @@ internal class Filters(val inputs: PlanInputs, val health: Assessment) {
     }
 }
 
-class Planner(private val catalog: List<Exercise>, private val rules: HealthRules) {
+class Planner(private val catalog: List<Exercise>, private val rules: HealthRules,
+    private val placeChoices: (Int) -> List<String>? = { null },
+) {
     private val byId = catalog.associateBy { it.id }
 
     init {
@@ -177,6 +181,11 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
         current.targetMuscle?.let { target ->
             if (target in filters.inputs.disabledMuscles) return emptyList()
             val occupied = plan.slots.map { it.exercise.id }.toSet()
+            current.programKey?.let { key ->
+                placeChoices(key)?.let { choices ->
+                    return choices.mapNotNull(byId::get).filter { it.id !in occupied && filters.exclude(it) == null }
+                }
+            }
             val siblings = plan.slots.filter { it.order != order && it.targetMuscle == target }
             return muscleOptions(target, catalog.filter { filters.exclude(it) == null }).filter { option ->
                 option.id !in occupied && siblings.all { distinctParts(target, it.exercise, option) }
@@ -195,6 +204,10 @@ class Planner(private val catalog: List<Exercise>, private val rules: HealthRule
     private fun replacementSlot(plan: SessionPreview, order: Int, actual: Exercise, filters: Filters): PlannedSlot? {
         val previous = plan.slots.single { it.order == order }
         previous.targetMuscle?.let { target ->
+            if (previous.programKey != null) return previous.copy(
+                exercise = actual.copy(repMin = previous.exercise.repMin, repMax = previous.exercise.repMax),
+                targetMuscle = actual.muscle, equipmentId = requireNotNull(filters.equipment(actual)).id,
+                reason = Reason(ReasonCode.SUBSTITUTED, listOf(ReasonArg.ExerciseId(previous.exercise.id))))
             return daySlot(order, target, actual, filters, Reason(ReasonCode.SUBSTITUTED,
                 listOf(ReasonArg.ExerciseId(previous.exercise.id)))).copy(plannedSets = previous.plannedSets)
         }

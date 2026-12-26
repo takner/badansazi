@@ -10,6 +10,7 @@ import tech.levian.body.model.*
 @Serializable
 internal data class VisitPreferences(
     val freeDay: DayOfWeek? = null,
+    val automatic: Boolean = false,
     val preferredLifts: Map<MusclePart, String> = emptyMap(),
 )
 
@@ -26,7 +27,7 @@ internal fun GymStore.visitPreferences(): VisitPreferences {
                     it.muscle == part.parent && part in it.parts }) put(part, value.content)
         }
     }
-    return VisitPreferences(day, known)
+    return VisitPreferences(day, saved["automatic"] == JsonPrimitive(true), known)
 }
 
 internal fun GymStore.savePreferences(value: VisitPreferences) {

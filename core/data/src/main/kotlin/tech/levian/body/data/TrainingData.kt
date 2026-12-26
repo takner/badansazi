@@ -47,7 +47,7 @@ data class TrainingData(val catalogVersion: Int, val exercises: List<Exercise>, 
             return YoutubeLink.Verified(id, seconds)
         }
 
-        private fun exercise(row: JSONObject, legacyAndroid: Boolean): Exercise {
+        internal fun exercise(row: JSONObject, legacyAndroid: Boolean): Exercise {
             val nameEn = row.getString("nameEn")
             val youtube = video(row, nameEn)
             return Exercise(row.getString("id"), row.getString("nameFa"), nameEn,
