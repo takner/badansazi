@@ -29,7 +29,7 @@ function down(angle, flare = 0) {
 export function evaluate(spec, phase) {
   const half = phase <= spec.turn ? phase / spec.turn : (1 - phase) / (1 - spec.turn);
   const t = (1 - Math.cos(Math.PI * half)) / 2;
-  if (spec.rig === 'articulated') return movement(spec, t);
+  if (spec.rig === 'articulated') return movement(spec, t, phase);
   const pitch = rad(mix(spec.trunk.pitch, t));
   // The pelvis rolls towards the ribcage while the head and shoulder girdle stay supported.
   const upperTrunk = { pelvis: v(...spec.trunk.pelvis), pitch: rad(spec.trunk.pitch[0]) };
