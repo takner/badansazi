@@ -118,18 +118,22 @@ function Edit({
   const { state, busy } = useApp()
   const e = state.catalog[r.exerciseId].exercise
   const repsOnly = state.catalog[e.id].repsOnly
-  const [load, setLoad] = useState(shown(state, e, repsOnly ? 0 : r.loadGrams)),
+  const initial = shown(state, e, r.loadGrams)
+  const [load, setLoad] = useState(initial),
     [values, setValues] = useState(r.reps.map(fa)),
     [rating, setRating] = useState(r.rating)
-  const { step, suggestion, note, loadGrams } = useLoadStep(e, r.equipmentId, load, setLoad)
+  const { step, suggestion, note, loadGrams: entered } = useLoadStep(e, r.equipmentId, load, setLoad)
+  const loadGrams = repsOnly ? (r.loadGrams ?? 0) : load === initial ? r.loadGrams : entered
   const [deleting, set] = useState(false)
   const reps = values.map(count)
+  const unchanged = (repsOnly || loadGrams === r.loadGrams) && rating === r.rating &&
+    reps.every((value, i) => value === r.reps[i])
   if (pain || (expired && r.correctedRating))
     return <Pain record={r} saved={close} close={r.correctedRating ? close : () => showPain(false)} />
   return (
     <Sheet close={close} title={fmt(s.edit_set_title, exerciseName(state, r.exerciseId))}>
       {repsOnly ? (
-        <b>با وزن بدن، بدون وزنه</b>
+        <b>{r.loadGrams ? `ثبت‌شده با ${kg(r.loadGrams)} کیلو` : 'با وزن بدن، بدون وزنه'}</b>
       ) : (
         <>
           <div className="row">
@@ -179,17 +183,23 @@ function Edit({
           {s.pain_button}
         </button>
       )}
-      <SaveButton
-        className="primary"
-        command={
-          rating && loadGrams != null && reps.every((v) => v != null)
-            ? { type: 'editSet', setId: r.id, loadGrams, reps, rating }
-            : null
-        }
-        done={close}
-      >
-        {s.edit_set_save}
-      </SaveButton>
+      {unchanged ? (
+        <button className="primary" disabled={busy} onClick={close}>
+          {s.edit_set_save}
+        </button>
+      ) : (
+        <SaveButton
+          className="primary"
+          command={
+            rating && loadGrams != null && reps.every((v) => v != null)
+              ? { type: 'editSet', setId: r.id, loadGrams, reps, rating }
+              : null
+          }
+          done={close}
+        >
+          {s.edit_set_save}
+        </SaveButton>
+      )}
       {deleting ? (
         <div className="grid cols2">
           <SaveButton className="red" command={{ type: 'deleteSet', setId: r.id }} done={close}>

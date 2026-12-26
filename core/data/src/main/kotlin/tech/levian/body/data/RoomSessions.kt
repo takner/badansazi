@@ -200,14 +200,15 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         LogResult.Saved(at)
     }
 
-    private suspend fun changeSet(id: Long, change: (SetLog) -> LogFailure?): LogResult = write {
+    private suspend fun changeSet(id: Long, change: (SetLog) -> LogResult?): LogResult = write {
         val cursor = dao.cursor()
         val record = dao.record(id)
         if (record == null) return@write LogResult.Failed(LogFailure.UNKNOWN_SET)
         val active = cursor?.sessionId == record.sessionId
         if (!active && (!store.flexibleVisits || dao.workout(record.sessionId).endedAt == null))
             return@write LogResult.Failed(LogFailure.UNKNOWN_SET)
-        change(record)?.let { return@write LogResult.Failed(it) }
+        // Only a mutation needs to invalidate undo or rebuild the session summary.
+        change(record)?.let { return@write it }
         if (active) {
             if (store.flexibleVisits && !record.token.unpack<SetPosition>().isWarmup)
                 store.retainCeiling(record.sessionId, record.exerciseId, record.loadGrams, replaced = record.record())
@@ -223,15 +224,21 @@ internal class RoomSessions(private val store: GymStore) : SessionController {
         LogResult.Saved(record.token.unpack())
     }
     override suspend fun editSet(setId: Long, loadGrams: Int, reps: List<Int>, rating: SetRating) = changeSet(setId) { old ->
+        val position = old.token.unpack<SetPosition>()
+        val repsOnly = store.flexibleVisits && old.exerciseId in EngineConfig.repsOnly
+        // Older clients submit zero for a hidden field. Never replace a historical load with it.
+        val load = if (repsOnly) old.loadGrams else loadGrams
+        val previous = old.reps.unpack<List<Int>>()
         when {
-            old.status != SetStatus.DONE || old.token.unpack<SetPosition>().isWarmup -> LogFailure.WRONG_ACTION
-            loadGrams != 0 && store.flexibleVisits && old.exerciseId in EngineConfig.repsOnly -> LogFailure.INVALID_LOAD
-            loadGrams > 0 && store.data.exercises.any { it.id == old.exerciseId && it.equipmentType == ASSISTED_STATION } ->
-                LogFailure.INVALID_LOAD
-            loadGrams < 0 && old.loadType != LoadType.BODYWEIGHT -> LogFailure.INVALID_LOAD
-            reps.size != old.reps.unpack<List<Int>>().size || reps.any { it < 0 } || reps.singleOrNull() == 0 -> LogFailure.INVALID_REPS
+            old.status != SetStatus.DONE || position.isWarmup -> LogResult.Failed(LogFailure.WRONG_ACTION)
+            repsOnly && loadGrams != 0 && loadGrams != old.loadGrams -> LogResult.Failed(LogFailure.INVALID_LOAD)
+            !repsOnly && loadGrams > 0 && store.data.exercises.any { it.id == old.exerciseId && it.equipmentType == ASSISTED_STATION } ->
+                LogResult.Failed(LogFailure.INVALID_LOAD)
+            !repsOnly && loadGrams < 0 && old.loadType != LoadType.BODYWEIGHT -> LogResult.Failed(LogFailure.INVALID_LOAD)
+            reps.size != previous.size || reps.any { it < 0 } || reps.singleOrNull() == 0 -> LogResult.Failed(LogFailure.INVALID_REPS)
+            store.flexibleVisits && load == old.loadGrams && reps == previous && rating == old.rating -> LogResult.Saved(position)
             else -> {
-                dao.update(old.copy(loadGrams = loadGrams, reps = reps.pack(), rating = rating, estimatedRir = EngineConfig.estimatedRir[rating]))
+                dao.update(old.copy(loadGrams = load, reps = reps.pack(), rating = rating, estimatedRir = EngineConfig.estimatedRir[rating]))
                 null
             }
         }

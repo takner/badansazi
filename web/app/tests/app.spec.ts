@@ -828,3 +828,32 @@ for (const theme of ['light','dark'] as const) test('review 8 shows actual knee 
   expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
   await shot(page,'actual-day-'+theme)
 })
+
+for (const historical of [false, true]) {
+  test('unchanged edit closes without sending a command, legacy load ' + historical, async ({ page }) => {
+    await start(page, 'resting')
+    if (historical) await page.evaluate(() => {
+      const state = window.snapshot!()
+      const record = state.active!.records.at(-1)!
+      state.catalog[record.exerciseId].repsOnly = true
+      record.loadGrams = 5000
+      window.stage!(state)
+    })
+    await button(page, s.resume).click()
+    await button(page, s.timer_edit_last).click()
+    const dialog = page.getByRole('dialog')
+    if (historical) {
+      await expect(dialog.getByText('ثبت‌شده با ۵ کیلو')).toBeVisible()
+      await expect(dialog.getByRole('textbox', { name: s.session_weight_header })).toHaveCount(0)
+    }
+    await button(page, s.edit_set_save).click()
+    await expect(dialog).toHaveCount(0)
+    expect(await page.evaluate(() => window.commands)).toEqual([])
+    if (historical) {
+      await button(page, s.timer_edit_last).click()
+      await dialog.getByRole('button', { name: s.cd_increase_reps, exact: true }).click()
+      await button(page, s.edit_set_save).click()
+      expect(await page.evaluate(() => window.commands)).toMatchObject([{ type: 'editSet', loadGrams: 5000 }])
+    }
+  })
+}

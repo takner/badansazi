@@ -779,3 +779,63 @@ test('a health limit beats the off action before and after enabling glutes',asyn
     }
   }
 })
+
+for(const legacy of [5000,-3750])test('editing legacy reps-only history preserves signed grams '+legacy,async t=>{
+  const name='old-reps-'+legacy, v=await visit(t,name)
+  await isolate(v,legacy>0?'back_extension_45':'high_bench_stand')
+  await v.warm()
+  await v.work(0,10)
+  await v.ok({type:'sync'})
+  const port=await indexedDBPort(name), saved=await port.load()
+  const setId=v.state().active.records.at(-1).id
+  saved.rows.find(r=>r.table==='SetLog' && r.row.id===setId).row.loadGrams=legacy
+  const c=await createCore({port:{...port,load:async()=>saved},transport:v.transport,
+    zone,now,autoSync:false,deviceNumber:42})
+  t.after(()=>c.close())
+  const last=()=>c.getState().active.records.at(-1)
+  assert.equal(last().loadGrams,legacy)
+  const edit={type:'editSet',setId,loadGrams:0,reps:[11],rating:'OK'}
+  const before=await port.load()
+  for(const loadGrams of [0,legacy])
+    assert.equal((await c.dispatch({...edit,reps:[10],loadGrams})).type,'Saved')
+  assert.deepEqual(await port.load(),before)
+  assert.equal((await c.dispatch(edit)).type,'Saved')
+  assert.equal(last().loadGrams,legacy)
+  assert.deepEqual(last().reps,[11])
+  assert.equal((await c.dispatch({...edit,loadGrams:legacy,rating:'HARD'})).type,'Saved')
+  assert.equal(last().rating,'HARD')
+  assert.equal((await c.dispatch({...edit,loadGrams:-legacy})).cause,'INVALID_LOAD')
+  assert.equal(last().loadGrams,legacy)
+  assert.equal(c.getState().active.target.loadGrams,0)
+  const at=c.getState().active.position
+  assert.equal((await c.dispatch({type:'logSet',at,reps:10,loadGrams:0,rating:'OK'})).type,'Saved')
+  assert.equal((await c.dispatch({type:'undo',at})).type,'Saved')
+  assert.equal(last().loadGrams,legacy)
+  assert.equal((await c.dispatch({type:'sync'})).type,'Ok')
+  const peer=await createCore({port:await indexedDBPort(name+'-peer'),transport:v.transport,
+    zone,now,autoSync:false,deviceNumber:73})
+  t.after(()=>peer.close())
+  assert.equal((await peer.dispatch({type:'sync'})).type,'Ok')
+  assert.equal(peer.getState().active.records.at(-1).loadGrams,legacy)
+  assert.equal((await c.dispatch({type:'finish'})).type,'Finished')
+  assert.equal((await c.dispatch({type:'editSet',setId,rating:'PAIN',area:'OTHER'})).type,'Saved')
+  assert.equal((await peer.dispatch({type:'sync'})).type,'Ok')
+  const record=peer.getState().history[0].records.at(-1)
+  assert.equal(record.correctedRating,'PAIN')
+  assert.equal(record.loadGrams,legacy)
+})
+
+test('unchanged edit writes nothing and leaves undo available',async t=>{
+  const v=await visit(t,'noop-edit')
+  await v.start()
+  await v.warm()
+  await v.ok({type:'logSet',at:v.state().active.position,loadGrams:5000,reps:10,rating:'OK'},'Saved')
+  const r=v.state().active.records.at(-1), port=await indexedDBPort('noop-edit')
+  t.after(()=>port.close())
+  const before=await port.load()
+  await v.ok({type:'editSet',setId:r.id,loadGrams:5000,reps:[10],rating:'OK'},'Saved')
+  const after=await port.load()
+  assert.equal(after.outbox.length,before.outbox.length)
+  assert.deepEqual(after,before)
+  await v.ok({type:'undo',at:r.position},'Saved')
+})
