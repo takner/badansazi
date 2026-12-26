@@ -515,7 +515,7 @@ private class Browser(val db: GymDatabase, val clock: Clock, planningTime: () ->
                 }
                 val result = requireNotNull(weekly.plan(next))
                 if (c.key != null) require(result.view.cards.single { it.key == c.key }.selected == c.exerciseId)
-                require(result.view.additions == next.additions)
+                result.additionFailure?.let { return json("type" to "Failed", "cause" to it.name) }
                 draft = next
                 Unit
             }

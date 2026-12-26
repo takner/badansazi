@@ -1694,3 +1694,26 @@ for (const theme of ['light','dark']) test('late pain survives a lost history re
     assert.equal(rows.find(c=>c.table==='ExercisePain').row.status,'RETURNING')
   }
 })
+
+async function weeklyToday(host, p) {
+  await host.login(p)
+  await onboard(p)
+  await tap(p,s.home_nav_settings)
+  await tap(p,'هفتگی بر اساس عضله')
+  await tap(p,s.preview_back)
+  await p.locator('.program-days').waitFor()
+  await synced(p,host)
+}
+
+test('weekly muscle sheet can add a hamstring helper on day one', async t=>{
+  const host=await site(t), p=await host.device()
+  await weeklyToday(host,p)
+  await p.context().setOffline(true)
+  await tap(p,'عضلهٔ دیگر')
+  await p.locator('[data-add-muscle="HAMSTRINGS"]').tap()
+  await p.locator('[data-add="back_extension_45"]').tap()
+  await expect(button(p,'برداشتن حرکت اضافه')).toBeVisible()
+  await shot(p,'helper')
+  await tap(p,'برداشتن حرکت اضافه')
+  await expect(button(p,'برداشتن حرکت اضافه')).toHaveCount(0)
+})

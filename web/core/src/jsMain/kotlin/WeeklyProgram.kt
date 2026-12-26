@@ -76,7 +76,12 @@ internal data class ProgramCard(
 internal data class ProgramView(val day: Int, val weekdays: List<String>, val intro: Boolean, val cards: List<ProgramCard>,
     val additions: List<DayPick>, val timed: String?)
 
-internal data class ProgramDay(val view: ProgramView, val selection: DaySelection, val extra: Extra?)
+internal enum class AdditionFailure {
+    EXERCISE_UNAVAILABLE, DUPLICATE_EXERCISE, DAY_EXERCISE_LIMIT, DAY_SET_LIMIT, WEEK_SET_LIMIT, MUSCLE_SET_LIMIT
+}
+
+internal data class ProgramDay(val view: ProgramView, val selection: DaySelection, val extra: Extra?,
+    val additionFailure: AdditionFailure?)
 
 // Edits are a draft for this local date only. Only a started session persists its places.
 internal class ProgramDraft(val date: LocalDate, val day: Int) {
@@ -193,14 +198,16 @@ internal class WeeklyProgram(
         var block: Extra? = null
         val counts = today.statuses.associate { it.muscle to it.weekHalfSets }.toMutableMap()
         var total = today.weekWorkSets
-        fun fits(id: String, sets: Int): Boolean {
-            val e = byId[id] ?: return id == BIKE || id == EASY
-            if (slots.any { it.exercise.id == id } || total + sets > Config.weekSets) return false
+        fun limit(id: String, sets: Int): AdditionFailure? {
+            val e = byId[id] ?: return if (id == BIKE || id == EASY) null else AdditionFailure.EXERCISE_UNAVAILABLE
+            if (slots.any { it.exercise.id == id }) return AdditionFailure.DUPLICATE_EXERCISE
+            if (total + sets > Config.weekSets) return AdditionFailure.WEEK_SET_LIMIT
             val projected = counts.toMutableMap()
             e.credit(projected, sets)
-            return projected.values.all { it <= Config.maxWeeklyMuscleSets * Config.directHalfSets }
+            return if (projected.values.any { it > Config.maxWeeklyMuscleSets * Config.directHalfSets })
+                AdditionFailure.MUSCLE_SET_LIMIT else null
         }
-        fun add(id: String, sets: Int, key: Int, options: List<String>, place: Place?) {
+        fun add(id: String, sets: Int, key: Int, options: List<String>, place: Place?, target: BodyMuscle? = null) {
             val e = byId[id]
             if (e != null) {
                 e.credit(counts, sets)
@@ -213,7 +220,7 @@ internal class WeeklyProgram(
                 return
             }
             val lift = requireNotNull(e)
-            val muscle = requireNotNull(lift.muscle)
+            val muscle = target ?: requireNotNull(lift.muscle)
             val status = today.statuses[muscle.ordinal]
             val prescription = if (place == null) lift.forMuscleDay() else lift.copy(repMin = place.low, repMax = place.high)
             slots += PlannedSlot(slots.size, prescription, requireNotNull(filters.equipment(lift)).id, sets,
@@ -238,7 +245,7 @@ internal class WeeklyProgram(
             val sets = if (p.seconds > 0) p.sets else dose(p.sets)
             val taken = allocated.getOrPut(p.day) { mutableSetOf() }
             val options = eligible.filter { id ->
-                id !in taken && (p.day != day || fits(id, sets)) &&
+                id !in taken && (p.day != day || limit(id, sets) == null) &&
                     (reservations[p.key] == id || reservations.none { (key, value) ->
                         key / 10 == p.day && key > p.key && value == id
                     })
@@ -257,14 +264,25 @@ internal class WeeklyProgram(
                 visible, p.other, wanted, last, muscle?.let { today.statuses[it.ordinal].readyInDays } ?: 0,
                 eligible.isNotEmpty() && options.isEmpty())
         }
+        var failure: AdditionFailure? = null
         val additions = current?.additions.orEmpty().filter { pick ->
-            val id = pick.exerciseIds.singleOrNull() ?: return@filter false
-            val e = byId[id] ?: return@filter false
+            val id = pick.exerciseIds.singleOrNull()
+            val status = today.statuses[pick.muscle.ordinal]
             val sets = dose(Config.ordinarySets)
-            if (id in timedIds || e.muscle != pick.muscle || filters.exclude(e) != null ||
-                slots.size >= Config.maxDayExercises || slots.sumOf { it.plannedSets } + sets > Config.maxDaySets ||
-                !fits(id, sets)) return@filter false
-            add(id, sets, day * 10, listOf(id), null)
+            // Use the same direct and helper options as the muscle sheet. Credit
+            // belongs to the exercise, while the selected muscle owns the card.
+            val issue = when {
+                id == null || status.level == 0 || id !in status.exerciseIds || id in timedIds ->
+                    AdditionFailure.EXERCISE_UNAVAILABLE
+                slots.size >= Config.maxDayExercises -> AdditionFailure.DAY_EXERCISE_LIMIT
+                slots.sumOf { it.plannedSets } + sets > Config.maxDaySets -> AdditionFailure.DAY_SET_LIMIT
+                else -> limit(id, sets)
+            }
+            if (issue != null) {
+                if (failure == null) failure = issue
+                return@filter false
+            }
+            add(requireNotNull(id), sets, day * 10, listOf(id), null, pick.muscle)
             true
         }
         // A different choice must leave all other places, additions and the carry intact.
@@ -299,7 +317,7 @@ internal class WeeklyProgram(
         return ProgramDay(ProgramView(day, weekdays, intro, checked, additions, block?.moveId),
             DaySelection(groups, slots, followUps,
                 if (today.daysInRow >= Config.restAfter) DayAdvice.REST_ADVISED else DayAdvice.NONE,
-                DayFocus.CUSTOM), block)
+                DayFocus.CUSTOM), block, failure)
     }
 }
 

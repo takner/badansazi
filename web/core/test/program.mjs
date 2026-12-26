@@ -664,3 +664,52 @@ for(const source of ['addition','automatic']){
     }
   })
 }
+
+test('an offered hamstring helper starts under its requested muscle and still counts the actual lift',async t=>{
+  const v=await visit(t,'ham-helper')
+  const id='back_extension_45'
+  const pick={muscle:'HAMSTRINGS',exerciseIds:[id]}
+  const options=()=>v.state().muscles.find(m=>m.muscle===pick.muscle).exerciseIds
+  assert.ok(options().includes(id))
+  const add={type:'programDay',day:1,additions:[pick]}
+  await v.ok(add)
+  assert.deepEqual(v.state().program.additions,[pick])
+  const slot=v.state().day.preview.slots.at(-1)
+  assert.equal(slot.exercise.id,id)
+  assert.equal(slot.targetMuscle,pick.muscle)
+  assert.equal(slot.exercise.muscle,'LOWER_BACK')
+  await v.ok({...add,additions:[]})
+  await v.ok({type:'setMuscleLevel',muscle:'HAMSTRINGS',level:0})
+  assert.equal((await v.send(add)).cause,'EXERCISE_UNAVAILABLE')
+  await v.ok({type:'setMuscleLevel',muscle:'HAMSTRINGS',level:3})
+  await v.ok(add)
+  await v.start()
+  while(v.state().active.currentSlot.exercise.id!==id)
+    await v.ok({type:'skipSlot',at:v.state().active.position},'Saved')
+  await v.work(0,10)
+  await v.finish()
+  const credit=muscle=>v.state().muscles.find(m=>m.muscle===muscle).weekHalfSets
+  assert.equal(credit('LOWER_BACK'),2)
+  assert.equal(credit('HAMSTRINGS'),1)
+})
+
+test('an addition at the exercise limit identifies the day limit without changing the plan',async t=>{
+  const v=await visit(t,'add-limit')
+  const original=v.state().day.preview.slots
+  const ids=new Set(original.map(s=>s.exercise.id))
+  const additions=[]
+  for(const m of v.state().muscles){
+    if(!m.level || original.some(s=>s.targetMuscle===m.muscle))continue
+    const id=m.exerciseIds.find(x=>!ids.has(x)&&v.state().catalog[x].exercise.muscle===m.muscle)
+    if(!id)continue
+    ids.add(id)
+    additions.push({muscle:m.muscle,exerciseIds:[id]})
+    if(ids.size===11)break
+  }
+  assert.equal(ids.size,11)
+  await v.ok({type:'programDay',day:1,additions:additions.slice(0,-1)})
+  const plan=v.state().day.preview.slots
+  assert.equal(plan.length,10)
+  assert.equal((await v.send({type:'programDay',day:1,additions})).cause,'DAY_EXERCISE_LIMIT')
+  assert.deepEqual(v.state().day.preview.slots,plan)
+})

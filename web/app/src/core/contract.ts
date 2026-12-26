@@ -531,7 +531,8 @@ export type Command =
   | { type: 'dismissRestoreNotice' }
   | { type: 'restore'; confirmed: boolean; exportedRevision: string | null }
 
-export type Failure = LogFailure | BackupFailure | 'OTHER_DEVICE_ACTIVE' | 'INITIAL_SYNC_REQUIRED'
+export type Failure = 'DUPLICATE_EXERCISE' | 'DAY_EXERCISE_LIMIT' | 'DAY_SET_LIMIT' | 'WEEK_SET_LIMIT' | 'MUSCLE_SET_LIMIT'
+  | LogFailure | BackupFailure | 'OTHER_DEVICE_ACTIVE' | 'INITIAL_SYNC_REQUIRED'
   | 'NEEDS_CONNECTION' | 'PAIN_UNCONFIRMED' | 'PAIN_ALREADY_SAVED' | 'VISIT_EXPIRED' | 'CONFIRM_EXPORT_REQUIRED' | 'EXPORT_OUTDATED' | 'INVALID_INPUT' | 'STALE_OFFER' | 'SYNC_FAILED' | 'TOO_LARGE'
 export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure; stopped?: boolean }
   | { type: 'Ok' }
