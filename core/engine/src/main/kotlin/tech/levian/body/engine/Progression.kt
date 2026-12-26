@@ -242,7 +242,8 @@ fun progressionTarget(slot: PlannedSlot, setIndex: Int, clusterPart: Int?, histo
     fun propose(): SetTarget {
         if (pendingLoad != null) return target(pendingLoad, min, ReasonCode.CLUSTER_IN_PROGRESS)
         fun firstLog(): SetTarget {
-            if (start == null || latestExecution != null || active.isNotEmpty() || pattern != null || reducedVisit)
+            if (start == null || latestExecution != null || active.isNotEmpty() || pattern != null || reducedVisit ||
+                lift.id !in EngineConfig.startPercent)
                 return target(null, min, ReasonCode.FIRST_LOG)
             val load = start.estimate(lift, gear)
             return target(load, min, if (load == null) ReasonCode.START_TOO_HEAVY else ReasonCode.START_ESTIMATE)

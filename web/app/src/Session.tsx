@@ -374,7 +374,8 @@ function Entry({
     warm = a.preview.warmup,
     question = target.dropQuestion
   const { step, suggestion, note, loadGrams } = useLoadStep(e, slot.equipmentId, load, setLoad, locked)
-  const start = target.reason.code === 'START_ESTIMATE' || target.reason.code === 'START_TOO_HEAVY'
+  const first = target.reason.code === 'FIRST_LOG' && !last && !repsOnly
+  const start = first || target.reason.code === 'START_ESTIMATE' || target.reason.code === 'START_TOO_HEAVY'
   const cardioPlan = at.isWarmup && at.setIndex === 0 && !dismissed && warm && (
     <section className="row cardio">
       <div className="grow">
@@ -525,7 +526,7 @@ function Entry({
         {note}
         {start && (
           <small className="center first-load">
-            {target.loadGrams == null ? w.heavyMinimum : reason(target.reason, state)}
+            {first ? w.firstLoad : reason(target.reason, state)}
           </small>
         )}
         {!repsOnly && !locked && suggestion}
@@ -562,7 +563,7 @@ function Entry({
         <div className="reason">
           {last && !repsOnly ? (
             <b>{recordText(last, state, true)}</b>
-          ) : !repsOnly && at.setIndex === 0 ? (
+          ) : !first && !repsOnly && at.setIndex === 0 ? (
             <b>{s.session_first_log_title}</b>
           ) : null}
           {!repsOnly && !start && <small>{reason(target.reason, state)}</small>}

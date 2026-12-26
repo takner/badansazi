@@ -604,3 +604,25 @@ test('new glutes default is program-only and explicit Off survives a style save'
   await v.reopen()
   assert.equal(level(),0)
 })
+
+test('unconfigured first lifts ask for a light entry on ramp and work without estimating',async t=>{
+  const {readFileSync}=await import('node:fs')
+  const lifts=JSON.parse(readFileSync(new URL('../../program/lifts.json',import.meta.url)))
+  const weighted=lifts.filter(e=>e.loadType!=='BODYWEIGHT'&&!e.id.startsWith('suitcase_'))
+  assert.equal(weighted.length,27)
+  for(const {id} of weighted){
+    const v=await visit(t,'first-'+id)
+    await isolate(v,id)
+    const check=()=>{
+      const {target}=v.state().active
+      assert.equal(target.loadGrams,null,id)
+      assert.equal(target.reason.code,'FIRST_LOG',id)
+    }
+    check()
+    await v.warm()
+    check()
+    await v.work(20000,10)
+    assert.equal(v.state().active.target.loadGrams,20000,id)
+    await v.finish()
+  }
+})
