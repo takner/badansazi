@@ -601,9 +601,13 @@ test('video is tap-only, with a real verified embed', async t => {
 test('media paths from the real core cover every exercise and extra in the production cache', async t => {
   await import('../../core/build/node_modules/fake-indexeddb/auto/index.mjs')
   const {createCore,indexedDBPort} = await import('../../core/index.mjs')
-  const c = await createCore({port:await indexedDBPort('pictures'),autoSync:false})
+  const {onboard,now,zone} = await import('../../core/test/training.mjs')
+  const c = await createCore({port:await indexedDBPort('pictures'),autoSync:false,now,zone,
+    transport:async()=>({status:200,data:{applied:[],changes:[],cursor:0,more:false}})})
   t.after(() => c.close())
+  await onboard(c)
   const state = c.getState()
+  assert.ok(state.program)
   const {exercises,moves} = JSON.parse(readFileSync('dist/catalog.json'))
   const worker = readFileSync('dist/sw.js','utf8')
   const cached = JSON.parse(worker.match(/const files = (.*)/)[1])
