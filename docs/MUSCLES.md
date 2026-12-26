@@ -719,7 +719,7 @@ Owner's decision, 2026-12-26, for the web app. It replaces the automatic choice 
 2. **Each place is a muscle, not an exercise.** The screen names the muscle in Persian with its Latin or English name, its sets and reps, and offers up to five exercises for exactly that muscle. The owner picks one.
 3. **The last choice is visible.** When the muscle comes up again, the exercise done last time is marked and selected. Without a last time the owner's preferred tools (rules 7 and 8) decide, then the order of the program.
 4. **Every set shows the last best.** With the same exercise as before, each set shows the heaviest weight of the last visit and its reps. It is a record, never a demand: reductions after pain, a deload or a gap still decide the suggested load.
-5. Health filters, movement limits, the `careful` list, pain and missing equipment remove an exercise before anything is shown. If the program's main exercise is removed, the next allowed one takes its place. An honest empty state remains if none is left.
+5. Health filters, movement limits, the `careful` list, pain and missing equipment remove an exercise before anything is shown. If the program's main exercise is removed, the next allowed one takes its place. The owner confirmed on 2026-12-26 that the program's `careful` lifts stay hidden. An honest empty state remains if none is left.
 6. Rest stays by effort (60, 90, 120 seconds). In the first two program weeks a strength place has at most two sets.
 
 | Day | Places: muscle, sets x reps |
