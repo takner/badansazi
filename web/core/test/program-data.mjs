@@ -26,7 +26,10 @@ test('all 216 program names have a movement or an explicit exclusion',()=>{
       } else {
         const lift=byId.get(id)
         assert.ok(lift,id)
-        if (lift.careful) continue
+        if (lift.careful) {
+          assert.ok(!other.includes(id),id)
+          continue
+        }
         if(other.includes(id)){
           const parts={
             TRICEPS_LONG:['TRICEPS_LATERAL','TRICEPS_MEDIAL'],
@@ -38,7 +41,6 @@ test('all 216 program names have a movement or an explicit exclusion',()=>{
             FOREARM_EXTENSORS:['FOREARM_FLEXORS','BRACHIORADIALIS'],
           }
           assert.ok(lift.parts.some(p=>parts[row.parts[0]]?.includes(p)),id)
-          assert.ok(!lift.careful)
         }else assert.ok(lift.parts.some(p=>row.parts.includes(p)),id)
         assert.ok(!lift.tags.includes('FLOOR_CONTACT'))
       }
