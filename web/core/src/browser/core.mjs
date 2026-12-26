@@ -84,8 +84,12 @@ export async function createCore({
   const core = browserStore(sql, raw, meta.deviceNumber, zone, now)
   // Tab-local only. Restored picks pass through the same filters as live edits.
   const draftKey = 'weekly-draft:' + meta.deviceId
+  function clearDraft() {
+    core.clearDraft()
+    try { globalThis.sessionStorage?.removeItem(draftKey) } catch { /* Storage unavailable. */ }
+  }
   try {
-    const saved = globalThis.sessionStorage?.getItem(draftKey)
+    const saved = !afterLogin && globalThis.sessionStorage?.getItem(draftKey)
     if (saved) core.restoreDraft(saved)
   } catch { /* Storage may be unavailable in a private tab. */ }
   const rows = rowStore(raw, core.tables)
@@ -154,6 +158,19 @@ export async function createCore({
     return next
   }
 
+  // Use the order in the sync log, independent of device clocks. Inspect every
+  // transition before a later row can mask it (automatic followed by weekly).
+  function endsDraft({table,key,row,deviceId,seq}) {
+    if (!row || deviceId === meta.deviceId || seq <= meta.cursor) return false
+    if (table === 'ProfileRow') {
+      try { return JSON.parse(row.trainingStyle)?.visitPreferences?.automatic === true }
+      catch { return false } // Legacy styles have no program preference.
+    }
+    if (table !== 'Workout') return false
+    const previous = committed.get(identity({table,key}))?.row
+    return !previous || (!previous.endedAt && !!row.endedAt)
+  }
+
   // Read one consistent snapshot after a sibling commit. Do not replay the
   // losing gesture against a different cursor or a changed questionnaire.
   async function catchUp() {
@@ -161,15 +178,17 @@ export async function createCore({
     const fresh = await port.load()
     if (!fresh.meta) throw new Error('Storage unavailable')
     const next = new Map(fresh.rows.map(c => [identity(c), c]))
+    const updates = diff(committed, next)
     raw.run('BEGIN')
     try {
-      rows.apply(diff(committed, next))
+      rows.apply(updates)
       raw.run('DELETE FROM dirty')
       raw.run('COMMIT')
     } catch (error) {
       raw.run('ROLLBACK')
       throw error
     }
+    if (updates.some(endsDraft)) clearDraft()
     committed.clear()
     for (const [key, value] of next) committed.set(key, value)
     meta = fresh.meta
@@ -243,7 +262,9 @@ export async function createCore({
       const stops = pendingStops(sync?.meta.painStops, sync?.pending)
       if (stop) stops[stop.setId] = stop.exerciseId
       core.setStops(stops)
-      const {snapshot,observed} = sync && observationOnly && !meta.receipt &&
+      // A switch to automatic and back can end a draft without changing any rows.
+      if (sync?.endDraft) clearDraft()
+      const {snapshot,observed} = sync && !sync.endDraft && observationOnly && !meta.receipt &&
           JSON.stringify(stops) === JSON.stringify(pendingStops())
         ? {snapshot:state} : await render(activeOnly,sync)
       if (meta.receipt && !sync) {
@@ -592,7 +613,7 @@ export async function createCore({
         if (change.table === 'ActiveCursor') owner = change.row ? meta.deviceId : null
       }
     }
-    const batch = { meta: { cursor, format, painStops, restoreRevision, restoreDropped, receipt: null, observed: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
+    const batch = { endDraft: changes.some(endsDraft), meta: { cursor, format, painStops, restoreRevision, restoreDropped, receipt: null, observed: null, ready: true, owner, serverSession, reset: false }, pending, remove, replace }
     const installed = await atomic(async () => {
       // Replay just the required parent, never its already-synced set history.
       // Give it a separate ID so retries of the original entries stay idempotent.
@@ -681,7 +702,7 @@ export async function createCore({
           const accepted = await receipt(transport, start)
           if (meta.receipt !== restoring) continue
           resolvedRestore = restoring.id
-          if (accepted) preview = null
+          if (accepted) { preview = null; await discardDraft() }
         }
         // A receipt resolves the request, never the local snapshot. Even a
         // rejection can mean the server was erased or rolled back.
@@ -690,6 +711,7 @@ export async function createCore({
         const page = await exchangePages(transport, {...start,reset}, pull ? [] : outbox)
         if (page.status !== 200) {
           if (page.resetCursor && !reset) {
+            await discardDraft()
             await markReset()
             pull = true
             continue
@@ -727,7 +749,16 @@ export async function createCore({
       status = ({401:'LOGIN_EXPIRED',409:'SCHEMA_CONFLICT'})[error.status] ??
         (error instanceof TooLarge ? 'TOO_LARGE' : 'OFFLINE')
       return failed('SYNC_FAILED')
-    } finally { publish() }
+    } finally {
+      if (status === 'LOGIN_EXPIRED') await discardDraft()
+      publish()
+    }
+  }
+  function discardDraft() {
+    return serialize(() => {
+      clearDraft()
+      return refresh()
+    })
   }
   async function saveMeta(update) {
     const next = { ...meta, ...update, revision: meta.revision + 1 }
@@ -776,7 +807,9 @@ export async function createCore({
       try {
         const response = await transport({schema:7,deviceId:meta.deviceId,cursor:meta.cursor,guarded:true,
           transactions:[{id,at:now(),changes}]})
-        if (late && response.status === 401) {
+        if (response.status === 401) {
+          clearDraft()
+          await refresh()
           status = 'LOGIN_EXPIRED'
           publish()
           await saveMeta({reset:true})
@@ -817,13 +850,15 @@ export async function createCore({
         })
         if (meta.receipt) resolvedRestore = meta.receipt.id
         if (cause) return failed(cause)
+        clearDraft()
         preview = null
+        await refresh()
         return {type:'Restored',info:source.info}
       })
       if (meta.receipt && (await synchronize()).type !== 'Ok') return failed('NEEDS_CONNECTION')
       return result
     } catch (error) {
-      if (error.status === 401) status = 'LOGIN_EXPIRED'
+      if (error.status === 401) { status = 'LOGIN_EXPIRED'; await discardDraft() }
       else if (meta.receipt) status = 'OFFLINE'
       publish()
       return failed(error instanceof TooLarge ? 'TOO_LARGE' : 'NEEDS_CONNECTION')
@@ -841,6 +876,7 @@ export async function createCore({
   if (afterLogin) await markReset()
   if (autoSync) void synchronize()
   return {
+    discardDraft,
     getState: () => state,
     subscribe(fn) { listeners.add(fn); fn(state); return () => listeners.delete(fn) },
     dispatch(c) {

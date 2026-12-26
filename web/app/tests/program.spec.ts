@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { join } from 'node:path'
 import type { CoreState } from '../src/core/contract'
 import s from '../src/generated/strings'
+import { w } from '../src/web'
 
 // Use the actual bundled engine for the snapshots. Only the account and HTTP peer are synthetic.
 async function snapshots() {
@@ -281,7 +282,7 @@ test('a full offline day keeps all five additions when glutes return',async({pag
   await expect(card.locator('[aria-pressed=true]')).toHaveCount(0)
   await page.reload()
   await expect(extra).toHaveCount(5)
-  await expect(card).toContainText('برنامهٔ این روز پر است.')
+  await expect(card).toContainText('برنامهٔ این روز پر است. برای انتخاب حرکت، یک یا چند حرکت اضافه را بردار.')
   const choice=card.locator('.pick').first()
   await choice.click()
   await expect(card).toContainText('تعداد حرکت‌های امروز به سقف رسیده است.')
@@ -303,4 +304,61 @@ test('one hamstring station explains the duplicate in the plan and index',async(
   const group=page.locator('.weekly details').filter({hasText:'Hamstrings · knee flexion'})
   await group.locator('summary').click()
   await expect(group).toContainText('حرکت مجازی این بخش را در همان روز در بخش دیگری داری.')
+})
+
+for(const mode of ['logout','offline','local','erase','expired'] as const)
+  test(mode==='offline'?'offline logout keeps the session, preferences and weekly draft':'weekly draft ends on '+mode,async({page,context})=>{
+    if(mode==='offline')await page.addInitScript(()=>localStorage.setItem('prefs',JSON.stringify({notifications:'ON'})))
+    await weeklyOff(page,'GLUTES')
+    await page.locator('.add').click()
+    await page.locator('[data-add-muscle=LATS]').click()
+    await page.locator('[data-add=lat_pulldown]').click()
+    const drafts=()=>page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('weekly-draft:')))
+    await expect(page.locator('.weekly>section.row')).toHaveCount(1)
+    expect(await drafts()).toHaveLength(1)
+    if(mode==='expired'){
+      await page.route('**/api/me',r=>r.fulfill({status:401}))
+      await context.setOffline(false)
+      await page.reload()
+      await expect(page.getByText(w.expired,{exact:false})).toBeVisible()
+      await expect(page.locator('.weekly>section.row')).toHaveCount(0)
+    }else{
+      if(mode!=='offline' && mode!=='local'){
+        await page.route('**/api/logout',r=>r.fulfill({json:{}}))
+        await page.route('**/api/erase',r=>r.fulfill({json:{}}))
+        await context.setOffline(false)
+      }
+      await page.getByRole('button',{name:s.home_nav_settings,exact:true}).click()
+      const name=mode==='erase'?w.erase:mode==='local'?w.eraseLocal:w.logout
+      await page.getByRole('button',{name,exact:true}).click()
+      const dialog=page.getByRole('dialog')
+      if(mode==='erase')await dialog.getByLabel(w.password).fill('fixture')
+      const account=()=>page.evaluate(()=>[localStorage.owner,localStorage.prefs,JSON.stringify(sessionStorage)])
+      const before=mode==='offline'?await account():null
+      await dialog.getByRole('button',{name,exact:true}).click()
+      if(mode==='offline'){
+        await expect(dialog.getByRole('alert').filter({hasText:w.offline})).toHaveText(w.offline)
+        expect(await account()).toEqual(before)
+        await page.reload()
+        await expect(page.locator('.weekly>section.row')).toHaveCount(1)
+        return
+      }
+      await expect(page.getByRole('button',{name:w.login,exact:true})).toBeVisible()
+      await expect(page.locator('input[type=password]')).toBeVisible()
+    }
+    expect(await drafts()).toEqual([])
+  })
+
+test('full day with no additions does not suggest removing one',async({page})=>{
+  const {today}=await snapshots()
+  const program=today.program!
+  const card=program.cards.find(c=>Math.floor(c.key/10)===program.day)!
+  expect(program.additions).toHaveLength(0)
+  card.selected=null
+  card.emptyReason='DAY_FULL'
+  await page.goto('/?scene=home')
+  await page.waitForFunction(()=>!!window.stage)
+  await page.evaluate(st=>window.stage!(st),today)
+  await expect(page.locator('[data-place="'+card.key+'"] aside').filter({hasText:'برنامهٔ این روز'}))
+    .toHaveText('برنامهٔ این روز پر است.')
 })

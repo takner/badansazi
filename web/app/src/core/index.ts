@@ -2,15 +2,13 @@ import { createCore } from '../../../core/index.mjs'
 import { api } from '../api'
 import type { Core } from './contract'
 
-let instance: Awaited<ReturnType<typeof createCore>> | undefined
 export async function openCore(afterLogin = false): Promise<Core> {
   if (import.meta.env.MODE === 'test') return (await import('../../tests/fixture')).fixture()
-  instance = await createCore({ transport: api.sync, afterLogin })
-  return instance
+  return createCore({ transport: api.sync, afterLogin })
 }
 
-export async function eraseLocal(blocked: () => void) {
-  await instance?.close()
+export async function eraseLocal(core: Core, blocked: () => void) {
+  await core.close?.()
   await new Promise<void>((resolve, reject) => {
     const request = indexedDB.deleteDatabase('training')
     request.onsuccess = () => resolve()

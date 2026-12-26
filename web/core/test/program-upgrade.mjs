@@ -92,3 +92,36 @@ test('3831f76 glutes level two then Off stays off locally and on a synced phone'
     assert.equal(level(),2)
   }
 })
+
+test('a confirmed local restore ends a draft even with identical rows',async t=>{
+  const {snapshot}=await import('./snapshot.mjs')
+  const api=await fixture(t),cookie=await api.login()
+  const name='restore-draft'
+  const open=async()=>{
+    const port=await indexedDBPort(name)
+    const core=await createCore({port,transport:body=>api.sync(cookie,body),now,zone,autoSync:false})
+    t.after(()=>core.close())
+    return {core,port}
+  }
+  const {core,port}=await open()
+  await onboard(core)
+  const sync=async c=>assert.equal((await c.dispatch({type:'sync'})).type,'Ok')
+  await sync(core)
+  const saved=await port.load()
+  const file=snapshot(saved.rows,now())
+  const key='weekly-draft:'+saved.meta.deviceId
+  const draft={type:'programDay',day:3,additions:[{muscle:'LATS',exerciseIds:['lat_pulldown']}]}
+  assert.equal((await core.dispatch(draft)).type,'Ok')
+  assert.equal((await core.dispatch({type:'inspect',file,password:'synthetic-fixture'})).type,'Valid')
+  assert.ok(sessionStorage.getItem(key))
+  assert.equal((await core.dispatch({type:'restore',confirmed:true,exportedRevision:core.getState().restoreRevision})).type,'Restored')
+  await sync(core)
+  assert.equal(sessionStorage.getItem(key),null)
+  assert.deepEqual(core.getState().program.additions,[])
+  assert.equal(core.getState().program.day,1)
+  const reopened=(await open()).core
+  assert.deepEqual(reopened.getState().program.additions,[])
+  assert.equal((await reopened.dispatch(draft)).type,'Ok')
+  await sync(reopened)
+  assert.deepEqual(reopened.getState().program.additions,draft.additions)
+})
