@@ -436,7 +436,7 @@ export interface ProgramCard {
   selected: string | null
   last: LastWork | null
   recoveryDays: number
-  atLimit: boolean
+  emptyReason: 'DUPLICATE_EXERCISE' | 'SET_LIMIT' | 'DAY_FULL' | null
   disabledMuscle: BodyMuscle | null
 }
 export interface WeeklyProgram {
@@ -543,6 +543,8 @@ export type Result = StartResult | LogResult | { type: 'Failed'; cause: Failure;
   | { type: 'Valid' | 'Restored'; info: BackupInfo }
 
 export interface Core {
+  discardDraft?(): Promise<Result>
+  close?(): Promise<void>
   getState(): CoreState
   subscribe(listener: (state: CoreState) => void): () => void
   dispatch(command: Command): Promise<Result>
